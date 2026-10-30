@@ -1,0 +1,126 @@
+'use strict';
+
+// =====================================================================
+//  Mapa del mundo (tecla T) y minimapa.
+//  Cada columna se pinta con el color medio de la textura de su bloque de arriba,
+//  sombreada según la altura y con el agua más oscura cuanto más profunda.
+// =====================================================================
+
+const WorldMap = {
+  tileColors: new Map(),
+  atlasData: null,
+
+  // Color medio de una casilla de textura (ignora los píxeles transparentes).
+  tileColor(t) {
+    let c = this.tileColors.get(t);
+    if (c) return c;
+    if (!this.atlasData) this.atlasData = Textures.canvas.getContext('2d').getImageData(0, 0, Textures.canvas.width, Textures.canvas.height);
+    const d = this.atlasData.data, W = this.atlasData.width, cols = Textures.COLS;
+    const ox = (t % cols) * 16, oy = Math.floor(t / cols) * 16;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const i = ((oy + y) * W + ox + x) * 4;
+      if (d[i + 3] < 100) continue;
+      r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+    }
+    c = n ? [r / n, g / n, b / n] : [0, 0, 0];
+    this.tileColors.set(t, c);
+    return c;
+  },
+
+  // Bloque visible desde arriba en una columna y su altura.
+  topAt(world, x, z) {
+    const hm = world.heightMap[z * world.sx + x];
+    for (let y = Math.min(world.sy - 1, Math.max(hm + 2, world.waterLevel)); y >= Math.max(0, hm); y--) {
+      const id = world.data[(y * world.sz + z) * world.sx + x];
+      if (id === B.AIR) continue;
+      const def = BLOCKS[id];
+      if (def.shape === 'cross' || (def.shape === 'boxes' && !def.solid)) continue; // plantas y adornos finos
+      return { id, y };
+    }
+    return { id: B.AIR, y: hm };
+  },
+
+  // Color final [r, g, b] de una columna.
+  columnColor(world, x, z) {
+    const { id, y } = this.topAt(world, x, z);
+    if (id === B.AIR) return [20, 20, 20];
+    const def = BLOCKS[id];
+    let c = this.tileColor(def.tex[2]);
+    if (def.liquidKind === 'water') {
+      const depth = y - world.heightMap[z * world.sx + x];
+      const k = Math.max(0.45, 1 - depth * 0.05);
+      return [40 * k, 80 * k, 200 * k + 20];
+    }
+    // Relieve: más claro si sube respecto al vecino del noroeste, más oscuro si baja.
+    const nx = Math.max(0, x - 1), nz = Math.max(0, z - 1);
+    const hy = this.topAt(world, nx, nz).y;
+    const shade = Math.max(0.72, Math.min(1.22, 1 + (y - hy) * 0.09));
+    return [c[0] * shade, c[1] * shade, c[2] * shade];
+  },
+
+  // Imagen del mundo entero (1 píxel por bloque).
+  buildImage(world) {
+    const c = document.createElement('canvas');
+    c.width = world.sx; c.height = world.sz;
+    const g = c.getContext('2d');
+    const img = g.createImageData(world.sx, world.sz);
+    for (let z = 0; z < world.sz; z++) for (let x = 0; x < world.sx; x++) {
+      const col = this.columnColor(world, x, z), i = (z * world.sx + x) * 4;
+      img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  },
+
+  // Flecha del jugador mirando hacia donde mira.
+  drawPlayer(g, x, y, yaw, size) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(-yaw);
+    g.beginPath();
+    g.moveTo(0, -size); g.lineTo(size * 0.65, size * 0.75); g.lineTo(0, size * 0.35); g.lineTo(-size * 0.65, size * 0.75);
+    g.closePath();
+    g.fillStyle = '#ffffff'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#000000'; g.stroke();
+    g.restore();
+  },
+
+  drawHouse(g, x, y, s, color) {
+    g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x - s, y); g.lineTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x + s, y + s); g.lineTo(x - s, y + s); g.closePath();
+    g.fill(); g.stroke();
+  },
+};
+
+// Minimapa: un trozo de 128x128 bloques alrededor del jugador, con el norte arriba.
+class Minimap {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.g = canvas.getContext('2d');
+    this.size = 128;
+    this.img = this.g.createImageData(this.size, this.size);
+    this.buf = document.createElement('canvas');
+    this.buf.width = this.buf.height = this.size;
+    this.timer = 0;
+  }
+
+  update(dt, world, player) {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.6;
+    const S = this.size, px = Math.floor(player.pos.x), pz = Math.floor(player.pos.z), d = this.img.data;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const x = px - S / 2 + i, z = pz - S / 2 + j, k = (j * S + i) * 4;
+      const col = (x < 0 || z < 0 || x >= world.sx || z >= world.sz) ? [30, 60, 150] : WorldMap.columnColor(world, x, z);
+      d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
+    }
+    this.buf.getContext('2d').putImageData(this.img, 0, 0);
+    const g = this.g, W = this.canvas.width;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.buf, 0, 0, W, W);
+    WorldMap.drawPlayer(g, W / 2, W / 2, player.yaw, 7);
+    g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.fillText('N', W / 2 - 4, 13);
+  }
+}

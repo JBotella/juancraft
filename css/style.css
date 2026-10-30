@@ -1,0 +1,260 @@
+:root {
+  --text: #ffffff;
+  --shadow: #3f3f3f;
+  --btn: #6f6f6f;
+  --btn-hover: #7e88c8;
+  --panel: rgba(0, 0, 0, 0.55);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  font-family: 'VT323', 'Courier New', monospace;
+  user-select: none;
+}
+
+#game { display: block; width: 100vw; height: 100vh; }
+
+.hidden { display: none !important; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+
+#liquidOverlay { position: absolute; inset: 0; }
+#liquidOverlay.water { background: rgba(30, 60, 200, 0.25); }
+#liquidOverlay.lava { background: rgba(230, 70, 10, 0.55); }
+
+#crosshair {
+  position: absolute; left: 50%; top: 50%;
+  width: 18px; height: 18px; transform: translate(-50%, -50%);
+  mix-blend-mode: difference;
+}
+#crosshair::before, #crosshair::after {
+  content: ''; position: absolute; background: #fff;
+}
+#crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+#crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
+
+#hotbar {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+  display: flex; padding: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid #222;
+}
+.slot {
+  width: 44px; height: 44px; margin: 1px;
+  border: 2px solid #8b8b8b;
+  display: flex; align-items: center; justify-content: center;
+}
+.slot.selected { border: 3px solid #fff; outline: 1px solid #000; }
+.slot img { width: 36px; height: 36px; image-rendering: pixelated; }
+
+#blockName {
+  position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
+  font-size: 24px; text-shadow: 2px 2px 0 var(--shadow);
+  opacity: 0; transition: opacity 0.3s;
+}
+#blockName.show { opacity: 1; }
+
+#toast {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  font-size: 24px; padding: 4px 14px;
+  background: var(--panel); text-shadow: 2px 2px 0 var(--shadow);
+  opacity: 0; transition: opacity 0.3s;
+}
+#toast.show { opacity: 1; }
+
+#debug {
+  position: absolute; top: 6px; left: 8px; margin: 0;
+  font-family: inherit; font-size: 20px; line-height: 1.1;
+  text-shadow: 2px 2px 0 var(--shadow);
+}
+
+/* ---------- Menús ---------- */
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(16, 16, 32, 0.6);
+  padding: 16px;
+}
+
+.panel { text-align: center; max-width: 560px; width: 100%; }
+
+h1 {
+  font-size: 96px; margin: 0; letter-spacing: 4px;
+  color: #d8d8d8; text-shadow: 5px 5px 0 #2a2a2a;
+}
+h2 { font-size: 30px; margin: 0 0 12px; text-shadow: 2px 2px 0 var(--shadow); font-weight: normal; }
+.subtitle { margin: 0 0 22px; font-size: 22px; color: #ffff55; text-shadow: 2px 2px 0 #3f3f15; }
+
+.mc-btn {
+  display: block; width: 100%; margin: 8px 0; padding: 8px;
+  font-family: inherit; font-size: 26px; color: #e0e0e0;
+  background: var(--btn);
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 #a8a8a8, inset -2px -3px 0 #4a4a4a;
+  text-shadow: 2px 2px 0 var(--shadow);
+  cursor: pointer;
+}
+.mc-btn:hover { background: var(--btn-hover); color: #ffffa0; box-shadow: inset 2px 2px 0 #bcc4ff, inset -2px -3px 0 #4c5490; }
+.row { display: flex; gap: 8px; }
+.row .mc-btn { flex: 1; }
+
+.help {
+  margin-top: 18px; padding: 10px 14px;
+  background: var(--panel);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px;
+  text-align: left; font-size: 19px; color: #ddd;
+}
+.help b { color: #fff; font-weight: normal; text-shadow: 1px 1px 0 #000; }
+
+.panel.inv { max-width: 600px; background: var(--panel); padding: 16px; border: 2px solid #000; }
+#invGrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.invCell {
+  aspect-ratio: 1; padding: 4px; cursor: pointer;
+  background: rgba(139, 139, 139, 0.35); border: 2px solid transparent;
+}
+.invCell:hover { border-color: #fff; background: rgba(255, 255, 255, 0.25); }
+.invCell img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+
+/* ---------- Carga ---------- */
+#loading {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #3b2a1a;
+  z-index: 10;
+}
+#loadText { font-size: 28px; margin: 10px 0; text-shadow: 2px 2px 0 var(--shadow); }
+.bar { width: min(320px, 80vw); height: 6px; background: #444; border: 1px solid #000; }
+#loadBar { height: 100%; width: 0; background: #7fff7f; }
+
+@media (max-width: 600px) {
+  h1 { font-size: 64px; }
+  .help { grid-template-columns: 1fr; }
+  .slot { width: 34px; height: 34px; }
+  .slot img { width: 28px; height: 28px; }
+}
+
+/* ---------- Partidas guardadas ---------- */
+#worldInfo { margin: -12px 0 10px; font-size: 21px; color: #ccc; text-shadow: 2px 2px 0 #000; }
+
+#dialog { z-index: 5; background: rgba(16, 16, 32, 0.75); }
+.panel.dlg {
+  max-width: 640px; background: rgba(24, 24, 34, 0.97); padding: 16px 18px;
+  border: 2px solid #000; text-align: left;
+}
+.panel.dlg h2 { text-align: center; }
+.dlgLabel { display: block; margin: 8px 0 4px; font-size: 20px; color: #ddd; }
+.dlgText { font-size: 24px; text-align: center; margin: 8px 0 14px; }
+.dlgNote { margin: 10px 0 0; font-size: 18px; color: #aaa; overflow-wrap: anywhere; }
+
+.mc-input {
+  width: 100%; padding: 6px 8px;
+  font-family: inherit; font-size: 24px; color: #fff;
+  background: #000; border: 2px solid #a0a0a0; outline: none;
+}
+.mc-input:focus { border-color: #fff; }
+
+.saveList {
+  max-height: min(46vh, 360px); overflow-y: auto;
+  margin: 4px 0 8px; border: 2px solid #000; background: rgba(0, 0, 0, 0.35);
+}
+.saveRow {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.saveRow.clickable { cursor: pointer; }
+.saveRow.clickable:hover { background: rgba(255, 255, 255, 0.12); }
+.saveRow.current .saveName { color: #ffff55; }
+.saveInfo { flex: 1; min-width: 0; }
+.saveName { font-size: 23px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saveMeta { font-size: 17px; color: #aaa; }
+.saveEmpty { padding: 12px; color: #aaa; font-size: 20px; text-align: center; }
+.saveActions { display: flex; gap: 4px; flex-shrink: 0; }
+.mc-btn.small { width: auto; margin: 0; padding: 2px 10px; font-size: 20px; }
+.mc-btn.danger:hover { background: #b04040; box-shadow: inset 2px 2px 0 #e08080, inset -2px -3px 0 #702020; }
+
+@media (max-width: 600px) {
+  .saveRow { flex-wrap: wrap; }
+}
+
+/* ---------- Menú de bloques con pestañas y scroll ---------- */
+.panel.inv { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+#invTabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.invTab {
+  flex: 1 1 auto; padding: 4px 10px; cursor: pointer;
+  font-family: inherit; font-size: 20px; color: #ddd;
+  background: rgba(80, 80, 80, 0.7); border: 2px solid #000;
+}
+.invTab:hover { background: rgba(120, 120, 160, 0.8); }
+.invTab.active { background: #7e88c8; color: #ffffa0; }
+#invGrid { overflow-y: auto; min-height: 0; flex: 1 1 auto; max-height: 60vh; padding-right: 4px; }
+
+/* ---------- Panel de herramientas de construcción ---------- */
+#buildPanel {
+  position: absolute; top: 60px; right: 10px; padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.55); border: 2px solid #ffd000;
+  font-size: 19px; line-height: 1.15; text-shadow: 1px 1px 0 #000;
+}
+#buildPanel .bpTitle { color: #ffd000; font-size: 22px; margin-bottom: 4px; }
+#buildPanel b { color: #ffff80; font-weight: normal; }
+#buildInfo { margin: 6px 0 0; font-family: inherit; color: #9fe8ff; }
+
+/* Los menús se desplazan si no caben en la pantalla (centrado seguro). */
+.overlay { align-items: stretch; justify-content: stretch; overflow-y: auto; }
+.overlay > .panel { margin: auto; }
+#menu h1 { font-size: clamp(56px, 11vh, 96px); }
+#menu .help { font-size: 18px; }
+
+/* Filas de tres botones en el menú de pausa: letra algo menor para que quepan. */
+.row:has(> :nth-child(3)) .mc-btn { font-size: 20px; padding: 8px 4px; }
+.sign-line { margin: 4px 0; text-align: center; }
+
+/* Ventana de nuevo mundo: campos en fila y casillas. */
+.nwDims .nwNum { flex: 1; min-width: 0; }
+.nwDims .mc-input { padding: 4px 6px; font-size: 20px; }
+.nwField { flex: 1; min-width: 0; }
+.nwCheck { display: flex; align-items: center; gap: 6px; font-size: 22px; margin-top: 26px; cursor: pointer; white-space: nowrap; }
+.nwCheck input { width: 20px; height: 20px; }
+.panel.dlg { max-height: calc(100vh - 32px); overflow-y: auto; }
+
+/* Botón "Jugar" más ancho en su fila. */
+.row .mc-btn.btnWide { flex: 2.2; }
+.row:has(> .btnWide) .mc-btn { font-size: 26px; padding: 8px; }
+
+/* Ventana de opciones. */
+.optGroup { margin: 14px 0 4px; font-size: 22px; color: #ffff80; border-bottom: 1px solid #555; }
+.optRow { display: flex; align-items: center; gap: 12px; padding: 4px 0; font-size: 21px; }
+.optRow > span:first-child { flex: 1; }
+.optRow input[type=range] { width: 220px; }
+.optRow .optVal { width: 116px; text-align: right; color: #9fe8ff; }
+.optRow select { width: 230px; padding: 2px 6px; font-size: 20px; }
+.optRow input[type=checkbox] { width: 22px; height: 22px; }
+
+/* Ventana de más herramientas (Tab en modo construcción). */
+.toolGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 8px 0; }
+
+/* Modo foto (F1): solo el mundo. */
+body.photo #hud, body.photo #minimap { display: none; }
+
+/* Mapa del mundo y minimapa. */
+#minimap { position: fixed; top: 10px; right: 10px; width: 160px; height: 160px; border: 3px solid #222; outline: 2px solid #888; image-rendering: pixelated; z-index: 4; pointer-events: none; }
+#mapOverlay { background: rgba(0,0,0,0.85); z-index: 20; }
+.mapPanel { width: calc(100vw - 40px); height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 8px; }
+.mapWrap { flex: 1; min-height: 0; border: 3px solid #222; outline: 2px solid #888; background: #1a2a50; }
+#mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.mapBar { display: flex; gap: 10px; align-items: center; }
+.mapBar #mapInfo { flex: 1; font-size: 20px; color: #fff; text-shadow: 2px 2px #000; }
+.mapBar .mc-btn { width: auto; padding: 6px 18px; margin: 0; }
+.mapBar select, .mapBar input { width: 180px; padding: 2px 6px; font-size: 18px; margin: 0; }
+
+/* Buscador del menú de bloques. */
+#invSearch { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 4px 8px; font-size: 20px; }
+
+/* Multijugador: direcciones para los invitados. */
+.netUrl { font-size: 26px; color: #9fe8ff; text-align: center; margin: 6px 0; user-select: all; }

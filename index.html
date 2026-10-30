@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Juancraft</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="liquidOverlay"></div>
+    <div id="crosshair"></div>
+    <div id="hotbar"></div>
+    <div id="blockName"></div>
+    <pre id="debug" class="hidden"></pre>
+    <div id="toast"></div>
+    <div id="buildPanel" class="hidden">
+      <div class="bpTitle">Modo construcción (G)</div>
+      <div><b>Z</b> / <b>X</b> esquina 1 / 2</div>
+      <div><b>L</b> rellenar con el bloque de la mano</div>
+      <div><b>K</b> vaciar selección</div>
+      <div><b>C</b> copiar · <b>P</b> pegar · <b>O</b> girar copia</div>
+      <div><b>H</b> drenar agua y lava de la selección</div>
+      <div><b>I</b> guardar / cargar construcciones</div>
+      <div><b>U</b> deshacer</div>
+      <div><b>Tab</b> más: reemplazar, muros, cilindro, esfera, simetría</div>
+      <pre id="buildInfo"></pre>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay hidden">
+    <div class="panel">
+      <h1>Juancraft</h1>
+      <p class="subtitle">Una copiaza de Minecraft</p>
+      <p id="worldInfo"></p>
+      <div class="row">
+        <button id="btnPlay" class="mc-btn btnWide">Jugar</button>
+        <button id="btnOptions" class="mc-btn">Opciones</button>
+        <button id="btnMap" class="mc-btn">Mapa</button>
+        <button id="btnNet" class="mc-btn">Multijugador</button>
+      </div>
+      <div class="row">
+        <button id="btnSave" class="mc-btn">Guardar mundo</button>
+        <button id="btnLoad" class="mc-btn">Cargar mundo</button>
+      </div>
+      <div class="row">
+        <button id="btnNew" class="mc-btn">Nuevo mundo</button>
+        <button id="btnTime" class="mc-btn">Hora: Ciclo automático</button>
+      </div>
+      <div class="row">
+        <button id="btnLiquids" class="mc-btn">Líquidos: Modernos</button>
+        <button id="btnSound" class="mc-btn">Sonido: Efectos y música</button>
+        <button id="btnWeather" class="mc-btn">Clima: Variable</button>
+      </div>
+      <div class="help">
+        <div><b>WASD</b> moverse · <b>W W / Q</b> correr</div><div><b>Espacio</b> saltar / nadar</div>
+        <div><b>Ratón izq.</b> romper</div><div><b>Ratón der.</b> colocar</div>
+        <div><b>Rueda / 1-9</b> elegir bloque</div><div><b>Ratón central</b> copiar bloque</div>
+        <div><b>B / E</b> menú de bloques</div><div><b>F</b> distancia de visión</div>
+        <div><b>Doble espacio / V</b> volar</div><div><b>Mayús</b> agacharse / bajar volando</div>
+        <div><b>R</b> reaparecer</div><div><b>Intro</b> fijar aparición</div>
+        <div><b>Clic der.</b> usar puertas, camas...</div><div><b>G</b> herramientas de construcción</div>
+        <div><b>N</b> hora · <b>Y</b> clima</div><div><b>J</b> agua y lava · <b>M</b> sonido</div>
+        <div><b>T</b> mapa del mundo</div><div><b>F3</b> depuración · <b>Esc</b> pausa</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="inventory" class="overlay hidden">
+    <div class="panel inv">
+      <h2 id="invName">Seleccionar bloque</h2>
+      <input id="invSearch" class="mc-input" placeholder="Buscar bloque (p. ej. ladrillo, lámpara, silla)…" autocomplete="off">
+      <div id="invTabs"></div>
+      <div id="invGrid"></div>
+    </div>
+  </div>
+
+  <canvas id="minimap" class="hidden" width="160" height="160"></canvas>
+  <div id="mapOverlay" class="overlay hidden">
+    <div class="mapPanel">
+      <div class="mapWrap"><canvas id="mapCanvas"></canvas></div>
+      <div class="mapBar">
+        <span id="mapInfo">Rueda: zoom · arrastrar: mover · doble clic: marcador · T o Esc: cerrar</span>
+        <select id="mapList" class="mc-input" title="Ir al marcador o pueblo"></select>
+        <input id="mapName" class="mc-input hidden" maxlength="30" title="Nombre del marcador">
+        <button id="mapGo" class="mc-btn hidden">Ir aquí</button>
+        <button id="mapDel" class="mc-btn hidden">Borrar</button>
+        <button id="mapMark" class="mc-btn" title="Pone un marcador donde estás">Marcar aquí</button>
+        <button id="mapCenter" class="mc-btn">Centrar en mí</button>
+        <button id="mapClose" class="mc-btn">Cerrar</button>
+      </div>
+    </div>
+  </div>
+  <div id="dialog" class="overlay hidden">
+    <div class="panel dlg">
+      <h2 id="dlgTitle"></h2>
+      <div id="dlgBody"></div>
+    </div>
+  </div>
+  <input type="file" id="importFile" accept=".mcrf" class="hidden">
+  <input type="file" id="importBuild" accept=".mcrb" class="hidden">
+
+  <div id="loading">
+    <h1>Juancraft</h1>
+    <div id="loadText">Cargando…</div>
+    <div class="bar"><div id="loadBar"></div></div>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');</script>
+  <script src="js/config.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/noise.js"></script>
+  <script src="js/blocks.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/blocks-modern.js"></script>
+  <script src="js/blocks-v7.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/worldgen.js"></script>
+  <script src="js/mesher.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/saves.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/mobs.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

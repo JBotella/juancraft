@@ -1,0 +1,122 @@
+# mcrf
+
+> **Manual completo:** [MANUAL.md](MANUAL.md) (controles, partidas, backups y todos los parámetros configurables en `js/config.js`).
+
+Réplica de **Minecraft Classic** en el navegador (JavaScript + Three.js r149, sin compilación).
+
+## Cómo jugar
+
+**Recomendado:** doble clic en `Juancraft.vbs`. Arranca escondido un pequeño servidor local (necesita Node.js)
+y abre el juego en su propia ventana (Chrome o Edge en modo aplicación). Las partidas se guardan como archivos
+en `saves/`. Al cerrar la ventana del juego se para el servidor. `jugar.bat` hace lo mismo pero mostrando
+la ventana del servidor con sus mensajes.
+
+También puedes abrir `index.html` directamente. En ese caso las partidas se guardan dentro del
+navegador (no en la carpeta); con *Exportar* e *Importar* puedes pasarlas a archivos y viceversa.
+
+Three.js va incluido en `lib/`, así que funciona sin conexión (solo la fuente del texto viene de Google Fonts).
+
+## Partidas guardadas
+
+- **Guardar mundo:** pide un nombre. Si coincide con una partida que no es la actual, pide confirmación antes de sobrescribirla.
+- **Cargar mundo:** lista las partidas con su fecha, semilla y tamaño. Desde ahí puedes cargar, exportar a un archivo `.mcrf`, borrar o importar.
+- **Nuevo mundo:** pide nombre y una semilla opcional (número o texto).
+- Al abrir el juego se carga la última partida guardada. El autoguardado (cada 3 minutos) escribe en la partida actual.
+
+En la carpeta `saves/`:
+
+| Archivo | Qué es |
+|---|---|
+| `nombre.mcrf` | la partida (comprimida, unos 150-300 KB) |
+| `nombre.bak` | la versión anterior, de antes del último guardado |
+| `opciones.json` | las opciones de la ventana Opciones |
+| `capturas/` | las capturas de pantalla (F2) |
+| `construcciones/` | construcciones guardadas con la tecla I (`.mcrb`) |
+| `papelera/` | las partidas borradas desde el juego, con fecha |
+
+Para hacer backup basta con copiar la carpeta `saves/`. Para restaurar una partida, copia su `.mcrf`
+a `saves/` (o renombra un `.bak` a `.mcrf`).
+
+| Tecla | Acción |
+|---|---|
+| WASD / flechas | moverse (doble W o Q: correr) |
+| Espacio | saltar / nadar |
+| Doble espacio o V | volar (Mayús para bajar) |
+| Clic izquierdo | romper bloque |
+| Clic derecho | colocar bloque |
+| Clic central | copiar el bloque apuntado |
+| Rueda / 1-9 | elegir bloque de la barra |
+| B o E | menú de bloques |
+| F | distancia de visión |
+| R | reaparecer · Intro: fijar punto de aparición |
+| T | mapa del mundo |
+| G | herramientas de construcción (I: construcciones guardadas) |
+| F1 | modo foto (sin interfaz) · F2: captura de pantalla |
+| F3 | información de depuración |
+| Esc | pausa (guardar, cargar, mundo nuevo, opciones, mapa) |
+
+## Qué incluye
+
+- Mundos con biomas (llanura, bosques, taiga, tundra, desierto, sabana, jungla, pantano, cerezal), árboles propios de cada uno, montañas, cavernas grandes, pizarra profunda y pueblos.
+- Unos 680 bloques con texturas generadas por código: los del clásico, 8 maderas con sus escaleras, losas, vallas y puertas, piedras modernas, cobre que se oxida, cristal y terracota de colores, plantas y adornos (antorchas, faroles, velas, cuadros, carteles, camas, cofres, macetas, lámparas con botones y palancas…).
+- Fuego que se propaga, hogueras con columna de humo, conductos y remates de chimenea, y TNT que explota.
+- Iluminación suave, texturas animadas, partículas, sonido y música generados por código, y lluvia y nieve.
+- Bloques con forma como en el Minecraft moderno: escaleras con esquinas automáticas, losas, vallas, muros, paneles de cristal, barrotes, puertas y trampillas.
+- Luz de antorchas que se propaga y ciclo de día y noche con sol, luna y estrellas (o siempre de día / de noche).
+- Agua y lava con alcance limitado (modernas), sin límite (clásicas) o quietas; arena y grava que caen, esponja, hierba que crece y brotes que se convierten en árboles.
+- Agacharse sin caerse por los bordes y herramientas de construcción: rellenar, vaciar, drenar, copiar, pegar, girar y deshacer.
+- Vacas, cerdos, ovejas y gallinas que pasean; mapa del mundo (T) y minimapa; ventana de Opciones.
+- Construcciones guardadas para pegarlas en otros mundos o compartirlas como archivo.
+- Multijugador en la red de casa: el anfitrión abre su mundo y los demás entran desde el navegador; permisos por partida, copia de seguridad y expulsar.
+- Medieval y gótico: rastrillos, arcos ojivales, columnas, rosetones, banderas, braseros, lámparas de araña, entramado de madera; losas verticales; cuadros nuevos y grandes de 2 x 2; mucha más naturaleza.
+- Paquete de construcción v7: unos 1.400 bloques nuevos (materiales, ciudad, muebles, luces), buscador de bloques, energía con cables, placas y sensores, y ascensores.
+- Océano sin fin y nubes alrededor del mapa, el bloque en la mano y el contorno del bloque apuntado.
+- Versión 8: agua que corre a través de losas y escaleras, macetas arregladas, rotura de bloques según su dureza
+  (con grietas; se puede volver a la instantánea), burbujas y mano azulada bajo el agua, muchas más opciones
+  (velocidades, salto, gravedad, alcance, reglas del mundo) con botón Cancelar y guardadas en `saves/opciones.json`,
+  y carteles nuevos con texto que se agranda solo: placas de calle, placas de estancia y letreros luminosos
+  (que se unen en carteles largos). Tormentas con rayos, truenos y charcos; peces y aldeanos (huevos para soltarlos y campana para crear pueblos propios); luz de color;
+  herramientas nuevas (Tab: reemplazar, muros, cilindro, esfera, cúpula, simetría); carteles con su texto
+  en las construcciones guardadas; modo foto (F1) y capturas (F2) en `saves/capturas`.
+  Surtidores y cascadas; plantillas (colocar construcciones con un clic); deshacer también a mano (Ctrl+Z);
+  nubes en 3D y bruma al amanecer; marcadores en el mapa para viajar; horizonte lejano para ver mucho más lejos.
+  Pestaña Interiores (17 librerías, escritorios, cofres, alacenas, tapices, cestos...) y más medieval (fragua, diana,
+  cepo, jaula, ventana emplomada, ladrillo viejo, losas de piedra...). Tejados en pendiente lisa con esquinas automáticas
+  y tejado automático a dos o cuatro aguas (Tab en modo construcción); agujas de torre; rampas lisas de 16
+  materiales con 4 inclinaciones y rampa automática.
+- Partidas con nombre guardadas en la carpeta `saves/` (o en el navegador), con autoguardado cada 3 minutos.
+
+## Estructura
+
+```
+MANUAL.md         manual de uso y configuración
+index.html        página y HUD
+Juancraft.vbs     abre el juego en su ventana (servidor oculto)
+jugar.bat         igual, mostrando la ventana del servidor
+crear-exe.bat     crea dist/Juancraft/Juancraft.exe para jugar en otro PC sin instalar nada
+build-exe.js      script que empaqueta el juego en el .exe (Node SEA)
+server.js         servidor local (Node, sin dependencias) que guarda en saves/
+saves/            partidas guardadas
+js/config.js      parámetros configurables (ver MANUAL.md)
+css/style.css     estilos de la interfaz
+lib/three.min.js  Three.js 0.149.0
+js/noise.js       PRNG con semilla y ruido Perlin
+js/blocks.js      definición de bloques
+js/textures.js    atlas de texturas e iconos
+js/world.js       datos del mundo y generación del terreno
+js/mesher.js      construcción de mallas por chunk (16³)
+js/renderer.js    gestión de chunks, océano y nubes
+js/player.js      físicas y colisiones del jugador
+js/blocks-modern.js  bloques y texturas modernos (añadir siempre al final)
+js/blocks-v7.js   paquete de construcción v7: materiales, muebles, luces, energía y ascensores (añadir al final)
+js/worldgen.js    biomas, árboles, cuevas y pueblos
+js/audio.js       sonido y música generados
+js/particles.js   partículas
+js/weather.js     lluvia y nieve
+js/settings.js    ventana de Opciones (guardadas en el navegador)
+js/mobs.js        animales
+js/map.js         mapa del mundo y minimapa
+js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
+js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
+js/game.js        bucle principal, entrada, ticks y ventanas de partidas
+```

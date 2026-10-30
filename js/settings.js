@@ -1,0 +1,129 @@
+'use strict';
+
+// =====================================================================
+//  Opciones del juego (ventana "Opciones" del menú de pausa).
+//  Se guardan en el navegador y se aplican encima de config.js.
+// =====================================================================
+
+const SETTINGS_DEF = [
+  { group: 'Vista' },
+  { key: 'renderDistance', path: ['game', 'renderDistance'], label: 'Distancia de visión', type: 'select',
+    options: [['Lejana', 'Lejana (256)'], ['Normal', 'Normal (128)'], ['Corta', 'Corta (64)'], ['Mínima', 'Mínima (32)']] },
+  { key: 'fov', path: ['player', 'fov'], label: 'Campo de visión', type: 'range', min: 50, max: 110, step: 1, unit: '°' },
+  { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina', type: 'check' },
+  { key: 'farTerrain', path: ['graphics', 'farTerrain'], label: 'Horizonte lejano (ver más lejos)', type: 'check' },
+  { group: 'Controles' },
+  { key: 'mouse', path: ['player', 'mouseSensitivity'], label: 'Sensibilidad del ratón', type: 'range', min: 0.2, max: 3, step: 0.1 },
+  { key: 'invertY', path: ['player', 'invertMouseY'], label: 'Invertir el ratón (arriba/abajo)', type: 'check' },
+  { group: 'Movimiento' },
+  { key: 'walkSpeed', path: ['player', 'walkSpeed'], label: 'Velocidad andando', type: 'range', min: 1, max: 30, step: 0.5, unit: ' bloques/s' },
+  { key: 'sprintSpeed', path: ['player', 'sprintSpeed'], label: 'Velocidad corriendo', type: 'range', min: 1, max: 50, step: 0.5, unit: ' bloques/s' },
+  { key: 'flySpeed', path: ['player', 'flySpeed'], label: 'Velocidad volando', type: 'range', min: 1, max: 80, step: 1, unit: ' bloques/s' },
+  { key: 'flySprintSpeed', path: ['player', 'flySprintSpeed'], label: 'Velocidad volando rápido', type: 'range', min: 1, max: 200, step: 1, unit: ' bloques/s' },
+  { key: 'jumpHeight', path: ['player', 'jumpHeight'], label: 'Altura del salto', type: 'range', min: 0.5, max: 10, step: 0.05, unit: ' bloques' },
+  { key: 'stepHeight', path: ['player', 'stepHeight'], label: 'Subir andando (escalón)', type: 'range', min: 0, max: 1.5, step: 0.1, unit: ' bloques' },
+  { key: 'gravity', path: ['player', 'gravity'], label: 'Gravedad', type: 'range', min: 4, max: 80, step: 1 },
+  { key: 'swim', path: ['player', 'swimSpeedFactor'], label: 'Velocidad nadando', type: 'range', min: 0.1, max: 2, step: 0.05, pct: true },
+  { key: 'sprintFov', path: ['player', 'sprintFovBoost'], label: 'Efecto de vista al correr', type: 'range', min: 0, max: 30, step: 1, unit: '°' },
+  { key: 'allowFlying', path: ['player', 'allowFlying'], label: 'Permitir volar', type: 'check' },
+  { group: 'Construir' },
+  { key: 'reach', path: ['building', 'reach'], label: 'Alcance', type: 'range', min: 2, max: 32, step: 1, unit: ' bloques' },
+  { key: 'instantBreak', path: ['building', 'instantBreak'], label: 'Rotura instantánea (sin dureza)', type: 'check' },
+  { key: 'breakSpeed', path: ['building', 'breakSpeed'], label: 'Rapidez al romper', type: 'range', min: 0.25, max: 5, step: 0.25, unit: '×' },
+  { key: 'repeatDelay', path: ['building', 'repeatDelay'], label: 'Pausa entre golpes (clic mantenido)', type: 'range', min: 0.02, max: 1, step: 0.01, unit: ' s' },
+  { group: 'Día y noche' },
+  { key: 'dayLength', path: ['time', 'dayLengthMinutes'], label: 'Duración del día', type: 'range', min: 1, max: 120, step: 1, unit: ' min' },
+  { key: 'night', path: ['time', 'nightBrightness'], label: 'Luz por la noche', type: 'range', min: 0, max: 1, step: 0.02, pct: true },
+  { group: 'Reglas del mundo' },
+  { key: 'fire', path: ['physics', 'fireSpreads'], label: 'El fuego se propaga', type: 'check' },
+  { key: 'fireBurns', path: ['physics', 'fireBurnsBlocks'], label: 'El fuego quema bloques', type: 'check' },
+  { key: 'tnt', path: ['physics', 'tntExplodes'], label: 'La TNT explota', type: 'check' },
+  { key: 'tntPower', path: ['physics', 'tntPower'], label: 'Fuerza de la TNT', type: 'range', min: 1, max: 10, step: 1, unit: ' bloques' },
+  { key: 'sandFalls', path: ['physics', 'sandFalls'], label: 'La arena y la grava caen', type: 'check' },
+  { key: 'grass', path: ['physics', 'grassGrows'], label: 'La hierba crece', type: 'check' },
+  { key: 'saplings', path: ['physics', 'saplingsGrow'], label: 'Los brotes crecen a árboles', type: 'check' },
+  { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus y caña crecen', type: 'check' },
+  { key: 'copper', path: ['physics', 'copperOxidizes'], label: 'El cobre se oxida', type: 'check' },
+  { group: 'Sonido' },
+  { key: 'sound', path: ['audio', 'soundVolume'], label: 'Volumen de efectos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'music', path: ['audio', 'musicVolume'], label: 'Volumen de la música', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'steps', path: ['audio', 'stepVolume'], label: 'Volumen de los pasos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'ambient', path: ['audio', 'ambientVolume'], label: 'Volumen del ambiente (fuego, lluvia, agua)', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { group: 'Gráficos' },
+  { key: 'smooth', path: ['graphics', 'smoothLighting'], label: 'Iluminación suave', type: 'check' },
+  { key: 'anim', path: ['graphics', 'animatedTextures'], label: 'Texturas animadas', type: 'check' },
+  { key: 'particles', path: ['graphics', 'particles'], label: 'Partículas', type: 'check' },
+  { key: 'lightLevel', path: ['graphics', 'lightLevel'], label: 'Brillo de las luces', type: 'select', options: [['normal', 'Normal'], ['intensa', 'Intensa'], ['muy intensa', 'Muy intensa']] },
+  { key: 'glowLevel', path: ['graphics', 'glowLevel'], label: 'Halo de las luces', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'clouds', path: ['graphics', 'clouds'], label: 'Nubes', type: 'select', options: [['3d', 'En 3D'], ['planas', 'Planas (clásicas)'], ['ninguna', 'Sin nubes']] },
+  { key: 'morningFog', path: ['graphics', 'morningFog'], label: 'Niebla al amanecer', type: 'check' },
+  { key: 'mirror', path: ['graphics', 'mirrorReflections'], label: 'Reflejos del cristal espejo', type: 'check' },
+  { group: 'Mundo' },
+  { key: 'mobs', path: ['mobs', 'enabled'], label: 'Animales', type: 'check' },
+  { key: 'autosave', path: ['game', 'autosaveMinutes'], label: 'Autoguardado', type: 'select',
+    options: [[0, 'Nunca'], [1, 'Cada minuto'], [3, 'Cada 3 minutos'], [5, 'Cada 5 minutos'], [10, 'Cada 10 minutos']] },
+];
+
+const Settings = {
+  STORE_KEY: 'mcrf.settings',
+  defaults: {},
+  remote: false,     // true: también se guardan en saves/opciones.json (juego servido por server.js)
+  remoteTimer: 0,
+
+  get(path) { return CONFIG[path[0]][path[1]]; },
+  set(path, v) { CONFIG[path[0]][path[1]] = v; },
+
+  // Al arrancar: recordar los valores de config.js y aplicar los guardados.
+  load() {
+    for (const d of SETTINGS_DEF) if (d.key) this.defaults[d.key] = this.get(d.path);
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(this.STORE_KEY) || '{}'); } catch (e) { saved = {}; }
+    for (const d of SETTINGS_DEF) if (d.key && d.key in saved) this.set(d.path, saved[d.key]);
+  },
+
+  // Lo que difiere de config.js (solo eso se guarda).
+  changed() {
+    const out = {};
+    for (const d of SETTINGS_DEF) if (d.key && this.get(d.path) !== this.defaults[d.key]) out[d.key] = this.get(d.path);
+    return out;
+  },
+
+  save() {
+    const out = this.changed();
+    try { localStorage.setItem(this.STORE_KEY, JSON.stringify(out)); } catch (e) { /* sin almacenamiento */ }
+    // Con el servidor también en saves/opciones.json (con una pequeña espera: los deslizadores cambian sin parar).
+    if (this.remote) {
+      clearTimeout(this.remoteTimer);
+      this.remoteTimer = setTimeout(() => {
+        fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.changed()) })
+          .catch((e) => console.warn('No se pudieron guardar las opciones en la carpeta', e));
+      }, 500);
+    }
+  },
+
+  reset() {
+    for (const d of SETTINGS_DEF) if (d.key) this.set(d.path, this.defaults[d.key]);
+    try { localStorage.removeItem(this.STORE_KEY); } catch (e) { /* sin almacenamiento */ }
+    if (this.remote) this.save();
+  },
+
+  // Con el servidor: las opciones de saves/opciones.json mandan sobre las del navegador. Si aún no hay
+  // archivo, se crea con las del navegador. Devuelve las claves que han cambiado (para aplicarlas).
+  async loadRemote() {
+    let r;
+    try { r = await fetch('api/settings'); } catch (e) { return []; }
+    if (r.status === 404) { this.remote = true; this.save(); return []; }
+    if (!r.ok) return [];
+    let saved;
+    try { saved = await r.json(); } catch (e) { return []; }
+    this.remote = true;
+    const keys = [];
+    for (const d of SETTINGS_DEF) {
+      if (!d.key) continue;
+      const v = d.key in saved ? saved[d.key] : this.defaults[d.key];
+      if (v !== this.get(d.path)) { this.set(d.path, v); keys.push(d.key); }
+    }
+    try { localStorage.setItem(this.STORE_KEY, JSON.stringify(this.changed())); } catch (e) { /* sin almacenamiento */ }
+    return keys;
+  },
+};

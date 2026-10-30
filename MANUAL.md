@@ -1,0 +1,1098 @@
+# Manual de JuanCraft
+
+JuanCraft (proyecto `mcrf`) es una réplica de Minecraft Classic que funciona en el navegador.
+Este manual explica cómo arrancarlo, cómo gestionar las partidas y, sobre todo, **cómo cambiar
+sus parámetros**: tamaño y altura del mundo, velocidad del personaje, alcance para construir, etc.
+
+Índice:
+
+1. [Arrancar el juego](#1-arrancar-el-juego)
+2. [Controles](#2-controles)
+3. [Partidas guardadas y copias de seguridad](#3-partidas-guardadas-y-copias-de-seguridad)
+4. [Cómo cambiar la configuración](#4-cómo-cambiar-la-configuración)
+5. [Todos los parámetros](#5-todos-los-parámetros)
+6. [Recetas: cambios habituales](#6-recetas-cambios-habituales)
+7. [Rendimiento y límites](#7-rendimiento-y-límites)
+8. [Solución de problemas](#8-solución-de-problemas)
+9. [Para ir más allá: dónde está cada cosa en el código](#9-para-ir-más-allá-dónde-está-cada-cosa-en-el-código)
+
+---
+
+## 1. Arrancar el juego
+
+**Forma recomendada:** doble clic en `Juancraft.vbs`.
+
+- El juego se abre en **su propia ventana** (Chrome o Edge en modo aplicación: sin pestañas ni barra
+  de direcciones) y el servidor funciona escondido, sin ventana negra.
+- Al **cerrar la ventana del juego** el servidor se para solo.
+- Las partidas se guardan como archivos en la carpeta `saves\`.
+- Necesita [Node.js](https://nodejs.org) instalado. No hay que instalar nada más.
+- Para tenerlo a mano: clic derecho en `Juancraft.vbs` → *Enviar a → Escritorio (crear acceso directo)*.
+- **F11** pone la ventana a pantalla completa.
+
+**Para otro PC (sin instalar nada):** doble clic en `crear-exe.bat`. Crea `distJuancraft` con
+`Juancraft.exe` (el juego entero en un programa, unos 73 MB) y lo mismo comprimido en `distJuancraft.zip`
+(unos 28 MB). Copia esa carpeta o el zip al otro PC y haz doble clic en `Juancraft.exe`: no necesita Node.js.
+
+- Las partidas se guardan en `saves` **junto al .exe**. Para llevarte las tuyas, copia tus `.mcrf` ahí.
+- `jsconfig.js` junto al .exe se puede editar como siempre. Cualquier otro archivo del juego que pongas
+  junto al .exe (con la misma ruta, p. ej. `jsgame.js`) se usa en vez del de dentro.
+- El .exe es una **foto** del código en el momento de crearlo: si cambias el código, vuelve a ejecutar
+  `crear-exe.bat`. Mientras desarrollas, usa `Juancraft.vbs`, que lee los archivos directamente (F5 basta).
+- Windows puede avisar "Windows protegió su PC" la primera vez (el programa no está firmado):
+  *Más información → Ejecutar de todas formas*.
+
+**Si algo falla:** usa `jugar.bat`. Hace lo mismo, pero deja visible la ventana negra del servidor
+con sus mensajes (útil para ver errores). También para el servidor al cerrar el juego.
+
+> La ventana del juego usa un perfil de navegador propio (en `%LOCALAPPDATA%\Juancraft`), separado
+> de tu Chrome normal. Las partidas no dependen de eso (están en `saves\`), pero las *Opciones* del
+> juego se recuerdan por separado en cada navegador.
+
+**Forma alternativa:** doble clic en `index.html`.
+
+- Funciona igual, pero las partidas se guardan **dentro del navegador**, no en la carpeta.
+  Puedes pasarlas a archivo con *Cargar mundo → Exportar*.
+
+Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
+
+---
+
+## 2. Controles
+
+| Tecla | Acción |
+|---|---|
+| W A S D (o flechas) | Moverse |
+| Doble toque de W, o mantener Q | **Correr** (1,5 veces más rápido; volando, el doble). Se deja de correr al soltar W o al agacharse |
+| Espacio | Saltar / nadar hacia arriba |
+| Doble espacio o V | Activar o desactivar el vuelo |
+| Espacio / Mayús (volando) | Subir / bajar |
+| Mayús (andando) | Agacharse: vas más despacio y **no te caes por los bordes** |
+| Clic izquierdo | Romper bloque (mantener pulsado para repetir) |
+| Clic derecho | Colocar bloque (mantener pulsado para repetir) |
+| Clic derecho en puerta o trampilla | Abrirla o cerrarla (agachado, coloca el bloque en vez de abrir) |
+| Clic derecho en otros bloques | Hoguera: encender/apagar · TNT: encender · cama: dormir · cartel: escribir · cuadro: cambiar dibujo · maceta: plantar · botón/palanca: accionar |
+| Clic central (rueda) | Copiar a la mano el bloque al que apuntas |
+| Rueda del ratón / 1 a 9 | Elegir bloque de la barra inferior |
+| B o E | Menú con todos los bloques |
+| F | Cambiar la distancia de visión |
+| R | Volver al punto de aparición |
+| Intro | Fijar el punto de aparición donde estás |
+| N | Hora: ciclo automático / siempre de día / siempre de noche |
+| J | Agua y lava: modernos / clásicos / quietos |
+| Y | Clima: variable / despejado / lluvia |
+| M | Sonido: efectos y música / solo efectos / silencio |
+| G | Activar o desactivar las herramientas de construcción |
+| T | Mapa del mundo |
+| Clic izquierdo en un animal | Darle un golpe (se pone rojo y huye) |
+| F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
+| F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
+| F3 | Datos técnicos (posición, FPS, hora, luz, bioma, semilla…) |
+| Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido y clima |
+
+### Menú de bloques
+
+Con **B** o **E** se abre el menú, organizado en pestañas: *Construcción*, *Con forma*, *Adornos*,
+*Colores* y *Naturaleza*. Si no caben todos los bloques, la lista tiene barra de desplazamiento.
+Al hacer clic en un bloque, se pone en la casilla seleccionada de la barra inferior.
+
+### Materiales
+
+Además de los del clásico:
+- **Maderas:** roble, abedul, abeto, roble oscuro, jungla, acacia, cerezo y mangle. Cada una tiene
+  tablones, tronco, hojas, escaleras, losa, valla y puerta.
+- **Piedras:** arenisca, ladrillos de piedra (normales y musgosos), cuarzo, granito, diorita y andesita
+  (también pulidos), pizarra profunda (normal, pulida y en ladrillo), toba (normal, pulida y en ladrillo),
+  calcita, basalto (normal y pulido) y piedra negra (normal, pulida y en ladrillo).
+- **Barro:** bloque de barro y ladrillos de barro (con escaleras y losa).
+- **Cobre:** se **oxida solo** con el tiempo: cobre → expuesto → desgastado → oxidado (verde).
+  Puedes poner directamente cualquiera de las cuatro fases.
+- **Colores:** lana, hormigón, cristal tintado, paneles de cristal tintado y terracota, en 16 colores cada uno.
+- **Cristal espejo** (plateado, azul y dorado, y panel de cristal espejo): para fachadas de edificios.
+  Refleja lo que hay alrededor (cielo, nubes, árboles, edificios) y cambia con la hora: azul de día,
+  rosado al atardecer, oscuro de noche. El reflejo se calcula desde donde estás tú, así que es una
+  aproximación, no un espejo exacto. Se puede desactivar o ajustar la calidad (`mirrorReflections`,
+  `mirrorResolution`).
+- Terracota, nieve, hielo (transparente), arcilla, ladrillos del Nether, prismarina, bloque de musgo
+  y bloques de diamante, esmeralda y lapislázuli.
+
+### Plantas (pestaña *Naturaleza*)
+
+- Hierba alta, helecho, arbusto seco y flores: diente de león, rosa, orquídea azul, allium, cuatro
+  tulipanes, margarita, aciano y lirio de los valles.
+- **Cactus:** solo sobre arena; crece hasta 3 bloques.
+- **Caña de azúcar:** necesita agua junto a su base; crece hasta 3 bloques.
+- Calabaza, linterna de calabaza (da luz; la cara mira hacia ti), sandía y nenúfar (sobre el agua).
+- Tipos de hierba de cada bioma (seca, de pantano, nevada), podzol, barro y capa de nieve.
+
+### Escaleras
+
+En el menú de bloques (B) hay escaleras de madera, roca, piedra, ladrillo y roca musgosa.
+Funcionan como en las versiones modernas de Minecraft:
+
+- **Orientación:** la parte alta queda en el lado hacia el que miras. Si colocas varias seguidas
+  avanzando, la escalera sube alejándose de ti.
+- **Boca abajo:** se colocan invertidas si las pones contra un techo (en la cara inferior de un
+  bloque) o apuntando a la mitad superior del lateral de un bloque. Sirven para arcos y aleros.
+- **Esquinas automáticas:** al juntar dos escaleras perpendiculares (de la misma mitad, normal o
+  boca abajo), la de la esquina cambia de forma sola, como en Minecraft moderno. En una **esquina
+  exterior** solo queda alto un cuarto del escalón. En una **esquina interior** quedan altos tres cuartos.
+  No hay que hacer nada especial: basta con colocarlas en L; la forma se recalcula al poner o
+  quitar escaleras vecinas.
+- **Se suben andando**, sin saltar: el personaje sube solo cualquier escalón de hasta 0,6 bloques
+  (parámetro `stepHeight`).
+- Se puede apuntar a través del hueco libre de una escalera al bloque que hay detrás.
+- El clic central sobre una escalera colocada la pone en la mano, sea cual sea su orientación.
+- Hay escaleras de madera, roca, piedra, ladrillo, roca musgosa, arenisca, ladrillo de piedra y cuarzo.
+
+### Otros bloques con forma (pestaña *Con forma*)
+
+- **Losas:** medio bloque. Van abajo o arriba según dónde apuntes, igual que las escaleras boca
+  abajo. Si pones una losa sobre otra igual (o debajo de una losa de arriba), se juntan en el
+  **bloque entero**. Se suben andando. Hay de piedra, roca, madera, ladrillo, ladrillo de piedra,
+  arenisca, cuarzo y abeto.
+- **Vallas** (madera, abedul, abeto y Nether), **muros** (roca, roca musgosa y ladrillo de piedra),
+  **paneles de cristal** y **barrotes de hierro**: se **unen solos** con sus vecinos del mismo tipo
+  y con los bloques macizos. Las vallas y los muros no se pueden saltar (miden 1,5 bloques al chocar).
+- **Puertas** (de cada madera): ocupan dos bloques y necesitan suelo firme. Quedan en el borde más
+  cercano a ti. Clic derecho para abrirlas o cerrarlas. Si rompes una mitad, se quita entera.
+- **Puertas dobles:** coloca una puerta y después otra igual **justo a su derecha** (mirando hacia el
+  mismo lado). La segunda lleva las bisagras al otro lado, así que cada hoja se abre hacia su lado,
+  como en Minecraft. Si las colocas al revés (primero la de la derecha), las dos se abrirán hacia el
+  mismo lado: rómpelas y colócalas de izquierda a derecha.
+- **Puertas más altas:** con una puerta en la mano, haz clic derecho **encima** de otra puerta y se
+  apila sobre ella con la misma orientación y bisagras. Toda la pila se abre y se cierra a la vez, con
+  la mano o con energía. Se ve como una sola puerta alta: sin marcos entre tramos, ventanas arriba del
+  todo y pomo en el tramo de abajo.
+- Hay escaleras y losas de las 8 maderas y de las piedras modernas (pizarra, toba, piedra negra, barro),
+  y vallas de todas las maderas.
+- **Trampilla de madera:** se coloca abajo o arriba del hueco según dónde apuntes; clic derecho
+  para abrirla.
+
+### Adornos (pestaña *Adornos*)
+
+- **Antorcha:** en el suelo o en una pared (apunta al lateral de un bloque). Da luz de nivel 14.
+- **Farol:** apoyado en el suelo o colgando del techo (apunta a la cara de abajo de un bloque). Luz 15.
+- **Piedra luminosa** y **linterna marina:** bloques enteros que dan luz 15.
+- **Alfombras** de 16 colores: una capa fina sobre cualquier bloque.
+- **Escalera de mano:** se pega a una pared. Para subir, avanza contra ella o pulsa espacio; para
+  quedarte quieto, agáchate (Mayús); si no haces nada, bajas despacio.
+- **Mesa de trabajo** y **cofre:** decorativos (el cierre del cofre mira hacia ti).
+- **Velas** de 16 colores: dan luz y una pequeña llama.
+- **Cuadros:** se cuelgan en una pared. Salen con un dibujo al azar; clic derecho para cambiarlo
+  (paisaje, mar con barco, flores y abstracto).
+- **Carteles:** de pie (sobre el suelo o en un poste) o en la pared. Al colocarlo se abre una ventana
+  para escribir; clic derecho para cambiar el texto. El texto se guarda con la partida y **se agranda
+  solo**: si escribes una sola línea se ve grande, y si es largo se encoge para caber. Modelos
+  (pestaña *Carteles*):
+  - **Cartel de madera:** hasta 4 líneas de 15 letras.
+  - **Placas de calle** (azul, verde, granate y blanca): 1 o 2 líneas de hasta 24 letras, con borde.
+    En la pared o sobre un poste; en el poste se leen por los dos lados.
+  - **Placas de estancia** (blanca, dorada y negra): pequeñas, para "Cocina", "Baño", "Despacho"...
+  - **Letreros luminosos** (rojo, cian y amarillo): hasta 3 líneas; el texto brilla de noche y
+    iluminan alrededor **con su color**.
+
+  **Carteles largos:** pon varias placas de calle o letreros luminosos *iguales* seguidos (en la pared
+  o en postes en fila) y escribe solo en el de la izquierda: se unen en un único cartel con un solo
+  borde. Si escribes en otro de la fila, ahí empieza un cartel nuevo. Haciendo clic derecho en
+  cualquiera del grupo se edita su texto.
+- **Cama:** ocupa dos bloques (la cabecera queda hacia donde miras). Clic derecho de noche para
+  **dormir hasta el amanecer**; también fija el punto de aparición.
+- **Macetas:** con una planta en la mano (rosa, diente de león, orquídea, tulipán rojo, helecho, brote
+  o cactus), clic derecho en la maceta para plantarla; con la mano vacía de plantas, la quita.
+- **Lámparas, botones y palancas:** la lámpara se enciende si tiene al lado un botón o palanca
+  activados, o si está junto al bloque en el que están pegados. La palanca se queda encendida;
+  el botón se apaga solo al segundo. (No hay cables: tiene que estar cerca).
+
+**Romper bloques:** manteniendo el clic izquierdo se golpea el bloque y salen grietas hasta que se rompe.
+Cada material tarda lo suyo (con la rapidez normal): tierra, arena y hojas 0,3 s, madera 0,55 s, piedra
+0,8 s, metal 1 s, obsidiana 2,5 s; las plantas y las piezas pequeñas, casi al momento. En *Opciones →
+Construir* puedes cambiar la **rapidez al romper** o activar la **rotura instantánea** (como antes).
+
+Las antorchas, faroles, escaleras de mano, cuadros, carteles, botones y palancas se caen si quitas
+el bloque que los sujeta.
+
+### Tejados (pestaña *Tejados*)
+
+Para tejas rojas, pizarra, tejas marrones, tejas verdes, paja y chapa, y **madera** de roble, abeto, abedul,
+roble oscuro, cerezo, acacia, mangle y jungla (con la textura de sus tablones):
+- **Tejado liso:** pendiente que sube 1 bloque por bloque, hecha de escalones finos, así que se ve lisa.
+  Se coloca como una escalera (la parte alta queda hacia donde miras) y **las esquinas exteriores e
+  interiores se forman solas** al juntar piezas.
+- **Tejado suave (bajo)** y **(alto):** pendiente más tendida, que sube medio bloque por bloque. Se ponen
+  alternando: bajo, alto, bajo, alto...
+- **Cumbrera:** el remate en pico de arriba, para tejados de anchura impar.
+- **Agujas de torre:**
+  - **Aguja empinada (baja)** y **(alta):** pendiente muy empinada, que sube 2 bloques por cada bloque: la baja
+    va debajo y la alta encima. Las esquinas se forman solas, como en el tejado liso.
+  - **Aguja estrecha (base, medio, punta):** para torreones de un bloque de ancho; se apilan las tres.
+- **Remates:** **bola de remate dorada** y **veleta**, y los pináculos, agujas y cruz de remate de antes.
+- También están las tejas en bloque, las escaleras de tejado de antes y los aleros (losas).
+
+**Tejado automático:** en el modo construcción (**G**) marca con **Z** y **X** la casa hasta lo alto de los
+muros, pulsa **Tab** y en *Tejado* elige material, forma (**a dos aguas** o **a cuatro aguas**),
+inclinación (**empinado**, **suave** o **aguja**, muy empinado y acabado en punta, para torres) y si quieres **alero** de un bloque. *Hacer tejado* lo construye
+encima, con sus esquinas y su cumbrera. En el tejado a dos aguas, si tienes en la mano un bloque normal
+(tablones, piedra...), cierra con él los triángulos de los extremos (hastiales). Solo ocupa huecos vacíos y se
+deshace con **Ctrl+Z**.
+
+### Rampas (pestaña *Rampas*)
+
+Rampas lisas que se suben andando, sin saltar, de **piedra, roca, ladrillo de piedra, ladrillos, arenisca,
+sillería, adoquines, losas de piedra, asfalto, acera, hormigón, roble, roble oscuro, tierra, hierba, grava,
+ladrillos de toba, toba y toba pulida**,
+con 4 inclinaciones:
+
+| Inclinación | Sube | Piezas |
+|---|---|---|
+| **45°** | 1 bloque por cada bloque | una |
+| **27°** | 1 bloque cada 2 | tramo 1 y tramo 2, seguidos |
+| **18°** | 1 bloque cada 3 | tramos 1, 2 y 3 |
+| **14°** | 1 bloque cada 4 | tramos 1 a 4 |
+
+Se colocan como las escaleras (suben hacia donde miras) y las esquinas se forman solas.
+
+**Rampa automática:** en el modo construcción (**G**) marca con **Z** y **X** el suelo donde va la rampa (el largo
+y el ancho), **mira hacia donde quieres que suba**, pulsa **Tab** y en *Rampa* elige material e inclinación.
+*Hacer rampa* la construye a lo largo de la selección, rellena por debajo (se puede quitar) y sin romper nada
+(solo pisa aire, agua y plantas). Se deshace con **Ctrl+Z**.
+
+### Interiores y medieval (versión 8)
+
+Pestaña **Interiores** (lo de dentro de casa):
+- **Librerías** de 8 maderas (roble, abeto, abedul, roble oscuro, cerezo, acacia, mangle, jungla) y 9 estilos:
+  antigua (lomos de piel con franjas doradas), desordenada, con pergaminos, con frascos, con adornos, de
+  colores, archivador, casi vacía y de brujo (velas, calavera y telarañas). **Media librería** (roble y roble
+  oscuro), **pilas de libros**, **libro abierto**, **globo terráqueo**, **escritorio** y **lámpara de escritorio**.
+- **Cofre con herrajes**, **alacena con vasijas**, **despensa** (quesos, panes, embutidos), **tonel tumbado**,
+  **mesa con comida**, **cama de paja**, **tapices** (del león, de la cruz, ajedrezado, del árbol), **mapa antiguo**,
+  **jarra y copas**, **plato con pan y queso** y **cestos** de manzanas, panes y pescado.
+
+En la pestaña **Medieval**, además de lo medieval de Interiores:
+- Construcción: **sillería con hiedra**, **ladrillo viejo** (con escaleras, losa y muro), **losas de piedra**
+  (con escaleras y losa), **ventana emplomada**, **contraventanas** (madera, negra, verde, roja, azul y blanca; se cuelgan en la pared, a los lados
+  de la ventana) y **suelo de juncos**.
+- Oficios y patio: **fragua** (brilla y echa humo), **muela de afilar**, **diana de tiro con arco**, **maniquí
+  de entrenamiento**, **cepo**, **jaula colgante** (cuelga de un bloque o una cadena), **tocón con hacha**,
+  **rueca** y **colmena de paja**.
+
+### Bancos
+
+Bancos de roble, abeto, abedul, roble oscuro, cerezo, **mangle**, **acacia** y **jungla** (pestaña *Muebles*).
+
+### Antorcha de poste
+
+En el suelo es un poste con antorcha. Si la colocas **contra una pared** (clic en la cara lateral de un bloque) es el
+mismo poste sujeto al muro con dos abrazaderas. Al romperla, en los dos casos, se recupera la antorcha de poste.
+Las que se pusieron en una pared antes de existir esta versión (y flotaban junto al muro) se cambian solas al cargar
+la partida.
+
+### Lámparas de araña, candelabros y cadenas
+
+- La **lámpara de araña de hierro** tiene 4 velas encendidas, la **dorada** 8 y los **candelabros** (de pie y de pared) 3.
+- Se cuelgan del techo o de una **cadena** (de hierro o **dorada**), con tantos tramos de cadena como quieras.
+
+### Fuentes y cascadas (pestaña *Adornos*)
+
+- **Surtidor de fuente** y **Surtidor de fuente alto:** lanzan gotas de agua hacia arriba que caen en
+  arco. Ponlos en el fondo de un estanque, con el agua alrededor.
+- **Cascada** (bloque entero) y **Chorro de agua** (fino): agua que cae, animada, que **no se extiende ni
+  inunda nada** y se puede atravesar. Apílalos para hacer cascadas altas; abajo salen gotas.
+- Cerca de surtidores y cascadas se oye el agua.
+- **Burbujeador:** ponlo en el fondo del agua (acuarios, fuentes, manantiales) y suelta una columna de burbujas
+  que suben hasta la superficie.
+
+### Fuego, hogueras y chimeneas
+
+- **Fuego:** animado, da luz y suelta humo. Se propaga a lo que arde (madera, lana, hojas, plantas,
+  libros) y **lo destruye**; se apaga solo, antes si no tiene nada que quemar debajo. La lluvia apaga
+  el fuego a cielo abierto. Se puede desactivar o hacer solo decorativo (ver `fireSpreads`).
+- **Hoguera:** troncos con fuego encima; da luz y echa una **columna de humo** de unos 10 bloques.
+  Clic derecho para encenderla o apagarla. No quema nada.
+- **Conductos de chimenea** (ladrillo y piedra): bloques huecos con un tiro de medio bloque. Ponlos
+  encima de la hoguera y apílalos atravesando los suelos de cada planta y el tejado: el humo **sube
+  por dentro** de una planta a otra. No te puedes caer por el tiro.
+- **Remates de chimenea**, para el final:
+  - **Abierto** (ladrillo o piedra): borde grueso arriba; el humo sale recto.
+  - **Con tapa** (ladrillo o piedra): pilares con tapa; el humo sale por los huecos de los lados.
+  - **De metal:** tubo con sombrerete cónico; el humo sale por los lados.
+- La lluvia no entra por las chimeneas ni apaga las hogueras: no hace falta taparlas.
+- El humo también sube por cualquier hueco libre y se para al tocar un techo macizo.
+
+### TNT
+
+Clic derecho en una TNT (o que le llegue el fuego) para encenderla: parpadea unos 3 segundos y
+explota, rompiendo una esfera de bloques (radio `tntPower`, 4 por defecto). Enciende las TNT cercanas
+(reacción en cadena) y empuja al jugador. No rompe el lecho de roca ni la obsidiana, y bajo el agua
+no rompe bloques. Se puede desactivar con `tntExplodes: false` (entonces el clic coloca bloques).
+
+### Luz, día y noche
+
+La luz de los bloques tiene **color**: antorchas y lámparas, cálida; la lava, naranja; los letreros
+luminosos, de su color (rojo, cian o amarillo).
+
+- La luz de las antorchas, faroles, piedra luminosa, linterna marina y **lava** se propaga por el
+  aire y se va apagando con la distancia, igual que en Minecraft (15 niveles). Los bloques macizos
+  la frenan. Es una luz cálida, que se nota sobre todo de noche y en las cuevas.
+- Hay **sol, luna, estrellas y atardeceres**. El cielo, la niebla, las nubes y el océano cambian
+  de color según la hora.
+- Tres modos, con el botón *Hora* del menú de pausa o la tecla **N**:
+  - **Ciclo automático:** un día completo dura 20 minutos (se cambia con `dayLengthMinutes`).
+  - **Siempre de día.**
+  - **Siempre de noche:** ideal para ver la iluminación.
+- El modo y la hora se guardan con cada partida.
+
+### Agua y lava
+
+Tres modos, con el botón *Líquidos* del menú de pausa o la tecla **J** (se guarda con cada partida):
+
+- **Modernos** (por defecto), como en Minecraft actual:
+  - El agua avanza hasta **7 bloques** desde su origen y la lava hasta **3**. Cuanto más lejos,
+    más fina se ve la capa.
+  - Caen por los huecos y siguen extendiéndose al llegar al suelo.
+  - Si quitas el bloque de origen (el que colocaste o el del mar), **se retiran solas**.
+  - Arrastran plantas, antorchas y alfombras.
+- **Clásicos:** se extienden **sin límite**, como en Minecraft Classic. Cuidado: pueden inundar
+  mucho terreno.
+- **Quietos:** no se mueven nada. Útil para construir junto al mar o la lava sin sustos.
+
+Cuando se encuentran, como en Minecraft: el agua sobre lava de origen la convierte en
+**obsidiana**, sobre lava que corre en **roca**, y la lava que entra en el agua forma **piedra**.
+La **esponja** absorbe el agua de alrededor.
+
+**Bloques con forma y agua** (losas, escaleras, vallas, muros, macetas, carteles...): pueden tener
+**agua dentro**, como en el Minecraft moderno. El agua **pasa a través de ellos solo por donde tienen
+hueco**: si el lado que da al agua es una pared completa (una escalera del revés, una losa doble...), no
+entra, así que los bordes de fuentes y piscinas no gotean. Por dentro se ven llenos de agua en el hueco
+que dejan, se nada y se ve como bajo el agua.
+- Si colocas una losa o escalera dentro del agua, se queda mojada; si la rompes, queda el agua.
+- Si quitas el origen, el agua se retira también de las piezas. La esponja y el drenado (**H**) las secan.
+- Las **puertas** no dejan pasar el agua (si no, inundarían las casas).
+- Se guarda con la partida. En las partidas de antes, al cargarlas se mojan las piezas a las que puede
+  llegar el agua por un hueco.
+
+Para quitar una inundación: modo construcción (**G**), selecciona la zona con **Z** y **X** y pulsa
+**H** (drenar). Si vuelve a crecer, pon antes los líquidos en *Quietos* (**J**).
+
+Los cambios de modo afectan al agua cuando algo la toca. El mar ya existente no se mueve hasta que
+alguien rompe o coloca un bloque a su lado.
+
+### El mundo: biomas, cuevas y pueblos (mundos nuevos)
+
+- **Biomas:** llanura (flores, calabazas), bosque (robles y abedules), bosque de abedules, bosque
+  oscuro (robles oscuros de tronco doble y setas), taiga (abetos, helechos, podzol), tundra nevada
+  (nieve, agua helada, abetos sueltos), desierto (arena, arenisca, cactus), sabana (hierba seca y
+  acacias), jungla (árboles muy altos, arbustos, sandías), pantano (mangles, barro, nenúfares) y
+  cerezal (cerezos rosas en zonas altas). Las cumbres altas se cubren de nieve.
+- **Montañas:** aprovechan la altura del mundo: cuanto más alto es (`height`), más altas salen.
+- **Subsuelo:** túneles y **cavernas grandes**, lava en el fondo, pizarra profunda en las capas
+  bajas y manchas de granito, diorita, andesita, toba y calcita, además de los minerales.
+- **Pueblos:** casas con tejado a cuatro aguas, puertas, ventanas, antorchas, mesa de trabajo y cofre,
+  alrededor de un pozo y unidos por caminos. Su estilo depende del bioma (roble, acacia, abeto o
+  arenisca). Si hay un pueblo cerca del centro, apareces en él.
+- **Elegir bioma:** en *Nuevo mundo* (menú de pausa) hay un desplegable *Bioma*. "Variado" mezcla
+  todos los biomas; si eliges uno (por ejemplo "Solo desierto" o "Solo tundra nevada"), todo el mundo
+  será de ese bioma, con sus árboles, plantas y clima, y con pueblos.
+- Las partidas creadas antes de esta versión no tienen biomas (todo cuenta como llanura).
+
+### Clima: lluvia y nieve
+
+Cuatro modos, con el botón *Clima* del menú de pausa o la tecla **Y** (se guarda con cada partida):
+- **Variable:** alterna ratos despejados (unos 10 minutos de media) y de lluvia (unos 3); una de cada
+  tres lluvias, más o menos, es **tormenta** (`weather.stormChance` en `config.js`).
+- **Despejado**, **Lluvia** y **Tormenta** fijos.
+
+**Tormenta:** llueve más fuerte e inclinado, el cielo se pone muy oscuro y caen **rayos** cada pocos
+segundos: un fogonazo que ilumina todo y el **trueno**, que llega más tarde y más flojo cuanto más lejos
+cae. Los rayos no queman nada.
+
+**Charcos:** mientras llueve salen poco a poco charcos en el suelo al aire libre (siempre en los mismos
+sitios); cuando para, se secan despacio.
+
+Con lluvia el cielo se nubla y oscurece y se oye la lluvia (más flojo bajo techo). En la tundra y en
+las cumbres **nieva**; en el desierto no cae nada. La lluvia y la nieve no atraviesan techos.
+
+### Sonido
+
+Todo el sonido se genera en el propio juego: pasos y golpes según el material (piedra, madera,
+hierba, arena, grava, nieve, lana, cristal, metal), puertas, chapuzones, fuego, lava, explosiones,
+lluvia y una **música tranquila** que suena de vez en cuando. Con la tecla **M** o el botón *Sonido*:
+efectos y música, solo efectos o silencio. Los volúmenes están en `config.js` (`audio`).
+
+- **Volumen de los pasos** en *Opciones → Sonido*; los pasos suenan suaves y apagados.
+- **Volumen del ambiente** (fuego, lluvia, agua de fuentes) en *Opciones → Sonido*. El fuego suena como un rumor
+  suave con algún chasquido de la leña.
+### Gráficos
+
+- **Iluminación suave:** las esquinas y los rincones se oscurecen un poco y la luz pasa de un bloque
+  a otro sin saltos, como en el Minecraft moderno. Se puede quitar (`smoothLighting: false`).
+- **Texturas animadas:** agua, lava, fuego y TNT encendida.
+- **Partículas:** trocitos al romper bloques, llamas de antorchas y velas, humo, chispas de la lava
+  y explosiones.
+- **Brillo de las luces:** normal (como el clásico), **intensa** (por defecto) o muy intensa: cuanto más, más lejos
+  llega la luz de antorchas, lámparas y velas (*Opciones → Gráficos*).
+- **Halo de las luces:** un brillo suave del color de la luz alrededor de llamas, velas, faroles y lámparas; se
+  nota sobre todo de noche. Su intensidad se ajusta en *Opciones → Gráficos* (0 % = sin halo; por defecto 30 %).
+- La luz de antorchas y lámparas no atraviesa los bloques enteros ni las piezas macizas (escaleras, losas, tejados,
+  rampas): de noche no se escapa por los tejados ni las paredes de las casas. Esas piezas sí se iluminan con la luz
+  que tienen al lado (un escalón junto a un farol se ve iluminado).
+- **Nubes:** en 3D (con volumen, por defecto), planas como el clásico o ninguna (*Opciones → Gráficos*).
+- **Niebla al amanecer:** una bruma suave al salir el sol que se va en un par de minutos (solo con el
+  ciclo de día y noche; se puede quitar en *Opciones*).
+- **Horizonte lejano:** más allá de la distancia de visión se ve el terreno simplificado (montañas, costas,
+  lagos) hasta 4 veces más lejos, casi sin coste. Se actualiza solo cada poco si construyes. Se quita en
+  *Opciones → Vista*.
+
+### Opciones (menú de pausa)
+
+El botón **Opciones** permite cambiar sin tocar `config.js`, por grupos:
+
+- **Vista:** distancia de visión, campo de visión y minimapa.
+- **Controles:** sensibilidad e inversión del ratón.
+- **Movimiento:** velocidades de andar, correr, volar y volar rápido; altura del salto, subir andando
+  (escalón), gravedad, velocidad nadando, efecto de vista al correr y permitir volar.
+- **Construir:** alcance, rotura instantánea, rapidez al romper y pausa entre golpes.
+- **Día y noche:** duración del día y luz por la noche.
+- **Reglas del mundo:** fuego que se propaga y quema, TNT (y su fuerza), arena que cae, hierba, brotes,
+  cactus y caña que crecen, cobre que se oxida.
+- **Sonido, Gráficos y Mundo:** volúmenes, iluminación suave, texturas animadas, partículas, reflejos,
+  animales y autoguardado.
+
+Los cambios se ven al momento. **Hecho** los deja, **Cancelar** deshace lo cambiado desde que abriste la
+ventana y *Valores de config.js* vuelve a los de `config.js`. Con el juego abierto desde
+`Juancraft.vbs`, `jugar.bat` o el `.exe`, las opciones se guardan en **`saves\opciones.json`**, así
+que viajan con la carpeta de partidas (a otro PC o a otro navegador). Abriendo `index.html` directamente
+se guardan en el navegador.
+
+### Animales
+
+En los prados aparecen grupos de **vacas, cerdos, ovejas y gallinas**; en el agua honda, bancos de
+**peces** (grises y tropicales naranjas) que nadan sin salir del agua; y en cada pueblo, **aldeanos**
+que pasean sin alejarse mucho del centro. Pasean, se paran a mirar,
+saltan escalones de un bloque, no se tiran por los barrancos ni se meten solos en el agua (si caen,
+flotan), y de vez en cuando hacen su ruido. Si les das con el clic izquierdo se ponen rojos un
+momento y salen corriendo. No sufren daño: es un juego de construir.
+
+- Se guardan con la partida (dónde están). Las partidas de antes reciben sus animales, peces y
+  aldeanos al cargarlas.
+- Solo se mueven los que están a menos de 80 bloques; los lejanos esperan quietos.
+- **Peces:** además de los del principio, si hay agua de al menos 2 bloques de hondo cerca de ti y
+  pocos peces, van apareciendo bancos cerca (como mucho 300 en todo el mundo).
+- **Huevos (pestaña *Animales*):** uno por especie. Con el huevo en la mano, clic derecho suelta el
+  animal donde apuntas (los peces, en el agua). **Mayús + clic izquierdo** sobre un animal lo quita.
+
+**Pueblos propios: la Campana del pueblo** (pestaña *Animales*). Ponla en la plaza de tu pueblo,
+escribe su nombre y ya es un pueblo como los generados: sale en el mapa (**T**) con una casita y su
+nombre, recibe 3 aldeanos, y los aldeanos que tengan ese pueblo como casa pasean por allí sin alejarse.
+Clic derecho en la campana: suena y puedes cambiarle el nombre. Si la quitas, el pueblo desaparece del
+mapa (los aldeanos se quedan). Con huevos de aldeano puedes poner más: se quedan donde los sueltes.
+- Quitarlos: *Opciones → Animales*. Cantidad en mundos nuevos: `mobs.density` en `config.js`.
+
+### Mapa (tecla T)
+
+**T** (o el botón *Mapa*) muestra el mundo entero visto desde arriba: el terreno con su relieve, el
+agua más oscura cuanto más profunda, los **pueblos** (casita), el **punto de aparición** (punto rojo)
+y **tú** (flecha que apunta hacia donde miras).
+
+- **Rueda:** acercar y alejar. **Arrastrar:** mover el mapa. *Centrar en mí* vuelve a tu posición.
+- Al pasar el ratón por encima indica las coordenadas, la altura, el bloque y el bioma.
+- **T** o **Esc** lo cierran.
+- **Marcadores:** **doble clic** en el mapa pone un marcador con nombre (escríbelo en la casilla de abajo);
+  *Marcar aquí* pone uno donde estás. **Clic** en un marcador o en un pueblo lo elige: **Ir aquí** te lleva
+  al momento (encima del suelo) y **Borrar** quita el marcador. La lista *Ir a…* tiene todos los
+  marcadores y pueblos. Los marcadores se guardan con la partida.
+- **Minimapa:** *Opciones → Minimapa en la esquina* muestra arriba a la derecha los 128 × 128 bloques
+  que te rodean, con el norte arriba.
+
+### Paquete de construcción (versión 7)
+
+En el menú de bloques (**B** o **E**) hay un **buscador** arriba: escribe parte del nombre (*ladrillo*,
+*lámpara*, *silla*…) y salen los bloques de todas las pestañas; **Intro** coge el primero. Hay tres
+pestañas nuevas, **Ciudad**, **Muebles** y **Energía**, y muchas cosas nuevas en las de siempre:
+
+- **Materiales:** piedra lisa, ladrillos cincelados y agrietados, roca y baldosas de pizarra profunda,
+  arena y arenisca roja, arenisca cortada y cincelada, cuarzo liso, ladrillos y pilar de cuarzo,
+  prismarina, piedra del End, purpur, Netherrack, ladrillo rojo del Nether, magma (da algo de luz),
+  arena de almas, amatista, hielo compacto y azul, mármol blanco y negro, carbón, netherita, acero,
+  bronce, cobre cortado (también se oxida), bambú, maderas carmesí y distorsionada, troncos
+  descortezados de todas las maderas, cristal esmerilado y ahumado, pavés y ventanas con marco.
+- **Ciudad:** asfalto (liso, con línea amarilla o blanca y paso de peatones), acera, bordillo,
+  hormigón, enlucido de 6 colores, tejas de 4 colores y paja con sus tejados (escaleras) y aleros
+  (losas), chapa ondulada, acero y oxidada, azulejos, baldosas, parqué, farolas, bolardos,
+  papeleras, setos, jardineras con flores, bancos, barandillas y puerta de cristal.
+- **Con forma:** escaleras y losas de casi todos los materiales nuevos y del hormigón de 16 colores,
+  muros, vallas de las maderas nuevas, **puertas de valla** de todas las maderas (clic derecho para
+  abrir), **trampillas** de todas las maderas y de hierro, puertas nuevas (bambú, carmesí,
+  distorsionada, **hierro** y **cristal**; también hacen puerta doble), paneles de ventana y cadenas.
+- **Colores:** terracota vidriada y **neón** de 16 colores (dan luz).
+- **Muebles:** sillas, mesas, taburetes, bancos y estantes de varias maderas, sofás, armarios,
+  cajonera, encimera, fregadero, cocina, horno de leña, nevera, lavadora, televisor, inodoro, lavabo,
+  bañera, barril, caja, yunque, caldero, cortinas de 16 colores y luces: plafón, foco, lámpara
+  colgante, de pie y de mesa, aplique de pared y farolillo de almas. Los muebles miran hacia ti al
+  ponerlos; la herramienta **O** (girar copia) también los gira.
+
+### Medieval y gótico (pestaña *Medieval*)
+
+Pensado para castillos, catedrales y aldeas:
+
+- **Muros y piedra:** sillería (y musgosa), mampostería, adoquines, piedra de catedral clara, lisa y
+  oscura, con sus escaleras, losas y muros; **entramado de madera** (6 dibujos de vigas) y adobe.
+- **Castillo:** **rastrillo** de hierro o de madera (ver abajo), almenas, troneras, postes y vigas de
+  madera, banderas y estandartes de 16 colores, **banderas ondeantes** con mástil (la tela se mueve
+  con el viento si están activadas las texturas animadas; ponlas sobre un poste o una valla para
+  hacerlas más altas), **banderas grandes** de dos bloques de alto (se cuelgan en la pared y la parte de
+  abajo se pone sola, así que necesitan el hueco libre debajo), **banderines** triangulares,
+  **guirnaldas de banderines** (puestas en fila se empalman), **gallardetes** (banderas triangulares de dos bloques de
+  largo con mástil, que ondean como las otras), **pendones triangulares** de dos bloques de alto que
+  cuelgan de la pared y acaban en punta, escudos de armas, armero con espadas, armadura de
+  caballero, trono, atril, braseros, antorchas de poste, lámparas de araña (hierro y dorada),
+  candelabros (en el suelo quedan de pie; en un lateral de un muro o una columna, de pared con brazo)
+  y faroles grandes (de pie y colgantes). Las columnas y los postes sirven de apoyo para antorchas de
+  pared, escaleras de mano, botones, palancas y cuadros.
+- **Gótico:** **arcos ojivales** (dos piezas, izquierda y derecha, que se juntan en punta: ponlas
+  encima del hueco de la puerta o ventana), columnas en tres piezas (**basa**, **fuste** que se apila y
+  **capitel**; en piedra de catedral clara u oscura, sillería, piedra lisa, arenisca, arenisca roja,
+  mármol negro, ladrillo, roble oscuro y las tres tobas), pináculos, agujas de torre (de piedra y de pizarra), cruz de remate, gárgolas,
+  contrafuertes, nervios de bóveda, tracería abierta o con vidriera, vidrieras de colores y
+  **rosetón** de 2 x 2 bloques (4 piezas: arriba izquierda, arriba derecha, abajo izquierda y abajo
+  derecha; se colocan mirando al muro y quedan en el centro de su grosor).
+- **Toba:** en **toba**, **toba pulida** y **ladrillo de toba** hay columnas, arcos ojivales, pináculo,
+  aguja de torre, contrafuerte, nervio de bóveda, gárgola, tracería (abierta y con vidriera), rosetón,
+  almena y tronera. La toba y la toba pulida tienen también escaleras, losa y losa vertical.
+- **Aldea y mercado:** fardos de paja, sacos de grano, pila de leña, rueda de carro, brocal de pozo,
+  carreta, toldos de mercado de 4 colores, cuerda (se puede trepar), calavera y telarañas.
+
+**Rastrillo:** pon bloques de rastrillo llenando el hueco de la puerta (todos los que se tocan forman
+una sola reja). Con **clic derecho** en cualquiera de ellos, o con energía (una palanca en el muro de
+al lado, un botón, una placa de presión...), **sube la reja entera** y se puede pasar; otra vez y baja.
+Subida, la reja queda recogida arriba: solo se ven las puntas en el bloque más alto de cada columna.
+
+### Losas de pared (verticales)
+
+Todos los materiales que tienen losa de suelo tienen también **losa vertical** (pestaña *Con forma*, o
+busca «losa vertical»). Haz clic en la cara de un bloque y la losa se pega a ese lado; si haces clic
+en el suelo, se pone en el lado hacia el que miras. Dos losas verticales iguales enfrentadas en el
+mismo hueco se convierten en el bloque entero.
+
+### Cuadros
+
+Además de los cuadros de siempre hay **12 dibujos nuevos** (*Cuadro de la galería*: castillo al
+atardecer, montañas de noche, barco en la tormenta, bosque con río, bodegón, retrato, mapa, girasoles,
+aldea, cascada, vidriera y dragón) y **cuadros grandes de 2 x 2 bloques** (castillo, dragón, torneo,
+noche estrellada, montañas y barco). El cuadro grande se cuelga haciendo clic en una pared y ocupa ese
+bloque, el de la derecha y los dos de encima (hace falta pared detrás de los cuatro). **Clic derecho**
+en cualquier cuadro cambia el dibujo.
+
+### Naturaleza nueva
+
+Lavanda, amapola, peonía, lirio de los valles, margarita amarilla, campanilla, rosa blanca, clavel,
+girasol, arbusto de bayas, juncos (junto al agua), trigo, helecho grande, hojarasca, **camino de
+tierra**, tierra gruesa, piedras sueltas, roca grande, tronco caído, tocón, arbusto, **hiedra** (en las
+paredes; se puede trepar), musgo colgante, setas gigantes (sombrero rojo, marrón y pie) para hacer
+setas enormes, colmena y bloque de miel.
+
+### Energía: cables, placas, sensores y lámparas
+
+Los botones y palancas ya encendían las lámparas de al lado. Ahora además:
+
+- **Cable de energía:** se pone en el suelo y lleva la energía hasta 15 bloques; sube y baja
+  escalones de uno en uno. Se ve rojo oscuro apagado y rojo vivo con energía.
+- **Fuentes de energía:** palanca, botones, **placas de presión** (se activan al pisarlas tú o un
+  animal), **bloque de energía** (siempre encendido) y **sensores de luz**: el *de noche* da energía
+  al oscurecer (farolas que se encienden solas) y el *de día*, con luz.
+- **Lo que funciona con energía:** las lámparas (la de siempre y las nuevas blanca, roja, verde,
+  azul y amarilla), las puertas, trampillas y puertas de valla que tengan un cable, una fuente o un
+  bloque con palanca al lado. Las de **hierro** solo se abren así.
+
+Ejemplo: palanca en una pared → cable por el suelo → lámpara o puerta de hierro al final. Otro:
+sensor de noche → cable → lámparas en lo alto de unos postes de farola.
+
+### Ascensores
+
+Pon un **bloque de ascensor** en cada planta, todos en la misma columna (uno encima de otro, a
+cualquier distancia, hasta 64 bloques), con al menos dos bloques libres encima de cada uno.
+De pie sobre uno: **salta** para subir al siguiente y **agáchate** (Mayús) para bajar. Suena un
+«ding». Hay cuatro acabados: acero, dorado, negro y blanco.
+
+### Herramientas de construcción (tecla G)
+
+Al pulsar **G** aparece un panel a la derecha con las teclas y el tamaño de la selección.
+Son como un WorldEdit sencillo:
+
+| Tecla | Acción |
+|---|---|
+| **Z** | Marca la **esquina 1** en el bloque al que apuntas (o donde estás, si no apuntas a nada) |
+| **X** | Marca la **esquina 2**. La selección se dibuja con un recuadro amarillo |
+| **L** | **Rellena** la selección con el bloque que tienes en la mano |
+| **K** | **Vacía** la selección (la llena de aire) |
+| **H** | **Drena:** quita el agua y la lava de la selección |
+| **C** | **Copia** la selección |
+| **P** | **Pega** la copia donde apuntas (como si colocaras un bloque). Un recuadro cian muestra dónde quedará. El aire de la copia no borra lo que hay |
+| **O** | **Gira** la copia 90° (las escaleras, antorchas, puertas… giran con ella) |
+| **U** o **Ctrl+Z** | **Deshace** la última operación: de las herramientas o un bloque puesto o quitado a mano (hasta 30 seguidas). Ctrl+Z funciona también fuera del modo construcción |
+| **I** | **Construcciones guardadas:** guardar la copia con un nombre, cargar, exportar, importar y borrar |
+| **Tab** | **Más herramientas** (ventana): reemplazar, muros, caja hueca, cilindro, anillo, esfera, cúpula y simetría |
+
+**Más herramientas (Tab):** todas usan la selección y el bloque de la mano.
+- **Reemplazar:** apunta al tipo de bloque que quieres cambiar *antes* de pulsar Tab; cambia todos los de
+  la selección por el de la mano.
+- **Muros** (las 4 paredes), **Caja hueca** (paredes, suelo y techo).
+- **Cilindro** (macizo) y **Anillo** (hueco, para torres y pozos), del alto de la selección.
+- **Esfera** (hueca) y **Cúpula** (media esfera hueca apoyada en el suelo de la selección).
+- **Simetría** en X, en Z o en las dos: lo que pongas o rompas a mano se repite reflejado respecto al
+  centro de la selección (las escaleras y puertas se orientan en espejo). *Quitar* la desactiva; solo
+  funciona con el modo construcción abierto.
+
+- Las operaciones grandes pueden tardar unos segundos en verse del todo: la zona se redibuja por partes.
+- Hay un límite de bloques por operación (`toolMaxBlocks`, 2 millones) para no bloquear el juego.
+- Las herramientas no activan las físicas: si rellenas con arena, no cae; si vacías junto al mar,
+  el agua no entra hasta que toques algo cerca.
+
+#### Plantillas: colocar una construcción con un clic
+
+En la ventana de construcciones (**I**), el botón **Plantilla** de cada una la deja lista para ponerla con
+el **clic derecho**, centrada en el bloque al que apuntas, tantas veces como quieras (farolas, bancos,
+casas...), sin entrar en el modo construcción. Un recuadro cian enseña dónde quedará. **O** la gira y
+**Retroceso** sale del modo plantilla. Cada una se deshace con **Ctrl+Z**.
+
+#### Guardar y compartir construcciones (tecla I)
+
+1. Marca la construcción con **Z** y **X** y cópiala con **C**.
+2. Pulsa **I**, escribe un nombre (por ejemplo *Mi casa*) y dale a *Guardar*.
+3. En cualquier otro mundo: **I** → *Cargar* en la que quieras. Queda lista en la copia:
+   apunta, gírala con **O** si hace falta y pégala con **P**.
+
+- Se guardan como archivos `.mcrb` en `saves\construcciones\` (se copian con el resto del backup).
+- *Exportar* descarga el archivo para pasarlo a otra persona u otro ordenador; *Importar archivo…*
+  lo añade a la lista. Las borradas van a `saves\papelera\`.
+- Los textos de los carteles y el agua de las losas y escaleras se copian, giran, pegan y guardan con
+  la construcción.
+
+---
+
+## Multijugador en casa
+
+Varias personas pueden jugar a la vez en el mismo mundo desde distintos PC **conectados a la misma
+WiFi o red de casa**.
+
+**El anfitrión** (el PC que tiene el mundo):
+
+1. Abre el juego como siempre (`Juancraft.exe`, `Juancraft.vbs` o `jugar.bat`) y carga el mundo.
+2. Menú de pausa → **Multijugador**. Escribe tu nombre y elige qué pueden hacer los invitados:
+   - **Construir y romper bloques** (si lo quitas, solo pueden mirar y pasear).
+   - **Usar las herramientas de construcción** (G: rellenar, vaciar, pegar...).
+   - **Usar TNT, fuego y lava**.
+3. Pulsa **Abrir la partida a la red**. Aparece una dirección como `http://192.168.1.140:8090`:
+   díselas a los demás. La primera vez, Windows puede preguntar si deja usar la red: acepta en
+   *redes privadas*.
+
+**Los invitados** abren esa dirección en Chrome o Edge (no hace falta instalar nada), escriben su
+nombre y aparecen en el mundo. Si el anfitrión aún no ha abierto la partida, la pantalla espera.
+
+**Cómo funciona:**
+
+- Todos ven a los demás jugadores (con su nombre encima) y lo que construyen, al momento.
+- El PC del anfitrión es el que manda: simula el agua, la lava, el fuego, los animales, la hora y el
+  clima, y es el **único que guarda** la partida (con *Guardar mundo* o el autoguardado). Lo que
+  construyen los invitados queda en el mundo del anfitrión y se guarda con él.
+- **Los invitados no pueden ver, guardar, cargar ni borrar las partidas del anfitrión**: desde la red
+  solo se puede jugar. Como mucho, un invitado puede guardarse una copia en su navegador.
+- Los permisos los comprueba el programa del anfitrión: aunque alguien manipule su navegador, lo que
+  no esté permitido no llega al mundo.
+- Antes de abrir la partida se guarda una **copia del mundo** en `saves\antes-de-red\`. Si alguien
+  lo estropea, copia ese archivo a `saves\` (cambiándole el nombre) y cárgalo.
+- En la ventana **Multijugador** el anfitrión ve quién está jugando y puede **expulsar** a alguien
+  (ya no puede volver a entrar en esa partida) o **cerrar la partida**. Cargar otro mundo o cerrar
+  el juego también la cierra.
+- Los carteles, las puertas, la energía, los ascensores y las herramientas de construcción también se
+  comparten. Las opciones de cada jugador (distancia de visión, sonido...) son suyas.
+
+## 3. Partidas guardadas y copias de seguridad
+
+Desde el menú de pausa (Esc):
+
+- **Guardar mundo**: pide un nombre. Si escribes el de otra partida que ya existe, pregunta antes de sobrescribirla.
+- **Cargar mundo**: lista de partidas con fecha, semilla y tamaño. Botones *Cargar*, *Exportar* (descarga un `.mcrf`), *Borrar* e *Importar archivo…*.
+- **Nuevo mundo**: pide nombre y semilla (opcional). La misma semilla con las mismas opciones genera
+  siempre el mismo mundo. Además se puede elegir, sin tocar `config.js`:
+  - **Bioma:** variado o uno solo.
+  - **Tamaño:** pequeño (256 × 256, alto 64), normal (256 × 256, alto 128), grande (512 × 512, alto 128),
+    enorme (512 × 512, alto 256), como en `config.js`, o personalizado: ancho, fondo, alto y nivel del mar.
+  - **Tipo de terreno:** normal, llano (casi sin desniveles, ideal para construir), montañoso o islas
+    (mucho mar con islas).
+  - **Árboles** (ninguno, pocos, normal, muchos), **cuevas** y **pueblos** (sí o no).
+
+  Estas opciones valen solo para ese mundo; `config.js` da los valores que aparecen propuestos.
+
+Además:
+
+- Al abrir el juego se carga la última partida guardada.
+- El autoguardado escribe cada 3 minutos en la partida actual (se cambia en la configuración).
+
+### Archivos en `saves\`
+
+| Archivo | Qué es |
+|---|---|
+| `nombre.mcrf` | La partida, en un solo archivo comprimido (unos 150-300 KB con el tamaño por defecto). |
+| `nombre.bak` | La versión anterior de esa partida, de antes del último guardado. |
+| `opciones.json` | Las opciones de la ventana *Opciones* (si juegas con el servidor o el `.exe`). |
+| `antiguas\` | Copias intactas de partidas del formato antiguo, hechas la primera vez que se guardaron con el formato nuevo. |
+| `construcciones\` | Las construcciones guardadas con la tecla **I** (`.mcrb`, con su `.bak` al sustituirlas). |
+| `papelera\` | Las partidas y construcciones borradas desde el juego, con la fecha en el nombre. |
+
+**Formato de las partidas:** desde la versión con más de 256 tipos de bloque, cada bloque ocupa
+2 bytes en el archivo. Las partidas antiguas (1 byte por bloque) se abren y se convierten solas al
+cargarlas; al guardarlas por primera vez se deja una copia del original en `antiguas\`. Una partida
+guardada con el formato nuevo no se puede abrir con versiones antiguas del juego.
+
+
+**Hacer backup:** copia la carpeta `saves\` entera a otro sitio.
+
+**Restaurar:**
+- Copia el `.mcrf` a `saves\` y aparecerá en *Cargar mundo*.
+- Para recuperar la versión anterior de una partida, renombra su `.bak` a `.mcrf`.
+- Para recuperar una borrada, sácala de `papelera\` y quita la fecha del nombre.
+
+Haz estos cambios de archivos con el juego cerrado.
+
+### Guardar las partidas en otra carpeta (por ejemplo, OneDrive)
+
+Abre `jugar.bat` con el Bloc de notas o Notepad++, quita el `rem` del principio de esta línea y pon tu ruta:
+
+```bat
+set SAVES_DIR=C:\Users\%USERNAME%\OneDrive\JuanCraft\saves
+```
+
+Si arrancas con `Juancraft.vbs`, haz lo mismo en ese archivo: quita la comilla `'` del principio de la
+línea `SAVES_DIR` y cambia la ruta.
+
+La carpeta se crea sola. Así las partidas quedan sincronizadas en la nube automáticamente.
+
+---
+
+## 4. Cómo cambiar la configuración
+
+> Muchas opciones (visión, ratón, volúmenes, gráficos, animales, autoguardado, minimapa) se cambian
+> también desde **Opciones** en el juego. Lo que elijas ahí tiene preferencia sobre `config.js`;
+> el botón *Valores de config.js* lo deshace.
+
+Todos los parámetros están en **`js\config.js`**:
+
+1. Cierra el juego o déjalo abierto, da igual.
+2. Abre `js\config.js` con un editor de texto (Notepad++, VS Code o el Bloc de notas).
+3. Cambia el número que quieras. Deja las comas, los dos puntos y las llaves como están.
+4. Guarda el archivo y recarga el juego en el navegador (**F5**).
+
+Ejemplo, para que el personaje corra el doble:
+
+```js
+walkSpeed: 8.6,        // Velocidad andando (bloques por segundo).
+```
+
+> **Importante:** los parámetros de `world` (tamaño) y `terrain` (forma del terreno) solo se aplican
+> a los **mundos nuevos**. Las partidas guardadas conservan su tamaño. Después de cambiarlos usa
+> *Nuevo mundo*. El resto de parámetros se aplica también a las partidas existentes.
+
+Si pones un valor fuera de rango (por ejemplo, una altura de 5000), el juego lo corrige al límite
+permitido y lo avisa en la consola del navegador (F12 → Consola).
+
+Si después de editar el juego se queda en negro, seguramente falta una coma o sobra un carácter.
+Ve a la [sección 8](#8-solución-de-problemas).
+
+---
+
+## 5. Todos los parámetros
+
+### 5.1 Mundo — `world` (solo mundos nuevos)
+
+| Parámetro | Por defecto | Rango | Qué hace |
+|---|---|---|---|
+| `width` | 256 | 16 – 1024 | Ancho del mundo en bloques (eje X, este-oeste). |
+| `depth` | 256 | 16 – 1024 | Fondo del mundo en bloques (eje Z, norte-sur). |
+| `height` | 64 | 16 – 256 | **Altura máxima de construcción.** Se puede construir desde la capa 0 hasta la `height - 1`. Las nubes se colocan 8 bloques por encima. |
+| `waterLevel` | 32 | 1 – `height - 4` | **Nivel del mar.** Fuera del mapa hay océano a esta altura. Es también la **profundidad máxima** aproximada: desde el nivel del mar hasta el lecho de roca (capa 0) hay `waterLevel` bloques. |
+
+Cómo se reparten las capas con los valores por defecto:
+
+```
+capa 63  ┐  techo de construcción (height - 1)
+  ...    │  cielo: 32 bloques para construir por encima del mar
+capa 32  ┤  nivel del mar (waterLevel); el suelo suele estar entre 20 y 55
+  ...    │  subsuelo: piedra, cuevas, minerales
+capa 8   ┤  por debajo, las cuevas tienen lava (lavaLevel)
+capa 0   ┘  lecho de roca (indestructible salvo que lo permitas)
+```
+
+Para **construir más alto**, sube `height`. Para tener **más profundidad bajo tierra**, sube
+`waterLevel` y también `height`, para no quitarle espacio al cielo.
+
+### 5.2 Terreno — `terrain` (solo mundos nuevos)
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `baseOffset` | 0 | Sube (positivo) o baja (negativo) todo el terreno respecto al mar. Con +10 hay más tierra y menos agua; con -10, más lagos y mares. |
+| `hills` | 26 | Altura de las colinas grandes. 0 = sin colinas. |
+| `detail` | 6 | Rugosidad pequeña del suelo. 0 = suelo suave. |
+| `mountains` | 85 | Altura de las montañas. 0 = sin montañas. Nunca pasan de `height - 10`. |
+| `caves` | true | `true` genera cuevas; `false`, no. |
+| `caveSize` | 1.0 | Grosor de las cuevas: 0.5 estrechas, 2 enormes (0 a 4). |
+| `lavaLevel` | 8 | Las cuevas por debajo de esta capa se llenan de lava. 0 = sin lava. |
+| `trees` | 1.0 | Multiplicador de árboles. 0 = ninguno, 2 = el doble. |
+| `flowers` | 1.0 | Multiplicador de flores y plantas (hierba alta, helechos, cactus...). |
+| `villages` | true | Generar pueblos. |
+| `ores` | 1.0 | Multiplicador de minerales (carbón, hierro, oro). |
+
+### 5.3 Personaje — `player`
+
+| Parámetro | Por defecto | Rango | Qué hace |
+|---|---|---|---|
+| `walkSpeed` | 4.3 | 0.1 – 100 | **Velocidad andando**, en bloques por segundo. |
+| `sprintSpeed` | 7.5 | 0.1 – 100 | Velocidad corriendo (doble W o Q), en bloques por segundo. |
+| `flySpeed` | 10 | 0.1 – 200 | Velocidad volando, en bloques por segundo. |
+| `flySprintSpeed` | 20 | 0.1 – 400 | Velocidad volando rápido (correr mientras vuelas), en bloques por segundo. |
+| `swimSpeedFactor` | 0.5 | 0.05 – 2 | Multiplicador de velocidad en el agua (en lava se aplica un 30 % menos). |
+| `sneakSpeedFactor` | 0.3 | 0.05 – 1 | Multiplicador de velocidad agachado (Mayús). |
+| `sprintFovBoost` | 8 | Grados que se abre la vista al correr. 0 = sin efecto. |
+| `jumpHeight` | 1.15 | 0 – 20 | Altura del salto en bloques. Por debajo de 1 no se puede subir a un bloque. |
+| `stepHeight` | 0.6 | 0 – 1.5 | Altura que se sube andando sin saltar (escaleras). 0 = hay que saltar cada escalón. Con más de 1 se suben bloques enteros andando. |
+| `gravity` | 32 | 1 – 200 | Gravedad. Con menos valor, saltos y caídas más lentos (8 ≈ la Luna). |
+| `maxFallSpeed` | 78 | 1 – 500 | Velocidad máxima de caída, en bloques por segundo. |
+| `height` | 1.8 | 0.5 – 3 | Altura del personaje en bloques. Con más de 2 no cabe por huecos de 2 bloques. |
+| `eyeHeight` | 1.62 | — | Altura de la cámara. Debe ser menor que `height`. |
+| `width` | 0.6 | 0.2 – 0.95 | Anchura del personaje. Debe ser menor que 1 para pasar por pasillos de un bloque. |
+| `allowFlying` | true | — | `false` desactiva el vuelo. |
+| `fov` | 70 | 30 – 120 | Campo de visión en grados. Más = vista más amplia. |
+| `mouseSensitivity` | 1.0 | 0.05 – 10 | Sensibilidad del ratón (2 = el doble de rápida). |
+| `invertMouseY` | false | — | `true` invierte el eje vertical del ratón. |
+
+### 5.4 Construir y destruir — `building`
+
+| Parámetro | Por defecto | Rango | Qué hace |
+|---|---|---|---|
+| `reach` | 5 | 1 – 64 | **Alcance**: distancia máxima, en bloques desde los ojos, para romper y colocar. |
+| `firstRepeatDelay` | 0.3 | 0.02 – 5 | Segundos con el botón pulsado antes de empezar a repetir. |
+| `repeatDelay` | 0.22 | 0.02 – 5 | Segundos entre repeticiones con el botón pulsado. 0.05 = romper o colocar muy rápido. También en *Opciones → Pausa entre golpes*. |
+| `bedrockBreakable` | false | — | `true` permite romper el lecho de roca. Debajo de la capa 0 hay un suelo invisible, así que no te puedes caer del mundo. |
+| `toolMaxBlocks` | 2000000 | 1 – 50 millones | Máximo de bloques por operación de las herramientas (rellenar, vaciar, pegar…). |
+| `undoSteps` | 10 | 0 – 100 | Operaciones de herramientas que se pueden deshacer con U. 0 = sin deshacer (ahorra memoria). |
+
+### 5.5 Comportamiento de los bloques — `physics`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `liquidMode` | `'moderno'` | Modo de agua y lava de los **mundos nuevos**: `'moderno'` (alcance limitado), `'clasico'` (sin límite) o `'quieto'` (no se mueven). En cada partida se cambia con J o desde el menú. |
+| `waterSpread` | 7 | Bloques que avanza el agua desde su origen en modo moderno (1 – 7). |
+| `lavaSpread` | 3 | Bloques que avanza la lava desde su origen en modo moderno (1 – 3). |
+| `waterDelay` | 0.2 | Segundos que tarda el agua en avanzar un bloque. |
+| `lavaDelay` | 0.9 | Segundos que tarda la lava en avanzar un bloque. |
+| `sandFalls` | true | La arena y la grava caen si no tienen nada debajo. |
+| `grassGrows` | true | La tierra al sol se convierte en hierba y la hierba tapada vuelve a ser tierra. |
+| `saplingsGrow` | true | Los brotes plantados al sol se convierten en árboles (tardan unos minutos). |
+| `plantsGrow` | true | El cactus y la caña de azúcar crecen hasta 3 bloques. |
+| `copperOxidizes` | true | El cobre se va oxidando con el tiempo. |
+| `fireSpreads` | true | El fuego se propaga y se apaga solo. Con `false` es decorativo: ni se extiende ni se apaga. |
+| `fireBurnsBlocks` | true | El fuego destruye lo que quema. Con `false` se propaga sin romper nada. |
+| `tntExplodes` | true | La TNT se puede encender y explota. |
+| `tntPower` | 4 | Radio de la explosión en bloques (1 a 10). |
+
+### 5.6 Día y noche — `time`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `mode` | `'ciclo'` | Modo de los **mundos nuevos**: `'ciclo'`, `'dia'` o `'noche'`. En cada partida se cambia con N o desde el menú. |
+| `dayLengthMinutes` | 20 | Minutos reales que dura un día completo en modo ciclo (0,5 – 1440). |
+| `nightBrightness` | 0.16 | Luz del cielo por la noche: 0 = oscuridad total (solo se ve lo iluminado), 1 = como de día. |
+
+### 5.6b Clima — `weather`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `mode` | `'variable'` | Modo de los **mundos nuevos**: `'variable'`, `'despejado'` o `'lluvia'`. En cada partida se cambia con Y o desde el menú. |
+| `avgClearMinutes` | 10 | En modo variable, minutos de media sin lluvia. |
+| `avgRainMinutes` | 3 | En modo variable, minutos de media de lluvia. |
+
+### 5.6c Sonido — `audio`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `soundVolume` | 0.8 | Volumen de los efectos (0 a 1). |
+| `musicVolume` | 0.35 | Volumen de la música (0 a 1). |
+
+### 5.6d Gráficos — `graphics`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `smoothLighting` | true | Iluminación suave (esquinas sombreadas). `false` = aspecto clásico y algo más rápido. |
+| `animatedTextures` | true | Agua, lava y fuego animados. |
+| `particles` | true | Partículas (humo, llamas, trocitos...). Desactívalo si el equipo va justo. |
+| `maxParticles` | 3000 | Máximo de partículas a la vez. |
+| `mirrorReflections` | true | El cristal espejo refleja el entorno. Con `false` solo brilla (más rápido). |
+| `mirrorResolution` | 128 | Nitidez del reflejo: 64, 128 o 256 (más nítido = más lento). |
+
+### 5.6e Animales — `mobs`
+
+| Parámetro | Valor | Qué hace |
+|---|---|---|
+| `enabled` | true | Mostrar y mover los animales. |
+| `density` | 1.0 | Cantidad de animales en los mundos nuevos (0 = ninguno, 2 = el doble). |
+
+### 5.7 Partida — `game`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `autosaveMinutes` | 3 | Minutos entre autoguardados. 0 = desactivado (tendrás que guardar a mano). |
+| `renderDistance` | `'Normal'` | Distancia de visión inicial: `'Lejana'` (256), `'Normal'` (128), `'Corta'` (64) o `'Mínima'` (32). Durante el juego se cambia con F. |
+| `loadLastSave` | true | Al abrir, cargar la última partida. Con `false` se crea un mundo nuevo cada vez. |
+| `minimap` | false | Minimapa en la esquina superior derecha. |
+
+### 5.8 Servidor (en `jugar.bat`)
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SAVES_DIR` | `saves\` del juego | Carpeta donde se guardan las partidas. |
+| `PORT` | 8080 | Puerto del servidor. Cámbialo si otro programa usa el 8080. |
+
+---
+
+## 6. Recetas: cambios habituales
+
+**Construir mucho más alto (128 de altura):**
+```js
+height: 128,
+```
+Después, *Nuevo mundo*.
+
+**Más profundidad bajo tierra** (80 capas de subsuelo y 48 de cielo):
+```js
+height: 128,
+waterLevel: 80,
+```
+
+**Mundo el doble de grande** (más lento de generar, ver la sección 7):
+```js
+width: 512,
+depth: 512,
+```
+
+**Mundo plano para construir** (sin colinas, árboles ni cuevas):
+```js
+hills: 0, detail: 0, mountains: 0, baseOffset: 2,
+caves: false, trees: 0, flowers: 0,
+```
+
+**Personaje rápido con mucho alcance:**
+```js
+walkSpeed: 9,
+sprintSpeed: 14,
+flySpeed: 25,
+flySprintSpeed: 50,
+reach: 12,
+repeatDelay: 0.08,
+```
+
+**Gravedad lunar:**
+```js
+jumpHeight: 4,
+gravity: 8,
+```
+
+**Modo supervivencia "a la antigua"** (sin volar y con poco alcance):
+```js
+allowFlying: false,
+reach: 4,
+```
+
+**Que el agua no inunde lo que construyes:**
+```js
+liquidMode: 'quieto',
+```
+
+**Mundo alto y profundo al estilo de Minecraft 1.18** (mucho subsuelo, montañas altas):
+```js
+height: 256,
+waterLevel: 64,
+```
+
+**Fuego solo decorativo y sin explosiones:**
+```js
+fireSpreads: false,
+tntExplodes: false,
+```
+
+**Equipo modesto (más rápido):**
+```js
+smoothLighting: false,
+particles: false,
+```
+
+---
+
+## 7. Rendimiento y límites
+
+El tiempo de creación de un mundo, la memoria y el tamaño de la partida crecen con el número de
+bloques (`width × depth × height`). Al cargar, solo se construye lo que tienes a la vista; el resto
+del mundo **no se construye hasta que te acercas**: solo se prepara lo que entra en la distancia de
+visión, así que el juego no va más lento después de cargar (F3 muestra los "chunks pendientes", que
+son los que aún están lejos). Valores aproximados en un PC normal:
+
+| Tamaño | Bloques | Crear el mundo | Partida guardada |
+|---|---|---|---|
+| 256 × 256 × 64 (por defecto) | 4,2 millones | 3-5 s | ~0,2 MB |
+| 256 × 256 × 128 | 8,4 millones | 6-10 s | ~0,4 MB |
+| 512 × 512 × 64 | 16,8 millones | 15-25 s | ~0,8 MB |
+| 512 × 512 × 128 | 33,5 millones | 30-60 s | ~1,5 MB |
+| 1024 × 1024 × 128 | 134 millones | varios minutos | ~6 MB |
+
+- Más allá de 512 × 512 × 128 el juego puede ir lento o quedarse sin memoria en algunos equipos.
+- Si va a tirones, baja la distancia de visión con la tecla **F**.
+
+---
+
+## 8. Solución de problemas
+
+| Problema | Solución |
+|---|---|
+| Cambié la configuración y no noto nada | Recarga con F5 (o Ctrl+F5). Si es un parámetro de `world` o `terrain`, crea un *Nuevo mundo*. |
+| La pantalla se queda en negro o en "Cargando…" tras editar `config.js` | Hay un error de escritura en `config.js`. Pulsa F12 → Consola: verás la línea del error. Suele faltar una coma al final de una línea o sobrar un carácter. |
+| Un valor no hace lo que esperaba | Puede estar fuera de rango y haberse corregido solo: mira la consola (F12) y busca un aviso `config:`. |
+| `jugar.bat` dice que no encuentra `node` | Instala Node.js desde https://nodejs.org y vuelve a intentarlo. |
+| `jugar.bat` dice que el puerto está en uso | Ya hay otro servidor abierto (¿otra ventana negra?) o el puerto lo usa otro programa. Ciérralo o cambia `PORT` en `jugar.bat`. |
+| Abriendo `index.html` no veo mis partidas de `saves\` | Es normal: sin servidor, el juego guarda en el navegador. Usa `jugar.bat`. |
+| El ratón no responde | Haz clic en *Jugar*. Tras pulsar Esc, el navegador tarda un segundo en dejar volver a capturar el ratón. |
+
+---
+
+## 9. Para ir más allá: dónde está cada cosa en el código
+
+Para cambios que no están en `config.js`:
+
+| Quiero cambiar… | Archivo |
+|---|---|
+| Bloques disponibles, nombres, si son sólidos o transparentes | `js\blocks.js` |
+| Escaleras: materiales disponibles y su forma | `js\blocks.js`, `STAIR_GROUPS` y `stairShapeBoxes()` |
+| Losas: materiales disponibles | `js\blocks.js`, `SLAB_MATERIALS` |
+| Forma de vallas, muros y paneles | `js\blocks.js`, `connectedShape()` |
+| Luz que da cada bloque | `js\blocks.js`, propiedad `light` (0 – 15) |
+| Pestañas y orden del menú de bloques (B) | `js\blocks.js`, lista `INVENTORY_TABS` |
+| Colores del cielo (día, noche, atardecer) | `js\game.js`, `C_DAY`, `C_NIGHT`, `C_SUNSET` |
+| Comportamiento del agua y la lava | `js\game.js`, `liquidTickModern()` y `liquidTickClassic()` |
+| Herramientas de construcción y sus teclas | `js\game.js`, `buildKey()` |
+| Bloques iniciales de la barra | `js\game.js`, `DEFAULT_HOTBAR` |
+| Dibujo de las texturas | `js\textures.js` |
+| Forma del terreno, árboles, cuevas y minerales | `js\world.js`, función `generate()` |
+| Distancias de visión disponibles | `js\game.js`, `RENDER_DISTANCES` |
+| Teclas | `js\game.js`, función `bindEvents()` |
+| Física del personaje | `js\player.js` |
+| Bloques nuevos (maderas, piedras, plantas, adornos, chimeneas…) y sus texturas | `js\blocks-modern.js` (añadir siempre **al final**) |
+| Biomas, árboles, cuevas y pueblos | `js\worldgen.js` |
+| Lluvia y nieve | `js\weather.js` |
+| Sonidos y música | `js\audio.js` |
+| Partículas | `js\particles.js` |
+| Fuego, TNT, lámparas, camas y carteles | `js\game.js` (`fireTick`, `explode`, `powered`, `sleep`, `editSign`) |
+| Servidor y carpeta de partidas | `server.js` |
+
+> **Importante si añades bloques:** los números de bloque se reparten por orden en
+> `blocks-modern.js`. Añade los nuevos siempre al final del archivo; si cambias el orden de los
+> existentes, las partidas guardadas mostrarán bloques equivocados.
+
+Antes de tocar el código, haz una copia de la carpeta del juego. No se toca nada de `saves\`.
