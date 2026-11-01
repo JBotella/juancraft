@@ -62,6 +62,11 @@ class Siege {
     this.mark.add(fill);
     game.scene.add(this.mark);
     this.hud = $('siegeHud');
+    // Una capa de grietas por cada bloque dañado: comparten forma y hay un material por cada etapa.
+    this.crackMats = game.crackTex.map((map) => { const m = game.crack.material.clone(); m.map = map; return m; });
+    this.crackShown = 0;
+    this.crackList = [];   // grietas nuevas para contar a los demás jugadores
+    this.sweepT = 0;
   }
 
   // Cuando se cambia de mundo no queda nada de lo anterior.
@@ -69,7 +74,9 @@ class Siege {
     this.leave();
     for (const s of this.shots) this.dropMesh(s);
     for (const a of this.arms) this.dropArm(a);
-    this.shots = []; this.arms = []; this.reload.clear(); this.hp.clear(); this.cracks.clear(); this.chips.clear();
+    this.shots = []; this.arms = []; this.reload.clear(); this.hp.clear(); this.chips.clear();
+    for (const e of this.cracks.values()) this.dropCrack(e);
+    this.cracks.clear(); this.crackList.length = 0;
   }
 
   key(x, y, z) { return this.g.cellKey(x, y, z); }
@@ -196,7 +203,7 @@ class Siege {
     for (let i = 0; i < count; i++) {
       const j = s.spread || (am.scatter ? 0.09 : 0);
       this.shots.push({
-        x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, kind: s.kind || (s.gun ? 'bullet' : 'blade'),
+        x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, gun: !!s.gun, bolt: s.bolt || 2.5, kind: s.kind || (s.gun ? 'bullet' : 'blade'),
         vx: a.vx * (1 + (Math.random() - 0.5) * j * 2), vy: a.vy * (1 + (Math.random() - 0.5) * j * 2), vz: a.vz * (1 + (Math.random() - 0.5) * j * 2),
         spin: Math.random() * 6, mesh: this.makeMesh(am),
       });
@@ -272,7 +279,12 @@ class Siege {
   update(dt) {
     const g = this.g;
     if (!g.world) return;
-    if (this.crackUntil && performance.now() > this.crackUntil && !g.breaking) { this.crackUntil = 0; g.showCrack(null); }
+    // Si un bloque dañado se ha cambiado o quitado, sus grietas desaparecen.
+    this.sweepT -= dt;
+    if (this.sweepT <= 0) {
+      this.sweepT = 1;
+      for (const [k, e] of this.cracks) if (g.world.get(e.x, e.y, e.z) !== e.id) { this.dropCrack(e); this.cracks.delete(k); }
+    }
     if (this.on) {
       const o = this.on, p = g.player.pos;
       if (!BLOCKS[g.world.get(o.x, o.y, o.z)].siege || Math.hypot(p.x - o.x, p.z - o.z) > 8) this.leave();
@@ -373,12 +385,12 @@ class Siege {
     // Cuerpo a cuerpo.
     const mh = g.mobs.raycast(eye, dir, w.reach), h = raycast(g.world, eye, dir, w.reach);
     if (mh && (!h || mh.t < h.t)) { this.hurtMob(mh.mob, w.dmg, dir); Sound.block('break', 'cloth'); return; }
-    if (h) this.damageBlock(h.x, h.y, h.z, w.dmg, w.kind || 'blade');
+    if (h) { this.damageBlock(h.x, h.y, h.z, w.dmg, w.kind || 'blade'); this.flushCracks(); }
   }
 
   // Golpe de un arma del jugador a un bloque: el daño se acumula (con grietas) hasta romperlo. Las hachas van mejor con la
   // madera, las mazas con la piedra y el metal, y filos y flechas cuestan contra lo duro. Devuelve true si lo rompe.
-  damageBlock(x, y, z, dmg, kind) {
+  damageBlock(x, y, z, dmg, kind, quiet) {
     const g = this.g, w = g.world, id = w.get(x, y, z), d = BLOCKS[id];
     if (id === B.AIR || d.liquid || id === B.BEDROCK || id === B.OBSIDIAN || !CONFIG.physics.siegeBreaks) return false;
     if (g.net.isClient && g.netPerms && g.netPerms.build === false) return false;
@@ -386,31 +398,79 @@ class Siege {
       const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z);
       if (!m) return false;
       const k = this.key(m[0], m[1], m[2]), c = (this.chips.get(k) || 0) + dmg;
-      this.chips.set(k, c >= 6 ? 0 : c);
+      const worn = c >= 6 || !CONFIG.physics.weaponWear;
+      this.chips.set(k, worn ? 0 : c);
       g.breakParticles(m[0], m[1], m[2], id, 3);
-      if (c >= 6) this.hurtMachine(m, 1);
+      if (worn) this.hurtMachine(m, 1);
       return false;
     }
     const mat = soundMaterial(d), hard = mat === 'stone' || mat === 'metal';
     const f = kind === 'cut' ? (mat === 'wood' ? 2 : hard ? 0.6 : 1) : kind === 'blunt' ? (hard ? 2 : 1) : kind === 'blade' ? (hard ? 0.5 : 1) : 1;
-    const need = d.plant || d.shape === 'cross' ? 0.1 : Math.max(0.5, siegeResistance(d) * 5);
-    const k = this.key(x, y, z);
+    const need = this.blockHealth(d), k = this.key(x, y, z);
     let e = this.cracks.get(k);
-    if (!e || e.id !== id) { if (this.cracks.size > 400) this.cracks.clear(); e = { id, dmg: 0 }; this.cracks.set(k, e); }
+    if (!e || e.id !== id) { if (e) this.dropCrack(e); e = { id, dmg: 0, x, y, z, mesh: null }; this.cracks.set(k, e); }
     e.dmg += dmg * f;
-    if (e.dmg >= need) {
+    if (e.dmg >= need || !CONFIG.physics.weaponWear) {
+      this.dropCrack(e);
       this.cracks.delete(k);
-      g.breakParticles(x, y, z, id, 14);
-      Sound.block('break', mat);
-      g.showCrack(null);
+      if (!quiet) { g.breakParticles(x, y, z, id, 14); Sound.block('break', mat); }
       this.breakCell(x, y, z, id);
       return true;
     }
-    g.breakParticles(x, y, z, id, 3);
-    Sound.block('place', mat);
-    g.showCrack({ x, y, z, id }, e.dmg / need);
-    this.crackUntil = performance.now() + 1500;
+    if (!quiet) { g.breakParticles(x, y, z, id, 3); Sound.block('place', mat); }
+    this.showDamage(e, e.dmg / need);
+    this.crackList.push(x, y, z, +(e.dmg / need).toFixed(2));
     return false;
+  }
+
+  // Daño que aguanta un bloque: depende del material (tabla en blocks-v9.js). Los portones aguantan el triple.
+  blockHealth(d) { return blockToughness(d) * (d.big ? 3 : 1); }
+
+  // Dibuja las grietas del bloque, ajustadas a su forma.
+  showDamage(e, f) {
+    const g = this.g, boxes = g.world.shapeBoxes(e.x, e.y, e.z, e.id) || [{ b: [0, 0, 0, 1, 1, 1] }];
+    if (!e.mesh) {
+      if (this.crackShown >= 320) for (const o of this.cracks.values()) if (o.mesh) { this.dropCrack(o); break; } // se apaga la más antigua
+      e.mesh = new THREE.Mesh(g.crack.geometry, this.crackMats[0]);
+      e.mesh.renderOrder = 2;
+      const lo = [1, 1, 1], hi = [0, 0, 0];
+      for (const { b } of boxes) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b[k]); hi[k] = Math.max(hi[k], Math.min(1, b[k + 3])); }
+      e.mesh.position.set(e.x + (lo[0] + hi[0]) / 2, e.y + (lo[1] + hi[1]) / 2, e.z + (lo[2] + hi[2]) / 2);
+      e.mesh.scale.set(hi[0] - lo[0] + 0.008, hi[1] - lo[1] + 0.008, hi[2] - lo[2] + 0.008);
+      g.scene.add(e.mesh);
+      this.crackShown++;
+    }
+    e.mesh.material = this.crackMats[Math.min(9, Math.floor(f * 10))];
+  }
+
+  dropCrack(e) {
+    if (!e.mesh) return;
+    this.g.scene.remove(e.mesh);
+    e.mesh = null;
+    this.crackShown--;
+  }
+
+  // Cuenta a los demás jugadores las grietas nuevas (el bloque roto ya les llega como cambio normal).
+  flushCracks() {
+    if (!this.crackList.length) return;
+    if (this.g.net.active) this.g.net.queue({ t: 'cd', l: this.crackList.slice(0, 1600) });
+    this.crackList.length = 0;
+  }
+
+  remoteCracks(l) {
+    if (!Array.isArray(l)) return;
+    const w = this.g.world;
+    for (let i = 0; i + 3 < l.length; i += 4) {
+      const [x, y, z, f] = [l[i], l[i + 1], l[i + 2], l[i + 3]];
+      if (![x, y, z, f].every(Number.isFinite) || !w.inBounds(x, y, z)) continue;
+      const id = w.get(x, y, z), d = BLOCKS[id];
+      if (id === B.AIR || d.ghost || d.siege) continue;
+      const k = this.key(x, y, z);
+      let e = this.cracks.get(k);
+      if (!e || e.id !== id) { if (e) this.dropCrack(e); e = { id, dmg: 0, x, y, z, mesh: null }; this.cracks.set(k, e); }
+      e.dmg = Math.max(e.dmg, Math.min(0.99, f) * this.blockHealth(d));
+      this.showDamage(e, e.dmg / this.blockHealth(d));
+    }
   }
 
   // Golpe contra el mundo. Devuelve true si el proyectil se acaba aquí.
@@ -419,7 +479,9 @@ class Siege {
     if (am.small) {
       // El cristal se rompe sin frenar el proyectil; lo demás lo para.
       const glass = soundMaterial(BLOCKS[w.get(x, y, z)]) === 'glass';
-      return !(this.damageBlock(x, y, z, s.dmg, s.kind) && glass);
+      const broke = this.damageBlock(x, y, z, s.dmg, s.kind);
+      this.flushCracks();
+      return !(broke && glass);
     }
     if (am.pierce) {
       // Atraviesa bloques en línea mientras le quede fuerza; los duros lo paran.
@@ -429,10 +491,10 @@ class Siege {
         this.endBlast(s, x, y, z, am);
         return true;
       }
-      if (id !== B.BEDROCK && id !== B.OBSIDIAN && CONFIG.physics.siegeBreaks && !d.big) {
-        g.breakParticles(x, y, z, id, 8);
-        this.breakCell(x, y, z, id);
-      }
+      // Si no lo rompe, se queda clavado y deja la grieta.
+      const broke = this.damageBlock(x, y, z, s.bolt, 'bullet');
+      this.flushCracks();
+      if (!broke) { if (am.fire) this.endBlast(s, x, y, z, am); return true; }
       s.pierce -= 1 + Math.floor(rs);
       if (s.pierce > 0 && !am.fire) return false;
       this.endBlast(s, x, y, z, am);
@@ -446,6 +508,7 @@ class Siege {
   hurtMachine(m, n) {
     const g = this.g, w = g.world, id = w.get(m[0], m[1], m[2]), d = BLOCKS[id];
     if (!d.siege) return;
+    if (!CONFIG.physics.weaponWear) n = Infinity; // sin daño acumulado, de un golpe
     const k = this.key(m[0], m[1], m[2]), left = (this.hp.has(k) ? this.hp.get(k) : d.siege.hp) - n;
     g.breakParticles(m[0], m[1], m[2], id, 10);
     if (left > 0) {
@@ -483,6 +546,7 @@ class Siege {
     const g = this.g, w = g.world, r = s.power * (am.blast === undefined ? 1 : am.blast), R = Math.ceil(r);
     const cx = s.x, cy = s.y, cz = s.z, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquidKind === 'water');
     let broken = 0;
+    const hit = r * 0.6 * (am.explosive || s.gun ? 1.6 : 1); // fuerza en el centro; un bloque de piedra aguanta 4
     const machines = new Map(); // máquinas alcanzadas -> la fuerza mayor que les llega
     if (r > 0 && CONFIG.physics.siegeBreaks && !wet) {
       for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
@@ -491,18 +555,21 @@ class Siege {
         const a = x + dx, b = y + dy, c = z + dz;
         if (!w.inBounds(a, b, c)) continue;
         const id = w.get(a, b, c), def = BLOCKS[id];
-        if (id === B.AIR || def.liquid || id === B.BEDROCK || id === B.OBSIDIAN || id === B.TNT_LIT || def.big) continue;
+        if (id === B.AIR || def.liquid || id === B.BEDROCK || id === B.OBSIDIAN || id === B.TNT_LIT) continue;
         if (def.ghost || def.siege) {
           const m = def.siege ? [a, b, c] : siegeMainOf(w.getFn, a, b, c);
           if (m) { const k = this.key(m[0], m[1], m[2]), f = (1 - d / (r + 0.5)) * (am.explosive ? 2.2 : 1.4), o = machines.get(k); if (!o || o.f < f) machines.set(k, { m, f }); }
           continue;
         }
-        const force = (1 - d / (r + 0.5)) * (am.explosive ? 2.2 : 1.4) / Math.max(0.3, siegeResistance(def));
-        if (Math.random() > force) continue;
-        if (broken < 6 || Math.random() < 0.2) g.breakParticles(a, b, c, id, 5);
-        this.breakCell(a, b, c, id);
-        broken++;
+        // Golpe en esta celda: mayor cuanto más cerca del centro. No rompe por azar: el daño se acumula.
+        const dmg = hit * (1 - d / (r + 0.5)) * (0.85 + Math.random() * 0.3);
+        if (dmg < 0.05) continue;
+        if (this.damageBlock(a, b, c, dmg, 'blast', true)) {
+          if (broken < 6 || Math.random() < 0.2) g.breakParticles(a, b, c, id, 5);
+          broken++;
+        }
       }
+      this.flushCracks();
     }
     for (const { m, f } of machines.values()) this.hurtMachine(m, Math.max(1, Math.round(f * 2)));
     // Lo incendiario prende alrededor (la brea, en más sitios y más lejos).

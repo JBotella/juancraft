@@ -1173,7 +1173,24 @@ Ocupan varios bloques y necesitan sitio libre. Se colocan mirando hacia donde qu
 - **Clic izquierdo**: disparar. **Clic derecho**: soltarla. Alejarse también la suelta.
 - La máquina gira sola hacia donde apuntas, de cuatro en cuatro lados, y tiene que recargar entre tiros.
 
-**Daños:** los bloques blandos se rompen antes que los duros; la obsidiana y el lecho de roca aguantan. Si el proyectil cae al agua no rompe nada. Se puede apagar en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
+**Daños:** cada impacto suma daño a los bloques de alrededor, más cuanto más cerca del centro, y se ven las grietas. Un bloque se rompe al agotar su aguante, según el material:
+
+| Aguante | Materiales |
+|---|---|
+| Ninguno: cae con cualquier impacto cercano | Hojas, setos, plantas, cristal, ventanas, velas, telas colgadas, comida, decoración pequeña |
+| 0,8 | Tierra, arena, grava, nieve, lana, paja, neón, TNT |
+| 1,6 | Muebles, puertas de madera, vallas, cofres, librerías |
+| 2 | Carbón, amatista, netherrack |
+| 2,75 | Tablones y madera; portones y puentes (por tres) |
+| 3,5 | Troncos, vigas, ladrillo, tejas, arenisca, toba, hormigón |
+| 4 | Piedra, roca, adoquín |
+| 5 | Mármol, granito, sillería, oro, cobre, chapa |
+| 6 | Hierro y acero |
+| 8 | Diamante, esmeralda, netherita |
+
+Las piezas pequeñas, como losas y muros, aguantan algo menos que el bloque entero. Un impacto da unos 1,8 en el centro con la catapulta y 2,7 con el trebuchet, y menos hacia el borde. Los portones aguantan el triple que su material. La obsidiana y el lecho de roca no se rompen. Si el proyectil cae al agua no daña nada. El daño acumulado se pierde al recargar la partida.
+
+Si desactivas **«Daño acumulado de las armas»** en *Opciones > Reglas del mundo*, todas las armas, del jugador y de asedio, rompen de un golpe lo que alcanzan, incluidas las máquinas y los portones. La obsidiana y el lecho de roca siguen aguantando. Esta opción no depende de «Rotura instantánea», que solo afecta a picar a mano. Se puede apagar en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
 
 **Asedios y defensas:** las máquinas también se pueden destruir entre ellas. Cada una tiene una resistencia (se ve al manejarla): aguanta unos impactos y luego se hace pedazos. Las de madera además arden. Romper cualquier parte a mano la derriba entera. El daño acumulado se pierde al recargar la partida.
 

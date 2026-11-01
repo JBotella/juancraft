@@ -366,6 +366,7 @@ class Net {
       }
       case 'sg': g.siege.remote(ev); break; // disparo de un arma de asedio
       case 'sh': g.siege.remoteHp(ev); break; // daño a una máquina
+      case 'cd': g.siege.remoteCracks(ev.l); break; // grietas en bloques
       case 'hm': // un invitado hiere a un animal
         if (this.isHost && g.mobs.list[ev.i] && Number.isFinite(ev.d)) g.siege.hurtMob(g.mobs.list[ev.i], Math.min(20, ev.d), { x: ev.dx || 0, z: ev.dz || 0 });
         break;

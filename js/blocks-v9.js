@@ -576,7 +576,7 @@ const SIEGE9 = [];
     loaded: [[7, 19, -8, 9, 21, 14, W], [6, 18.5, -11, 10, 21.5, -8, IRON]],
   });
   add({
-    name: 'Balista', r: 1, h: 2, speed: 72, reload: 5, damage: 1, flat: true, ammo: ['virote', 'virotefuego'], minEl: -15 * R, maxEl: 40 * R, lift: 0, height: 1.7, muzzle: 1.4,
+    name: 'Balista', r: 1, h: 2, speed: 72, reload: 5, damage: 1, bolt: 4, flat: true, ammo: ['virote', 'virotefuego'], minEl: -15 * R, maxEl: 40 * R, lift: 0, height: 1.7, muzzle: 1.4,
     frame: [[-12, 0, -14, -8, 6, 28, D], [24, 0, -14, 28, 6, 28, D], [-12, 0, 24, 28, 6, 28, D], [-12, 0, -14, 28, 6, -10, D], ...wheel(-15, 18, 6), ...wheel(28, 18, 6), [4, 6, 6, 12, 20, 14, L], [2, 20, -18, 14, 26, 28, L], [-24, 22, -14, 40, 26, -10, D], [-26, 21, -16, -22, 28, -9, IRON], [38, 21, -16, 42, 28, -9, IRON], [-22, 23, -9, 38, 25, -6, ROPE]],
     loaded: [[7, 26, -24, 9, 28, 20, W], [6, 25.5, -28, 10, 28.5, -24, IRON]],
   });
@@ -674,6 +674,50 @@ BLOCKS[SIEGE_GHOST].flammable = false;
   tab('Medieval').push(...BIG9.gates, ...BIG9.bridges, ...DOOR9);
   tab('Interiores').push(...FURN9.chairs, ...FURN9.tables, ...FURN9.shelves, ...FURN9.misc);
   INVENTORY_TABS.push({ name: 'Comida', items: [...FOOD9.plates, ...FOOD9.food, ...FOOD9.drinks, ...FOOD9.hanging] });
+}
+
+// ---------- Resistencia a las armas ----------
+// Daño que aguanta cada bloque. Un bloque de piedra aguanta 4 y un trebuchet da 2,7 en el centro del impacto.
+// La primera regla que encaja manda, de lo más frágil a lo más duro.
+const TOUGHNESS = [
+  // Se rompe con cualquier cosa: dentro del radio de un impacto no sobrevive.
+  [0.1, /^hojas|hojarasca|^seto|arbusto|^brote|^nenufar|^cortina|^alfombra|^vela|velas\b|^antorcha|^bandera|^estandarte|^gallardete|^pendon|^tapiz|^cuadro|^mapa|^libro|pila de libros|^cartel|^letrero|^maceta|^plato|^bandeja|^cuenco|^tabla de|^jarra|^copa|^botella|^cuerno|^ristra|^manojo|^jamon|^paleta|^chorizos|^pescado|^conejo|^queso|^cazo|^gancho|^barra (con|de pan)|^hogaza|^rueda de queso|^tarta|^empanada|^pastel|^monton|^racimo|^calabaza pequena|^cesta|^cesto|^caja de verduras|^saco|^cochinillo|^olla|^cristal|^panel de|^vidriera|^ventana|^panel de ventana|^nieve|^capa de nieve|^hielo|^telarana|^pergamino|^lampara de mesa|^globo/],
+  // Metal fino: que no se confunda con "barro" ni con los muebles de abajo.
+  [6, /^(puerta|trampilla|rastrillo|barrotes|placa de presion).* hierro|^barrotes|^porton de hierro|^yunque/],
+  // Blando: tierra, arena, lana... un buen impacto basta.
+  [0.8, /^bloque de nieve|^linterna|^piedra luminosa|^neon|^farol|^hoguera|^tnt|de paja\b|^fardo|^diana|^cadena|^tierra|^bloque de hierba|^hierba|^arena\b|^grava|^barro\b|^lodo|^musgo|^bloque de musgo|^podzol|^micelio|^lana|^paja|^heno|^tejado de paja|^alero.*paja|^esponja|^colmena|^bloque de miel|^arcilla|^camino de tierra|^piedras sueltas|^sombrero de seta|^pie de seta|^cactus/],
+  // Madera fina y muebles.
+  [1.6, /^silla|^taburete|^banqueta|^banco|^mesa|^escritorio|^mesita|^estante|^alacena|^perchero|^trampilla|^puerta|^valla|^barandilla|^escalera de mano|^contraventana|^sofa|^papelera|^nevera|^lavadora|^encimera|^fregadero|^cocina|^despensa|^lampara|^libreria|^media libreria|^armario|^cajonera|^archivador|^aparador|^cofre|^barril|^tonel|^caja de madera|^cama/],
+  // Madera maciza y portones (estos aguantan además el triple).
+  [3.5, /^tronco|^viga|^poste|^tallo|^madera de .*tronco/],
+  [2.75, /^porton|^puente levadizo|^pila de lena|^entramado|madera|^tablon|^tablas|^parque|roble|abedul|abeto|acacia|jungla|cerezo|mangle|bambu|carmesi|distorsionad/],
+  // Duros y muy duros.
+  [4, /^mena/],
+  [2, /^bloque de carbon|^bloque de amatista|^netherrack/],
+  [8, /diamante|esmeralda|netherita|^bloque de lapis/],
+  [6, /^bloque de hierro|^bloque de acero|^hierro|^acero|hierro/],
+  [5, /^bloque de oro|^bloque de bronce|^cobre|cobre|^bronce|^laton|chapa|^caldero|^marmol|^granito|^basalto|^silleria|catedral|^columna|^fuste|^basa|^capitel/],
+  [3.5, /^ladrillo|ladrillos|^azulejo|^terracota|^hormigon|^adobe|^arenisca|^toba|^pizarra|^caliza|^teja|tejas/],
+  [4, /./],
+];
+
+const TOUGH_CACHE = new Map();
+function blockToughness(def) {
+  if (TOUGH_CACHE.has(def.id)) return TOUGH_CACHE.get(def.id);
+  const name = def.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let t = 4;
+  if (def.toughness !== undefined) t = def.toughness;
+  else if (def.plant || def.shape === 'cross') t = 0.1;
+  else if (def.userBlock !== undefined) t = { glass: 0.1, cloth: 0.8, grass: 0.8, sand: 0.8, gravel: 0.8, wood: 2.75, metal: 6 }[def.sound] || 4;
+  else for (const [v, re] of TOUGHNESS) if (re.test(name)) { t = v; break; }
+  // Las piezas pequeñas (losas, escaleras, muros) aguantan algo menos que el bloque entero, salvo lo frágil.
+  if (t > 0.1 && def.shape === 'boxes' && def.boxes) {
+    let vol = 0;
+    for (const { b } of def.boxes) vol += (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
+    t *= Math.min(1, 0.5 + vol);
+  }
+  TOUGH_CACHE.set(def.id, t);
+  return t;
 }
 
 // ---------- Categorías del inventario ----------

@@ -42,6 +42,7 @@ const SETTINGS_DEF = [
   { key: 'tnt', path: ['physics', 'tntExplodes'], label: 'La TNT explota', type: 'check' },
   { key: 'tntPower', path: ['physics', 'tntPower'], label: 'Fuerza de la TNT', type: 'range', min: 1, max: 10, step: 1, unit: ' bloques' },
   { key: 'siegeBreaks', path: ['physics', 'siegeBreaks'], label: 'Las armas rompen bloques', type: 'check' },
+  { key: 'weaponWear', path: ['physics', 'weaponWear'], label: 'Daño acumulado de las armas (si no, rompen de un golpe)', type: 'check' },
   { key: 'sandFalls', path: ['physics', 'sandFalls'], label: 'La arena y la grava caen', type: 'check' },
   { key: 'grass', path: ['physics', 'grassGrows'], label: 'La hierba crece', type: 'check' },
   { key: 'saplings', path: ['physics', 'saplingsGrow'], label: 'Los brotes crecen a árboles', type: 'check' },

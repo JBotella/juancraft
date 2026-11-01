@@ -75,7 +75,8 @@ const CONFIG = {
 
   // ---- Comportamiento de los bloques ----
   physics: {
-    siegeBreaks: true,    // Las catapultas y demás armas de asedio rompen bloques.
+    siegeBreaks: true,    // Las armas (del jugador y de asedio) rompen bloques.
+    weaponWear: true,     // Las armas acumulan daño según el material; false = rompen todo de un golpe.
     liquidMode: 'moderno', // Cómo se extienden el agua y la lava en los mundos nuevos:
                            //  'moderno' = hasta waterSpread / lavaSpread bloques desde su origen (como Minecraft actual),
                            //  'clasico' = sin límite (como Minecraft Classic), 'quieto' = no se mueven.
