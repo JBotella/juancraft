@@ -12,7 +12,7 @@ const SETTINGS_DEF = [
   { key: 'fov', path: ['player', 'fov'], label: 'Campo de visión', type: 'range', min: 50, max: 110, step: 1, unit: '°' },
   { key: 'thirdDistance', path: ['view', 'thirdDistance'], label: 'Distancia en tercera persona (C)', type: 'range', min: 1.5, max: 16, step: 0.5, unit: ' bloques' },
   { key: 'zoomFactor', path: ['view', 'zoomFactor'], label: 'Zoom (mantener Z)', type: 'range', min: 2, max: 10, step: 0.5, unit: '×' },
-  { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina', type: 'check' },
+  { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina (F4)', type: 'check' },
   { key: 'farTerrain', path: ['graphics', 'farTerrain'], label: 'Horizonte lejano (ver más lejos)', type: 'check' },
   { group: 'Controles' },
   { key: 'mouse', path: ['player', 'mouseSensitivity'], label: 'Sensibilidad del ratón', type: 'range', min: 0.2, max: 3, step: 0.1 },

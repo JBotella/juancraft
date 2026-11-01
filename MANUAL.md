@@ -86,6 +86,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | T | Mapa del mundo |
 | Clic izquierdo en un animal | Darle un golpe (se pone rojo y huye) |
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
+| F4 | Muestra u oculta el minimapa |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido y clima |
@@ -1114,7 +1115,7 @@ Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados
 Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (te lo ofrece) y salen en la pestaña **Mis bloques**. Los invitados en red los reciben del anfitrión. Si borras un bloque que está puesto en un mundo, se ve como un cubo a cuadros y la partida no se estropea.
 
 ### Personaje y tercera persona
-- **Personaje** (menú de pausa): piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
+- **Personaje** (menú de pausa): sigue el modelo de Minecraft, con una skin pintada de 64x64. Eliges complexión (esbelta o ancha), piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
 - **C** o **F5**: primera persona, tercera por detrás, tercera de frente. En modo construcción la C sigue copiando; ahí usa F5.
 - **Alt + rueda** o *Opciones > Vista*: distancia de la cámara. La cámara no atraviesa paredes.
 
@@ -1134,8 +1135,20 @@ No hay sombras ni reflejos de agua tipo *shaders*, ni packs de texturas externos
 Elige varios bloques con su proporción. Con pincel, el clic derecho cambia los bloques de alrededor por la mezcla; sin pincel, cada bloque que pongas sale al azar. También se aplica a rellenar (L) y a las formas de Tab. Ctrl+Z deshace.
 
 ### Bloques nuevos
+- **Portones en arco:** colócalos en un hueco del muro del mismo tamaño (4 de ancho y 4 de alto, o 2 y 3 el mediano). Las esquinas sobre el arco se rellenan solas con la textura del muro de encima o de al lado, y se quedan en su sitio al abrir.
 - **Portones** de varios bloques (rectos, en arco, de hierro, de granero) y **puentes levadizos**: se colocan de una vez, se abren con clic derecho o con energía, y al romper una parte cae toda la hoja. Necesitan sitio libre para abrirse.
 - **Más puertas**, **sillas, mesas y estantes** en todas las maderas, y la pestaña **Comida**: platos, alimentos, bebidas y cosas colgadas del techo o de una barra en la pared.
+
+### Clima y hora
+- **Clima** (tecla Y o menú de pausa): Variable, Despejado, Nublado, Niebla ligera, Niebla, Niebla densa, Lluvia y Tormenta. La niebla llega y se va poco a poco.
+- **Hora** (tecla N o menú de pausa): Ciclo automático, Siempre de día, Siempre atardecer, Siempre de noche y Siempre amanecer.
+
+### Sauna e incienso (Muebles > Sauna e incienso)
+- **Estufa de sauna:** pequeña, con poco alcance y menos vapor: llena una estancia de hasta unos 8 x 8 bloques. **Generador de vapor:** potente y de mucho alcance (unos 20 bloques); para espacios grandes.
+- Los dos se encienden y apagan con clic derecho. Sueltan vapor que sube hasta el techo y llena la estancia de una bruma que solo está donde hay vapor: el paisaje de fuera se sigue viendo limpio. El vapor se difunde por el aire como un gas: no cruza paredes, paneles ni puertas cerradas, y por cualquier abertura pasa según su tamaño: un agujero de un bloque deja escapar un poco, una puerta más y un muro sin su hilada de arriba bastante. Lo mismo con las piezas huecas: cada una deja pasar según lo que tenga de hueco por ese lado. Una valla o unos barrotes dejan pasar bastante, unos setos algo, y una losa deja pasar por encima de ella, pero no a través. Tarda unos segundos en llenar la estancia y en irse al apagar, y en un salón grande o al aire libre queda muy diluido. Para llenar un espacio mayor, pon más estufas.
+- También hay **Banco de sauna** y **Cubo de sauna**.
+- **Incensario de mesa** e **Incensario colgante**: se encienden con clic derecho. Sueltan un hilo de humo que se reparte por la estancia como el vapor, pero más tenue y gris azulado. Si coincide con vapor, se mezclan.
+- **Botafumeiro**: va colgado del techo. Con clic derecho se pone en marcha: desciende su cuerda hasta casi el suelo y oscila cada vez más, dejando un rastro de humo que acaba llenando de incienso el espacio de alrededor, incluso una nave grande. Oscila a lo largo de hacia donde mirabas al colocarlo. Deja espacio libre debajo y a los lados.
 
 ### Armas del jugador (pestaña Armas)
 Se llevan en la mano y se usan con el **clic izquierdo** (mantenerlo pulsado repite). No se pueden colocar.

@@ -87,15 +87,24 @@ function bigCells(spec, hx, hy, hz, f, side, open) {
   for (let j = 0; j < spec.h; j++) for (let i = 0; i < spec.w; i++) {
     const [dx, dy, dz] = bigOffset(spec, f, side, open, i, j);
     out.push([hx + dx, hy + dy, hz + dz, bigId(spec, f, open, side, i, j)]);
+    // Portón en arco abierto: la parte de muro de arriba no se va con la hoja.
+    if (open && spec.spandrelId && j === spec.h - 1 && i > 0) {
+      const [cx, cy, cz] = bigOffset(spec, f, side, false, i, j);
+      out.push([hx + cx, hy + cy, hz + cz, spec.spandrelId(f, side, i)]);
+    }
   }
   return out;
 }
 
 // Bisagra de la hoja a la que pertenece una celda.
 function bigHinge(d, x, y, z) {
-  const [dx, dy, dz] = bigOffset(d.spec, d.f, d.side, d.open, d.i, d.j);
+  const [dx, dy, dz] = bigOffset(d.spec, d.f, d.side, d.open && !d.spandrel, d.i, d.j);
   return [x - dx, y - dy, z - dz];
 }
+
+// Trozo de muro de un arco: se adelanta una fracción mínima (mucho menos de un píxel) por delante y por detrás. Los bloques
+// de al lado dibujan su cara lateral porque esta pieza no es maciza, y sin esto su canto asomaría como una línea en la junta.
+const wallPiece = (b, f) => { const E = 0.02; return Object.assign(box(rot16([b[0] - E, b[1], b[2] - E, b[3] + E, b[4] + E, b[5] + E], f)), { wall: true }); };
 
 // spec: { name, W, w, h, sides, sound, bridge?, arch?, img(px, py) -> color de la cara delantera, back }
 // Puerta: W = ancho total (w * sides). px va de 0 a W*16 de izquierda a derecha; py de 0 a h*16 de arriba abajo.
@@ -116,12 +125,26 @@ function defineBig(spec) {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, spec.img(a, spec.bridge ? (x + j * 16) : col * 16 + x, (spec.h - 1 - j) * 16 + y, x, y));
     });
     // Cajas en local (mirando al norte, con la cara delantera hacia el sur).
-    const T = spec.bridge ? 3 : 3, closed = [];
+    const T = spec.bridge ? 3 : 3, closed = [], wall = []; // wall: lo que queda sobre el arco, relleno como el muro
     if (spec.bridge || !spec.arch) closed.push([0, 0, 0, 16, 16, T]);
     else {
       let x0 = 0;
       const cellTop = (px) => Math.min(16, Math.max(0, top(col * 16 + px) - j * 16));
-      for (let x = 1; x <= 16; x++) if (x === 16 || cellTop(x) !== cellTop(x0)) { const hh = cellTop(x0); if (hh > 0) closed.push([x0, 0, 0, x, hh, T]); x0 = x; }
+      for (let x = 1; x <= 16; x++) if (x === 16 || cellTop(x) !== cellTop(x0)) {
+        const hh = cellTop(x0);
+        if (hh > 0) closed.push([x0, 0, 0, x, hh, T]);
+        if (hh < 16) wall.push([x0, hh, 0, x, 16, 16]);
+        x0 = x;
+      }
+    }
+    if (wall.length && i > 0) (spec.spandrels || (spec.spandrels = [])).push({ side, i, wall });
+    const wallOpen = [];
+    if (i === 0) for (const [a, h0, , b] of wall) {
+      // Fuera de la franja de la hoja, el mismo muro.
+      const lo = side ? a : Math.max(a, T), hi = side ? Math.min(b, 16 - T) : b;
+      if (hi > lo) wallOpen.push([lo, h0, 0, hi, 16, 16]);
+      // Dentro de la franja, encima de la hoja: la hoja girada lleva a lo largo la altura que tenía a lo ancho.
+      wallOpen.push(side ? [16 - T, h0, 16 - b, 16, 16, 16 - a] : [0, h0, a, T, 16, b]);
     }
     // Abierta: la hoja gira sobre la bisagra y queda pegada al lado; el puente queda tumbado.
     const opened = spec.bridge ? [[0, 0, 0, 16, 3, 16]]
@@ -131,13 +154,15 @@ function defineBig(spec) {
       // Cara con el dibujo: la que mira al jugador; abierta, la que queda contra el muro.
       const frontDir = o ? (side ? (f + 1) % 4 : (f + 3) % 4) : (f + 2) % 4;
       defBlock(id, spec.name, backTile, {
-        shape: 'boxes', boxes: (o ? opened : closed).map((b) => box(rot16(b, f))), opaque: false, blocksLight: false, cullSelf: false,
+        // La celda de la bisagra no se mueve: conserva su trozo de muro también abierta.
+        shape: 'boxes', boxes: [...(o ? opened : closed).map((b) => box(rot16(b, f))), ...(o ? wallOpen : wall).map((b) => wallPiece(b, f))], opaque: false, blocksLight: false, cullSelf: false,
         item: icon, interact: 'big', flatIcon: true, sound: spec.sound || 'wood', noWet: true, panel: 'big' + spec.base,
         big: { spec, f, open: !!o, side, i, j },
         rotate: (x) => x - f + (f + 1) % 4,
         canStay: (get, x, y, z, me) => {
           const d = BLOCKS[me].big, [hx, hy, hz] = bigHinge(d, x, y, z);
-          return bigCells(d.spec, hx, hy, hz, d.f, d.side, d.open).every(([a, b, c, k]) => get(a, b, c) === k);
+          // La enjuta suelta no sostiene nada: si falta, la hoja sigue en pie.
+          return bigCells(d.spec, hx, hy, hz, d.f, d.side, d.open).every(([a, b, c, k]) => BLOCKS[k] && BLOCKS[k].big && BLOCKS[k].big.spandrel || get(a, b, c) === k);
         },
       });
       if (spec.bridge) BLOCKS[id].tex = [front, front, front, front, front, front];
@@ -676,6 +701,77 @@ BLOCKS[SIEGE_GHOST].flammable = false;
   INVENTORY_TABS.push({ name: 'Comida', items: [...FOOD9.plates, ...FOOD9.food, ...FOOD9.drinks, ...FOOD9.hanging] });
 }
 
+// Enjutas de los portones en arco: el trozo de muro sobre el arco que se queda en su sitio al abrir la hoja.
+for (const icon of BIG9.gates) {
+  const spec = BLOCKS[icon].bigItem;
+  if (!spec.spandrels) continue;
+  const base = newIds(spec.spandrels.length * 4);
+  spec.spandrelId = (f, side, i) => base + spec.spandrels.findIndex((q) => q.side === side && q.i === i) * 4 + f;
+  spec.spandrels.forEach(({ side, i, wall }, n) => {
+    for (let f = 0; f < 4; f++) defBlock(base + n * 4 + f, spec.name, BLOCKS[bigId(spec, 0, false, side, i, spec.h - 1)].tex[0], {
+      shape: 'boxes', boxes: wall.map((b) => wallPiece(b, f)), opaque: false, blocksLight: false, cullSelf: false,
+      item: icon, interact: 'big', flatIcon: true, sound: 'stone', noWet: true, panel: 'big' + spec.base,
+      big: { spec, f, open: true, side, i, j: spec.h - 1, spandrel: true },
+      rotate: (x) => x - f + (f + 1) % 4,
+      canStay: (get, x, y, z, me) => {
+        const d = BLOCKS[me].big, [hx, hy, hz] = bigHinge(d, x, y, z);
+        return !!BLOCKS[get(hx, hy, hz)].big;
+      },
+    });
+  });
+}
+
+// ---------- Vapor e incienso ----------
+// Se encienden y apagan con clic derecho: cada uno son dos bloques (apagado y encendido).
+function defineSwitch(name, off, on, opts = {}) {
+  const { emitter, ...rest } = opts;
+  const a = defineModel(name, off, rest), b = defineModel(name, on, Object.assign({ light: opts.lightOn || 0 }, rest));
+  const n = rest.round ? 1 : 4;
+  for (let i = 0; i < n; i++) {
+    Object.assign(BLOCKS[a + i], { interact: 'switch', switchTo: b + i, item: a });
+    Object.assign(BLOCKS[b + i], { interact: 'switch', switchTo: a + i, item: a, emitter });
+  }
+  return a;
+}
+
+const CENSER9 = {};
+const STEAM9 = [];
+{
+  const IRON = [62, 62, 68], STEEL = [120, 124, 132], COPPER = [176, 104, 58], DARK = [30, 30, 34], ROCK = [96, 96, 100], ROCK2 = [70, 70, 76], GLOW = [226, 96, 30], BRASS = [196, 158, 70], SILVER = [190, 194, 204], W = T.SPRUCE_PLANKS;
+  const gen = [[1, 0, 1, 15, 2, 15, IRON], [2, 2, 2, 14, 11, 14, STEEL], [3, 11, 3, 13, 12, 13, IRON], [5, 12, 5, 11, 12.5, 11, DARK], [14, 3, 7, 16, 7, 9, COPPER], [6, 4, 1.5, 10, 7, 2.5, DARK], [7, 5, 1, 9, 6, 1.5, COPPER]];
+  STEAM9.push(defineSwitch('Generador de vapor', gen, gen, { emitter: 'steam', steam: { input: 0.55, reach: 20, wait: 0.08 }, sound: 'metal', noWet: true })); // potente: para espacios grandes
+  const stones = (a, b) => [[3, 9, 3, 8, 13, 8, a], [8, 9, 3, 13, 12, 8, b], [3, 9, 8, 8, 12, 13, b], [8, 9, 8, 13, 14, 13, a]];
+  const stove = [[2, 0, 2, 14, 8, 14, IRON], [1, 8, 1, 15, 9, 15, DARK], [6, 2, 1.5, 10, 6, 2, DARK]];
+  STEAM9.push(defineSwitch('Estufa de sauna', [...stove, ...stones(ROCK, ROCK2)], [...stove, ...stones(ROCK, ROCK2), [6.5, 2.5, 1, 9.5, 5.5, 1.5, GLOW]], { emitter: 'steam', steam: { input: 0.42, reach: 13, wait: 0.2 }, sound: 'metal', noWet: true, lightOn: 7 })); // pequeña: para una estancia
+  STEAM9.push(defineModel('Banco de sauna', [[0, 7, 1, 16, 9, 15, W], [1, 0, 2, 3, 7, 14, W], [13, 0, 2, 15, 7, 14, W]], { sound: 'wood' }));
+  STEAM9.push(defineModel('Cubo de sauna', [[4, 0, 4, 12, 7, 12, W], [3.5, 2, 3.5, 12.5, 3, 12.5, COPPER], [3.5, 5, 3.5, 12.5, 6, 12.5, COPPER], [7, 7, 3, 9, 9, 4, BRASS], [7, 7, 12, 9, 9, 13, BRASS]], { solid: false, sound: 'wood', round: true }));
+
+  // Incensarios fijos.
+  const cup = (c, y) => [[5, y, 5, 11, y + 4, 11, c], [4, y + 4, 4, 12, y + 5, 12, c], [6, y + 5, 6, 10, y + 7, 10, c], [7, y + 7, 7, 9, y + 8, 9, BRASS]];
+  STEAM9.push(defineSwitch('Incensario de mesa', [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], { emitter: 'incense', steam: { input: 0.3, reach: 13, smoke: true }, round: true, solid: false, sound: 'metal', noWet: true }));
+  STEAM9.push(defineSwitch('Incensario colgante', [[7.5, 11, 7.5, 8.5, 16, 8.5, IRON], ...cup(SILVER, 3)], [[7.5, 11, 7.5, 8.5, 16, 8.5, IRON], ...cup(SILVER, 3)], { emitter: 'incense', steam: { input: 0.4, reach: 14, smoke: true }, round: true, hang: true, sound: 'metal', noWet: true }));
+
+  // Botafumeiro: dos ejes de oscilación, parado (cuelga en su celda) y en marcha (se dibuja aparte).
+  const pulley = [[6, 12, 6, 10, 16, 10, IRON], [7, 9, 3, 9, 13, 13, W], [6.5, 10, 7, 9.5, 12, 9, BRASS]];
+  const censer = separateParts([[5, 0, 5, 11, 1, 11, SILVER], [3, 1, 3, 13, 7, 13, SILVER], [2, 7, 2, 14, 8, 14, BRASS], [4, 8, 4, 12, 12, 12, SILVER], [6, 12, 6, 10, 14, 10, BRASS], [7, 14, 7, 9, 16, 9, IRON], [2.5, 3, 2.5, 13.5, 4, 13.5, BRASS]]);
+  const small = censer.map((p) => [p[0], p[1] * 0.5, p[2], p[3], p[4] * 0.5, p[5], p[6]]).map((p) => [(p[0] - 8) * 0.55 + 8, p[1], (p[2] - 8) * 0.55 + 8, (p[3] - 8) * 0.55 + 8, p[4], (p[5] - 8) * 0.55 + 8, p[6]]);
+  const base = newIds(4);
+  CENSER9.main = base;
+  for (let s = 0; s < 4; s++) {
+    const axis = s & 1, on = s >= 2;
+    defBlock(base + s, 'Botafumeiro', colorTile(SILVER), {
+      shape: 'boxes', boxes: rotParts(on ? pulley : separateParts([...pulley, [7.5, 7, 7.5, 8.5, 9, 8.5, IRON], ...small]), axis), solid: false, opaque: false, blocksLight: false, cullSelf: false, noWet: true, sound: 'metal',
+      item: base, interact: 'switch', switchTo: base + (s ^ 2), emitter: on ? 'censer' : undefined, censer: { axis }, steam: { input: 3, reach: 24, smoke: true },
+      place: (c) => (dirFromLook(c.look.x, c.look.z) & 1 ? base + 1 : base),
+      rotate: (id) => base + ((id - base) & 2) + (((id - base) & 1) ^ 1),
+      canStay: (get, x, y, z) => BLOCKS[get(x, y + 1, z)].solid,
+    });
+  }
+  BLOCKS[base].itemBoxes = rotParts(censer, 0);
+  BLOCKS[base].censerBoxes = rotParts(censer, 0).map((b) => ({ b: b.b, t: b.t }));
+  CENSER9.list = [base];
+}
+
 // ---------- Resistencia a las armas ----------
 // Daño que aguanta cada bloque. Un bloque de piedra aguanta 4 y un trebuchet da 2,7 en el centro del impacto.
 // La primera regla que encaja manda, de lo más frágil a lo más duro.
@@ -793,6 +889,7 @@ function blockToughness(def) {
     ['Estantes y librerías', take(all, re(/Estante|Librería|^Media librería|^Alacena|^Vitrina/))],
     ['Armarios y cofres', take(all, re(/Armario|Cofre|Baúl|Aparador|Perchero|Tonel|Barril|Arcón|Cómoda|Mesa de trabajo|Horno|Yunque/))],
     ['Camas, cocina y baño', take(all, re(/Cama|Váter|Inodoro|Lavabo|Bañera|Ducha|Nevera|Fregadero|Cocina|Encimera|Lavadora|Televisor|Ordenador|Caldero/))],
+    ['Sauna e incienso', [...STEAM9, ...CENSER9.list]],
     ...cloth,
     ['Más del interior', take(old.Interiores.concat(old.Muebles), (id, n) => !/^Cristal|^Panel|^Cadena/.test(n))],
   ];

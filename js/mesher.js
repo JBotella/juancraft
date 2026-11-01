@@ -249,6 +249,17 @@ function ctmTile(world, def, id, x, y, z, fi) {
   return def.ctm[m];
 }
 
+// Pieza que imita al muro que tiene al lado (enjutas de los portones en arco): toma la textura del bloque macizo
+// de encima o de un costado. Como las texturas van por posición, empalma con la pared sin que se note.
+const WALL_SEARCH = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+function wallTile(world, x, y, z, fi) {
+  for (const [dx, dy, dz] of WALL_SEARCH) {
+    const d = BLOCKS[world.get(x + dx, y + dy, z + dz)];
+    if (d.opaque && d.shape === 'cube') return d.tex[fi];
+  }
+  return BLOCKS[B.STONE_BRICK].tex[fi];
+}
+
 // Bloques que el juego vigila cerca del jugador (partículas, sonidos, halos): se anotan por trozo al mallar.
 const WATCHED = new Uint8Array(MAX_BLOCK_IDS), OPAQUE_ID = new Uint8Array(MAX_BLOCK_IDS);
 for (let i = 0; i < MAX_BLOCK_IDS; i++) {
@@ -410,7 +421,7 @@ function meshChunk(world, cx, cy, cz) {
               }
               const mb = def.transparent ? (def.liquid ? water : glass) : def.mirror ? mirror : solid;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
-              const tile = box.t !== undefined ? box.t : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
+              const tile = box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
               mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
             }
           }

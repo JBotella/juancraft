@@ -231,10 +231,12 @@ function patchLighting(mat, uniforms) {
   };
 }
 
-const TIME_MODES = { ciclo: 'Ciclo automático', dia: 'Siempre de día', noche: 'Siempre de noche' };
+const TIME_MODES = { ciclo: 'Ciclo automático', dia: 'Siempre de día', atardecer: 'Siempre atardecer', noche: 'Siempre de noche', amanecer: 'Siempre amanecer' };
+const FIXED_HOURS = { dia: 0.25, noche: 0.75, atardecer: 0.475, amanecer: 0.025 }; // momento del día de cada modo fijo
 const smoothstep = (e0, e1, x) => { const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
 const C_DAY = new THREE.Color(0x9fc6ff), C_NIGHT = new THREE.Color(0x060a18), C_SUNSET = new THREE.Color(0xf09a5a);
 const C_RAIN = new THREE.Color(0x8a939e);
+const C_DAWN = new THREE.Color(0xf2a68c);
 const C_STORM = new THREE.Color(0x2c3038), C_FLASH = new THREE.Color(0xe6ecff);
 const MIST_COLOR = new THREE.Color(0xd8d2d8); // bruma del amanecer
 
@@ -329,6 +331,7 @@ class Game {
     this.mobs = new Mobs(this.scene);
     this.net = new Net(this);
     this.siege = new Siege(this);
+    this.ambient = new Ambient(this);
     this.targetMob = null;
     this.emitters = [];
     this.emitScanT = 0;
@@ -619,6 +622,11 @@ class Game {
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) this.undo(); return; }
       if (e.code === 'F3') { e.preventDefault(); this.showDebug = !this.showDebug; $('debug').classList.toggle('hidden', !this.showDebug); return; }
       // Modo foto: sin interfaz ni mano. F2: captura de pantalla.
+      if (e.code === 'F4' && !e.altKey) { // mostrar u ocultar el minimapa (se recuerda, como en Opciones)
+        e.preventDefault();
+        if (!e.repeat) { this.changeSetting(SETTINGS_DEF.find((d) => d.key === 'minimap'), !CONFIG.game.minimap); this.toast(CONFIG.game.minimap ? 'Minimapa visible' : 'Minimapa oculto'); }
+        return;
+      }
       if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
       if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F5'].includes(e.code)) e.preventDefault();
@@ -717,6 +725,8 @@ class Game {
     this.particles.clear();
     this.emitters = [];
     this.siege.reset();
+    this.ambient.reset();
+    this.steamField = null; this.smokeField = null; this.steamNear = 0;
     this.env = createEnvironment(world);
     this.scene.add(this.env.group);
     this.horizonDirty = false; this.horizonT = 0;
@@ -1795,6 +1805,7 @@ class Game {
     const px = Math.floor(p.x), py = Math.floor(p.y), pz = Math.floor(p.z), R = 24;
     const list = [];
     let fire = 0, lava = 0, water = 0, glowN = 0;
+    const steamers = [];
     const glowPos = [[], []], glowCol = [[], []];
     const glowAdd = (k, x, y, z, c, s) => { glowN++; glowPos[k].push(x, y, z); glowCol[k].push(c[0] * s, c[1] * s, c[2] * s); };
     // Solo se miran los bloques ya anotados en los trozos de alrededor, no todas las celdas.
@@ -1824,6 +1835,13 @@ class Game {
           const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y, z + 0.5 - p.z);
           if (type === 'fire' || type === 'campfire') fire += Math.max(0, 1 - d / 12);
           if (type === 'fountain' || type === 'waterfall') water += Math.max(0, 1 - d / 14);
+          if (type === 'censer') {
+            // El botafumeiro llena el aire desde abajo, por donde pasa.
+            const c = this.ambient.see(x, y, z, def);
+            steamers.push([x, y - Math.round(c.L) - 1, z, def.steam]);
+            return;
+          }
+          if (type === 'steam' || type === 'incense') steamers.push([x, y, z, def.steam]);
           // Las partículas salen de lo alto de la primera caja del bloque (antorchas, velas...), o de cada una
           // de las cajas de flameBoxes (lámparas de araña y candelabros: una llama por vela).
           for (const i of def.flameBoxes || [0]) {
@@ -1842,13 +1860,104 @@ class Game {
       pts.geometry.attributes.position.needsUpdate = pts.geometry.attributes.color.needsUpdate = true;
       pts.geometry.setDrawRange(0, n);
     });
-    this.waterNoise = water; // cuánto se oye el agua de surtidores y cascadas cercanos
+    this.ambient.endScan();
+    this.steamNear = this.steamAtPlayer(steamers); // vapor que envuelve al jugador
+    this.waterNoise = water + this.steamNear * 0.5; // cuánto se oye el agua de surtidores y cascadas cercanos
     // El texto de los carteles se oscurece de noche como los bloques.
     for (const [key, m] of this.signMeshes) {
       const x = key % w.sx, z = ((key - x) / w.sx) % w.sz, y = (key - x - z * w.sx) / (w.sx * w.sz);
       if (!m.userData.glow) m.userData.mat.color.setScalar(this.brightnessAt(x, y, z)); // los luminosos no
     }
     this.lavaNear = lava;
+  }
+
+  // Vapor: difusión real por las celdas de aire. En cada paso, cada celda se iguala un poco con sus vecinas abiertas, las
+  // estufas añaden y todo se disipa algo. Así un agujero pequeño deja pasar poco porque tiene poca superficie, una puerta
+  // más y un muro sin su hilada aún más; las estancias grandes quedan menos cargadas y tardan más en llenarse.
+  // Se conserva entre llamadas: el vapor tarda en llegar y en irse. Devuelve cuánto hay donde está el jugador.
+  steamAtPlayer(sources) {
+    const w = this.world, eye = this.player.eye;
+    const MAX_CELLS = 7000, STEPS = 16, D = 0.15, LOSS = 0.002;
+    const old = this.steamField || new Map(), oldSmoke = this.smokeField || new Map();
+    if (!sources.length && !old.size && !oldSmoke.size) { this.ambient.setHaze([], [], [], [], null, 0); return 0; }
+    const ALL = [1, 1, 1], SHUT = [0, 0, 0], porous = new Map();
+    // Cuánto deja pasar la celda en cada eje (0 = nada, 1 = aire libre).
+    const pass = (x, y, z) => {
+      const k = this.cellKey(x, y, z);
+      let p = porous.get(k);
+      if (p) return p;
+      const id = w.get(x, y, z), d = BLOCKS[id];
+      if (id === B.AIR) p = ALL;
+      else if (d.liquid) p = SHUT;
+      else if (/^(Hojas|Seto)/.test(d.name)) p = [0.3, 0.3, 0.3];                       // follaje: tupido, pero no cierra
+      else if (/^Barrotes|^Reja|^Celosía/.test(d.name)) p = [0.6, 0.6, 0.6];             // se dibujan como una lámina, pero son huecos
+      else if (d.shape === 'boxes') { const bx = w.shapeBoxes(x, y, z, id); p = bx && bx.length ? hollowOf(bx) : ALL; }
+      else if (!d.solid && !d.opaque) p = ALL;                                           // plantas, antorchas...
+      else p = SHUT;
+      porous.set(k, p);
+      return p;
+    };
+    const open = (x, y, z) => { const p = pass(x, y, z); return p[0] > 0 || p[1] > 0 || p[2] > 0; };
+    // Lo que deja pasar el contacto entre dos celdas: el más estrecho de los dos manda.
+    const gap = (x, y, z, d) => { const ax = d[0] ? 0 : d[1] ? 1 : 2; return Math.min(pass(x, y, z)[ax], pass(x + d[0], y + d[1], z + d[2])[ax]); };
+    // Celdas en juego: el aire al alcance de las estufas y donde aún quede vapor.
+    // left: pasos que le quedan al vapor desde esa celda. Al agotarse se pierde: así cada estufa tiene su alcance.
+    const index = new Map(), xs = [], ys = [], zs = [], left = [], todo = [];
+    const add = (x, y, z, r) => {
+      const k = this.cellKey(x, y, z), i = index.get(k);
+      if (i !== undefined) { if (r > left[i]) { left[i] = r; todo.push(i); } return; }
+      index.set(k, xs.length); todo.push(xs.length); xs.push(x); ys.push(y); zs.push(z); left.push(r);
+    };
+    const inject = [];
+    const on = sources.length > 0;
+    for (const [sx, sy, sz, st] of sources.slice(0, 12)) if (open(sx, sy + 1, sz)) { add(sx, sy + 1, sz, st.reach); inject.push([index.get(this.cellKey(sx, sy + 1, sz)), st.input, !!st.smoke]); }
+    // Lo que queda de antes sigue ahí y se va apagando; apagadas las estufas, puede extenderse un poco más.
+    for (const m of [old, oldSmoke]) for (const k of m.keys()) { const x = k % w.sx, z = Math.floor(k / w.sx) % w.sz, y = Math.floor(k / (w.sx * w.sz)); if (open(x, y, z)) add(x, y, z, on ? 0 : 1); }
+    for (let t = 0; t < todo.length && xs.length < MAX_CELLS; t++) {
+      const i = todo[t];
+      if (left[i] <= 0) continue;
+      for (const d of DIRS6) { const nx = xs[i] + d[0], ny = ys[i] + d[1], nz = zs[i] + d[2]; if (w.inBounds(nx, ny, nz) && gap(xs[i], ys[i], zs[i], d) > 0) add(nx, ny, nz, left[i] - 1); }
+    }
+    // Vecindad y concentración de partida.
+    const n = xs.length, near = new Int32Array(n * 6).fill(-1), through = new Float32Array(n * 6);
+    let cur = new Float32Array(n), next = new Float32Array(n), sCur = new Float32Array(n), sNext = new Float32Array(n);
+    const hasSmoke = oldSmoke.size > 0 || inject.some((q) => q[2]);
+    for (let i = 0; i < n; i++) {
+      cur[i] = old.get(this.cellKey(xs[i], ys[i], zs[i])) || 0;
+      sCur[i] = oldSmoke.get(this.cellKey(xs[i], ys[i], zs[i])) || 0;
+      for (let d = 0; d < 6; d++) {
+        const dir = DIRS6[d], j = index.get(this.cellKey(xs[i] + dir[0], ys[i] + dir[1], zs[i] + dir[2]));
+        if (j === undefined) continue;
+        const g2 = gap(xs[i], ys[i], zs[i], dir);
+        if (g2 > 0) { near[i * 6 + d] = j; through[i * 6 + d] = g2; }
+      }
+    }
+    for (let t = 0; t < STEPS; t++) {
+      for (let i = 0; i < n; i++) {
+        let sum = 0, sSum = 0;
+        for (let d = 0; d < 6; d++) {
+          const j = near[i * 6 + d];
+          if (j < 0) continue;
+          sum += (cur[j] - cur[i]) * through[i * 6 + d];
+          if (hasSmoke) sSum += (sCur[j] - sCur[i]) * through[i * 6 + d];
+        }
+        // Pasado su alcance el vapor se pierde: aquí se absorbe en vez de acumularse.
+        const keep = on && left[i] <= 0 ? 0.7 : 1 - LOSS;
+        next[i] = (cur[i] + D * sum) * keep;
+        if (hasSmoke) sNext[i] = (sCur[i] + D * sSum) * keep;
+      }
+      for (const [i, amount, smoke] of inject) if (smoke) sNext[i] += amount; else next[i] += amount;
+      let tmp = cur; cur = next; next = tmp;
+      if (hasSmoke) { tmp = sCur; sCur = sNext; sNext = tmp; }
+    }
+    const field = new Map(), smokeField = new Map();
+    for (let i = 0; i < n; i++) {
+      if (cur[i] > 0.004) field.set(this.cellKey(xs[i], ys[i], zs[i]), cur[i]);
+      if (sCur[i] > 0.004) smokeField.set(this.cellKey(xs[i], ys[i], zs[i]), sCur[i]);
+    }
+    this.steamField = field; this.smokeField = smokeField;
+    this.ambient.setHaze(xs, ys, zs, cur, sCur, n);
+    return field.get(this.cellKey(Math.floor(eye.x), Math.floor(eye.y), Math.floor(eye.z))) || 0;
   }
 
   updateEffects(dt) {
@@ -1891,6 +2000,19 @@ class Game {
             P.spawn({ x: e.bx + 0.5, y: e.by + 0.3, z: e.bz + 0.5, vx: Math.cos(a) * s, vy: v * (0.9 + Math.random() * 0.15), vz: Math.sin(a) * s, life: 3, size: 0.16 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
           }
           e.t = 0.03;
+          break;
+        }
+        case 'steam': {
+          // Vapor blanco que sube despacio y se extiende; lo para el techo.
+          const l = Math.max(0.35, this.brightnessAt(e.bx, e.by + 1, e.bz)) * 0.95;
+          for (let k = 0; k < 2; k++) P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: e.by + 0.9, z: e.bz + 0.3 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.7, vy: 0.6 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.7, life: 5 + Math.random() * 2, size: 0.5, grow: 0.5, uv: smoke, r: l, g: l, b: l, kind: 1 });
+          e.t = BLOCKS[this.world.get(e.bx, e.by, e.bz)].steam.wait;
+          break;
+        }
+        case 'incense': {
+          const l = Math.max(0.3, this.brightnessAt(e.bx, e.by + 1, e.bz)) * 0.8;
+          P.spawn({ x: e.bx + 0.5 + (Math.random() - 0.5) * 0.08, y: e.by + 0.6, z: e.bz + 0.5 + (Math.random() - 0.5) * 0.08, vx: (Math.random() - 0.5) * 0.08, vy: 0.4, vz: (Math.random() - 0.5) * 0.08, life: 3.5, size: 0.12, grow: 0.16, uv: smoke, r: l, g: l, b: l * 1.08, kind: 1 });
+          e.t = 0.12;
           break;
         }
         case 'bubbler': {
@@ -2404,6 +2526,7 @@ class Game {
   interact(h) {
     const def = BLOCKS[h.id];
     if (def.interact === 'big') { this.toggleBig(h.x, h.y, h.z); return; }
+    if (def.interact === 'switch') { this.setBlock(h.x, h.y, h.z, def.switchTo); Sound.click(); return; }
     if (def.interact === 'siege') {
       const m = def.ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : [h.x, h.y, h.z];
       if (m) this.siege.enter(m[0], m[1], m[2]);
@@ -3049,6 +3172,7 @@ class Game {
     this.updateBuildVisuals();
     this.updateEffects(dt);
     this.siege.update(dt);
+    this.ambient.update(dt);
     if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player);
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
@@ -3121,24 +3245,27 @@ class Game {
 
   // Estado del cielo según la hora: t = 0 amanecer, 0.25 mediodía, 0.5 atardecer, 0.75 medianoche.
   skyState() {
-    const t = this.time.mode === 'dia' ? 0.25 : this.time.mode === 'noche' ? 0.75 : this.time.t;
+    const t = this.time.mode in FIXED_HOURS ? FIXED_HOURS[this.time.mode] : this.time.t;
     const a = t * Math.PI * 2, sunH = Math.sin(a);
     const day = smoothstep(-0.2, 0.25, sunH);
     const night = CONFIG.time.nightBrightness;
     // Con lluvia: menos luz, cielo gris y sin estrellas.
-    const rain = this.weather ? this.weather.intensity : 0;
+    const rain = this.weather ? Math.max(this.weather.intensity, (this.weather.cloudy || 0) * 0.6) : 0; // nublado: como llovizna sin gotas
     const storm = this.weather ? this.weather.stormLevel : 0, flash = this.weather ? this.weather.flash : 0;
     const bright = Math.min(1.25, (night + (1 - night) * day) * (1 - 0.35 * rain) * (1 - 0.35 * storm) + flash * 0.9);
     const sunset = (sunH > -0.3 ? Math.max(0, 1 - Math.abs(sunH) / 0.3) : 0) * (1 - rain);
-    const skyColor = C_NIGHT.clone().lerp(C_DAY, day).lerp(C_SUNSET, sunset * 0.45).lerp(C_RAIN.clone().multiplyScalar(0.25 + 0.75 * day), rain * 0.75)
+    // Amanecer y atardecer fijos: el cielo se queda en su momento más rojizo (más rosado al amanecer).
+    const fixedGold = (this.time.mode === 'atardecer' || this.time.mode === 'amanecer') ? 1 - rain : 0;
+    const gold = this.time.mode === 'amanecer' ? C_DAWN : C_SUNSET;
+    const skyColor = C_NIGHT.clone().lerp(C_DAY, day).lerp(C_SUNSET, sunset * 0.45).lerp(gold, fixedGold * 0.72).lerp(C_RAIN.clone().multiplyScalar(0.25 + 0.75 * day), rain * 0.75)
       .lerp(C_STORM, storm * 0.7).lerp(C_FLASH, flash * 0.75);
-    const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.78, 0.6), sunset * 0.4)
-      .lerp(new THREE.Color(0.72, 0.8, 1), 1 - day);
-    return { t, sunAngle: a, daylight: bright, starAlpha: (1 - smoothstep(-0.3, 0.1, sunH)) * (1 - rain), skyColor, light: tint.multiplyScalar(bright), rain };
+    const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.78, 0.6), Math.max(sunset * 0.4, fixedGold * 0.75))
+      .lerp(new THREE.Color(0.72, 0.8, 1), (1 - day) * (1 - fixedGold));
+    return { t, sunAngle: a, fog: this.weather ? this.weather.fogLevel || 0 : 0, daylight: bright, starAlpha: (1 - smoothstep(-0.3, 0.1, sunH)) * (1 - rain), skyColor, light: tint.multiplyScalar(bright), rain };
   }
 
   cycleTimeMode() {
-    const order = ['ciclo', 'dia', 'noche'];
+    const order = Object.keys(TIME_MODES);
     const cur = this.skyState().t;
     this.time.mode = order[(order.indexOf(this.time.mode) + 1) % order.length];
     if (this.time.mode === 'ciclo') this.time.t = cur;
@@ -3149,6 +3276,7 @@ class Game {
   updateTimeButton() { $('btnTime').textContent = 'Hora: ' + TIME_MODES[this.time.mode]; }
 
   updateEnvironment(dt, eye) {
+    this.weather.updateSky(dt);
     const st = this.skyState();
     this.lightUniforms.uSkyLight.value.copy(st.light);
     this.lightUniforms.uTime.value += dt;
@@ -3199,6 +3327,14 @@ class Game {
           fog.near *= 1 - 0.85 * k; fog.far = Math.max(28, fog.far * (1 - 0.7 * k));
           fog.color.lerp(MIST_COLOR.clone().multiplyScalar(0.35 + 0.65 * st.daylight), 0.6 * k);
         }
+      }
+      // Niebla del clima: la vista se cierra sobre un gris claro, según la luz.
+      const wf = this.weather.fogLevel || 0;
+      if (wf > 0.005) {
+        const far = Math.max(14, fog.far * (1 - 0.92 * wf));
+        fog.far = Math.min(fog.far, far); fog.near = Math.min(fog.near, far * (0.45 - 0.4 * wf));
+        fog.color.lerp(MIST_COLOR.clone().multiplyScalar(0.3 + 0.7 * st.daylight), Math.min(1, wf * 1.3));
+        this.scene.background.copy(fog.color);
       }
       ov.className = '';
     }
@@ -3861,6 +3997,26 @@ class Game {
       this.renderer.render(this.handScene, this.handCam);
     }
   }
+}
+
+// Parte hueca de una pieza vista de frente en cada eje [x, y, z]: se proyectan sus cajas sobre una rejilla. Así una valla
+// deja pasar el aire, una losa solo por el lado y un panel o una puerta cerrada nada de frente.
+const HOLLOW_CACHE = new WeakMap();
+function hollowOf(boxes) {
+  let r = HOLLOW_CACHE.get(boxes);
+  if (r) return r;
+  const N = 8;
+  r = [0, 1, 2].map((a) => {
+    const u = (a + 1) % 3, v = (a + 2) % 3;
+    let free = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const pu = (i + 0.5) / N, pv = (j + 0.5) / N;
+      if (!boxes.some(({ b }) => b[u] <= pu && b[u + 3] >= pu && b[v] <= pv && b[v + 3] >= pv)) free++;
+    }
+    return free / (N * N);
+  });
+  HOLLOW_CACHE.set(boxes, r);
+  return r;
 }
 
 // ---------- Registro de errores ----------

@@ -624,8 +624,13 @@ function createEnvironment(world) {
       cloudMat.color.setScalar(0.22 + 0.78 * st.daylight);
       // Tipo de nubes según las opciones: '3d', 'planas' o 'ninguna'.
       const kind = CONFIG.graphics.clouds;
-      clouds.visible = kind === 'planas';
-      clouds3d.visible = kind === '3d';
+      // Con niebla, las nubes y el sol se pierden poco a poco.
+      const see = 1 - Math.min(1, (st.fog || 0) * 1.6);
+      clouds.visible = kind === 'planas' && see > 0.02;
+      clouds3d.visible = kind === '3d' && see > 0.02;
+      clouds3d.material.transparent = see < 1;
+      clouds3d.material.opacity = see;
+      cloudMat.opacity = see;
       if (clouds3d.visible) {
         cloudDrift = (cloudDrift + dt * 0.9) % TILE;
         clouds3d.position.set((Math.floor((cam.x - cloudDrift) / TILE) - 1) * TILE + cloudDrift, world.sy + 8, (Math.floor(cam.z / TILE) - 1) * TILE);
@@ -643,7 +648,8 @@ function createEnvironment(world) {
       moon.lookAt(cam);
       stars.rotation.z = a;
       stars.material.opacity = st.starAlpha;
-      stars.visible = st.starAlpha > 0.01;
+      stars.visible = st.starAlpha > 0.01 && see > 0.3;
+      sun.visible = moon.visible = see > 0.3;
     },
     dispose() { for (const d of disposables) d.dispose(); },
   };

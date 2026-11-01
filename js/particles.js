@@ -103,7 +103,7 @@ class Particles {
       const dr = Math.max(0, 1 - this.drag[i] * dt);
       this.v[k] *= dr; this.v[k + 1] *= dr; this.v[k + 2] *= dr;
       // Solo frenan los bloques enteros (las hogueras, losas o escaleras no).
-      const blocked = (x, y, z) => { const d = BLOCKS[world.get(Math.floor(x), Math.floor(y), Math.floor(z))]; return d.opaque || (d.solid && d.shape === 'cube'); };
+      const blocked = (x, y, z) => { const d = BLOCKS[world.get(Math.floor(x), Math.floor(y), Math.floor(z))]; return d.opaque || (d.solid && d.shape === 'cube') || (d.door && !d.door.open) || (d.big && !d.big.open) || d.connect === 'pane'; };
       const nx = this.p[k] + this.v[k] * dt, ny = this.p[k + 1] + this.v[k + 1] * dt, nz = this.p[k + 2] + this.v[k + 2] * dt;
       // Gotas: se acaban al caer al agua o al tocar el suelo.
       if (this.kind[i] === 4 && this.v[k + 1] < 0 && (blocked(nx, ny, nz) || BLOCKS[world.get(Math.floor(nx), Math.floor(ny), Math.floor(nz))].liquid)) { this.remove(i); i--; continue; }

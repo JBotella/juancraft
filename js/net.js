@@ -23,6 +23,7 @@ function playerColors(name) {
 // Aspecto elegido por el jugador. Se guarda en su navegador y se manda a los demás.
 const LOOK_STORE = 'mcrf.personaje';
 const LOOK_OPTIONS = {
+  build: [['esbelta', 'Esbelta (brazos finos)'], ['ancha', 'Ancha (clásica)']],
   hair: [['corto', 'Corto'], ['largo', 'Largo'], ['coleta', 'Coleta'], ['cresta', 'Cresta'], ['rizado', 'Rizado'], ['calvo', 'Calvo']],
   beard: [['no', 'Sin barba'], ['bigote', 'Bigote'], ['corta', 'Barba corta'], ['larga', 'Barba larga']],
   hat: [['no', 'Sin sombrero'], ['gorro', 'Gorro'], ['capucha', 'Capucha'], ['sombrero', 'Sombrero de ala'], ['casco', 'Casco de hierro'], ['corona', 'Corona'], ['bruja', 'Sombrero de mago']],
@@ -43,7 +44,7 @@ function cleanLook(l) {
 // Aspecto por defecto: colores sacados del nombre (cada jugador se ve siempre igual aunque no elija nada).
 function defaultLook(name) {
   const c = playerColors(name), hex = (k) => '#' + k.getHexString();
-  return { hair: 'corto', beard: 'no', hat: 'no', body: 'camisa', cape: 'no', skin: hex(c.skin), hairColor: hex(c.hair), shirt: hex(c.shirt), pants: hex(c.pants), shoes: '#3a2a1c', capeColor: '#8a2020', hatColor: '#5a3a24' };
+  return { build: 'esbelta', hair: 'corto', beard: 'no', hat: 'no', body: 'camisa', cape: 'no', skin: hex(c.skin), hairColor: hex(c.hair), shirt: hex(c.shirt), pants: hex(c.pants), shoes: '#3a2a1c', capeColor: '#8a2020', hatColor: '#5a3a24' };
 }
 
 function loadLook(name) {
@@ -75,68 +76,146 @@ class Avatar {
     scene.add(this.group);
   }
 
-  // Las piezas del cuerpo van en su propio grupo, para poder cambiarlas si el jugador cambia de aspecto.
+  // Skin de 64x64 con la misma disposición que las de Minecraft. Se pinta a partir de las opciones elegidas.
+  paintSkin(c, arm) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    let seed = 7;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 16) / 32768; };
+    const col = (hex) => { const k = new THREE.Color(hex); return [k.r * 255, k.g * 255, k.b * 255]; };
+    // Rectángulo con la leve variación de tono de una skin hecha a mano.
+    const rect = (x, y, w, h, hex, vary = 0.05) => {
+      const [r, gg, b] = col(hex);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const k = 1 + (rnd() - 0.5) * vary * 2;
+        g.fillStyle = `rgb(${Math.min(255, r * k) | 0},${Math.min(255, gg * k) | 0},${Math.min(255, b * k) | 0})`;
+        g.fillRect(x + i, y + j, 1, 1);
+      }
+    };
+    const dark = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
+    // Una pieza entera: todas sus caras. u, v: esquina de la pieza; w, h, d: medidas.
+    const faces = (u, v, w, h, d) => ({ top: [u + d, v, w, d], bottom: [u + d + w, v, w, d], right: [u, v + d, d, h], front: [u + d, v + d, w, h], left: [u + d + w, v + d, d, h], back: [u + d + w + d, v + d, w, h] });
+    const fill = (f, hex, vary) => { for (const k of Object.keys(f)) rect(...f[k], hex, vary); };
+    const head = faces(0, 0, 8, 8, 8), body = faces(16, 16, 8, 12, 4), armR = faces(40, 16, arm, 12, 4), armL = faces(32, 48, arm, 12, 4), legR = faces(0, 16, 4, 12, 4), legL = faces(16, 48, 4, 12, 4);
+    this.skinUV = { head, body, armR, armL, legR, legL };
+    // Fila r (0 arriba) de todas las caras laterales de una pieza.
+    const ring = (f, r, n, hex, vary) => { for (const k of ['right', 'front', 'left', 'back']) { const [x, y, w] = f[k]; rect(x, y + r, w, n, hex, vary); } };
+    const skin = c.skin, hair = c.hairColor, shirt = c.shirt, pants = c.pants, iron = '#9a9ca4', armored = c.body === 'armadura';
+    // Cabeza y cara.
+    fill(head, skin, 0.03);
+    const fx = head.front[0], fy = head.front[1];
+    rect(fx + 1, fy + 4, 2, 1, '#f4f2ec', 0); rect(fx + 5, fy + 4, 2, 1, '#f4f2ec', 0); // ojos
+    rect(fx + 2, fy + 4, 1, 1, '#3a5a9a', 0); rect(fx + 5, fy + 4, 1, 1, '#3a5a9a', 0);
+    rect(fx + 3, fy + 5, 2, 1, dark(skin, 0.8), 0); // nariz
+    rect(fx + 2, fy + 6, 4, 1, dark(skin, 0.55), 0); // boca
+    // Pelo.
+    if (c.hair !== 'calvo') {
+      const v = c.hair === 'rizado' ? 0.28 : 0.1, h = c.hair === 'cresta' ? 0 : 1;
+      if (c.hair === 'cresta') { rect(head.top[0] + 3, head.top[1], 2, 8, hair, v); rect(fx + 3, fy, 2, 1, hair, v); rect(head.back[0] + 3, head.back[1], 2, 3, hair, v); } else {
+        rect(...head.top, hair, v);
+        ring(head, 0, 2, hair, v);
+        rect(fx + 1, fy + 3, 2, 1, dark(hair, 0.85), 0); rect(fx + 5, fy + 3, 2, 1, dark(hair, 0.85), 0); // cejas
+        rect(head.right[0], head.right[1] + 2, 8, 2 * h, hair, v); rect(head.left[0], head.left[1] + 2, 8, 2 * h, hair, v);
+        rect(head.back[0], head.back[1], 8, c.hair === 'corto' ? 5 : 8, hair, v);
+        if (c.hair === 'largo') { rect(head.right[0], head.right[1] + 4, 5, 4, hair, v); rect(head.left[0] + 3, head.left[1] + 4, 5, 4, hair, v); }
+        if (c.hair === 'rizado') { for (let i = 0; i < 16; i++) rect(fx + (rnd() * 8 | 0), fy + 2, 1, 1, rnd() > 0.5 ? hair : skin, 0); }
+      }
+    }
+    // Barba.
+    if (c.beard === 'bigote') rect(fx + 2, fy + 5, 4, 1, hair, 0.1), rect(fx + 3, fy + 5, 2, 1, dark(hair, 0.8), 0);
+    if (c.beard === 'corta' || c.beard === 'larga') {
+      rect(fx, fy + 5, 1, 3, hair, 0.14); rect(fx + 7, fy + 5, 1, 3, hair, 0.14); rect(fx + 1, fy + 6, 6, 2, hair, 0.14); rect(fx + 3, fy + 6, 2, 1, dark(skin, 0.55), 0);
+      rect(...head.bottom, hair, 0.14); rect(head.right[0] + 5, head.right[1] + 6, 3, 2, hair, 0.14); rect(head.left[0], head.left[1] + 6, 3, 2, hair, 0.14);
+    }
+    // Cuerpo.
+    fill(body, armored ? iron : shirt, 0.05);
+    const bx = body.front[0], by = body.front[1];
+    if (armored) {
+      rect(bx, by, 8, 1, dark(iron, 0.7), 0.04); rect(bx + 3, by + 1, 2, 7, dark(iron, 0.8), 0.04); rect(bx + 1, by + 2, 2, 3, dark(iron, 1.15), 0.03); rect(bx + 5, by + 2, 2, 3, dark(iron, 1.15), 0.03);
+      rect(bx, by + 9, 8, 1, dark(iron, 0.6), 0.04);
+    } else {
+      rect(bx + 3, by, 2, 2, skin, 0.03); rect(bx + 3, by + 2, 2, 1, dark(shirt, 0.75), 0); // cuello abierto
+      if (c.body === 'camisa') { rect(bx + 4, by + 3, 1, 6, dark(shirt, 0.82), 0.02); for (let i = 3; i < 9; i += 2) rect(bx + 3, by + i, 1, 1, dark(shirt, 0.6), 0); }
+    }
+    // Cinturón.
+    ring(body, 10, 1, armored ? dark(iron, 0.5) : dark(pants, 0.45), 0.04);
+    rect(bx + 3, by + 10, 2, 1, '#c8a040', 0);
+    // Pelo largo y barba larga caen sobre el cuerpo.
+    if (c.hair === 'largo') rect(body.back[0], body.back[1], 8, 5, hair, 0.1);
+    if (c.hair === 'coleta') rect(body.back[0] + 3, body.back[1], 2, 6, hair, 0.1);
+    if (c.beard === 'larga') { rect(bx + 1, by, 6, 3, hair, 0.14); rect(bx + 2, by + 3, 4, 2, hair, 0.14); }
+    // Brazos.
+    const sleeve = c.body === 'camisa' ? 4 : 11;
+    for (const a of [armR, armL]) {
+      fill(a, skin, 0.03);
+      rect(...a.top, armored ? iron : shirt, 0.05);
+      ring(a, 0, armored ? 12 : sleeve, armored ? iron : shirt, 0.05);
+      if (armored) { ring(a, 0, 3, dark(iron, 0.8), 0.04); ring(a, 9, 1, dark(iron, 0.6), 0.04); } else ring(a, sleeve - 1, 1, dark(shirt, 0.72), 0.03);
+    }
+    // Piernas.
+    for (const l of [legR, legL]) {
+      fill(l, armored ? iron : pants, 0.05);
+      ring(l, 5, 1, dark(armored ? iron : pants, 0.75), 0.03); // rodilla
+      ring(l, 9, 3, c.shoes, 0.05); ring(l, 9, 1, dark(c.shoes, 0.7), 0.03); rect(...l.bottom, dark(c.shoes, 0.6), 0.03);
+      if (c.body === 'tunica') ring(l, 0, 6, shirt, 0.05);
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    return t;
+  }
+
+  // Modelo de Minecraft: cabeza 8x8x8, cuerpo 8x12x4, piernas 4x12x4 y brazos de 4 (ancha) o 3 (esbelta). 32 píxeles de alto.
   buildBody(c) {
     if (this.body) {
       this.group.remove(this.body);
-      this.body.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      this.body.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
     }
     const body = this.body = new THREE.Group();
     this.group.add(body);
-    // Cada material recuerda su color para poder oscurecerse de noche o en una cueva.
+    const U = 1.8 / 32, arm = c.build === 'ancha' ? 4 : 3, tex = this.paintSkin(c, arm), S = 64;
     const mats = this.mats = [];
     const mat = (col) => { const m = new THREE.MeshBasicMaterial({ color: col }); mats.push([m, m.color.clone()]); return m; };
+    const skinMat = new THREE.MeshBasicMaterial({ map: tex }); mats.push([skinMat, skinMat.color.clone()]);
+    const dark = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
+    // Caja con la parte de la skin que le toca en cada cara. El muñeco mira a -z.
+    const skinned = (f, w, h, d) => {
+      const geo = new THREE.BoxGeometry(w * U, h * U, d * U), uv = geo.attributes.uv;
+      const order = [f.right, f.left, f.top, f.bottom, f.back, f.front]; // +x, -x, +y, -y, +z, -z
+      order.forEach(([x, y, fw, fh], i) => {
+        const u0 = x / S, u1 = (x + fw) / S, v0 = 1 - y / S, v1 = 1 - (y + fh) / S;
+        uv.setXY(i * 4, u0, v0); uv.setXY(i * 4 + 1, u1, v0); uv.setXY(i * 4 + 2, u0, v1); uv.setXY(i * 4 + 3, u1, v1);
+      });
+      return new THREE.Mesh(geo, skinMat);
+    };
+    // Extremidad: gira desde arriba.
+    const limb = (f, w, x, top) => { const p = new THREE.Group(); p.position.set(x * U, top * U, 0); const m = skinned(f, w, 12, 4); m.position.y = -6 * U; p.add(m); body.add(p); return p; };
     const part = (w, h, d, col, x, y, z, pivotTop) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col));
       if (!pivotTop) { m.position.set(x, y, z); body.add(m); return m; }
       const p = new THREE.Group(); p.position.set(x, y, z); m.position.y = -h / 2; p.add(m); body.add(p); return p;
     };
-    const onLimb = (limb, w, h, d, col, y, x = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col)); m.position.set(x, y, 0); limb.add(m); };
     const onHead = (w, h, d, col, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col)); m.position.set(x, y, z); this.head.add(m); return m; };
-    const dark = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
-    this.legL = part(0.24, 0.72, 0.24, c.pants, -0.13, 0.72, 0, true);
-    this.legR = part(0.24, 0.72, 0.24, c.pants, 0.13, 0.72, 0, true);
-    onLimb(this.legL, 0.25, 0.2, 0.3, c.shoes, -0.65, -0.02); onLimb(this.legR, 0.25, 0.2, 0.3, c.shoes, -0.65, 0.02);
-    const armored = c.body === 'armadura', iron = '#9a9ca4';
-    part(0.5, 0.72, 0.26, armored ? iron : c.shirt, 0, 1.08, 0);
-    const sleeve = c.body === 'tunica' || c.body === 'vestido' || armored;
-    this.armL = part(0.2, 0.7, 0.22, sleeve ? (armored ? iron : c.shirt) : c.skin, -0.37, 1.42, 0, true);
-    this.armR = part(0.2, 0.7, 0.22, sleeve ? (armored ? iron : c.shirt) : c.skin, 0.37, 1.42, 0, true);
-    if (!armored) {
-      onLimb(this.armL, 0.24, 0.16, 0.26, c.skin, -0.64); onLimb(this.armR, 0.24, 0.16, 0.26, c.skin, -0.64);
-      if (!sleeve) { onLimb(this.armL, 0.24, 0.28, 0.26, c.shirt, -0.12); onLimb(this.armR, 0.24, 0.28, 0.26, c.shirt, -0.12); }
-    }
-    if (c.body === 'tunica') { part(0.56, 0.34, 0.32, c.shirt, 0, 0.62, 0); part(0.54, 0.06, 0.3, dark(c.shirt, 0.45), 0, 0.84, 0); }
-    if (c.body === 'vestido') { part(0.6, 0.64, 0.36, c.shirt, 0, 0.42, 0); part(0.66, 0.2, 0.42, c.shirt, 0, 0.13, 0); }
-    if (armored) { part(0.54, 0.1, 0.3, dark(iron, 0.55), 0, 0.76, 0); part(0.6, 0.12, 0.32, dark(iron, 0.8), 0, 1.39, 0); }
-    if (c.cape === 'si') { this.cape = part(0.5, 1.12, 0.05, c.capeColor, 0, 1.42, 0.19, true); } else this.cape = null;
-    this.head = new THREE.Group(); this.head.position.set(0, 1.44, 0); body.add(this.head);
-    onHead(0.46, 0.46, 0.46, c.skin, 0, 0.23, 0);
-    for (const x of [-0.1, 0.1]) onHead(0.07, 0.07, 0.02, 0x222222, x, 0.26, -0.235);
-    onHead(0.08, 0.05, 0.04, dark(c.skin, 0.75), 0, 0.19, -0.24); // nariz
-    // Pelo.
-    const hc = c.hairColor;
-    if (c.hair !== 'calvo' && c.hat !== 'capucha') {
-      if (c.hair === 'cresta') onHead(0.12, 0.2, 0.5, hc, 0, 0.52, 0);
-      else {
-        onHead(0.48, 0.14, 0.48, hc, 0, 0.42, 0);
-        if (c.hair === 'rizado') for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2], [0, 0]]) onHead(0.2, 0.14, 0.2, hc, x, 0.5, z);
-        onHead(0.52, 0.26, 0.12, hc, 0, 0.28, 0.2); // nuca
-        if (c.hair === 'largo') { onHead(0.54, 0.62, 0.1, hc, 0, 0.04, 0.26); onHead(0.08, 0.5, 0.22, hc, -0.25, 0.12, 0.09); onHead(0.08, 0.5, 0.22, hc, 0.25, 0.12, 0.09); }
-        if (c.hair === 'coleta') { onHead(0.14, 0.14, 0.12, hc, 0, 0.29, 0.31); onHead(0.1, 0.44, 0.06, hc, 0, 0.04, 0.33); }
-      }
-    }
-    if (c.beard === 'bigote') onHead(0.26, 0.04, 0.03, hc, 0, 0.12, -0.245);
-    if (c.beard === 'corta') onHead(0.5, 0.16, 0.08, hc, 0, 0.06, -0.225);
-    if (c.beard === 'larga') { onHead(0.5, 0.16, 0.08, hc, 0, 0.06, -0.225); onHead(0.3, 0.26, 0.05, hc, 0, -0.16, -0.24); }
+    const S2 = this.skinUV;
+    this.legL = limb(S2.legL, 4, -2, 12);
+    this.legR = limb(S2.legR, 4, 2, 12);
+    const trunk = skinned(S2.body, 8, 12, 4); trunk.position.y = 18 * U; body.add(trunk);
+    const ax = 4 + arm / 2;
+    this.armL = limb(S2.armL, arm, -ax, 24);
+    this.armR = limb(S2.armR, arm, ax, 24);
+    if (c.body === 'vestido') part(0.5, 0.46, 0.29, c.shirt, 0, 0.48, 0);
+    if (c.body === 'vestido') part(0.58, 0.28, 0.35, dark(c.shirt, 0.88), 0, 0.15, 0);
+    if (c.cape === 'si') { this.cape = part(0.42, 0.95, 0.04, c.capeColor, 0, 24 * U, 0.145, true); } else this.cape = null;
+    this.head = new THREE.Group(); this.head.position.set(0, 24 * U, 0); body.add(this.head);
+    const headBox = skinned(S2.head, 8, 8, 8); headBox.position.y = 4 * U; this.head.add(headBox);
+    if (c.hair === 'cresta' && c.hat === 'no') onHead(0.12, 0.08, 0.5, c.hairColor, 0, 0.48, 0);
     // Sombreros.
-    const h = c.hatColor;
-    if (c.hat === 'gorro') { onHead(0.54, 0.2, 0.54, h, 0, 0.48, 0); onHead(0.3, 0.14, 0.3, h, 0, 0.62, 0.04); }
-    if (c.hat === 'capucha') { onHead(0.6, 0.24, 0.6, h, 0, 0.5, 0); onHead(0.08, 0.5, 0.46, h, -0.25, 0.17, 0.04); onHead(0.08, 0.5, 0.46, h, 0.25, 0.17, 0.04); onHead(0.48, 0.5, 0.08, h, 0, 0.19, 0.27); }
-    if (c.hat === 'sombrero') { onHead(0.78, 0.05, 0.78, h, 0, 0.52, 0); onHead(0.54, 0.24, 0.54, h, 0, 0.64, 0); onHead(0.58, 0.05, 0.58, dark(h, 0.5), 0, 0.57, 0); }
-    if (c.hat === 'casco') { onHead(0.56, 0.28, 0.56, iron, 0, 0.44, 0); onHead(0.06, 0.16, 0.04, dark(iron, 0.6), 0, 0.22, -0.3); onHead(0.6, 0.06, 0.6, dark(iron, 0.7), 0, 0.36, 0); }
-    if (c.hat === 'corona') { onHead(0.54, 0.1, 0.54, '#d6aa3a', 0, 0.5, 0); for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22], [0, -0.22], [0, 0.22], [-0.22, 0], [0.22, 0]]) onHead(0.08, 0.12, 0.08, '#d6aa3a', x, 0.6, z); }
-    if (c.hat === 'bruja') { onHead(0.78, 0.05, 0.78, h, 0, 0.52, 0); onHead(0.54, 0.22, 0.54, h, 0, 0.62, 0); onHead(0.28, 0.2, 0.28, h, 0.02, 0.8, 0.02); onHead(0.14, 0.2, 0.14, h, 0.05, 0.96, 0.05); }
+    const h = c.hat === 'corona' ? '#d6aa3a' : c.hatColor, iron = '#9a9ca4';
+    if (c.hat === 'gorro') { onHead(0.5, 0.18, 0.5, h, 0, 0.42, 0); onHead(0.3, 0.14, 0.3, h, 0, 0.56, 0.04); }
+    if (c.hat === 'capucha') { onHead(0.52, 0.12, 0.52, h, 0, 0.47, 0); onHead(0.06, 0.34, 0.44, h, -0.25, 0.24, 0.04); onHead(0.06, 0.34, 0.44, h, 0.25, 0.24, 0.04); onHead(0.44, 0.36, 0.06, h, 0, 0.23, 0.25); }
+    if (c.hat === 'sombrero') { onHead(0.78, 0.05, 0.78, h, 0, 0.47, 0); onHead(0.5, 0.24, 0.5, h, 0, 0.6, 0); onHead(0.54, 0.05, 0.54, dark(h, 0.5), 0, 0.53, 0); }
+    if (c.hat === 'casco') { onHead(0.5, 0.26, 0.5, iron, 0, 0.36, 0); onHead(0.06, 0.13, 0.04, dark(iron, 0.6), 0, 0.2, -0.25); onHead(0.54, 0.06, 0.54, dark(iron, 0.7), 0, 0.3, 0); }
+    if (c.hat === 'corona') { onHead(0.5, 0.08, 0.5, h, 0, 0.47, 0); for (const [x, z] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21], [0, -0.21], [0, 0.21], [-0.21, 0], [0.21, 0]]) onHead(0.08, 0.1, 0.08, h, x, 0.56, z); }
+    if (c.hat === 'bruja') { onHead(0.78, 0.05, 0.78, h, 0, 0.47, 0); onHead(0.5, 0.2, 0.5, h, 0, 0.59, 0); onHead(0.28, 0.2, 0.28, h, 0.02, 0.77, 0.02); onHead(0.14, 0.2, 0.14, h, 0.05, 0.93, 0.05); }
   }
 
   setLook(look) { const l = cleanLook(look); if (l) this.buildBody(Object.assign(defaultLook(this.name), l)); }

@@ -774,7 +774,7 @@ function openCharacterDialog(g) {
     const c = row.appendChild(el('input')); c.type = 'color'; c.value = look[key];
     c.oninput = () => { look[key] = c.value; changed(); };
   };
-  color('skin', 'Piel'); pick('hair', 'Pelo'); color('hairColor', 'Color del pelo'); pick('beard', 'Barba');
+  pick('build', 'Complexión'); color('skin', 'Piel'); pick('hair', 'Pelo'); color('hairColor', 'Color del pelo'); pick('beard', 'Barba');
   pick('body', 'Ropa'); color('shirt', 'Color de la ropa'); color('pants', 'Pantalón'); color('shoes', 'Zapatos');
   pick('hat', 'Sombrero'); color('hatColor', 'Color del sombrero'); pick('cape', 'Capa'); color('capeColor', 'Color de la capa');
   const row = body.appendChild(el('div', 'row'));

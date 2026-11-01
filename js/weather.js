@@ -6,7 +6,10 @@
 //  Tormenta: lluvia fuerte e inclinada, cielo oscuro, rayos y truenos. Al llover salen charcos.
 // =====================================================================
 
-const WEATHER_MODES = { variable: 'Variable', despejado: 'Despejado', lluvia: 'Lluvia', tormenta: 'Tormenta' };
+const WEATHER_MODES = { variable: 'Variable', despejado: 'Despejado', nublado: 'Nublado', bruma: 'Niebla ligera', niebla: 'Niebla', 'niebla densa': 'Niebla densa', lluvia: 'Lluvia', tormenta: 'Tormenta' };
+// Cuánta niebla y cuántas nubes trae cada modo (0-1).
+const WEATHER_FOG = { bruma: 0.4, niebla: 0.75, 'niebla densa': 1 };
+const WEATHER_CLOUDY = { nublado: 1, bruma: 0.3, niebla: 0.5, 'niebla densa': 0.6 };
 // Número pseudoaleatorio fijo por columna (para que los charcos salgan siempre en el mismo sitio).
 const cellHash = (x, z, k) => { let h = (x * 374761393 + z * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -70,8 +73,15 @@ class Weather {
     return avg * (0.4 + Math.random() * 1.2);
   }
 
+  // La niebla y las nubes llegan y se van poco a poco.
+  updateSky(dt) {
+    const k = Math.min(1, dt * 0.6);
+    this.fogLevel = (this.fogLevel || 0) + ((WEATHER_FOG[this.mode] || 0) - (this.fogLevel || 0)) * k;
+    this.cloudy = (this.cloudy || 0) + ((WEATHER_CLOUDY[this.mode] || 0) - (this.cloudy || 0)) * k;
+  }
+
   cycleMode() {
-    const order = ['variable', 'despejado', 'lluvia', 'tormenta'];
+    const order = Object.keys(WEATHER_MODES);
     this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
     return this.mode;
   }
