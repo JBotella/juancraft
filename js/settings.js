@@ -10,6 +10,8 @@ const SETTINGS_DEF = [
   { key: 'renderDistance', path: ['game', 'renderDistance'], label: 'Distancia de visión', type: 'select',
     options: [['Lejana', 'Lejana (256)'], ['Normal', 'Normal (128)'], ['Corta', 'Corta (64)'], ['Mínima', 'Mínima (32)']] },
   { key: 'fov', path: ['player', 'fov'], label: 'Campo de visión', type: 'range', min: 50, max: 110, step: 1, unit: '°' },
+  { key: 'thirdDistance', path: ['view', 'thirdDistance'], label: 'Distancia en tercera persona (C)', type: 'range', min: 1.5, max: 16, step: 0.5, unit: ' bloques' },
+  { key: 'zoomFactor', path: ['view', 'zoomFactor'], label: 'Zoom (mantener Z)', type: 'range', min: 2, max: 10, step: 0.5, unit: '×' },
   { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina', type: 'check' },
   { key: 'farTerrain', path: ['graphics', 'farTerrain'], label: 'Horizonte lejano (ver más lejos)', type: 'check' },
   { group: 'Controles' },
@@ -39,6 +41,7 @@ const SETTINGS_DEF = [
   { key: 'fireBurns', path: ['physics', 'fireBurnsBlocks'], label: 'El fuego quema bloques', type: 'check' },
   { key: 'tnt', path: ['physics', 'tntExplodes'], label: 'La TNT explota', type: 'check' },
   { key: 'tntPower', path: ['physics', 'tntPower'], label: 'Fuerza de la TNT', type: 'range', min: 1, max: 10, step: 1, unit: ' bloques' },
+  { key: 'siegeBreaks', path: ['physics', 'siegeBreaks'], label: 'Las armas rompen bloques', type: 'check' },
   { key: 'sandFalls', path: ['physics', 'sandFalls'], label: 'La arena y la grava caen', type: 'check' },
   { key: 'grass', path: ['physics', 'grassGrows'], label: 'La hierba crece', type: 'check' },
   { key: 'saplings', path: ['physics', 'saplingsGrow'], label: 'Los brotes crecen a árboles', type: 'check' },
@@ -50,7 +53,11 @@ const SETTINGS_DEF = [
   { key: 'steps', path: ['audio', 'stepVolume'], label: 'Volumen de los pasos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'ambient', path: ['audio', 'ambientVolume'], label: 'Volumen del ambiente (fuego, lluvia, agua)', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { group: 'Gráficos' },
+  { type: 'quality', label: 'Calidad de gráficos' },
+  { key: 'resolution', path: ['graphics', 'resolution'], label: 'Resolución', type: 'range', min: 0.5, max: 1.5, step: 0.05, pct: true },
   { key: 'smooth', path: ['graphics', 'smoothLighting'], label: 'Iluminación suave', type: 'check' },
+  { key: 'connected', path: ['graphics', 'connectedTextures'], label: 'Cristal unido (sin líneas entre bloques)', type: 'check' },
+  { key: 'dynamic', path: ['graphics', 'dynamicLights'], label: 'Luz dinámica (antorcha en la mano)', type: 'check' },
   { key: 'anim', path: ['graphics', 'animatedTextures'], label: 'Texturas animadas', type: 'check' },
   { key: 'particles', path: ['graphics', 'particles'], label: 'Partículas', type: 'check' },
   { key: 'lightLevel', path: ['graphics', 'lightLevel'], label: 'Brillo de las luces', type: 'select', options: [['normal', 'Normal'], ['intensa', 'Intensa'], ['muy intensa', 'Muy intensa']] },
@@ -63,6 +70,15 @@ const SETTINGS_DEF = [
   { key: 'autosave', path: ['game', 'autosaveMinutes'], label: 'Autoguardado', type: 'select',
     options: [[0, 'Nunca'], [1, 'Cada minuto'], [3, 'Cada 3 minutos'], [5, 'Cada 5 minutos'], [10, 'Cada 10 minutos']] },
 ];
+
+// Calidad de gráficos: cada nivel fija estas opciones de golpe. No se guarda aparte: el selector enseña el nivel
+// que coincide con las opciones actuales, o "Personalizada" si no coincide ninguno.
+const QUALITY_PRESETS = {
+  baja: { name: 'Baja', v: { renderDistance: 'Corta', farTerrain: false, resolution: 0.7, smooth: false, anim: false, particles: false, glowLevel: 0, clouds: 'planas', morningFog: false, mirror: false } },
+  media: { name: 'Media', v: { renderDistance: 'Normal', farTerrain: true, resolution: 0.85, smooth: true, anim: true, particles: true, glowLevel: 0.15, clouds: 'planas', morningFog: false, mirror: false } },
+  alta: { name: 'Alta', v: { renderDistance: 'Normal', farTerrain: true, resolution: 1, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },
+  ultra: { name: 'Ultra', v: { renderDistance: 'Lejana', farTerrain: true, resolution: 1.25, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },
+};
 
 const Settings = {
   STORE_KEY: 'mcrf.settings',
@@ -79,6 +95,13 @@ const Settings = {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(this.STORE_KEY) || '{}'); } catch (e) { saved = {}; }
     for (const d of SETTINGS_DEF) if (d.key && d.key in saved) this.set(d.path, saved[d.key]);
+  },
+
+  // Nivel de calidad que coincide con las opciones actuales ('' si ninguno).
+  qualityNow() {
+    for (const [id, p] of Object.entries(QUALITY_PRESETS))
+      if (SETTINGS_DEF.every((d) => !d.key || !(d.key in p.v) || this.get(d.path) === p.v[d.key])) return id;
+    return '';
   },
 
   // Lo que difiere de config.js (solo eso se guarda).

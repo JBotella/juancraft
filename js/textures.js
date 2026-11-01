@@ -1,8 +1,8 @@
 'use strict';
 
-// Genera proceduralmente todas las texturas en un atlas de 256x256 (16x16 casillas).
+// Genera proceduralmente todas las texturas en un atlas de 1024x1024 (casillas de 16x16).
 const Textures = (() => {
-  const TS = 16, COLS = 32, ATLAS = TS * COLS; // atlas de 512x512: 1024 casillas
+  const TS = 16, COLS = ATLAS_COLS, ATLAS = TS * COLS; // atlas de 1024x1024: 4096 casillas
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = ATLAS;
   const ctx = canvas.getContext('2d');
@@ -439,7 +439,7 @@ const Textures = (() => {
     for (const e of EXTRA_TILES) for (let k = 0; k < e.frames; k++) e.painter(api, e.t + k, k);
     ctx.putImageData(img, 0, 0);
 
-    const e = 0.0005;
+    const e = 0.016 / COLS; // el mismo margen en píxeles sea cual sea el tamaño del atlas
     for (let t = 0; t < COLS * COLS; t++) {
       const col = t % COLS, row = Math.floor(t / COLS);
       UVS[t] = [col / COLS + e, 1 - (row + 1) / COLS + e, (col + 1) / COLS - e, 1 - row / COLS - e];

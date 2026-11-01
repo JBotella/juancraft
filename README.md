@@ -120,3 +120,7 @@ js/net.js         multijugador: conexión, muñecos de los jugadores y sincroniz
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
 js/game.js        bucle principal, entrada, ticks y ventanas de partidas
 ```
+
+## Versión 9
+
+Editor de elementos, editor de bloques, personaje personalizable, tercera persona, calidad de gráficos, cristal conectado, zoom, luz dinámica, pincel mezclado, armas de asedio y de fuego, portones y puentes levadizos, muebles y comida, inventario con subcategorías, mallado en hilos y copias diarias. Detalles en MANUAL.md.

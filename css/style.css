@@ -258,3 +258,55 @@ body.photo #hud, body.photo #minimap { display: none; }
 
 /* Multijugador: direcciones para los invitados. */
 .netUrl { font-size: 26px; color: #9fe8ff; text-align: center; margin: 6px 0; user-select: all; }
+
+/* Subcategorías del inventario */
+#invSubs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 8px; }
+#invSubs:empty { display: none; }
+.invSub { padding: 1px 9px; font-size: 18px; color: #ddd; background: rgba(60, 60, 80, 0.75); border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer; font-family: inherit; }
+.invSub:hover { background: rgba(120, 120, 160, 0.8); }
+.invSub.active { background: #5d8f6a; color: #ffffa0; }
+/* Pincel mezclado */
+.mixRow { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 20px; }
+.mixRow img { width: 32px; height: 32px; image-rendering: pixelated; }
+.mixRow span { flex: 1; }
+.mixRow input[type=range] { width: 160px; }
+
+/* Editores (elementos y bloques) */
+#editor { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: space-between; pointer-events: none; font-size: 19px; color: #eee; }
+#editor.hidden { display: none; }
+#editor.edBlocks { background: #2a2f3a; justify-content: center; gap: 18px; padding: 14px; box-sizing: border-box; }
+.edPanel { pointer-events: auto; width: 320px; flex: 0 0 auto; box-sizing: border-box; padding: 10px; background: rgba(20, 22, 32, 0.92); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 100vh; }
+.edStage { pointer-events: auto; flex: 1 1 auto; position: relative; cursor: crosshair; }
+.edHelp { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 17px; color: #fff; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+.edTitle { font-size: 21px; color: #ffffa0; border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 2px; margin-top: 4px; }
+.edGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; overflow-y: auto; min-height: 120px; flex: 1 1 auto; max-height: 60vh; }
+.edGrid { grid-auto-rows: 44px; }
+.edGrid .invCell { min-width: 0; width: auto; height: 44px; padding: 2px; }
+.edGrid .invCell img { width: 36px; height: 36px; max-width: 100%; image-rendering: pixelated; }
+.edTools { display: flex; flex-wrap: wrap; gap: 4px; }
+.edTools .mc-btn { flex: 0 1 auto; min-width: 0; width: auto; }
+.mc-btn.edOn { outline: 2px solid #ffffa0; color: #ffffa0; }
+.edHand { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.edHand img { width: 32px; height: 32px; image-rendering: pixelated; }
+.edCatalog { overflow-y: auto; flex: 1 1 auto; min-height: 110px; display: flex; flex-direction: column; gap: 6px; }
+.edItem { display: flex; gap: 8px; align-items: center; background: rgba(255, 255, 255, 0.06); padding: 4px; }
+.edItem img { width: 64px; height: 64px; }
+.edItemInfo { flex: 1; min-width: 0; }
+.edPaint { pointer-events: auto; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.edCanvas { width: min(62vh, 480px); height: min(62vh, 480px); image-rendering: pixelated; cursor: crosshair; border: 2px solid #000; }
+.edPalette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.edSwatch { height: 28px; border: 1px solid #000; cursor: pointer; padding: 0; }
+.edColor { width: 100%; height: 30px; }
+.edPreview { align-self: center; }
+.saveThumb { width: 56px; height: 56px; margin-right: 8px; }
+.chrWrap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.chrWrap canvas { background: linear-gradient(#7fb4e8, #cfe3f4); }
+.chrForm { flex: 1; min-width: 280px; }
+.chrForm input[type=color] { width: 70px; height: 28px; }
+body.editing #hotbar, body.editing #crosshair { display: none; }
+.edPanel > * { flex-shrink: 0; }
+.edPanel > .edGrid, .edPanel > .edCatalog { flex-shrink: 1; }
+
+/* Manejar un arma de asedio */
+#siegeHud { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 14px; background: rgba(0, 0, 0, 0.6); color: #ffe9a0; font-size: 19px; text-align: center; white-space: pre-line; pointer-events: none; }
+#siegeHud.hidden { display: none; }

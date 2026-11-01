@@ -19,6 +19,7 @@
     <div id="blockName"></div>
     <pre id="debug" class="hidden"></pre>
     <div id="toast"></div>
+    <div id="siegeHud" class="hidden"></div>
     <div id="buildPanel" class="hidden">
       <div class="bpTitle">Modo construcción (G)</div>
       <div><b>Z</b> / <b>X</b> esquina 1 / 2</div>
@@ -45,6 +46,11 @@
         <button id="btnNet" class="mc-btn">Multijugador</button>
       </div>
       <div class="row">
+        <button id="btnElements" class="mc-btn">Editor de elementos</button>
+        <button id="btnBlocks" class="mc-btn">Editor de bloques</button>
+        <button id="btnCharacter" class="mc-btn">Personaje</button>
+      </div>
+      <div class="row">
         <button id="btnSave" class="mc-btn">Guardar mundo</button>
         <button id="btnLoad" class="mc-btn">Cargar mundo</button>
       </div>
@@ -65,17 +71,21 @@
         <div><b>Doble espacio / V</b> volar</div><div><b>Mayús</b> agacharse / bajar volando</div>
         <div><b>R</b> reaparecer</div><div><b>Intro</b> fijar aparición</div>
         <div><b>Clic der.</b> usar puertas, camas...</div><div><b>G</b> herramientas de construcción</div>
+        <div><b>C / F5</b> cambiar cámara · <b>Z</b> zoom</div><div><b>Alt + rueda</b> distancia de cámara</div>
         <div><b>N</b> hora · <b>Y</b> clima</div><div><b>J</b> agua y lava · <b>M</b> sonido</div>
         <div><b>T</b> mapa del mundo</div><div><b>F3</b> depuración · <b>Esc</b> pausa</div>
       </div>
     </div>
   </div>
 
+  <div id="editor" class="hidden"></div>
+
   <div id="inventory" class="overlay hidden">
     <div class="panel inv">
       <h2 id="invName">Seleccionar bloque</h2>
       <input id="invSearch" class="mc-input" placeholder="Buscar bloque (p. ej. ladrillo, lámpara, silla)…" autocomplete="off">
       <div id="invTabs"></div>
+      <div id="invSubs"></div>
       <div id="invGrid"></div>
     </div>
   </div>
@@ -120,6 +130,9 @@
   <script src="js/audio.js"></script>
   <script src="js/blocks-modern.js"></script>
   <script src="js/blocks-v7.js"></script>
+  <script src="js/blocks-v9.js"></script>
+  <script src="js/blocks-data.js"></script>
+  <script src="js/blocks-user.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/world.js"></script>
   <script src="js/worldgen.js"></script>
@@ -132,6 +145,8 @@
   <script src="js/mobs.js"></script>
   <script src="js/map.js"></script>
   <script src="js/net.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/siege.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

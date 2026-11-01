@@ -74,7 +74,7 @@ function listSaves(col = COLLECTIONS.saves) {
     try {
       const buf = fs.readFileSync(file);
       const meta = readMeta(buf);
-      out.push({ id, name: meta.name || id, seed: meta.seed, sx: meta.sx, sy: meta.sy, sz: meta.sz, savedAt: meta.savedAt || fs.statSync(file).mtimeMs, size: buf.length });
+      out.push({ id, name: meta.name || id, seed: meta.seed, sx: meta.sx, sy: meta.sy, sz: meta.sz, savedAt: meta.savedAt || fs.statSync(file).mtimeMs, size: buf.length, element: !!meta.element, category: meta.category, thumb: meta.thumb });
     } catch (e) {
       console.warn(`Partida ilegible ${f}: ${e.message}`);
     }
@@ -238,12 +238,49 @@ async function handleMp(req, res, pathname, query) {
   return send(res, 404, 'No encontrado');
 }
 
+// Copia diaria: la primera vez que se guarda una partida cada día queda una copia en saves/copias,
+// y se conservan las últimas 7 de cada partida.
+function dailyBackup(id, file) {
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const dir = path.join(SAVES, 'copias'), dest = path.join(dir, `${id}_${day}.mcrf`);
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(dest)) { fs.copyFileSync(file, dest); console.log(`Copia diaria: copias/${path.basename(dest)}`); }
+    const mine = fs.readdirSync(dir).filter((f) => f.startsWith(id + '_') && /_\d{4}-\d{2}-\d{2}\.mcrf$/.test(f)).sort();
+    for (const f of mine.slice(0, -7)) fs.unlinkSync(path.join(dir, f));
+  } catch (e) { console.warn(`No se pudo hacer la copia diaria de ${id}: ${e.message}`); }
+}
+
 async function handleApi(req, res, pathname, query) {
   if (pathname.startsWith('/api/mp/')) return handleMp(req, res, pathname, query);
   // Las partidas y construcciones guardadas solo se ven desde este PC, nunca desde la red.
   if (!isLocal(req)) return send(res, 403, 'Solo desde el PC del anfitrión');
   if (pathname === '/api/info') return send(res, 200, JSON.stringify({ dir: SAVES }), 'application/json');
+  // Registro de errores del juego: saves/errores.txt (como mucho 1 MB; se queda con lo último).
+  if (pathname === '/api/errores' && req.method === 'POST') {
+    const text = (await readBody(req)).toString('utf8').slice(0, 4000);
+    const file = path.join(SAVES, 'errores.txt');
+    try {
+      fs.appendFileSync(file, `[${new Date().toLocaleString('es-ES')}] ${text}\n\n`);
+      if (fs.statSync(file).size > 1048576) fs.writeFileSync(file, fs.readFileSync(file).subarray(-524288));
+    } catch (e) { console.warn('No se pudo escribir el registro de errores', e.message); }
+    return send(res, 204, '');
+  }
   // Capturas de pantalla (F2 en el juego): saves/capturas/captura-....png
+  // Bloques creados con el editor de bloques (solo desde este PC se pueden cambiar).
+  if (pathname === '/api/bloques') {
+    const file = path.join(SAVES, 'bloques.json');
+    if (req.method === 'PUT') {
+      const local = req.socket.remoteAddress === '127.0.0.1' || req.socket.remoteAddress === '::1' || req.socket.remoteAddress === '::ffff:127.0.0.1';
+      if (!local) return send(res, 403, 'Solo el anfitrión puede cambiar los bloques');
+      const body = await readBody(req);
+      try { if (!Array.isArray(JSON.parse(body.toString('utf8')))) throw new Error('lista'); } catch (e) { return send(res, 400, 'Datos no válidos'); }
+      if (fs.existsSync(file)) fs.copyFileSync(file, file + '.anterior');
+      fs.writeFileSync(file, body);
+      return send(res, 204, '');
+    }
+    return send(res, 200, fs.existsSync(file) ? fs.readFileSync(file) : '[]', 'application/json');
+  }
   const cm = pathname.match(/^\/api\/capturas\/([a-z0-9-]{1,64})$/);
   if (cm && req.method === 'PUT') {
     const body = await readBody(req);
@@ -305,6 +342,7 @@ async function handleApi(req, res, pathname, query) {
     if (fs.existsSync(file)) fs.renameSync(file, path.join(col.dir, id + '.bak')); // copia de la versión anterior
     fs.renameSync(tmp, file);
     console.log(`Guardada: ${path.basename(file)}`);
+    if (isSave) dailyBackup(id, file);
     return send(res, 204, '');
   }
   if (req.method === 'DELETE') {
@@ -337,6 +375,15 @@ function serveStatic(req, res, pathname) {
 async function handler(req, res) {
   try {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+    if (pathname === '/js/blocks-data.js') {
+      // Los bloques propios, listos para cargar como un script más (también en el hilo de mallas y en los invitados).
+      const file = path.join(SAVES, 'bloques.json');
+      let list = '[]';
+      try { if (fs.existsSync(file)) { list = fs.readFileSync(file, 'utf8'); JSON.parse(list); } } catch (e) { list = '[]'; }
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('self.USER_BLOCKS = ' + list + ';');
+      return;
+    }
     if (pathname.startsWith('/api/')) await handleApi(req, res, pathname, searchParams);
     else serveStatic(req, res, decodeURIComponent(pathname));
   } catch (e) {

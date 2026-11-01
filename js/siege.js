@@ -1,0 +1,551 @@
+'use strict';
+
+// =====================================================================
+//  Armas de asedio: se manejan con clic derecho, se apunta mirando (la vista marca la
+//  dirección y la elevación, la rueda la fuerza) y lanzan proyectiles con física que
+//  rompen bloques según su dureza. El que dispara calcula los daños; los demás jugadores
+//  solo ven el proyectil, y los bloques les llegan como cualquier otro cambio.
+// =====================================================================
+
+const SIEGE_AMMO = {
+  piedra: { name: 'Piedra', size: 0.5, color: 0x8a8a8a },
+  fuego: { name: 'Bola de fuego', size: 0.5, color: 0xe06a20, fire: true, blast: 0.8 },
+  explosiva: { name: 'Barril explosivo', size: 0.55, color: 0x6a4424, blast: 1.35, explosive: true },
+  brea: { name: 'Tonel de brea', size: 0.5, color: 0x2a1a10, fire: true, burn: 22, blast: 0.6 },
+  metralla: { name: 'Metralla de piedras', size: 0.28, color: 0x9a9a9a, blast: 0.5, scatter: 6 },
+  virote: { name: 'Virote', size: 0.14, long: 1.2, color: 0x5a4028, pierce: 7, blast: 0 },
+  virotefuego: { name: 'Virote incendiario', size: 0.14, long: 1.2, color: 0xe06a20, pierce: 4, fire: true, blast: 0 },
+  bala: { name: 'Bala de hierro', size: 0.34, color: 0x303036, blast: 1 },
+  bomba: { name: 'Bomba', size: 0.42, color: 0x1e1e22, blast: 1.5, explosive: true },
+  andanada: { name: 'Andanada', size: 0.2, color: 0x303036, blast: 0.7, scatter: 7 },
+  // Del jugador: no rompen bloques (salvo el cristal), hieren a los animales.
+  flecha: { name: 'Flecha', size: 0.07, long: 0.8, color: 0x7a5a30, small: true },
+  plomo: { name: 'Bala de plomo', size: 0.07, color: 0x50505a, small: true },
+  cuchillo: { name: 'Cuchillo', size: 0.08, long: 0.5, color: 0xc4c8d0, small: true },
+  jabalina: { name: 'Jabalina', size: 0.08, long: 1.5, color: 0x8a6a40, small: true },
+  granada: { name: 'Granada', size: 0.2, color: 0x26262a, blast: 1, explosive: true },
+  incendiaria: { name: 'Bomba incendiaria', size: 0.2, color: 0xc06a28, fire: true, blast: 0.8 },
+  cohete: { name: 'Cohete', size: 0.2, long: 1.1, color: 0xa02824, blast: 1.2, explosive: true, fire: true },
+};
+const SIEGE_GRAVITY = 22;
+
+// Dureza de un bloque frente a un impacto, con los mismos tiempos que romperlo a mano.
+function siegeResistance(def) {
+  if (def.breakTime !== undefined) return def.breakTime;
+  if (/obsidiana/i.test(def.name)) return 2.5;
+  return BREAK_TIMES[soundMaterial(def)] || 0.6;
+}
+
+class Siege {
+  constructor(game) {
+    this.g = game;
+    this.on = null;      // máquina que se está manejando: { x, y, z, power, ammo, since }
+    this.shots = [];     // proyectiles en vuelo
+    this.reload = new Map(); // celda -> { t, total, armed } máquinas recargando
+    this.hp = new Map();     // celda -> impactos que aguanta aún (solo las máquinas tocadas)
+    this.cracks = new Map(); // celda -> daño acumulado por las armas del jugador
+    this.chips = new Map();  // máquina -> daño pequeño acumulado
+    this.arms = [];      // brazos animados
+    // Arco de la trayectoria y marca del punto de caída.
+    const N = 64;
+    this.linePos = new Float32Array(N * 3);
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(this.linePos, 3));
+    this.line = new THREE.Points(lg, new THREE.PointsMaterial({ color: 0xffe060, size: 0.22, sizeAttenuation: true, fog: false }));
+    this.line.frustumCulled = false; this.line.visible = false; this.line.renderOrder = 3;
+    game.scene.add(this.line);
+    this.mark = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)), new THREE.LineBasicMaterial({ color: 0xff5030 }));
+    this.mark.visible = false;
+    // Relleno translúcido, siempre a la vista: el contorno solo se ve mal desde lejos.
+    const fill = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.04, 1.04), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false }));
+    fill.renderOrder = 6;
+    this.mark.add(fill);
+    game.scene.add(this.mark);
+    this.hud = $('siegeHud');
+  }
+
+  // Cuando se cambia de mundo no queda nada de lo anterior.
+  reset() {
+    this.leave();
+    for (const s of this.shots) this.dropMesh(s);
+    for (const a of this.arms) this.dropArm(a);
+    this.shots = []; this.arms = []; this.reload.clear(); this.hp.clear(); this.cracks.clear(); this.chips.clear();
+  }
+
+  key(x, y, z) { return this.g.cellKey(x, y, z); }
+
+  // ---------- Manejar la máquina ----------
+  enter(x, y, z) {
+    const g = this.g, id = g.world.get(x, y, z), spec = BLOCKS[id].siege;
+    if (!spec) return;
+    if (g.guestBlocked('danger')) return;
+    this.on = { x, y, z, power: this.lastPower || 0.75, ammo: 0, since: performance.now() };
+    this.hud.classList.remove('hidden');
+    this.line.visible = true;
+    Sound.click();
+    this.updateHud();
+  }
+
+  leave() {
+    if (!this.on) return;
+    this.on = null;
+    this.hud.classList.add('hidden');
+    this.line.visible = this.mark.visible = false;
+  }
+
+  spec() { return this.on && (BLOCKS[this.g.world.get(this.on.x, this.on.y, this.on.z)].siege || null); }
+  ammoNow() { const s = this.spec(); return s ? SIEGE_AMMO[s.ammo[this.on.ammo % s.ammo.length]] : null; }
+
+  wheel(up) {
+    if (!this.on) return;
+    this.on.power = Math.min(1, Math.max(0.25, this.on.power + (up ? 0.05 : -0.05)));
+    this.lastPower = this.on.power;
+    this.updateHud();
+  }
+
+  pickAmmo(i) {
+    const s = this.spec();
+    if (s && i < s.ammo.length) { this.on.ammo = i; this.updateHud(); }
+  }
+
+  updateHud() {
+    const s = this.spec();
+    if (!s) return;
+    const r = this.reload.get(this.key(this.on.x, this.on.y, this.on.z));
+    const ammo = s.ammo.map((a, i) => (i === this.on.ammo % s.ammo.length ? `[${i + 1} ${SIEGE_AMMO[a].name}]` : `${i + 1} ${SIEGE_AMMO[a].name}`)).join('   ');
+    const hp = this.hp.get(this.key(this.on.x, this.on.y, this.on.z));
+    this.hud.textContent = `${s.name} · Resistencia ${hp === undefined ? s.hp : hp}/${s.hp} · Fuerza ${Math.round(this.on.power * 100)}% · ${r ? 'Recargando ' + Math.ceil(r.t) + ' s' : 'LISTA'}\n${ammo}\nTeclas 1-${s.ammo.length} proyectil · Clic izq. disparar · Clic der. soltar · Rueda fuerza · Mira para apuntar · Z zoom al punto de caída`;
+  }
+
+  // Punto de salida y velocidad según hacia dónde se mira.
+  aim() {
+    const g = this.g, o = this.on, s = this.spec(), d = g.lastDir;
+    if (!s || !d) return null;
+    const yaw = Math.atan2(d.x, d.z), h = Math.hypot(d.x, d.z);
+    const el = Math.min(s.maxEl, Math.max(s.minEl, Math.atan2(d.y, h) + s.lift));
+    const v = s.speed * o.power, c = Math.cos(el);
+    const dir = { x: Math.sin(yaw) * c, y: Math.sin(el), z: Math.cos(yaw) * c };
+    return {
+      x: o.x + 0.5 + Math.sin(yaw) * s.muzzle, y: o.y + s.height, z: o.z + 0.5 + Math.cos(yaw) * s.muzzle,
+      vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, gravity: s.flat ? SIEGE_GRAVITY * 0.35 : SIEGE_GRAVITY, f: dirFromLook(d.x, d.z),
+    };
+  }
+
+  // ¿Choca algo en la celda? Las plantas y el aire no paran el proyectil.
+  stops(x, y, z, own) {
+    const w = this.g.world, id = w.get(Math.floor(x), Math.floor(y), Math.floor(z));
+    if (id === B.AIR) return false;
+    const d = BLOCKS[id];
+    if (d.liquid || !d.solid || d.plant) return false;
+    if (own && siegeCovers(own, Math.floor(x), Math.floor(y), Math.floor(z))) return false;
+    return true;
+  }
+
+  // Dibuja el arco y marca dónde caerá.
+  preview(a) {
+    const p = this.linePos, n = p.length / 3;
+    let x = a.x, y = a.y, z = a.z, vy = a.vy, i = 0, hit = null;
+    const own = [this.on.x, this.on.y, this.on.z], w = this.g.world;
+    for (let k = 0; k < 900 && !hit; k++) {
+      const dt = 0.02, nx = x + a.vx * dt, ny = y + vy * dt, nz = z + a.vz * dt;
+      vy -= a.gravity * dt;
+      if (k % 5 === 0 && i < n) { const q = i * 3; p[q] = x; p[q + 1] = y; p[q + 2] = z; i++; }
+      x = nx; y = ny; z = nz;
+      if (y < 0 || x < -32 || z < -32 || x > w.sx + 32 || z > w.sz + 32) break;
+      if (this.stops(x, y, z, own)) hit = [Math.floor(x), Math.floor(y), Math.floor(z)];
+    }
+    this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.geometry.setDrawRange(0, i);
+    this.mark.visible = !!hit;
+    if (hit) this.mark.position.set(hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5);
+  }
+
+  // Zoom manejando una máquina: la vista se va al punto de caída. Solo cambia la cámara: el tiro lo sigue
+  // marcando hacia dónde mira el jugador, así que el ratón mueve el punto de caída dentro de la imagen ampliada.
+  aimCamera(dt) {
+    const g = this.g;
+    if (this.on) this.line.visible = !g.zooming; // con zoom sobra el arco: el punto cercano taparía el blanco
+    if (!this.on || !g.zooming || !this.mark.visible) { this.zoomAt = null; return; }
+    const m = this.mark.position;
+    if (!this.zoomAt) this.zoomAt = g.camera.position.clone().addScaledVector(g.lastDir, m.distanceTo(g.camera.position));
+    this.zoomAt.lerp(m, Math.min(1, dt * 9));
+    g.camera.lookAt(this.zoomAt);
+    g.camera.updateMatrixWorld();
+  }
+
+  // ---------- Disparar ----------
+  fire() {
+    const g = this.g, o = this.on, s = this.spec();
+    if (!s) { this.leave(); return; }
+    const k = this.key(o.x, o.y, o.z);
+    if (this.reload.has(k)) { g.toast('Aún está recargando'); return; }
+    const a = this.aim(), ammoId = s.ammo[o.ammo % s.ammo.length];
+    if (!a) return;
+    // La máquina se gira sola hacia donde apuntas (de cuatro en cuatro lados).
+    const id = g.world.get(o.x, o.y, o.z), d = BLOCKS[id];
+    if (d.siege.f !== a.f) g.setBlock(o.x, o.y, o.z, d.siege.base + a.f);
+    this.launch(a, ammoId, s, [o.x, o.y, o.z], true);
+    g.net.queue({ t: 'sg', x: a.x, y: a.y, z: a.z, vx: a.vx, vy: a.vy, vz: a.vz, g: a.gravity, a: ammoId, w: s.key, c: [o.x, o.y, o.z] });
+    this.startReload(o.x, o.y, o.z, s, a.f);
+    this.updateHud();
+  }
+
+  // Lanza un proyectil. mine: este jugador calcula los daños.
+  launch(a, ammoId, s, own, mine) {
+    const am = SIEGE_AMMO[ammoId], count = s.count || am.scatter || 1;
+    for (let i = 0; i < count; i++) {
+      const j = s.spread || (am.scatter ? 0.09 : 0);
+      this.shots.push({
+        x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, kind: s.kind || (s.gun ? 'bullet' : 'blade'),
+        vx: a.vx * (1 + (Math.random() - 0.5) * j * 2), vy: a.vy * (1 + (Math.random() - 0.5) * j * 2), vz: a.vz * (1 + (Math.random() - 0.5) * j * 2),
+        spin: Math.random() * 6, mesh: this.makeMesh(am),
+      });
+    }
+    this.fireFx(a, s);
+  }
+
+  makeMesh(am) {
+    const geo = am.long ? new THREE.BoxGeometry(am.size, am.size, am.long) : new THREE.IcosahedronGeometry(am.size, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: am.color }));
+    m.matrixAutoUpdate = true;
+    this.g.scene.add(m);
+    return m;
+  }
+
+  dropMesh(s) { this.g.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); }
+
+  fireFx(a, s) {
+    const g = this.g, P = g.particles;
+    const dist = Math.hypot(a.x - g.player.pos.x, a.y - g.player.pos.y, a.z - g.player.pos.z);
+    if (s.key && BLOCKS[s.key].weapon) {
+      if (!s.gun) { Sound.click(); return; }
+      Sound.explosion(dist + 26);
+      if (CONFIG.graphics.particles) {
+        const smoke = Particles.wholeTile(T_SMOKE), k = 1 / Math.max(1, Math.hypot(a.vx, a.vy, a.vz));
+        for (let i = 0; i < 6; i++) P.spawn({ x: a.x + a.vx * k, y: a.y + a.vy * k - 0.1, z: a.z + a.vz * k, vx: a.vx * k * 2, vy: 0.4, vz: a.vz * k * 2, life: 0.9, size: 0.22, grow: 0.3, uv: smoke, r: 0.7, g: 0.7, b: 0.7, kind: 1 });
+      }
+    } else if (s.gun) {
+      Sound.explosion(dist + 8);
+      if (CONFIG.graphics.particles) {
+        const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), k = 1 / Math.max(1, Math.hypot(a.vx, a.vy, a.vz));
+        for (let i = 0; i < 16; i++) P.spawn({ x: a.x, y: a.y, z: a.z, vx: a.vx * k * 5 + (Math.random() - 0.5) * 2, vy: a.vy * k * 5 + Math.random(), vz: a.vz * k * 5 + (Math.random() - 0.5) * 2, life: 1.6, size: 0.6 + Math.random() * 0.5, grow: 0.5, uv: smoke, r: 0.6, g: 0.6, b: 0.6, kind: 1 });
+        for (let i = 0; i < 5; i++) P.spawn({ x: a.x, y: a.y, z: a.z, vx: a.vx * k * 8, vy: a.vy * k * 8, vz: a.vz * k * 8, life: 0.2, size: 0.6, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
+      }
+    } else { Sound.door(true); Sound.block('place', 'wood'); }
+  }
+
+  // Tras disparar: la pieza móvil salta y vuelve a cargarse poco a poco.
+  startReload(x, y, z, s, f) {
+    const g = this.g;
+    g.setBlock(x, y, z, s.base + f + 4);
+    this.reload.set(this.key(x, y, z), { x, y, z, t: s.reload, s, f });
+    this.playArm(x, y, z, s, f, s.reload);
+  }
+
+  // Brazo que se mueve: se dibuja suelto mientras el bloque está sin él.
+  playArm(x, y, z, s, f, reload) {
+    if (!s.armBoxes) return;
+    const g = this.g, geo = this.armGeometry(s);
+    const m = new THREE.Mesh(geo, g.hand.material), root = new THREE.Group(), [px, py, pz] = s.pivot;
+    // Centro de giro del brazo, ya orientado como la máquina.
+    const c = Math.cos(f * Math.PI / 2), n = Math.sin(f * Math.PI / 2), lx = px - 0.5, lz = pz - 0.5;
+    root.position.set(x + 0.5 + lx * c - lz * n, y + py, z + 0.5 + lx * n + lz * c);
+    root.rotation.y = -f * Math.PI / 2;
+    root.add(m);
+    g.scene.add(root);
+    this.arms.push({ root, m, t: 0, swing: s.swing, rest: s.rest || 0, kick: 0.28, reload });
+  }
+
+  armGeometry(s) {
+    if (s.armGeo) return s.armGeo;
+    const mb = new MeshBuilder(true, 256), [px, py, pz] = s.pivot;
+    for (const b of s.armBoxes) {
+      const box = { b: [b.b[0] - px, b.b[1] - py, b.b[2] - pz, b.b[3] - px, b.b[4] - py, b.b[5] - pz], skip: -1, o: [b.b[0] - px, b.b[1] - py, b.b[2] - pz], s: [1 / Math.max(1, b.b[3] - b.b[0]), 1 / Math.max(1, b.b[4] - b.b[1]), 1 / Math.max(1, b.b[5] - b.b[2])] };
+      for (let fi = 0; fi < 6; fi++) mb.boxFace(0, 0, 0, fi, b.t, FACES[fi].shade, 0, box);
+    }
+    return (s.armGeo = mb.toGeometry());
+  }
+
+  dropArm(a) { this.g.scene.remove(a.root); }
+
+  // ---------- Cada fotograma ----------
+  update(dt) {
+    const g = this.g;
+    if (!g.world) return;
+    if (this.crackUntil && performance.now() > this.crackUntil && !g.breaking) { this.crackUntil = 0; g.showCrack(null); }
+    if (this.on) {
+      const o = this.on, p = g.player.pos;
+      if (!BLOCKS[g.world.get(o.x, o.y, o.z)].siege || Math.hypot(p.x - o.x, p.z - o.z) > 8) this.leave();
+      else { const a = this.aim(); if (a) this.preview(a); this.updateHud(); }
+    }
+    for (const [k, r] of this.reload) {
+      r.t -= dt;
+      if (r.t > 0) continue;
+      this.reload.delete(k);
+      const id = g.world.get(r.x, r.y, r.z), d = BLOCKS[id];
+      if (d.siege && d.siege.fired) g.setBlock(r.x, r.y, r.z, d.siege.base + d.siege.f); // vuelve a estar armada
+    }
+    for (let i = this.arms.length - 1; i >= 0; i--) {
+      const a = this.arms[i];
+      a.t += dt;
+      // Salta de golpe y luego baja despacio hasta cargarse.
+      const k = a.t < a.kick ? 1 - (1 - a.t / a.kick) ** 3 : 1 - (a.t - a.kick) / Math.max(0.1, a.reload - a.kick);
+      a.root.rotation.x = 0; a.m.rotation.x = a.swing * Math.max(0, k);
+      if (a.t >= a.reload) { this.dropArm(a); this.arms.splice(i, 1); }
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) if (this.stepShot(this.shots[i], dt)) { this.dropMesh(this.shots[i]); this.shots.splice(i, 1); }
+  }
+
+  // Avanza un proyectil. Devuelve true si se acabó.
+  stepShot(s, dt) {
+    const g = this.g, w = g.world, am = SIEGE_AMMO[s.ammoId], steps = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy, s.vz) * dt / 0.4)), h = dt / steps;
+    s.t += dt;
+    for (let i = 0; i < steps; i++) {
+      s.vy -= s.gravity * h;
+      s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
+      if (s.y < -2 || s.x < -40 || s.z < -40 || s.x > w.sx + 40 || s.z > w.sz + 40 || s.t > 20) return true;
+      const cx = Math.floor(s.x), cy = Math.floor(s.y), cz = Math.floor(s.z), id = w.get(cx, cy, cz);
+      if (BLOCKS[id].liquid) { // chapuzón: el proyectil se hunde sin hacer daño
+        if (BLOCKS[id].liquidKind === 'water') { g.bubbles && g.bubbles(s.x, cy + 0.9, s.z, 12, 0.8); Sound.splash && Sound.splash(); }
+        return true;
+      }
+      if (s.mine && this.hitMobs(s)) { if (!s.pierce) return true; }
+      if (!this.stops(s.x, s.y, s.z, s.t < 0.5 ? s.own : null)) continue;
+      if (s.mine) { if (this.impact(s, cx, cy, cz, am)) return true; } else if (!s.pierce) return true;
+      if (!s.mine) { s.pierce--; if (s.pierce <= 0) return true; }
+    }
+    const m = s.mesh;
+    m.position.set(s.x, s.y, s.z);
+    if (am.long) m.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
+    else { s.spin += dt * 7; m.rotation.set(s.spin, s.spin * 0.7, 0); }
+    const l = g.brightnessAt(Math.floor(s.x), Math.max(0, Math.floor(s.y)), Math.floor(s.z));
+    if (!am.fire) m.material.color.setHex(am.color).multiplyScalar(Math.max(0.2, l));
+    if ((am.fire || am.explosive) && CONFIG.graphics.particles && Math.random() < 0.7) {
+      g.particles.spawn({ x: s.x, y: s.y, z: s.z, vy: 0.5, life: 0.6, size: 0.35, uv: Particles.wholeTile(am.fire ? T_FLAME : T_SMOKE), r: 1, g: 1, b: 1, kind: am.fire ? 2 : 1 });
+    }
+    return false;
+  }
+
+  hitMobs(s) {
+    const g = this.g, list = g.mobs.list, far = SIEGE_AMMO[s.ammoId].small ? 0.85 : 1.1;
+    for (const m of list.slice()) {
+      if (Math.hypot(m.pos.x - s.x, m.pos.y + 0.5 - s.y, m.pos.z - s.z) > far) continue;
+      const v = Math.max(1, Math.hypot(s.vx, s.vz));
+      this.hurtMob(m, s.dmg || 99, { x: s.vx / v, z: s.vz / v });
+      return true;
+    }
+    return false;
+  }
+
+  // Herida a un animal: los pequeños aguantan menos. En red manda el anfitrión.
+  hurtMob(m, dmg, dir) {
+    const g = this.g;
+    if (g.net.isClient) { g.net.queue({ t: 'hm', i: g.mobs.list.indexOf(m), d: dmg, dx: dir.x, dz: dir.z }); return; }
+    m.wounds = (m.wounds || 0) + dmg;
+    if (m.wounds >= (m.def.h > 1 ? 8 : 4)) {
+      g.breakParticles(Math.floor(m.pos.x), Math.floor(m.pos.y), Math.floor(m.pos.z), B.PLANKS === 0 ? 1 : B.DIRT, 6);
+      Sound.animal(m.def.sound, 1);
+      g.mobs.remove(m);
+      return;
+    }
+    g.mobs.hit(m, dir);
+  }
+
+  // ---------- Armas del jugador ----------
+  heldWeapon() { return BLOCKS[this.g.hotbar[this.g.slot]].weapon || null; }
+
+  // Clic izquierdo con un arma en la mano (también mientras se mantiene pulsado).
+  useWeapon(w) {
+    const g = this.g, now = performance.now();
+    if (now < (this.weaponReady || 0)) return;
+    if (w.danger && g.guestBlocked('danger')) { this.weaponReady = now + 500; return; }
+    this.weaponReady = now + w.wait * 1000;
+    g.swingT = 1;
+    const dir = g.lastDir, eye = g.lastEye;
+    if (!dir || !eye) return;
+    if (w.ammo) {
+      const ox = eye.x + dir.x * 0.6, oy = eye.y + dir.y * 0.6 - 0.08, oz = eye.z + dir.z * 0.6, lift = w.throwIt ? 0.12 : 0;
+      const a = { x: ox, y: oy, z: oz, vx: dir.x * w.speed, vy: (dir.y + lift) * w.speed, vz: dir.z * w.speed, gravity: w.gravity };
+      this.launch(a, w.ammo, w, null, true);
+      g.net.queue({ t: 'sg', x: a.x, y: a.y, z: a.z, vx: a.vx, vy: a.vy, vz: a.vz, g: a.gravity, a: w.ammo, w: w.key, c: null });
+      return;
+    }
+    // Cuerpo a cuerpo.
+    const mh = g.mobs.raycast(eye, dir, w.reach), h = raycast(g.world, eye, dir, w.reach);
+    if (mh && (!h || mh.t < h.t)) { this.hurtMob(mh.mob, w.dmg, dir); Sound.block('break', 'cloth'); return; }
+    if (h) this.damageBlock(h.x, h.y, h.z, w.dmg, w.kind || 'blade');
+  }
+
+  // Golpe de un arma del jugador a un bloque: el daño se acumula (con grietas) hasta romperlo. Las hachas van mejor con la
+  // madera, las mazas con la piedra y el metal, y filos y flechas cuestan contra lo duro. Devuelve true si lo rompe.
+  damageBlock(x, y, z, dmg, kind) {
+    const g = this.g, w = g.world, id = w.get(x, y, z), d = BLOCKS[id];
+    if (id === B.AIR || d.liquid || id === B.BEDROCK || id === B.OBSIDIAN || !CONFIG.physics.siegeBreaks) return false;
+    if (g.net.isClient && g.netPerms && g.netPerms.build === false) return false;
+    if (d.ghost || d.siege) { // las máquinas se desgastan poco a poco
+      const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z);
+      if (!m) return false;
+      const k = this.key(m[0], m[1], m[2]), c = (this.chips.get(k) || 0) + dmg;
+      this.chips.set(k, c >= 6 ? 0 : c);
+      g.breakParticles(m[0], m[1], m[2], id, 3);
+      if (c >= 6) this.hurtMachine(m, 1);
+      return false;
+    }
+    const mat = soundMaterial(d), hard = mat === 'stone' || mat === 'metal';
+    const f = kind === 'cut' ? (mat === 'wood' ? 2 : hard ? 0.6 : 1) : kind === 'blunt' ? (hard ? 2 : 1) : kind === 'blade' ? (hard ? 0.5 : 1) : 1;
+    const need = d.plant || d.shape === 'cross' ? 0.1 : Math.max(0.5, siegeResistance(d) * 5);
+    const k = this.key(x, y, z);
+    let e = this.cracks.get(k);
+    if (!e || e.id !== id) { if (this.cracks.size > 400) this.cracks.clear(); e = { id, dmg: 0 }; this.cracks.set(k, e); }
+    e.dmg += dmg * f;
+    if (e.dmg >= need) {
+      this.cracks.delete(k);
+      g.breakParticles(x, y, z, id, 14);
+      Sound.block('break', mat);
+      g.showCrack(null);
+      this.breakCell(x, y, z, id);
+      return true;
+    }
+    g.breakParticles(x, y, z, id, 3);
+    Sound.block('place', mat);
+    g.showCrack({ x, y, z, id }, e.dmg / need);
+    this.crackUntil = performance.now() + 1500;
+    return false;
+  }
+
+  // Golpe contra el mundo. Devuelve true si el proyectil se acaba aquí.
+  impact(s, x, y, z, am) {
+    const g = this.g, w = g.world;
+    if (am.small) {
+      // El cristal se rompe sin frenar el proyectil; lo demás lo para.
+      const glass = soundMaterial(BLOCKS[w.get(x, y, z)]) === 'glass';
+      return !(this.damageBlock(x, y, z, s.dmg, s.kind) && glass);
+    }
+    if (am.pierce) {
+      // Atraviesa bloques en línea mientras le quede fuerza; los duros lo paran.
+      const id = w.get(x, y, z), d = BLOCKS[id], rs = siegeResistance(d);
+      if (d.ghost || d.siege) { // un virote se clava en la máquina
+        if (CONFIG.physics.siegeBreaks) { const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z); if (m) this.hurtMachine(m, 1); }
+        this.endBlast(s, x, y, z, am);
+        return true;
+      }
+      if (id !== B.BEDROCK && id !== B.OBSIDIAN && CONFIG.physics.siegeBreaks && !d.big) {
+        g.breakParticles(x, y, z, id, 8);
+        this.breakCell(x, y, z, id);
+      }
+      s.pierce -= 1 + Math.floor(rs);
+      if (s.pierce > 0 && !am.fire) return false;
+      this.endBlast(s, x, y, z, am);
+      return true;
+    }
+    this.endBlast(s, x, y, z, am);
+    return true;
+  }
+
+  // Daño a una máquina: aguanta varios impactos y al final se hace pedazos.
+  hurtMachine(m, n) {
+    const g = this.g, w = g.world, id = w.get(m[0], m[1], m[2]), d = BLOCKS[id];
+    if (!d.siege) return;
+    const k = this.key(m[0], m[1], m[2]), left = (this.hp.has(k) ? this.hp.get(k) : d.siege.hp) - n;
+    g.breakParticles(m[0], m[1], m[2], id, 10);
+    if (left > 0) {
+      this.hp.set(k, left);
+      g.net.queue({ t: 'sh', c: m, hp: left });
+      return;
+    }
+    this.hp.delete(k); this.reload.delete(k);
+    g.net.queue({ t: 'sh', c: m, hp: 0 });
+    if (this.on && this.on.x === m[0] && this.on.y === m[1] && this.on.z === m[2]) this.leave();
+    const cells = siegeCells(id, m[0], m[1], m[2]);
+    g.bigMoving = true;
+    for (const [a, b, c] of cells) g.setBlock(a, b, c, B.AIR);
+    g.bigMoving = false;
+    for (let i = 0; i < 6; i++) g.breakParticles(m[0] - d.siege.r + Math.floor(Math.random() * (d.siege.r * 2 + 1)), m[1], m[2] - d.siege.r + Math.floor(Math.random() * (d.siege.r * 2 + 1)), id, 8);
+    Sound.block('break', 'wood');
+    g.toast(d.siege.name + ' destruida');
+  }
+
+  // Resistencia que comunica otro jugador.
+  remoteHp(ev) {
+    if (!Array.isArray(ev.c) || !Number.isFinite(ev.hp)) return;
+    const k = this.key(ev.c[0], ev.c[1], ev.c[2]);
+    if (ev.hp > 0) this.hp.set(k, ev.hp); else { this.hp.delete(k); this.reload.delete(k); }
+  }
+
+  breakCell(x, y, z, id) {
+    const g = this.g;
+    if (id === B.TNT) { g.igniteTnt(x, y, z, 0.2 + Math.random() * 0.5); return; }
+    g.setBlock(x, y, z, B.AIR);
+  }
+
+  // Cráter: cuanto más duro el bloque y más lejos del centro, menos probable es que se rompa.
+  endBlast(s, x, y, z, am) {
+    const g = this.g, w = g.world, r = s.power * (am.blast === undefined ? 1 : am.blast), R = Math.ceil(r);
+    const cx = s.x, cy = s.y, cz = s.z, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquidKind === 'water');
+    let broken = 0;
+    const machines = new Map(); // máquinas alcanzadas -> la fuerza mayor que les llega
+    if (r > 0 && CONFIG.physics.siegeBreaks && !wet) {
+      for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+        const d = Math.hypot(dx, dy, dz);
+        if (d > r) continue;
+        const a = x + dx, b = y + dy, c = z + dz;
+        if (!w.inBounds(a, b, c)) continue;
+        const id = w.get(a, b, c), def = BLOCKS[id];
+        if (id === B.AIR || def.liquid || id === B.BEDROCK || id === B.OBSIDIAN || id === B.TNT_LIT || def.big) continue;
+        if (def.ghost || def.siege) {
+          const m = def.siege ? [a, b, c] : siegeMainOf(w.getFn, a, b, c);
+          if (m) { const k = this.key(m[0], m[1], m[2]), f = (1 - d / (r + 0.5)) * (am.explosive ? 2.2 : 1.4), o = machines.get(k); if (!o || o.f < f) machines.set(k, { m, f }); }
+          continue;
+        }
+        const force = (1 - d / (r + 0.5)) * (am.explosive ? 2.2 : 1.4) / Math.max(0.3, siegeResistance(def));
+        if (Math.random() > force) continue;
+        if (broken < 6 || Math.random() < 0.2) g.breakParticles(a, b, c, id, 5);
+        this.breakCell(a, b, c, id);
+        broken++;
+      }
+    }
+    for (const { m, f } of machines.values()) this.hurtMachine(m, Math.max(1, Math.round(f * 2)));
+    // Lo incendiario prende alrededor (la brea, en más sitios y más lejos).
+    if (am.fire && CONFIG.physics.fireSpreads) {
+      const spots = am.burn || 10, spread = am.burn ? 9 : 5;
+      for (let k = 0; k < spots; k++) {
+        const a = x + Math.round((Math.random() - 0.5) * spread), c = z + Math.round((Math.random() - 0.5) * spread);
+        for (let b = y + 2; b >= y - 2; b--) if (w.get(a, b, c) === B.AIR && BLOCKS[w.get(a, b - 1, c)].solid) { g.setBlock(a, b, c, B.FIRE); break; }
+      }
+    }
+    this.blastFx(cx, cy, cz, am, r);
+    if (g.net.active) g.net.queue({ t: 'sb', x: cx, y: cy, z: cz, a: s.ammoId, r });
+  }
+
+  // Polvo, humo y golpe: también lo ven los demás jugadores.
+  blastFx(x, y, z, am, r) {
+    const g = this.g, p = g.player, dist = Math.hypot(p.pos.x - x, p.pos.y - y, p.pos.z - z);
+    if (am.explosive) Sound.explosion(dist); else { Sound.block('break', 'stone'); Sound.explosion(dist + 16); }
+    if (CONFIG.graphics.particles) {
+      const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), n = am.explosive ? 34 : 14, l = g.brightnessAt(Math.floor(x), Math.max(0, Math.floor(y)), Math.floor(z)) * 0.75;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, k = Math.random() * 4;
+        g.particles.spawn({ x, y, z, vx: Math.cos(a) * k, vy: Math.random() * 3, vz: Math.sin(a) * k, life: 1 + Math.random(), size: 0.7 + Math.random() * 0.6, grow: 0.6, uv: smoke, r: l, g: l, b: l, kind: 1 });
+        if ((am.explosive || am.fire) && i % 2 === 0) g.particles.spawn({ x, y, z, vx: Math.cos(a) * k * 1.4, vy: Math.random() * 4, vz: Math.sin(a) * k * 1.4, life: 0.4, size: 0.7, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
+      }
+    }
+    // Empujón, como la TNT.
+    const reach = Math.max(2, r * 2);
+    if (dist < reach && dist > 0.01) {
+      const k = (1 - dist / reach) * (am.explosive ? 16 : 9);
+      p.vel.x += ((p.pos.x - x) / dist) * k; p.vel.y += k * 0.5; p.vel.z += ((p.pos.z - z) / dist) * k;
+    }
+  }
+
+  // Disparo de otro jugador: solo se ve; los bloques llegan aparte.
+  remote(ev) {
+    const am = SIEGE_AMMO[ev.a], s = SIEGE_WEAPONS.get(ev.w) || (BLOCKS[ev.w] && BLOCKS[ev.w].siege);
+    if (!am || !s || ![ev.x, ev.y, ev.z, ev.vx, ev.vy, ev.vz, ev.g].every(Number.isFinite)) return;
+    this.launch({ x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz, gravity: ev.g }, ev.a, s, ev.c, false);
+    const c = ev.c;
+    if (Array.isArray(c) && c.length === 3 && BLOCKS[this.g.world.get(c[0], c[1], c[2])].siege) {
+      const d = BLOCKS[this.g.world.get(c[0], c[1], c[2])].siege;
+      this.playArm(c[0], c[1], c[2], d, d.f, d.reload);
+    }
+  }
+}

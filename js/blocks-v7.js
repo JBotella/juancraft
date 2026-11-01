@@ -723,7 +723,7 @@ const POWER7 = {};
     wireShapes.set(mask, b);
     return b;
   };
-  const linksTo = (id) => { const d = BLOCKS[id]; return !!(d.wire || d.power || d.lamp || d.door || d.trapdoor || d.gate || d.portcullis); };
+  const linksTo = (id) => { const d = BLOCKS[id]; return !!(d.wire || d.power || d.lamp || d.door || d.trapdoor || d.gate || d.portcullis || d.big); };
   for (let s = 0; s < 2; s++) {
     defBlock(POWER7.wire + s, 'Cable de energía', s ? tWireOn : tWireOff, {
       shape: 'boxes', boxes: wireBoxes(15), itemBoxes: wireBoxes(15), solid: false, opaque: false, blocksLight: false, cullSelf: false,

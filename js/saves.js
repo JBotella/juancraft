@@ -157,7 +157,7 @@ class LocalSaveStore {
     const { meta } = await decodeSave(bytes);
     // Si se sobrescribe una partida del formato antiguo, se conserva una copia intacta.
     const prev = this.prefix === 'save:' ? await this.tx('readonly', (s) => s.get('save:' + id)) : null;
-    if (prev && (prev.meta.idBytes || 1) === 1 && meta.idBytes === 2) {
+    if (prev && prev.meta && (prev.meta.idBytes || 1) === 1 && meta.idBytes === 2) {
       await this.tx('readwrite', (s) => s.put(prev, 'antigua:' + id + ':' + Date.now()));
     }
     await this.tx('readwrite', (s) => s.put({ meta, bytes }, this.prefix + id));

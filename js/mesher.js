@@ -25,22 +25,13 @@ const SHADOW = 0.6;
 const BLOCK_BRIGHT = new Float32Array(16);
 // Lo que conserva la luz en cada bloque de distancia: 0,8 = normal (como Minecraft); más = llega más lejos.
 const LIGHT_FALLOFF = { normal: 0.8, intensa: 0.86, 'muy intensa': 0.9 };
+let blockLightCurve = 'normal';
 function setBlockLightCurve(level) {
+  blockLightCurve = level;
   const k = LIGHT_FALLOFF[level] || 0.8;
   for (let l = 1; l < 16; l++) BLOCK_BRIGHT[l] = Math.pow(k, 15 - l);
 }
 setBlockLightCurve('normal');
-
-// Coordenadas de textura (u, v) de cada cara según la posición dentro del bloque,
-// para que las piezas parciales muestren el trozo de textura que les toca.
-const FACE_UV = [
-  (x, y, z) => [1 - z, y], // +X
-  (x, y, z) => [z, y],     // -X
-  (x, y, z) => [x, 1 - z], // +Y
-  (x, y, z) => [x, z],     // -Y
-  (x, y, z) => [x, y],     // +Z
-  (x, y, z) => [1 - x, y], // -Z
-];
 
 // Iluminación suave: para cada cara, los dos ejes que la recorren y la curva de oclusión
 // ambiental (esquinas más oscuras cuantos más bloques las rodean).
@@ -49,7 +40,8 @@ const AO_CURVE = [0.5, 0.68, 0.84, 1];
 
 // Cuánto se meten hacia dentro las coordenadas de textura de las piezas (en casillas: 1/16 = un píxel).
 const UV_INSET = 0.004;
-const BOX_UV = [null, null, null, null];
+const BOX_U = new Float64Array(4), BOX_V = new Float64Array(4);
+const CROSS_ORDER = [[0, 1, 2, 3], [1, 0, 3, 2]];
 
 // ¿La cara fi de la caja b está en el borde del bloque?
 function onBoundary(b, fi) {
@@ -63,72 +55,118 @@ function onBoundary(b, fi) {
 // Cada vértice lleva en su color: r = luz del sol, g = luz de bloques (antorchas), ambas ya
 // multiplicadas por el sombreado de la cara. El shader las combina según la hora del día.
 // En modo "item" (mano, iconos) se guarda solo el sombreado en gris.
+// Los datos van en arrays de memoria fija que crecen cuando hace falta (más rápido y sin basura).
+// ox, oy, oz: lo que hay que sumar a las posiciones (el hilo de mallas trabaja con una copia recortada del mundo).
 class MeshBuilder {
-  constructor(item) { this.pos = []; this.uv = []; this.col = []; this.tcol = []; this.idx = []; this.count = 0; this.item = !!item; this.anim = false; this.wave = null; this.tint = LIGHT_TINTS[0]; }
+  constructor(item, cap = 1024) {
+    this.item = !!item; this.ox = this.oy = this.oz = 0;
+    this.cap = cap;
+    this.pos = new Float32Array(cap * 3); this.uv = new Float32Array(cap * 2); this.col = new Float32Array(cap * 3);
+    this.tcol = new Float32Array(cap * 3); this.idx = new Uint32Array(cap * 2);
+    this.reset();
+  }
+
+  reset() {
+    this.posN = this.uvN = this.colN = this.tcolN = this.idxN = 0;
+    this.count = 0; this.anim = false; this.wave = null; this.tint = LIGHT_TINTS[0];
+  }
+
+  // Sitio para una cara más (4 vértices).
+  room() {
+    if (this.count + 4 <= this.cap) return;
+    this.cap *= 2;
+    const up = (a, n) => { const b = new a.constructor(n); b.set(a); return b; };
+    this.pos = up(this.pos, this.cap * 3); this.uv = up(this.uv, this.cap * 2); this.col = up(this.col, this.cap * 3);
+    this.tcol = up(this.tcol, this.cap * 3); this.idx = up(this.idx, this.cap * 2);
+  }
 
   // El canal azul marca las caras animadas (agua, lava, fuego...): 2 = animada.
   light(sky, blk) {
-    if (this.item) this.col.push(sky, sky, sky);
-    else { this.col.push(sky, blk, this.anim ? 2 : 1); this.tcol.push(this.tint[0], this.tint[1], this.tint[2]); }
+    const c = this.col;
+    if (this.item) { c[this.colN++] = sky; c[this.colN++] = sky; c[this.colN++] = sky; return; }
+    c[this.colN++] = sky; c[this.colN++] = blk; c[this.colN++] = this.anim ? 2 : 1;
+    const t = this.tint, tc = this.tcol;
+    tc[this.tcolN++] = t[0]; tc[this.tcolN++] = t[1]; tc[this.tcolN++] = t[2];
   }
+
+  vert(x, y, z) { const p = this.pos; p[this.posN++] = x + this.ox; p[this.posN++] = y + this.oy; p[this.posN++] = z + this.oz; }
+  tileUV(r) {
+    const u = this.uv; let n = this.uvN;
+    u[n++] = r[0]; u[n++] = r[1]; u[n++] = r[2]; u[n++] = r[1]; u[n++] = r[2]; u[n++] = r[3]; u[n++] = r[0]; u[n++] = r[3];
+    this.uvN = n;
+  }
+  tri6(a, b, c, d, e, f) { const q = this.idx; let n = this.idxN; q[n++] = a; q[n++] = b; q[n++] = c; q[n++] = d; q[n++] = e; q[n++] = f; this.idxN = n; }
 
   // Cara de cubo con luz distinta en cada vértice (iluminación suave). v = [sol0, bloque0, sol1, ...].
   faceSmooth(x, y, z, f, tile, v) {
-    const c = f.corners, r = Textures.UVS[tile], n = this.count;
+    this.room();
+    const c = f.corners, n = this.count;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
-      this.pos.push(x + k[0], y + k[1], z + k[2]);
+      this.vert(x + k[0], y + k[1], z + k[2]);
       this.light(v[i * 2], v[i * 2 + 1]);
     }
-    this.uv.push(r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]);
+    this.tileUV(Textures.UVS[tile]);
     // Se elige la diagonal que evita las franjas raras de la oclusión.
     const b0 = v[0] + v[1], b1 = v[2] + v[3], b2 = v[4] + v[5], b3 = v[6] + v[7];
-    if (b0 + b2 < b1 + b3) this.idx.push(n, n + 1, n + 3, n + 1, n + 2, n + 3);
-    else this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    if (b0 + b2 < b1 + b3) this.tri6(n, n + 1, n + 3, n + 1, n + 2, n + 3);
+    else this.tri6(n, n + 1, n + 2, n, n + 2, n + 3);
     this.count += 4;
   }
 
   face(x, y, z, f, tile, sky, blk, topH) {
-    const c = f.corners, r = Textures.UVS[tile], n = this.count;
+    this.room();
+    const c = f.corners, n = this.count;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
-      this.pos.push(x + k[0], y + (k[1] === 1 ? topH : 0), z + k[2]);
+      this.vert(x + k[0], y + (k[1] === 1 ? topH : 0), z + k[2]);
       this.light(sky, blk);
     }
-    this.uv.push(r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]);
-    this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.tileUV(Textures.UVS[tile]);
+    this.tri6(n, n + 1, n + 2, n, n + 2, n + 3);
     this.count += 4;
   }
 
   // Cara fi de una caja parcial {b: [x0, y0, z0, x1, y1, z1], o: desplazamiento de textura}.
   boxFace(x, y, z, fi, tile, sky, blk, box) {
-    const c = FACES[fi].corners, r = Textures.UVS[tile], n = this.count, uvf = FACE_UV[fi];
+    this.room();
+    const c = FACES[fi].corners, r = Textures.UVS[tile], n = this.count;
     const b = box.b, o = box.o;
     // s (opcional): escala de la textura por eje, para estirar una casilla sobre una pieza más larga.
     const s = box.s, ox = o ? o[0] : 0, oy = o ? o[1] : 0, oz = o ? o[2] : 0;
-    const L = BOX_UV;
+    const sx = s ? s[0] : 1, sy = s ? s[1] : 1, sz = s ? s[2] : 1;
+    const LU = BOX_U, LV = BOX_V;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
-      const lx = k[0] ? b[3] : b[0], ly = k[1] ? b[4] : b[1], lz = k[2] ? b[5] : b[2];
-      L[i] = s ? uvf((lx - ox) * s[0], (ly - oy) * s[1], (lz - oz) * s[2]) : uvf(lx - ox, ly - oy, lz - oz);
+      const px = ((k[0] ? b[3] : b[0]) - ox) * sx, py = ((k[1] ? b[4] : b[1]) - oy) * sy, pz = ((k[2] ? b[5] : b[2]) - oz) * sz;
+      // Coordenadas de textura según la posición dentro del bloque (el trozo de textura que le toca a la pieza).
+      switch (fi) {
+        case 0: LU[i] = 1 - pz; LV[i] = py; break;
+        case 1: LU[i] = pz; LV[i] = py; break;
+        case 2: LU[i] = px; LV[i] = 1 - pz; break;
+        case 3: LU[i] = px; LV[i] = pz; break;
+        case 4: LU[i] = px; LV[i] = py; break;
+        default: LU[i] = 1 - px; LV[i] = py;
+      }
     }
     // Las coordenadas se recogen un pelo hacia dentro: si el borde de la pieza cae justo entre dos filas
     // de píxeles, se tomaría a veces la vecina (líneas punteadas en banderas, gallardetes...).
-    const cu = (L[0][0] + L[2][0]) / 2, cv = (L[0][1] + L[2][1]) / 2;
+    const cu = (LU[0] + LU[2]) / 2, cv = (LV[0] + LV[2]) / 2;
+    const w = this.wave, uvA = this.uv, du = r[2] - r[0], dv = r[3] - r[1];
     for (let i = 0; i < 4; i++) {
       const k = c[i];
       const lx = k[0] ? b[3] : b[0], ly = k[1] ? b[4] : b[1], lz = k[2] ? b[5] : b[2];
-      this.pos.push(x + lx, y + ly, z + lz);
-      const u = L[i][0] + Math.sign(cu - L[i][0]) * UV_INSET, v = L[i][1] + Math.sign(cv - L[i][1]) * UV_INSET;
-      this.uv.push(r[0] + u * (r[2] - r[0]), r[1] + v * (r[3] - r[1]));
+      this.vert(x + lx, y + ly, z + lz);
+      const u = LU[i] + Math.sign(cu - LU[i]) * UV_INSET, v = LV[i] + Math.sign(cv - LV[i]) * UV_INSET;
+      uvA[this.uvN++] = r[0] + u * du; uvA[this.uvN++] = r[1] + v * dv;
       this.light(sky, blk);
       // Banderas que ondean: el canal azul lleva el eje que se mueve (3 = z, 5 = x) más cuánto (0 junto al mástil, 1 en la punta).
-      if (this.wave) {
-        const w = this.wave, l = w.along === 0 ? lx : lz;
-        this.col[this.col.length - 1] = (w.along === 0 ? 3 : 5) + Math.min(1, Math.max(0, (l - w.pole) * w.dir) / w.len) * 0.99;
+      if (w) {
+        const l = w.along === 0 ? lx : lz;
+        this.col[this.colN - 1] = (w.along === 0 ? 3 : 5) + Math.min(1, Math.max(0, (l - w.pole) * w.dir) / w.len) * 0.99;
       }
     }
-    this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.tri6(n, n + 1, n + 2, n, n + 2, n + 3);
     this.count += 4;
   }
 
@@ -137,32 +175,55 @@ class MeshBuilder {
     const r = Textures.UVS[tile];
     for (const q of CROSS) {
       for (let side = 0; side < 2; side++) {
+        this.room();
         const n = this.count;
-        const order = side === 0 ? [0, 1, 2, 3] : [1, 0, 3, 2];
-        const uvs = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
-        for (const i of order) {
-          this.pos.push(x + 0.5 + (q[i][0] - 0.5) * w, y + y0 + q[i][1] * h, z + 0.5 + (q[i][2] - 0.5) * w);
-          this.uv.push(uvs[i][0], uvs[i][1]);
+        const order = side === 0 ? CROSS_ORDER[0] : CROSS_ORDER[1];
+        for (let o = 0; o < 4; o++) {
+          const i = order[o];
+          this.vert(x + 0.5 + (q[i][0] - 0.5) * w, y + y0 + q[i][1] * h, z + 0.5 + (q[i][2] - 0.5) * w);
+          this.uv[this.uvN++] = i === 0 || i === 3 ? r[0] : r[2];
+          this.uv[this.uvN++] = i < 2 ? r[1] : r[3];
           this.light(sky, blk);
         }
-        this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        this.tri6(n, n + 1, n + 2, n, n + 2, n + 3);
         this.count += 4;
       }
     }
   }
 
-  toGeometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (!this.item) g.setAttribute('lightTint', new THREE.Float32BufferAttribute(this.tcol, 3)); // color de la luz de bloques
-    g.setIndex(this.count > 65535
-      ? new THREE.Uint32BufferAttribute(this.idx, 1)
-      : new THREE.Uint16BufferAttribute(this.idx, 1));
-    g.computeBoundingSphere();
-    return g;
+  // Copia justa de lo dibujado (se puede mandar entre hilos) y la caja que lo contiene.
+  toBuffers() {
+    const p = this.pos, n = this.posN;
+    let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, e = -Infinity, f = -Infinity;
+    for (let i = 0; i < n; i += 3) {
+      const x = p[i], y = p[i + 1], z = p[i + 2];
+      if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > e) e = y; if (z < c) c = z; if (z > f) f = z;
+    }
+    return {
+      count: this.count, item: this.item, box: [a, b, c, d, e, f],
+      pos: p.slice(0, n), uv: this.uv.slice(0, this.uvN), col: this.col.slice(0, this.colN), tcol: this.tcol.slice(0, this.tcolN),
+      idx: this.count > 65535 ? this.idx.slice(0, this.idxN) : new Uint16Array(this.idx.subarray(0, this.idxN)),
+    };
   }
+
+  toGeometry() { return geometryFromBuffers(this.toBuffers(), false); }
+}
+
+function freeAttributeArray() { this.array = null; }
+
+// Geometría a partir de toBuffers(). free: suelta la copia en memoria en cuanto la tiene la tarjeta gráfica.
+function geometryFromBuffers(m, free) {
+  const g = new THREE.BufferGeometry();
+  const add = (name, arr, n) => { const a = new THREE.BufferAttribute(arr, n); if (free) a.onUpload(freeAttributeArray); g.setAttribute(name, a); };
+  add('position', m.pos, 3); add('uv', m.uv, 2); add('color', m.col, 3);
+  if (!m.item) add('lightTint', m.tcol, 3); // color de la luz de bloques
+  const ix = new THREE.BufferAttribute(m.idx, 1);
+  if (free) ix.onUpload(freeAttributeArray);
+  g.setIndex(ix);
+  const [a, b, c, d, e, f] = m.box;
+  const sphere = new THREE.Sphere(new THREE.Vector3((a + d) / 2, (b + e) / 2, (c + f) / 2), Math.hypot(d - a, e - b, f - c) / 2);
+  g.boundingSphere = sphere;
+  return g;
 }
 
 function shouldDrawFace(def, id, nid) {
@@ -173,11 +234,76 @@ function shouldDrawFace(def, id, nid) {
   return true;
 }
 
+// Ejes de cada cara (u = hacia la derecha, v = hacia arriba, vistos de frente).
+const FACE_AXES = FACES.map((f) => { const c = f.corners, d = (a, b) => [0, 1, 2].map((i) => b[i] - a[i]); return [d(c[0], c[1]), d(c[0], c[3])]; });
+
+// Texturas conectadas: la variante de la casilla según qué vecinos iguales hay en el plano de la cara.
+// def.ctm[máscara]; bits: 1 arriba, 2 derecha, 4 abajo, 8 izquierda.
+function ctmTile(world, def, id, x, y, z, fi) {
+  const [u, v] = FACE_AXES[fi];
+  let m = 0;
+  if (world.get(x + v[0], y + v[1], z + v[2]) === id) m |= 1;
+  if (world.get(x + u[0], y + u[1], z + u[2]) === id) m |= 2;
+  if (world.get(x - v[0], y - v[1], z - v[2]) === id) m |= 4;
+  if (world.get(x - u[0], y - u[1], z - u[2]) === id) m |= 8;
+  return def.ctm[m];
+}
+
+// Bloques que el juego vigila cerca del jugador (partículas, sonidos, halos): se anotan por trozo al mallar.
+const WATCHED = new Uint8Array(MAX_BLOCK_IDS), OPAQUE_ID = new Uint8Array(MAX_BLOCK_IDS);
+for (let i = 0; i < MAX_BLOCK_IDS; i++) {
+  const d = BLOCKS[i];
+  if (!d) continue;
+  WATCHED[i] = d.emitter || (d.light >= 8 && !d.liquid) ? 1 : 0;
+  OPAQUE_ID[i] = d.opaque ? 1 : 0;
+}
+
+// Qué caras del trozo se comunican entre sí por celdas no opacas (conn[cara] = máscara de caras). Sirve para
+// no dibujar lo que es imposible de ver (cuevas tapadas...).
+const CONN_CELLS = new Uint8Array(4096), CONN_STACK = new Int16Array(4096);
+function chunkConnectivity(world, x0, y0, z0, nx, ny, nz) {
+  const conn = new Uint8Array(6), { sx, sz, data } = world, seen = CONN_CELLS;
+  let solid = 0;
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) {
+    const row = ((y + y0) * sz + z + z0) * sx + x0, base = (y << 8) | (z << 4);
+    for (let x = 0; x < nx; x++) { const o = OPAQUE_ID[data[row + x]]; seen[base | x] = o; solid += o; }
+  }
+  if (solid < 256) { conn.fill(63); return conn; } // con tan pocos bloques no se puede cerrar ninguna cara
+  if (solid === nx * ny * nz) return conn;
+  const st = CONN_STACK;
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const start = (y << 8) | (z << 4) | x;
+    if (seen[start]) continue;
+    seen[start] = 1;
+    let top = 0, mask = 0;
+    st[top++] = start;
+    while (top) {
+      const c = st[--top], lx = c & 15, lz = (c >> 4) & 15, ly = c >> 8;
+      if (lx === nx - 1) mask |= 1; else if (!seen[c + 1]) { seen[c + 1] = 1; st[top++] = c + 1; }
+      if (lx === 0) mask |= 2; else if (!seen[c - 1]) { seen[c - 1] = 1; st[top++] = c - 1; }
+      if (ly === ny - 1) mask |= 4; else if (!seen[c + 256]) { seen[c + 256] = 1; st[top++] = c + 256; }
+      if (ly === 0) mask |= 8; else if (!seen[c - 256]) { seen[c - 256] = 1; st[top++] = c - 256; }
+      if (lz === nz - 1) mask |= 16; else if (!seen[c + 16]) { seen[c + 16] = 1; st[top++] = c + 16; }
+      if (lz === 0) mask |= 32; else if (!seen[c - 16]) { seen[c - 16] = 1; st[top++] = c - 16; }
+    }
+    for (let f = 0; f < 6; f++) if (mask & (1 << f)) conn[f] |= mask;
+  }
+  return conn;
+}
+
+// Los constructores se reutilizan de un trozo al siguiente: quien llama copia lo que quiera conservar (toBuffers).
+let meshPool = null;
+
 function meshChunk(world, cx, cy, cz) {
-  const solid = new MeshBuilder(), water = new MeshBuilder(), mirror = new MeshBuilder(); // mirror: cristal espejo
-  const glass = new MeshBuilder(); // cristales, vidrieras, hielo...: translúcidos que no son líquidos (solo cara delantera)
+  if (!meshPool) meshPool = [new MeshBuilder(false, 8192), new MeshBuilder(false, 2048), new MeshBuilder(false, 1024), new MeshBuilder(false, 1024)];
+  // mirror: cristal espejo; glass: cristales, vidrieras, hielo...: translúcidos que no son líquidos (solo cara delantera)
+  const [solid, water, mirror, glass] = meshPool;
   const { sx, sz, data } = world;
-  const x0 = cx * CHUNK, y0 = cy * CHUNK, z0 = cz * CHUNK;
+  // Copia recortada del mundo (hilo de mallas): world.ox/oy/oz es dónde empieza la copia.
+  const ox = world.ox || 0, oy = world.oy || 0, oz = world.oz || 0;
+  for (const b of meshPool) { b.reset(); b.ox = ox; b.oy = oy; b.oz = oz; }
+  const x0 = cx * CHUNK - ox, y0 = cy * CHUNK - oy, z0 = cz * CHUNK - oz;
+  const marks = [];
   const x1 = Math.min(x0 + CHUNK, sx), y1 = Math.min(y0 + CHUNK, world.sy), z1 = Math.min(z0 + CHUNK, sz);
   const skyAt = (x, y, z) => (world.isLit(x, y, z) ? 1 : SHADOW);
   // Luz de bloques de una celda. También fija el color de esa luz para los vértices que vienen a continuación.
@@ -195,7 +321,7 @@ function meshChunk(world, cx, cy, cz) {
     const a = world.lightAt(x, y + dy, z), b = world.lightAt(nx, ny + dy, nz);
     return a >= b ? blkAt(x, y + dy, z) : blkAt(nx, ny + dy, nz);
   };
-  const smooth = CONFIG.graphics.smoothLighting;
+  const smooth = CONFIG.graphics.smoothLighting, ctm = CONFIG.graphics.connectedTextures;
   const sy = world.sy, heightMap = world.heightMap, lightArr = world.light;
   const cSky = new Float32Array(9), cBlk = new Float32Array(9), cOcc = new Uint8Array(9), vals = new Float32Array(8);
   // Líquido que ocupa una celda: el bloque de líquido o el agua que rellena un bloque con forma sumergido.
@@ -240,7 +366,9 @@ function meshChunk(world, cx, cy, cz) {
       for (let x = x0; x < x1; x++) {
         const id = data[(y * sz + z) * sx + x];
         if (id === B.AIR) continue;
+        if (WATCHED[id]) marks.push((x - x0) | ((z - z0) << 4) | ((y - y0) << 8));
         const def = BLOCKS[id];
+        if (def.ghost) continue; // pieza invisible de una máquina grande
         const glow = def.light > 0 ? 1 : 0;
         solid.anim = water.anim = mirror.anim = glass.anim = !!def.animated;
         if (def.shape === 'cross') {
@@ -281,7 +409,9 @@ function meshChunk(world, cx, cy, cz) {
                 blk = !LIGHT_STOP[id] ? blkAt(x, y, z) : LIGHT_HALF[world.get(fx, fy, fz)] ? halfFaceLight(x, y, z, fx, fy, fz, box.b[1] + box.b[4] >= 1 || def.roof || def.ridge) : blkAt(fx, fy, fz);
               }
               const mb = def.transparent ? (def.liquid ? water : glass) : def.mirror ? mirror : solid;
-              mb.boxFace(x, y, z, fi, tex[fi], f.shade * sky, f.shade * Math.max(glow, blk), box);
+              // box.t: casilla propia de esta caja (muebles y comida de varios colores).
+              const tile = box.t !== undefined ? box.t : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
+              mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
             }
           }
           solid.wave = null;
@@ -305,7 +435,8 @@ function meshChunk(world, cx, cy, cz) {
           const nx = x + f.dir[0], ny = y + f.dir[1], nz = z + f.dir[2];
           const nid = world.get(nx, ny, nz);
           if (!shouldDrawFace(def, id, nid)) continue;
-          if (def.fullBright) mb.face(x, y, z, f, def.tex[fi], 1, 1, 1);
+          const tile = ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];
+          if (def.fullBright) mb.face(x, y, z, f, tile, 1, 1, 1);
           else if (smooth) {
             // Las 9 celdas delante de la cara: luz y si tapan.
             const [t1, t2] = FACE_TAN[fi];
@@ -339,13 +470,13 @@ function meshChunk(world, cx, cy, cz) {
               vals[i * 2 + 1] = k * Math.max(glow, sb / n);
             }
             setTint(nx, ny, nz);
-            mb.faceSmooth(x, y, z, f, def.tex[fi], vals);
-          } else mb.face(x, y, z, f, def.tex[fi], f.shade * skyAt(nx, ny, nz), f.shade * Math.max(glow, blkAt(nx, ny, nz)), 1);
+            mb.faceSmooth(x, y, z, f, tile, vals);
+          } else mb.face(x, y, z, f, tile, f.shade * skyAt(nx, ny, nz), f.shade * Math.max(glow, blkAt(nx, ny, nz)), 1);
         }
       }
     }
   }
-  return { solid, water, mirror, glass };
+  return { solid, water, mirror, glass, marks: new Uint16Array(marks), conn: chunkConnectivity(world, x0, y0, z0, x1 - x0, y1 - y0, z1 - z0) };
 }
 
 // Geometría de un bloque suelto centrado en el origen (mano e iconos).
@@ -356,7 +487,7 @@ function buildItemGeometry(id) {
   else if (def.shape === 'boxes') {
     for (const box of def.itemBoxes || def.boxes)
       for (let fi = 0; fi < 6; fi++)
-        if (fi !== box.skip) mb.boxFace(-0.5, -0.5, -0.5, fi, def.tex[fi], FACES[fi].shade, 0, box);
+        if (fi !== box.skip) mb.boxFace(-0.5, -0.5, -0.5, fi, box.t !== undefined ? box.t : def.tex[fi], FACES[fi].shade, 0, box);
   } else for (let fi = 0; fi < 6; fi++) {
     const s = def.fullBright || def.light ? 1 : FACES[fi].shade;
     mb.face(-0.5, -0.5, -0.5, FACES[fi], def.tex[fi], s, 0, 1);

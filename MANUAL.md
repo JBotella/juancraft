@@ -1096,3 +1096,92 @@ Para cambios que no están en `config.js`:
 > existentes, las partidas guardadas mostrarán bloques equivocados.
 
 Antes de tocar el código, haz una copia de la carpeta del juego. No se toca nada de `saves\`.
+
+## Novedades de la versión 9
+
+### Editor de elementos (menú de pausa)
+Un taller 3D de 32 x 32 x 32 para montar piezas que luego reutilizas (una ventana, una torre, una fuente...).
+
+- **Clic**: usa la herramienta (Poner, Quitar, Cuentagotas, Pintar). **Botón derecho**: girar la vista. **Rueda**: acercar. **Botón central**: mover la vista.
+- **R** gira la pieza a la que apuntas. **Ctrl+Z / Ctrl+Y** deshacen y rehacen.
+- **Traer lo copiado** carga lo último que copiaste en el mundo con las herramientas de construcción.
+- Pon nombre y categoría y pulsa **Guardar elemento**: queda con su foto en *Mis elementos*.
+- **Usar** te devuelve al mundo con la pieza como plantilla: clic derecho para colocarla, O para girarla, Retroceso para salir. También aparecen en la lista de construcciones (I).
+
+### Editor de bloques (menú de pausa)
+Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados/abajo o cada cara distinta. Puedes partir de un bloque que ya exista, elegir sonido, luz, y crear a la vez sus escaleras, losa y muro. Los píxeles borrados o con opacidad baja hacen el bloque transparente.
+
+Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (te lo ofrece) y salen en la pestaña **Mis bloques**. Los invitados en red los reciben del anfitrión. Si borras un bloque que está puesto en un mundo, se ve como un cubo a cuadros y la partida no se estropea.
+
+### Personaje y tercera persona
+- **Personaje** (menú de pausa): piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
+- **C** o **F5**: primera persona, tercera por detrás, tercera de frente. En modo construcción la C sigue copiando; ahí usa F5.
+- **Alt + rueda** o *Opciones > Vista*: distancia de la cámara. La cámara no atraviesa paredes.
+
+### Funciones al estilo OptiFine
+OptiFine es un mod de Minecraft Java y no se puede instalar en JuanCraft; estas funciones están hechas dentro del juego:
+
+- **Calidad de gráficos** (*Opciones > Gráficos*): Baja, Media, Alta y Ultra, o Personalizada.
+- **Resolución** ajustable, del 50 % al 150 %.
+- **Cristal unido**: el cristal y los paneles se conectan sin líneas entre bloques iguales.
+- **Zoom**: mantén **Z** (fuera del modo construcción).
+- **Luz dinámica**: llevar una antorcha o algo que dé luz ilumina alrededor. Es una aproximación: atraviesa las paredes finas.
+- **Más rendimiento**: el mundo se construye en hilos aparte y no se dibuja lo que es imposible de ver.
+
+No hay sombras ni reflejos de agua tipo *shaders*, ni packs de texturas externos.
+
+### Pincel mezclado (G, luego Tab > Configurar mezcla)
+Elige varios bloques con su proporción. Con pincel, el clic derecho cambia los bloques de alrededor por la mezcla; sin pincel, cada bloque que pongas sale al azar. También se aplica a rellenar (L) y a las formas de Tab. Ctrl+Z deshace.
+
+### Bloques nuevos
+- **Portones** de varios bloques (rectos, en arco, de hierro, de granero) y **puentes levadizos**: se colocan de una vez, se abren con clic derecho o con energía, y al romper una parte cae toda la hoja. Necesitan sitio libre para abrirse.
+- **Más puertas**, **sillas, mesas y estantes** en todas las maderas, y la pestaña **Comida**: platos, alimentos, bebidas y cosas colgadas del techo o de una barra en la pared.
+
+### Armas del jugador (pestaña Armas)
+Se llevan en la mano y se usan con el **clic izquierdo** (mantenerlo pulsado repite). No se pueden colocar.
+
+- **Cuerpo a cuerpo:** daga, espada de hierro, espada larga, hacha de guerra, maza y lanza (la de más alcance). El hacha rompe mejor la madera y la maza, la piedra y el metal.
+- **Arcos y ballestas:** arco, arco largo y ballesta. Más potencia, más tiempo entre tiros.
+- **Armas de fuego:** pistola de chispa, arcabuz, mosquete y trabuco (dispara una rociada).
+- **Arrojadizas:** cuchillo, jabalina, granada y bomba incendiaria. Las dos últimas rompen bloques o prenden fuego; en red requieren el permiso de TNT y fuego.
+
+Los proyectiles caen con la distancia. **Todas las armas rompen bloques**: cada golpe suma daño, con grietas, hasta romperlo. Cuesta más cuanto más duro es el material y más floja el arma; filos y flechas rinden poco contra la piedra, y el mosquete rompe casi todo de un tiro. El cristal se rompe sin frenar el proyectil. La obsidiana y el lecho de roca aguantan, y las máquinas de asedio se desgastan poco a poco. Se apaga en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
+
+Los animales aguantan varios golpes con arma; los puñetazos solo los espantan.
+
+Los jugadores no tienen vida en este juego, así que las armas no les hacen daño.
+
+### Armas de asedio y de fuego (pestaña Armas)
+Ocupan varios bloques y necesitan sitio libre. Se colocan mirando hacia donde quieres disparar.
+
+| Arma | Lo mejor de ella |
+|---|---|
+| Catapulta, Onagro, Trebuchet | Tiro alto. El trebuchet es el que más lejos llega y más rompe |
+| Mangonel | Lluvia de piedras, recarga rápida |
+| Escorpión, Balista | Virotes rectos que atraviesan bloques blandos |
+| Bombarda, Cañón de bronce, Culebrina, Cañón naval | Tiro recto con cráter. La culebrina es la de más alcance |
+| Gran cañón de asedio | El tiro recto más destructivo |
+| Falconete | Pequeño y rápido, ideal para defender una muralla |
+| Mortero, Mortero de mano | Bombas por encima de las murallas |
+| Órgano de cañones | Andanada de siete disparos |
+| Lanzacohetes | Cohetes explosivos e incendiarios |
+
+**Cómo se usan:** clic derecho sobre la máquina y ya la manejas. Mira hacia donde quieras: los puntos amarillos marcan el arco y el cuadro rojo dónde caerá.
+
+- **Rueda**: fuerza del tiro. **Teclas 1, 2, 3...**: tipo de proyectil (piedra, bola de fuego, tonel de brea, barril explosivo, metralla, según la máquina).
+- **Z** (mantener): zoom al punto de caída, para afinar el tiro. El ratón va más despacio y sigue moviendo el punto. También funciona en modo construcción.
+- **Clic izquierdo**: disparar. **Clic derecho**: soltarla. Alejarse también la suelta.
+- La máquina gira sola hacia donde apuntas, de cuatro en cuatro lados, y tiene que recargar entre tiros.
+
+**Daños:** los bloques blandos se rompen antes que los duros; la obsidiana y el lecho de roca aguantan. Si el proyectil cae al agua no rompe nada. Se puede apagar en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
+
+**Asedios y defensas:** las máquinas también se pueden destruir entre ellas. Cada una tiene una resistencia (se ve al manejarla): aguanta unos impactos y luego se hace pedazos. Las de madera además arden. Romper cualquier parte a mano la derriba entera. El daño acumulado se pierde al recargar la partida.
+
+En red, los invitados solo pueden usarlas si el anfitrión les permite TNT y fuego.
+
+### Inventario
+Las pestañas se han reorganizado y tienen subcategorías. Solo cambia dónde se ven los bloques: tus partidas no se tocan.
+
+### Seguridad
+- **Copia diaria**: `saves/copias` guarda las 7 últimas por partida.
+- **Registro de errores**: `saves/errores.txt`.

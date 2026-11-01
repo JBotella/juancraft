@@ -75,6 +75,7 @@ const CONFIG = {
 
   // ---- Comportamiento de los bloques ----
   physics: {
+    siegeBreaks: true,    // Las catapultas y demás armas de asedio rompen bloques.
     liquidMode: 'moderno', // Cómo se extienden el agua y la lava en los mundos nuevos:
                            //  'moderno' = hasta waterSpread / lavaSpread bloques desde su origen (como Minecraft actual),
                            //  'clasico' = sin límite (como Minecraft Classic), 'quieto' = no se mueven.
@@ -102,8 +103,17 @@ const CONFIG = {
   },
 
   // ---- Gráficos ----
+  // ---- Vista en tercera persona (C o F5) ----
+  view: {
+    thirdDistance: 4,      // Distancia de la cámara al personaje, en bloques.
+    zoomFactor: 4,         // Cuánto acerca el zoom (mantener Z).
+  },
+
   graphics: {
+    resolution: 1,         // Resolución de dibujo (1 = la de la pantalla; menos = más rápido, más = más nítido).
     smoothLighting: true,  // Iluminación suave: esquinas sombreadas y transiciones de luz (false = estilo clásico).
+    dynamicLights: true,   // Llevar una antorcha en la mano ilumina alrededor.
+    connectedTextures: true, // El cristal se une sin líneas entre bloques iguales.
     animatedTextures: true, // Agua, lava y fuego animados.
     particles: true,        // Partículas (romper bloques, humo, llamas, chispas).
     lightLevel: 'intensa',  // Brillo de las luces (antorchas, lámparas...): 'normal', 'intensa' o 'muy intensa'.
@@ -193,5 +203,6 @@ const CONFIG = {
   fix(c.audio, 'ambientVolume', 0, 1);
   fix(c.audio, 'stepVolume', 0, 1);
   fix(c.graphics, 'mirrorResolution', 32, 512, true);
+  fix(c.graphics, 'resolution', 0.25, 2);
   if (!['ciclo', 'dia', 'noche'].includes(c.time.mode)) c.time.mode = 'ciclo';
 })(CONFIG);

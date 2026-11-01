@@ -79,7 +79,7 @@ const BLOCKS = [];
 // Registro de texturas nuevas: newTile(pintor, fotogramas) reserva casillas del atlas y devuelve
 // el índice. pintor(api, casilla, fotograma) dibuja cada una al construir el atlas. Las animadas
 // ocupan casillas seguidas en la misma fila (el shader avanza de casilla con el tiempo).
-const ATLAS_COLS = 32;
+const ATLAS_COLS = 64;
 const EXTRA_TILES = [];
 let NEXT_TILE = 128;
 function newTile(painter, frames = 1) {
@@ -519,7 +519,7 @@ function rotateBlock(id) { return BLOCKS[id].rotate ? BLOCKS[id].rotate(id) : id
 
 // Tablas rápidas por identificador (luz y sombreado). Se rellenan con buildBlockTables(),
 // que debe llamarse después de definir todos los bloques (al final de blocks-modern.js).
-const MAX_BLOCK_IDS = 8192;
+const MAX_BLOCK_IDS = 32768;
 const LIGHT_EMIT = new Uint8Array(MAX_BLOCK_IDS);
 const LIGHT_STOP = new Uint8Array(MAX_BLOCK_IDS);
 const OCCLUDES = new Uint8Array(MAX_BLOCK_IDS); // tapa la luz en las esquinas (iluminación suave)

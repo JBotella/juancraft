@@ -8,6 +8,9 @@ const WET_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
 const WETTABLE = new Uint8Array(MAX_BLOCK_IDS);
 for (let i = 0; i < MAX_BLOCK_IDS; i++) { const d = BLOCKS[i]; WETTABLE[i] = d && d.shape === 'boxes' && !d.opaque && !d.liquid && !d.door && !d.noWet ? 1 : 0; } // las puertas no: inundarían las casas
 
+const BLOCKS_LIGHT_ID = new Uint8Array(MAX_BLOCK_IDS);
+for (let i = 0; i < MAX_BLOCK_IDS; i++) BLOCKS_LIGHT_ID[i] = BLOCKS[i] && BLOCKS[i].blocksLight ? 1 : 0;
+
 class World {
   constructor(sx, sy, sz, seed, waterLevel) {
     this.sx = sx; this.sy = sy; this.sz = sz;
@@ -239,9 +242,8 @@ class World {
   }
 
   columnHeight(x, z, from) {
-    for (let y = from; y >= 0; y--) {
-      if (BLOCKS[this.data[(y * this.sz + z) * this.sx + x]].blocksLight) return y;
-    }
+    const data = this.data, sxz = this.sx * this.sz;
+    for (let y = from, i = (from * this.sz + z) * this.sx + x; y >= 0; y--, i -= sxz) if (BLOCKS_LIGHT_ID[data[i]]) return y;
     return -1;
   }
 

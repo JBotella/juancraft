@@ -1,11 +1,8 @@
 {
   "renderDistance": "Lejana",
-  "farTerrain": false,
   "flySprintSpeed": 25,
   "instantBreak": true,
   "sound": 0.35,
   "lightLevel": "normal",
-  "glowLevel": 0.2,
-  "mirror": false,
   "mobs": false
 }

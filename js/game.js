@@ -212,6 +212,7 @@ function patchLighting(mat, uniforms) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSkyLight = uniforms.uSkyLight;
     sh.uniforms.uTime = uniforms.uTime;
+    sh.uniforms.uDynPos = uniforms.uDynPos; sh.uniforms.uDynLight = uniforms.uDynLight; sh.uniforms.uDynTint = uniforms.uDynTint;
     // Texturas animadas: las caras marcadas (canal azul = 2) avanzan de casilla en el atlas.
     // Banderas que ondean: canal azul 3-4 = se mueve en z, 5-6 = en x; la parte decimal es cuánto.
     if (CONFIG.graphics.animatedTextures) {
@@ -222,9 +223,11 @@ function patchLighting(mat, uniforms) {
           '    if (color.b > 4.5) transformed.x += wv * (color.b - 5.0); else transformed.z += wv * (color.b - 3.0);\n  }');
     }
     // Color de la luz de bloques (antorchas cálidas, letreros rojos, lava naranja...): atributo lightTint.
-    sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vTint = lightTint;');
-    sh.fragmentShader = 'uniform vec3 uSkyLight;\nvarying vec3 vTint;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
+    // Luz dinámica: lo que lleva el jugador en la mano ilumina según la distancia (uDynLight = radio; 0 = apagada).
+    sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\nvarying float vDyn;\nuniform vec3 uDynPos;\nuniform float uDynLight;\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;');
+    sh.fragmentShader = 'uniform vec3 uSkyLight;\nuniform vec3 uDynTint;\nvarying vec3 vTint;\nvarying float vDyn;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
   };
 }
 
@@ -239,8 +242,10 @@ class Game {
   constructor() {
     this.canvas = $('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.autoClear = false;
+    // Las mallas no guardan copia en memoria: si la tarjeta gráfica se reinicia, se rehacen.
+    this.canvas.addEventListener('webglcontextlost', () => { if (this.chunks && this.player) this.chunks.contextLost(this.player.pos); });
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY_COLOR);
@@ -260,7 +265,8 @@ class Game {
       }),
       glassDepth: new THREE.MeshBasicMaterial({ map: Textures.texture, alphaTest: 0.99, colorWrite: false }),
     };
-    this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 } };
+    this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uDynPos: { value: new THREE.Vector3() }, uDynLight: { value: 0 }, uDynTint: { value: new THREE.Color(1, 1, 1) } };
+    this.viewMode = 0; // 0 = primera persona, 1 = tercera por detrás, 2 = tercera de frente
     patchLighting(this.materials.solid, this.lightUniforms);
     patchLighting(this.materials.water, this.lightUniforms);
     patchLighting(this.materials.glass, this.lightUniforms);
@@ -322,6 +328,7 @@ class Game {
     this.weather = new Weather(this.scene);
     this.mobs = new Mobs(this.scene);
     this.net = new Net(this);
+    this.siege = new Siege(this);
     this.targetMob = null;
     this.emitters = [];
     this.emitScanT = 0;
@@ -395,9 +402,9 @@ class Game {
     tabs.innerHTML = '';
     INVENTORY_TABS.forEach((tab, i) => {
       const b = tabs.appendChild(el('button', 'invTab', tab.name));
-      b.onclick = () => this.showInvTab(i);
+      b.onclick = () => { this.invSub = -1; this.showInvTab(i); };
     });
-    this.invTab = 0;
+    this.invTab = 0; this.invSub = -1;
     this.showInvTab(0);
     // Buscador: escribe parte del nombre y salen los bloques de todas las pestañas.
     const search = $('invSearch');
@@ -417,7 +424,16 @@ class Game {
     [...$('invTabs').children].forEach((b, k) => b.classList.toggle('active', !q && k === i));
     const grid = $('invGrid');
     grid.innerHTML = '';
-    let items = INVENTORY_TABS[i].items;
+    // Subcategorías de la pestaña ("Todo" y una por grupo).
+    const tab = INVENTORY_TABS[i], subs = $('invSubs');
+    subs.innerHTML = '';
+    if (this.invSub >= tab.groups.length) this.invSub = -1;
+    if (!q && tab.groups.length > 1) [{ name: 'Todo' }, ...tab.groups].forEach((g, k) => {
+      const b = subs.appendChild(el('button', 'invSub', g.name));
+      b.classList.toggle('active', k - 1 === this.invSub);
+      b.onclick = () => { this.invSub = k - 1; this.showInvTab(i); };
+    });
+    let items = this.invSub >= 0 ? tab.groups[this.invSub].items : tab.items;
     if (q) {
       const words = q.split(/\s+/);
       items = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].filter((id) => { const n = norm(BLOCKS[id].name); return words.every((w) => n.includes(w)); });
@@ -520,6 +536,9 @@ class Game {
     $('btnOptions').addEventListener('click', () => this.openOptions());
     $('btnMap').addEventListener('click', () => this.openMap());
     $('btnNet').addEventListener('click', () => this.openMultiplayer());
+    $('btnElements').addEventListener('click', () => { this.hideMenu(); new ElementEditor(this); });
+    $('btnBlocks').addEventListener('click', () => { this.hideMenu(); new BlockEditor(this); });
+    $('btnCharacter').addEventListener('click', () => openCharacterDialog(this));
     $('dialog').addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeDialog(); });
     $('importBuild').addEventListener('change', (e) => {
       const f = e.target.files[0];
@@ -548,7 +567,7 @@ class Game {
 
     document.addEventListener('mousemove', (e) => {
       if (!this.playing) return;
-      const sens = 0.0022 * CONFIG.player.mouseSensitivity;
+      const sens = 0.0022 * CONFIG.player.mouseSensitivity / (this.zooming ? CONFIG.view.zoomFactor : 1);
       this.player.yaw -= e.movementX * sens;
       this.player.pitch -= e.movementY * sens * (CONFIG.player.invertMouseY ? -1 : 1);
       const lim = Math.PI / 2 - 0.001;
@@ -559,6 +578,12 @@ class Game {
       if (!this.playing) return;
       e.preventDefault();
       this.mouse[e.button] = true;
+      if (this.siege.on) {
+        if (performance.now() - this.siege.on.since < 250) return;
+        if (e.button === 0) this.siege.fire(); else if (e.button === 2) this.siege.leave();
+        return;
+      }
+      if (e.button === 0 && this.siege.heldWeapon()) { this.siege.useWeapon(this.siege.heldWeapon()); return; }
       // Romper bloques va por tiempo (dureza) en updateBreaking; a los animales se les golpea por clic.
       if (e.button === 0 && !this.targetMob) { this.breaking = null; this.breakCooldown = 0; this.breakFirst = true; this.updateBreaking(0); return; }
       this.doMouseAction(e.button);
@@ -568,10 +593,18 @@ class Game {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('wheel', (e) => {
       if (!this.playing) return;
+      if (this.siege.on) { this.siege.wheel(e.deltaY < 0); return; }
+      // Alt + rueda en tercera persona: acercar o alejar la cámara.
+      if (e.altKey && this.viewMode) {
+        const d = SETTINGS_DEF.find((x) => x.key === 'thirdDistance');
+        this.changeSetting(d, Math.min(d.max, Math.max(d.min, CONFIG.view.thirdDistance + (e.deltaY > 0 ? 0.5 : -0.5))));
+        return;
+      }
       this.selectSlot(this.slot + (e.deltaY > 0 ? 1 : -1));
     }, { passive: true });
 
     document.addEventListener('keydown', (e) => {
+      if (this.editor) return;
       if (this.inventoryOpen) {
         if (document.activeElement === $('invSearch')) return;
         if (e.code === 'KeyB' || e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); this.closeInventory(); }
@@ -588,15 +621,17 @@ class Game {
       // Modo foto: sin interfaz ni mano. F2: captura de pantalla.
       if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
       if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F5'].includes(e.code)) e.preventDefault();
       this.keys[e.code] = true;
       if (e.repeat) return;
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10);
-        if (n >= 1 && n <= 9) this.selectSlot(n - 1);
+        if (this.siege.on) this.siege.pickAmmo(n - 1);
+        else if (n >= 1 && n <= 9) this.selectSlot(n - 1);
       }
       switch (e.code) {
         case 'KeyB': case 'KeyE': this.openInventory(); break;
+        case 'F5': this.cycleView(); break;
         case 'KeyF':
           this.renderDist = (this.renderDist + 1) % RENDER_DISTANCES.length;
           this.applyRenderDistance();
@@ -619,7 +654,9 @@ class Game {
         case 'KeyG': this.toggleBuildMode(); break;
         case 'KeyT': this.openMap(); break;
         case 'KeyZ': case 'KeyX': case 'KeyL': case 'KeyK': case 'KeyC': case 'KeyP': case 'KeyO': case 'KeyU': case 'KeyH': case 'KeyI':
+          if (this.siege.on && e.code === 'KeyZ') break; // manejando una máquina, Z es el zoom
           if (this.buildMode || (this.stamp && e.code === 'KeyO')) this.buildKey(e.code);
+          else if (e.code === 'KeyC') this.cycleView(); // fuera del modo construcción, C cambia de cámara
           break;
         case 'Backspace': if (this.stamp) { this.stamp = null; this.toast('Modo plantilla desactivado'); } break;
         case 'Tab': if (this.buildMode) { document.exitPointerLock(); this.openToolsDialog(); } break;
@@ -647,6 +684,8 @@ class Game {
     this.player.vel.y = 0;
     this.toast(this.player.flying ? 'Modo vuelo activado' : 'Modo vuelo desactivado');
   }
+
+  pixelRatio() { return Math.min(window.devicePixelRatio, 2) * CONFIG.graphics.resolution; }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -677,6 +716,7 @@ class Game {
     this.chunks = new ChunkManager(this.scene, world, this.materials);
     this.particles.clear();
     this.emitters = [];
+    this.siege.reset();
     this.env = createEnvironment(world);
     this.scene.add(this.env.group);
     this.horizonDirty = false; this.horizonT = 0;
@@ -999,9 +1039,10 @@ class Game {
     if (!builds.length) list.appendChild(el('div', 'saveEmpty', 'Todavía no hay construcciones guardadas.'));
     for (const b of builds) {
       const item = list.appendChild(el('div', 'saveRow'));
+      if (b.thumb) { const th = item.appendChild(el('img', 'saveThumb')); th.src = b.thumb; }
       const info = item.appendChild(el('div', 'saveInfo'));
       info.appendChild(el('div', 'saveName', b.name));
-      info.appendChild(el('div', 'saveMeta', `${b.sx} x ${b.sy} x ${b.sz} · ${new Date(b.savedAt).toLocaleString('es-ES')} · ${Math.max(1, Math.round(b.size / 1024))} KB`));
+      info.appendChild(el('div', 'saveMeta', `${b.category ? b.category + ' · ' : ''}${b.sx} x ${b.sy} x ${b.sz} · ${new Date(b.savedAt).toLocaleString('es-ES')} · ${Math.max(1, Math.round(b.size / 1024))} KB`));
       const actions = item.appendChild(el('div', 'saveActions'));
       const bLoad = actions.appendChild(el('button', 'mc-btn small', 'Cargar'));
       const bStamp = actions.appendChild(el('button', 'mc-btn small', 'Plantilla'));
@@ -1291,7 +1332,7 @@ class Game {
       while (ty > 0 && isReplaceable(w.get(x, ty - 1, z))) ty--;
       if (ty !== y) { this.setBlock(x, y, z, B.AIR); this.setBlock(x, ty, z, id); }
     } else if (def.canStay) {
-      if (!def.canStay(w.getFn, x, y, z, id)) this.setBlock(x, y, z, B.AIR);
+      if (!this.bigMoving && !def.canStay(w.getFn, x, y, z, id)) this.setBlock(x, y, z, B.AIR);
     } else if (id === B.GRASS) {
       const a = BLOCKS[w.get(x, y + 1, z)];
       if (a.blocksLight || a.liquid) this.setBlock(x, y, z, B.DIRT);
@@ -1587,6 +1628,7 @@ class Game {
     const body = this.openDialog('Opciones');
     for (const d of SETTINGS_DEF) {
       if (d.group) { body.appendChild(el('div', 'optGroup', d.group)); continue; }
+      if (d.type === 'quality') { this.qualityRow(body, d); continue; }
       const row = body.appendChild(el('label', 'optRow'));
       row.appendChild(el('span', '', d.label));
       const v = Settings.get(d.path);
@@ -1636,6 +1678,32 @@ class Game {
     Settings.set(d.path, value);
     Settings.save();
     this.applySetting(d.key);
+    if (this.qualitySelect) this.qualitySelect.value = Settings.qualityNow();
+  }
+
+  // Selector de calidad: aplica de golpe todas las opciones de ese nivel y redibuja la ventana con ellas.
+  qualityRow(body, d) {
+    const row = body.appendChild(el('label', 'optRow'));
+    row.appendChild(el('span', '', d.label));
+    const input = row.appendChild(el('select', 'mc-input'));
+    input.appendChild(el('option', '', 'Personalizada')).value = '';
+    for (const [id, p] of Object.entries(QUALITY_PRESETS)) input.appendChild(el('option', '', p.name)).value = id;
+    input.value = Settings.qualityNow();
+    this.qualitySelect = input;
+    input.onchange = () => {
+      const p = QUALITY_PRESETS[input.value];
+      if (!p) return;
+      for (const s of SETTINGS_DEF) {
+        if (!s.key || !(s.key in p.v) || Settings.get(s.path) === p.v[s.key]) continue;
+        Settings.set(s.path, p.v[s.key]);
+        this.applySetting(s.key);
+      }
+      Settings.save();
+      const top = body.scrollTop;
+      this.openOptions(true);
+      const box = this.qualitySelect.closest('.dlgBody') || this.qualitySelect.parentNode.parentNode;
+      box.scrollTop = top;
+    };
   }
 
   applySetting(key) {
@@ -1652,7 +1720,8 @@ class Game {
         this.resize();
         break;
       case 'sound': case 'music': Sound.applyVolumes(); break;
-      case 'smooth': if (this.chunks) this.chunks.rebuildAll(this.player.pos); break;
+      case 'resolution': this.renderer.setPixelRatio(this.pixelRatio()); this.resize(); break;
+      case 'smooth': case 'connected': if (this.chunks) this.chunks.rebuildAll(this.player.pos); break;
       case 'anim': for (const m of Object.values(this.materials)) m.needsUpdate = true; break;
       case 'mirror':
         this.materials.mirror.envMap = CONFIG.graphics.mirrorReflections ? this.mirrorTarget.texture : null;
@@ -1728,9 +1797,10 @@ class Game {
     let fire = 0, lava = 0, water = 0, glowN = 0;
     const glowPos = [[], []], glowCol = [[], []];
     const glowAdd = (k, x, y, z, c, s) => { glowN++; glowPos[k].push(x, y, z); glowCol[k].push(c[0] * s, c[1] * s, c[2] * s); };
-    for (let y = Math.max(0, py - 12); y <= Math.min(w.sy - 1, py + 12); y++)
-      for (let z = pz - R; z <= pz + R; z++)
-        for (let x = px - R; x <= px + R; x++) {
+    // Solo se miran los bloques ya anotados en los trozos de alrededor, no todas las celdas.
+    const CM = this.chunks, y0 = Math.max(0, py - 12), y1 = Math.min(w.sy - 1, py + 12);
+    const visit = (x, y, z) => {
+          if (y < y0 || y > y1 || Math.abs(x - px) > R || Math.abs(z - pz) > R) return;
           const id = w.get(x, y, z), def = BLOCKS[id];
           const type = def.emitter;
           // Halos: llamas (en cada vela) y lámparas, faroles, piedra luminosa... (en el centro de la pieza).
@@ -1745,11 +1815,11 @@ class Game {
               glowAdd(1, x + (lo[0] + hi[0]) / 2, y + (lo[1] + hi[1]) / 2, z + (lo[2] + hi[2]) / 2, tint, def.light / 15);
             }
           }
-          if (!type) continue;
+          if (!type) return;
           if (type === 'lava') {
-            if (w.get(x, y + 1, z) !== B.AIR) continue;
+            if (w.get(x, y + 1, z) !== B.AIR) return;
             lava++;
-            if (Math.random() > 0.35) continue; // no hace falta seguirlas todas
+            if (Math.random() > 0.35) return; // no hace falta seguirlas todas
           }
           const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y, z + 0.5 - p.z);
           if (type === 'fire' || type === 'campfire') fire += Math.max(0, 1 - d / 12);
@@ -1760,7 +1830,9 @@ class Game {
             const box = def.boxes && def.boxes[i] ? def.boxes[i].b : [0, 0, 0, 1, 1, 1];
             list.push({ type, x: x + (box[0] + box[3]) / 2, y: y + box[4], z: z + (box[2] + box[5]) / 2, bx: x, by: y, bz: z, t: Math.random() });
           }
-        }
+    };
+    for (let cy = y0 >> 4; cy <= y1 >> 4; cy++) for (let cz = Math.max(0, pz - R) >> 4; cz <= Math.min(w.sz - 1, pz + R) >> 4; cz++) for (let cx = Math.max(0, px - R) >> 4; cx <= Math.min(w.sx - 1, px + R) >> 4; cx++)
+      CM.forEachMark(CM.chunks[CM.key(cx, cy, cz)], visit);
     this.emitters = list;
     this.fireLevel = Math.min(1, fire);
     if (this.glows) this.glows.forEach((pts, k) => {
@@ -2135,11 +2207,12 @@ class Game {
     const w = this.world;
     const tdef = BLOCKS[h.id];
     // Clic derecho sobre puertas y trampillas las abre o cierra (agachado se coloca el bloque).
-    const id = this.hotbar[this.slot];
+    const id = this.mixOn() && !this.mix.radius ? this.mixPick(this.hotbar[this.slot]) : this.hotbar[this.slot];
     const def = BLOCKS[id];
     // Con una puerta en la mano, clic encima de otra puerta la apila (en vez de abrirla).
     const stackDoor = def.door && tdef.door && tdef.door.upper && h.n[1] === 1;
     if (tdef.interact && !this.player.sneaking && !stackDoor && this.interact(h) !== false) { this.swingT = 1; return; }
+    if (this.mixOn() && this.mix.radius) { if (!this.guestBlocked('tools')) this.paintMix(h); this.swingT = 1; return; }
     // Huevo de animal: suelta el animal en la celda de delante de la cara apuntada.
     if (def.spawnMob) { this.spawnMobAt(def.spawnMob, h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]); this.swingT = 1; return; }
     // Losa sobre una losa igual por su cara libre: se convierte en el bloque entero.
@@ -2178,6 +2251,20 @@ class Game {
     }
     if (!isReplaceable(cur)) return;
     if (def.door) { this.placeDoor(x, y, z, def.door.base); return; }
+    if (def.bigItem) { this.placeBig(x, y, z, def.bigItem); return; }
+    if (def.siege) {
+      const id2 = def.place({ n: h.n, look: this.lastDir, upper }), cells = siegeCells(id2, x, y, z);
+      for (const [a, b, c, k] of cells) {
+        if (!w.inBounds(a, b, c) || !isReplaceable(w.get(a, b, c))) { this.toast('No cabe: necesita ' + (def.siege.r * 2 + 1) + ' x ' + (def.siege.r * 2 + 1) + ' de planta y ' + def.siege.h + ' de alto libres'); return; }
+        if (this.intersectsPlayer(a, b, c, BLOCKS[k].ghost ? B.STONE : k)) { this.toast('Apártate para colocarla'); return; }
+      }
+      this.bigMoving = true;
+      for (const [a, b, c, k] of cells) this.setBlock(a, b, c, k);
+      this.bigMoving = false;
+      Sound.block('place', 'wood');
+      this.swingT = 1;
+      return;
+    }
     if (def.bigPainting) { this.placeBigPainting(x, y, z, h.n); return; }
     if (def.bed) { this.placeBed(x, y, z); return; }
     const place = def.place ? def.place({ n: h.n, look: this.lastDir, upper }) : id;
@@ -2207,7 +2294,7 @@ class Game {
     }
     Sound.block('place', soundMaterial(pdef));
     if (id === B.SPONGE) this.absorb(x, y, z);
-    if (pdef.lamp || pdef.power || pdef.wire || pdef.door || pdef.trapdoor || pdef.gate || pdef.portcullis) this.updatePower(x, y, z);
+    if (pdef.lamp || pdef.power || pdef.wire || pdef.door || pdef.trapdoor || pdef.gate || pdef.portcullis || pdef.big) this.updatePower(x, y, z);
     this.swingT = 1;
     if (pdef.sign) this.editSign(x, y, z);
     if (pdef.villageBell) this.registerVillage(x, y, z);
@@ -2222,6 +2309,61 @@ class Game {
   }
 
   // Puerta (de cualquier madera): ocupa dos bloques; se orienta según la mirada.
+  // ---------- Portones y puentes levadizos: piezas de varios bloques que se mueven a la vez ----------
+
+  // Pone el portón centrado en la celda apuntada, en el plano que queda de frente al jugador.
+  placeBig(x, y, z, spec) {
+    const w = this.world, f = dirFromLook(this.lastDir.x, this.lastDir.z);
+    const [rx, rz] = DIR_XZ[(f + 1) % 4], shift = Math.floor((spec.W - 1) / 2), cells = [];
+    const ox = x - rx * shift, oz = z - rz * shift; // la celda de más a la izquierda
+    for (let side = 0; side < spec.sides; side++) {
+      const hx = side ? ox + rx * (spec.W - 1) : ox, hz = side ? oz + rz * (spec.W - 1) : oz;
+      for (const c of bigCells(spec, hx, y, hz, f, side, false)) cells.push(c);
+    }
+    for (const [a, b, c, id] of cells) {
+      if (!w.inBounds(a, b, c) || !isReplaceable(w.get(a, b, c))) { this.toast('No cabe: necesita ' + spec.W + ' de ancho y ' + spec.h + ' de alto libres'); return; }
+      if (this.intersectsPlayer(a, b, c, id)) { this.toast('Apártate para colocarlo'); return; }
+    }
+    this.bigMoving = true;
+    for (const [a, b, c, id] of cells) this.setBlock(a, b, c, id);
+    this.bigMoving = false;
+    Sound.block('place', spec.sound === 'metal' ? 'metal' : 'wood');
+    this.swingT = 1;
+  }
+
+  // Abre o cierra la hoja del bloque (x, y, z) y, si la hay, la hoja compañera. Devuelve false si algo estorba.
+  toggleBig(x, y, z, want) {
+    const w = this.world, d = BLOCKS[w.get(x, y, z)].big;
+    if (!d) return false;
+    const open = want === undefined ? !d.open : want;
+    if (open === d.open) return true;
+    const leaves = [[...bigHinge(d, x, y, z), d.side]];
+    if (d.spec.sides === 2) {
+      const [rx, rz] = DIR_XZ[(d.f + 1) % 4], s = d.side ? -1 : 1, [hx, hy, hz] = leaves[0];
+      const px = hx + rx * s * (d.spec.W - 1), pz = hz + rz * s * (d.spec.W - 1), o = BLOCKS[w.get(px, hy, pz)].big;
+      if (o && o.spec === d.spec && o.f === d.f && o.side !== d.side && o.open === d.open && o.i === 0 && o.j === 0) leaves.push([px, hy, pz, o.side]);
+    }
+    const old = [], next = [];
+    for (const [hx, hy, hz, side] of leaves) {
+      old.push(...bigCells(d.spec, hx, hy, hz, d.f, side, d.open));
+      next.push(...bigCells(d.spec, hx, hy, hz, d.f, side, open));
+    }
+    const own = new Set(old.map(([a, b, c]) => this.cellKey(a, b, c)));
+    for (const [a, b, c, id] of next) {
+      if (own.has(this.cellKey(a, b, c))) continue;
+      if (!w.inBounds(a, b, c) || !isReplaceable(w.get(a, b, c))) { this.toast('Algo impide moverlo'); return false; }
+      if (this.intersectsPlayer(a, b, c, id)) { this.toast('Apártate para moverlo'); return false; }
+    }
+    this.bigMoving = true;
+    const free = new Set(next.map(([a, b, c]) => this.cellKey(a, b, c)));
+    for (const [a, b, c] of old) if (!free.has(this.cellKey(a, b, c))) this.setBlock(a, b, c, B.AIR);
+    for (const [a, b, c, id] of next) this.setBlock(a, b, c, id);
+    this.bigMoving = false;
+    Sound.door(open);
+    if (d.spec.sound === 'metal' || d.spec.bridge) Sound.block('place', 'metal');
+    return true;
+  }
+
   placeDoor(x, y, z, base) {
     const w = this.world;
     if (!w.inBounds(x, y + 1, z) || !isReplaceable(w.get(x, y + 1, z)) || !BLOCKS[w.get(x, y - 1, z)].solid) return;
@@ -2261,6 +2403,12 @@ class Game {
 
   interact(h) {
     const def = BLOCKS[h.id];
+    if (def.interact === 'big') { this.toggleBig(h.x, h.y, h.z); return; }
+    if (def.interact === 'siege') {
+      const m = def.ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : [h.x, h.y, h.z];
+      if (m) this.siege.enter(m[0], m[1], m[2]);
+      return;
+    }
     if (def.interact === 'door') {
       const ys = this.doorStack(h.x, h.y, h.z);
       if (!ys.length) return;
@@ -2421,6 +2569,10 @@ class Game {
         if (open === isOpen) continue;
         this.setBlock(a, b, c, d.trapdoor.base + ((id - d.trapdoor.base) & 7) + (open ? 8 : 0));
         Sound.door(open);
+      } else if (d.big) {
+        if (!wired(a, b, c)) continue;
+        const open = on(a, b, c);
+        if (open !== d.big.open) this.toggleBig(a, b, c, open);
       } else if (d.portcullis) {
         if (!wired(a, b, c)) continue;
         const open = on(a, b, c);
@@ -2794,7 +2946,9 @@ class Game {
   pickBlock() {
     const h = this.target;
     if (!h) return;
-    const item = itemOf(h.id);
+    const main = BLOCKS[h.id].ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : null;
+    if (BLOCKS[h.id].ghost && !main) return;
+    const item = itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
     const i = this.hotbar.indexOf(item);
     if (i >= 0) this.selectSlot(i);
     else { this.hotbar[this.slot] = item; this.updateHotbar(); this.showBlockName(BLOCKS[item].name); }
@@ -2807,6 +2961,7 @@ class Game {
     const loop = (now) => {
       try { this.frame(now); } catch (err) {
         console.error(err);
+        ErrorLog.report(err && err.stack ? err.stack : err);
         if (!this.lastLoopError || now - this.lastLoopError > 10000) { this.lastLoopError = now; try { this.toast('Error interno (el juego sigue): ' + err.message); } catch (e) { /* nada */ } }
       }
       requestAnimationFrame(loop);
@@ -2820,6 +2975,7 @@ class Game {
     this.frames++;
     this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }
+    if (this.editor) { this.editor.frame(dt); return; }
     if (!this.world) { this.render(); return; }
 
     const p = this.player, k = this.keys;
@@ -2831,7 +2987,8 @@ class Game {
       }, this.world);
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
-      const fovTarget = CONFIG.player.fov + (p.sprinting ? CONFIG.player.sprintFovBoost : 0);
+      this.zooming = !!k.KeyZ && (!this.buildMode || !!this.siege.on);
+      const fovTarget = this.zooming ? CONFIG.player.fov / CONFIG.view.zoomFactor : CONFIG.player.fov + (p.sprinting ? CONFIG.player.sprintFovBoost : 0);
       if (Math.abs(this.camera.fov - fovTarget) > 0.05) {
         this.camera.fov += (fovTarget - this.camera.fov) * Math.min(1, dt * 10);
         this.camera.updateProjectionMatrix();
@@ -2839,7 +2996,9 @@ class Game {
       if (p.pos.y < -20) this.respawn();
       if (!this.mouse[0] && this.breaking) { this.breaking = null; this.showCrack(null); }
 
-      if (this.mouse[0] && !this.targetMob) this.updateBreaking(dt);
+      if (this.siege.on) { /* el ratón es de la máquina */ }
+      else if (this.mouse[0] && this.siege.heldWeapon()) this.siege.useWeapon(this.siege.heldWeapon());
+      else if (this.mouse[0] && !this.targetMob) this.updateBreaking(dt);
       else if (this.mouse[0] || this.mouse[2]) {
         this.mouseTimer -= dt;
         if (this.mouseTimer <= 0) { this.doMouseAction(this.mouse[0] ? 0 : 2); this.mouseTimer = CONFIG.building.repeatDelay; }
@@ -2870,9 +3029,11 @@ class Game {
     this.camera.rotation.set(p.pitch, p.yaw, 0);
     this.camera.updateMatrixWorld();
 
-    // Objetivo
+    // Objetivo (siempre desde los ojos del personaje, también en tercera persona)
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
+    this.updateThirdPerson(dt, eye, dir);
+    this.siege.aimCamera(dt);
     this.target = raycast(this.world, eye, dir, CONFIG.building.reach);
     this.lastEye = eye;
     this.lastDir = dir;
@@ -2887,6 +3048,7 @@ class Game {
 
     this.updateBuildVisuals();
     this.updateEffects(dt);
+    this.siege.update(dt);
     if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player);
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
@@ -2894,6 +3056,39 @@ class Game {
     this.updateEnvironment(dt, eye);
     if (this.showDebug) this.updateDebug();
     this.render();
+  }
+
+  cycleView() {
+    this.viewMode = (this.viewMode + 1) % 3;
+    this.toast(['Primera persona', 'Tercera persona', 'Tercera persona de frente'][this.viewMode]);
+  }
+
+  // Tercera persona: la cámara se aleja de los ojos sin atravesar paredes y se ve el muñeco propio.
+  updateThirdPerson(dt, eye, dir) {
+    const p = this.player, mode = this.viewMode;
+    if (mode && !this.selfAvatar) {
+      const name = this.net.myName || 'Jugador';
+      this.selfAvatar = new Avatar(this.scene, name, loadLook(name));
+      this.selfAvatar.label.visible = false;
+    }
+    const a = this.selfAvatar;
+    if (a) {
+      a.group.visible = !!mode;
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+    }
+    if (mode) {
+      const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
+      const hit = raycast(this.world, eye, back, CONFIG.view.thirdDistance);
+      const d = hit ? Math.max(0.3, hit.t - 0.3) : CONFIG.view.thirdDistance;
+      this.camera.position.copy(eye).addScaledVector(back, d);
+      if (mode === 2) this.camera.rotation.set(-p.pitch, p.yaw + Math.PI, 0);
+      this.camera.updateMatrixWorld();
+    }
+    // Luz dinámica: lo que se lleva en la mano.
+    const held = BLOCKS[this.hotbar[this.slot]], U = this.lightUniforms;
+    const lit = CONFIG.graphics.dynamicLights && held.light >= 8;
+    U.uDynLight.value = lit ? held.light * 0.6 : 0;
+    if (lit) { U.uDynPos.value.copy(eye); const c = LIGHT_TINTS[held.lightColor || 0]; U.uDynTint.value.setRGB(c[0], c[1], c[2]); }
   }
 
   updateHand(dt) {
@@ -2917,9 +3112,11 @@ class Game {
     this.handSway = (this.handSway || 0) + dt;
     const sw = under ? Math.sin(this.handSway * 1.6) * 0.03 : 0, sw2 = under ? Math.cos(this.handSway * 1.1) * 0.02 : 0;
     const cross = BLOCKS[id].shape === 'cross';
-    this.hand.scale.setScalar(cross ? 0.4 : BLOCKS[id].flatIcon ? 0.55 : 0.3);
-    this.hand.position.set(0.62 + Math.cos(bob) * 0.025 - s * 0.12 + sw, -0.6 - Math.abs(Math.sin(bob)) * 0.03 + s * 0.08 + sw2, -1.0 - s * 0.1);
-    this.hand.rotation.set(-s * 0.7, cross ? -0.2 : Math.PI / 4, 0);
+    const weapon = BLOCKS[id].weapon, ranged = weapon && weapon.ammo && !weapon.throwIt;
+    const isBow = weapon && /^Arco/.test(weapon.name), low = weapon && !(ranged && !isBow) ? 0.3 : 0;
+    this.hand.scale.setScalar(weapon ? (ranged && !isBow ? 0.75 : 0.55) : cross ? 0.4 : BLOCKS[id].flatIcon ? 0.55 : 0.3);
+    this.hand.position.set(0.62 - low * 0.3 + Math.cos(bob) * 0.025 - s * 0.12 + sw, -0.6 + low - Math.abs(Math.sin(bob)) * 0.03 + s * 0.08 + sw2, -1.0 - s * 0.1);
+    this.hand.rotation.set(weapon && !ranged ? -0.3 - s * 1.1 : -s * 0.7, weapon ? (isBow ? 1.1 : ranged ? 0.12 : 0.6) : cross ? -0.2 : Math.PI / 4, 0);
   }
 
   // Estado del cielo según la hora: t = 0 amanecer, 0.25 mediodía, 0.5 atardecer, 0.75 medianoche.
@@ -3067,9 +3264,10 @@ class Game {
       case 'KeyL': {
         if (!needSel()) break;
         const id = itemOf(this.hotbar[this.slot]);
-        if (BLOCKS[id].door) { this.toast('Las puertas no se pueden usar para rellenar'); break; }
+        if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar para rellenar'); break; }
+        this.bulkMix = this.mixOn();
         const n = this.bulk((put) => { for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) put(x, y, z, id); });
-        this.toast(`Rellenado con ${BLOCKS[id].name}: ${n} bloques`);
+        this.toast(`Rellenado con ${this.mixOn() ? 'la mezcla' : BLOCKS[id].name}: ${n} bloques`);
         break;
       }
       case 'KeyK': {
@@ -3150,8 +3348,11 @@ class Game {
     const w = this.world, sx = w.sx, sz = w.sz;
     const idx = [], old = [];
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    const mixed = this.bulkMix;
+    this.bulkMix = false;
     fill((x, y, z, id) => {
       if (!w.inBounds(x, y, z)) return;
+      if (mixed && id !== B.AIR) id = this.mixPick(id);
       const i = (y * sz + z) * sx + x, prev = w.data[i];
       if (prev === id) return;
       idx.push(i); old.push(prev);
@@ -3218,8 +3419,9 @@ class Game {
     this.mirrorTimer -= dt;
     if (this.mirrorTimer > 0) return;
     this.mirrorTimer = 0.5;
+    if (!this.chunks.chunks.some((c) => c.mirror && c.mirror.visible)) return;
     const visible = this.chunks.chunks.filter((c) => c.mirror && c.visible);
-    if (!visible.length) return;
+    this.chunks.showAllForMirror(true);
     // Los propios espejos, la selección y las gotas no salen en el reflejo.
     for (const c of visible) c.mirror.visible = false;
     const hidden = [this.selection, this.selBox, this.pasteBox, this.weather.rainMesh, this.weather.snowMesh].filter((o) => o.visible);
@@ -3231,6 +3433,7 @@ class Game {
     this.mirrorCam.update(this.renderer, this.scene);
     this.renderer.autoClear = auto;
     for (const c of visible) c.mirror.visible = true;
+    this.chunks.showAllForMirror(false);
     hidden.forEach((o) => { o.visible = true; });
   }
 
@@ -3264,6 +3467,10 @@ class Game {
     tool('Anillo', 'Cilindro hueco (torres, pozos)', () => this.shapeTool('ring'));
     tool('Esfera', 'Esfera hueca dentro de la selección', () => this.shapeTool('sphere'));
     tool('Cúpula', 'Media esfera hueca: la base es el suelo de la selección', () => this.shapeTool('dome'));
+    body.appendChild(el('div', 'optGroup', 'Pincel mezclado'));
+    body.appendChild(el('p', 'dlgNote', this.mixOn() ? 'Activado: ' + this.mix.items.length + ' bloques.' : 'Pinta con una mezcla de bloques al azar (muros viejos, caminos...). También vale para rellenar y para las formas de arriba.'));
+    const mixBtn = body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Configurar mezcla'));
+    mixBtn.onclick = () => this.openMixDialog();
     body.appendChild(el('div', 'optGroup', 'Simetría'));
     body.appendChild(el('p', 'dlgNote', 'Lo que pongas o rompas a mano se repite reflejado respecto al centro de la selección.'));
     const row = body.appendChild(el('div', 'row'));
@@ -3317,6 +3524,90 @@ class Game {
     };
     const close = body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Cerrar'));
     close.onclick = () => { this.closeDialog(); this.lock(); };
+  }
+
+  // ---------- Pincel de bloques mezclados ----------
+  mixOn() { return !!(this.mix && this.mix.on && this.mix.items.length); }
+
+  // Un bloque al azar de la mezcla, según su proporción.
+  mixPick(fallback) {
+    if (!this.mixOn()) return fallback;
+    const it = this.mix.items;
+    let r = Math.random() * it.reduce((n, m) => n + m.w, 0);
+    for (const m of it) { r -= m.w; if (r <= 0) return m.id; }
+    return it[it.length - 1].id;
+  }
+
+  // Pinta alrededor del bloque apuntado. Lo que ya es de la mezcla no se toca (mantener pulsado no hace parpadear).
+  paintMix(h) {
+    const w = this.world, m = this.mix, r = m.radius, mine = new Set(m.items.map((i) => i.id));
+    const exposed = (x, y, z) => DIRS6.some(([a, b, c]) => !BLOCKS[w.get(x + a, y + b, z + c)].opaque);
+    const n = this.bulk((put) => {
+      for (let y = h.y - r; y <= h.y + r; y++) for (let z = h.z - r; z <= h.z + r; z++) for (let x = h.x - r; x <= h.x + r; x++) {
+        if ((x - h.x) ** 2 + (y - h.y) ** 2 + (z - h.z) ** 2 > (r + 0.5) ** 2) continue;
+        const id = w.get(x, y, z), d = BLOCKS[id];
+        if (id === B.AIR || d.liquid || d.door || d.big || d.sign || id === B.BEDROCK || mine.has(id)) continue;
+        if (m.surface && !exposed(x, y, z)) continue;
+        put(x, y, z, this.mixPick(id));
+      }
+    });
+    if (n) Sound.block('place', soundMaterial(BLOCKS[m.items[0].id]));
+  }
+
+  openMixDialog() {
+    const m = this.mix || (this.mix = { items: [], radius: 2, surface: true, on: false });
+    const body = this.openDialog('Pincel mezclado');
+    const hand = itemOf(this.hotbar[this.slot]), list = body.appendChild(el('div'));
+    const total = () => m.items.reduce((n, i) => n + i.w, 0);
+    const draw = () => {
+      list.innerHTML = '';
+      if (!m.items.length) list.appendChild(el('div', 'saveEmpty', 'La mezcla está vacía: añade bloques.'));
+      for (const it of m.items) {
+        const row = list.appendChild(el('div', 'mixRow'));
+        row.appendChild(el('img')).src = Textures.icon(it.id);
+        row.appendChild(el('span', '', BLOCKS[it.id].name));
+        const r = row.appendChild(el('input')); r.type = 'range'; r.min = 1; r.max = 10; r.step = 1; r.value = it.w;
+        const pct = row.appendChild(el('span', 'optVal'));
+        pct.style.flex = '0 0 60px';
+        pct.textContent = Math.round(100 * it.w / total()) + '%';
+        r.oninput = () => { it.w = +r.value; for (const [k, c] of [...list.children].entries()) { const o = c.querySelector('.optVal'); if (o) o.textContent = Math.round(100 * m.items[k].w / total()) + '%'; } };
+        const del = row.appendChild(el('button', 'mc-btn small danger', 'Quitar'));
+        del.onclick = () => { m.items.splice(m.items.indexOf(it), 1); draw(); };
+      }
+    };
+    draw();
+    const add = body.appendChild(el('div', 'row'));
+    const bAdd = add.appendChild(el('button', 'mc-btn', 'Añadir ' + BLOCKS[hand].name));
+    bAdd.onclick = () => {
+      if (BLOCKS[hand].door || BLOCKS[hand].bigItem) { this.toast('Las puertas no se pueden mezclar'); return; }
+      if (!m.items.some((i) => i.id === hand)) m.items.push({ id: hand, w: 5 });
+      draw();
+    };
+    const presets = [['', 'Mezclas preparadas…'], ['muro', 'Muro viejo'], ['camino', 'Camino de tierra'], ['roca', 'Roca natural'], ['arena', 'Playa']];
+    const sel = add.appendChild(el('select', 'mc-input'));
+    for (const [v, t] of presets) sel.appendChild(el('option', '', t)).value = v;
+    sel.onchange = () => {
+      const P = { muro: [[B.STONE_BRICK, 6], [B.MOSSY_STONE_BRICK, 3], [B.COBBLE, 2], [B.MOSSY, 1]], camino: [[B.GRAVEL, 5], [B.DIRT, 3], [B.COBBLE, 2]], roca: [[B.STONE, 7], [B.COBBLE, 2], [B.GRAVEL, 1]], arena: [[B.SAND, 8], [B.GRAVEL, 2]] }[sel.value];
+      if (P) { m.items = P.map(([id, w]) => ({ id, w })); draw(); }
+    };
+    const opt = body.appendChild(el('label', 'optRow'));
+    opt.appendChild(el('span', '', 'Tamaño del pincel'));
+    const size = opt.appendChild(el('select', 'mc-input'));
+    for (const [v, t] of [[0, 'Sin pincel: al poner bloques'], [1, 'Pequeño'], [2, 'Mediano'], [3, 'Grande'], [5, 'Muy grande'], [8, 'Enorme']]) size.appendChild(el('option', '', t)).value = v;
+    size.value = m.radius;
+    const opt2 = body.appendChild(el('label', 'optRow'));
+    opt2.appendChild(el('span', '', 'Solo la superficie'));
+    const surf = opt2.appendChild(el('input')); surf.type = 'checkbox'; surf.checked = m.surface;
+    body.appendChild(el('p', 'dlgNote', 'Con pincel: clic derecho cambia los bloques de alrededor por la mezcla, sin poner ni quitar nada más. Sin pincel: cada bloque que pongas sale al azar. Ctrl+Z deshace. Agachado se usa normal.'));
+    const row = body.appendChild(el('div', 'row'));
+    const save = () => { m.radius = +size.value; m.surface = surf.checked; };
+    row.appendChild(el('button', 'mc-btn', 'Activar')).onclick = () => {
+      save();
+      if (!m.items.length) { this.toast('Añade algún bloque a la mezcla'); return; }
+      m.on = true; this.closeDialog(); this.lock(); this.toast('Pincel mezclado activado');
+    };
+    row.appendChild(el('button', 'mc-btn', 'Desactivar')).onclick = () => { save(); m.on = false; this.closeDialog(); this.lock(); this.toast('Pincel mezclado desactivado'); };
+    row.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => { save(); this.openToolsDialog(); };
   }
 
   // Tejado sobre la selección: a dos aguas (cumbrera a lo largo del lado largo) o a cuatro aguas; empinado
@@ -3400,8 +3691,9 @@ class Game {
     const vol = (s.x1 - s.x0 + 1) * (s.y1 - s.y0 + 1) * (s.z1 - s.z0 + 1);
     if (vol > CONFIG.building.toolMaxBlocks) { this.toast(`Selección demasiado grande (${vol} bloques)`); return; }
     const id = itemOf(this.hotbar[this.slot]), w = this.world;
-    if (BLOCKS[id].door) { this.toast('Las puertas no se pueden usar con las herramientas'); return; }
+    if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar con las herramientas'); return; }
     if (kind === 'replace' && (target === null || target === undefined)) { this.toast('Apunta al bloque que quieres cambiar antes de pulsar Tab'); return; }
+    this.bulkMix = this.mixOn();
     // Centro y radios de la selección (en medios bloques, para que las formas queden centradas).
     const cx = (s.x0 + s.x1 + 1) / 2, cz = (s.z0 + s.z1 + 1) / 2, cy = (s.y0 + s.y1 + 1) / 2;
     const rx = (s.x1 - s.x0 + 1) / 2, rz = (s.z1 - s.z0 + 1) / 2, ry = (s.y1 - s.y0 + 1) / 2;
@@ -3562,13 +3854,28 @@ class Game {
 
   render() {
     this.renderer.clear();
+    if (this.chunks) this.chunks.updateOcclusion(this.camera.position);
     this.renderer.render(this.scene, this.camera);
-    if (this.world && !this.photoMode) {
+    if (this.world && !this.photoMode && !this.viewMode && !(this.zooming && this.siege.on)) {
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
     }
   }
 }
+
+// ---------- Registro de errores ----------
+// Todo error del juego se anota en saves/errores.txt (el mismo error, como mucho una vez por minuto).
+const ErrorLog = {
+  seen: new Map(),
+  report(text) {
+    const key = String(text).slice(0, 200), now = Date.now();
+    if (now - (this.seen.get(key) || 0) < 60000) return;
+    this.seen.set(key, now);
+    if (location.protocol.startsWith('http')) fetch('api/errores', { method: 'POST', body: String(text) }).catch(() => {});
+  },
+};
+window.addEventListener('error', (e) => ErrorLog.report(e.error && e.error.stack ? e.error.stack : e.message + ' (' + e.filename + ':' + e.lineno + ')'));
+window.addEventListener('unhandledrejection', (e) => ErrorLog.report(e.reason && e.reason.stack ? e.reason.stack : 'Promesa rechazada: ' + e.reason));
 
 // ---------- Arranque ----------
 (async function boot() {
