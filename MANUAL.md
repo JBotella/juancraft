@@ -1188,6 +1188,28 @@ Ocupan varios bloques y necesitan sitio libre. Se colocan mirando hacia donde qu
 | 6 | Hierro y acero |
 | 8 | Diamante, esmeralda, netherita |
 
+**Cada golpe rinde distinto según el material.** Porcentaje del daño que llega:
+
+| Tipo de golpe | Blando | Madera | Ladrillo | Piedra | Duro | Metal | Gema |
+|---|---|---|---|---|---|---|---|
+| Espadas, dagas, lanzas, cuchillos | 80 | 60 | 15 | 10 | 5 | 0 | 0 |
+| Hachas | 60 | 150 | 25 | 15 | 10 | 5 | 0 |
+| Mazas | 60 | 80 | 70 | 50 | 40 | 25 | 15 |
+| Flechas y jabalinas | 70 | 50 | 10 | 5 | 0 | 0 | 0 |
+| Virotes | 100 | 100 | 40 | 30 | 20 | 10 | 0 |
+| Balas de plomo | 80 | 70 | 30 | 20 | 15 | 10 | 0 |
+| Metralla | 100 | 70 | 40 | 30 | 20 | 10 | 0 |
+| Piedras lanzadas | 100 | 110 | 100 | 90 | 70 | 50 | 30 |
+| Balas de cañón | 100 | 110 | 110 | 100 | 85 | 60 | 40 |
+| Explosivos | 120 | 100 | 100 | 100 | 80 | 60 | 50 |
+| Fuego | 50 | 150 | 20 | 10 | 5 | 2 | 0 |
+
+Lo frágil cae con cualquier golpe, y la lana y la paja arden como la madera. Con un 0 ese golpe no le hace nada. *Duro* es mármol, granito y sillería; *blando*, tierra, arena y lana.
+
+Las máquinas de asedio son de madera, y los cañones y morteros de metal: una bola de fuego destroza una catapulta, pero apenas afecta a un cañón.
+
+**Marcador de resistencia:** bajo la mira se ve el bloque al que apuntas, una barra con lo que le queda y cuántos impactos harían falta con tu arma y tu proyectil. Manejando una máquina muestra el bloque donde caerá el tiro; con un arma en la mano, el bloque al que miras. La barra cambia según lo dañado que esté.
+
 Las piezas pequeñas, como losas y muros, aguantan algo menos que el bloque entero. Un impacto da unos 1,8 en el centro con la catapulta y 2,7 con el trebuchet, y menos hacia el borde. Los portones aguantan el triple que su material. La obsidiana y el lecho de roca no se rompen. Si el proyectil cae al agua no daña nada. El daño acumulado se pierde al recargar la partida.
 
 Si desactivas **«Daño acumulado de las armas»** en *Opciones > Reglas del mundo*, todas las armas, del jugador y de asedio, rompen de un golpe lo que alcanzan, incluidas las máquinas y los portones. La obsidiana y el lecho de roca siguen aguantando. Esta opción no depende de «Rotura instantánea», que solo afecta a picar a mano. Se puede apagar en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».

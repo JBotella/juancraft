@@ -681,35 +681,64 @@ BLOCKS[SIEGE_GHOST].flammable = false;
 // La primera regla que encaja manda, de lo más frágil a lo más duro.
 const TOUGHNESS = [
   // Se rompe con cualquier cosa: dentro del radio de un impacto no sobrevive.
-  [0.1, /^hojas|hojarasca|^seto|arbusto|^brote|^nenufar|^cortina|^alfombra|^vela|velas\b|^antorcha|^bandera|^estandarte|^gallardete|^pendon|^tapiz|^cuadro|^mapa|^libro|pila de libros|^cartel|^letrero|^maceta|^plato|^bandeja|^cuenco|^tabla de|^jarra|^copa|^botella|^cuerno|^ristra|^manojo|^jamon|^paleta|^chorizos|^pescado|^conejo|^queso|^cazo|^gancho|^barra (con|de pan)|^hogaza|^rueda de queso|^tarta|^empanada|^pastel|^monton|^racimo|^calabaza pequena|^cesta|^cesto|^caja de verduras|^saco|^cochinillo|^olla|^cristal|^panel de|^vidriera|^ventana|^panel de ventana|^nieve|^capa de nieve|^hielo|^telarana|^pergamino|^lampara de mesa|^globo/],
+  [0.1, 'fragile', /^hojas|hojarasca|^seto|arbusto|^brote|^nenufar|^cortina|^alfombra|^vela|velas\b|^antorcha|^bandera|^estandarte|^gallardete|^pendon|^tapiz|^cuadro|^mapa|^libro|pila de libros|^cartel|^letrero|^maceta|^plato|^bandeja|^cuenco|^tabla de|^jarra|^copa|^botella|^cuerno|^ristra|^manojo|^jamon|^paleta|^chorizos|^pescado|^conejo|^queso|^cazo|^gancho|^barra (con|de pan)|^hogaza|^rueda de queso|^tarta|^empanada|^pastel|^monton|^racimo|^calabaza pequena|^cesta|^cesto|^caja de verduras|^saco|^cochinillo|^olla|^cristal|^panel de|^vidriera|^ventana|^panel de ventana|^nieve|^capa de nieve|^hielo|^telarana|^pergamino|^lampara de mesa|^globo/],
   // Metal fino: que no se confunda con "barro" ni con los muebles de abajo.
-  [6, /^(puerta|trampilla|rastrillo|barrotes|placa de presion).* hierro|^barrotes|^porton de hierro|^yunque/],
+  [6, 'metal', /^(puerta|trampilla|rastrillo|barrotes|placa de presion).* hierro|^barrotes|^porton de hierro|^yunque/],
   // Blando: tierra, arena, lana... un buen impacto basta.
-  [0.8, /^bloque de nieve|^linterna|^piedra luminosa|^neon|^farol|^hoguera|^tnt|de paja\b|^fardo|^diana|^cadena|^tierra|^bloque de hierba|^hierba|^arena\b|^grava|^barro\b|^lodo|^musgo|^bloque de musgo|^podzol|^micelio|^lana|^paja|^heno|^tejado de paja|^alero.*paja|^esponja|^colmena|^bloque de miel|^arcilla|^camino de tierra|^piedras sueltas|^sombrero de seta|^pie de seta|^cactus/],
+  [0.8, 'soft', /^bloque de nieve|^linterna|^piedra luminosa|^neon|^farol|^hoguera|^tnt|de paja\b|^fardo|^diana|^cadena|^tierra|^bloque de hierba|^hierba|^arena\b|^grava|^barro\b|^lodo|^musgo|^bloque de musgo|^podzol|^micelio|^lana|^paja|^heno|^tejado de paja|^alero.*paja|^esponja|^colmena|^bloque de miel|^arcilla|^camino de tierra|^piedras sueltas|^sombrero de seta|^pie de seta|^cactus/],
   // Madera fina y muebles.
-  [1.6, /^silla|^taburete|^banqueta|^banco|^mesa|^escritorio|^mesita|^estante|^alacena|^perchero|^trampilla|^puerta|^valla|^barandilla|^escalera de mano|^contraventana|^sofa|^papelera|^nevera|^lavadora|^encimera|^fregadero|^cocina|^despensa|^lampara|^libreria|^media libreria|^armario|^cajonera|^archivador|^aparador|^cofre|^barril|^tonel|^caja de madera|^cama/],
+  [1.6, 'wood', /^silla|^taburete|^banqueta|^banco|^mesa|^escritorio|^mesita|^estante|^alacena|^perchero|^trampilla|^puerta|^valla|^barandilla|^escalera de mano|^contraventana|^sofa|^papelera|^nevera|^lavadora|^encimera|^fregadero|^cocina|^despensa|^lampara|^libreria|^media libreria|^armario|^cajonera|^archivador|^aparador|^cofre|^barril|^tonel|^caja de madera|^cama/],
   // Madera maciza y portones (estos aguantan además el triple).
-  [3.5, /^tronco|^viga|^poste|^tallo|^madera de .*tronco/],
-  [2.75, /^porton|^puente levadizo|^pila de lena|^entramado|madera|^tablon|^tablas|^parque|roble|abedul|abeto|acacia|jungla|cerezo|mangle|bambu|carmesi|distorsionad/],
+  [3.5, 'wood', /^tronco|^viga|^poste|^tallo|^madera de .*tronco/],
+  [2.75, 'wood', /^porton|^puente levadizo|^pila de lena|^entramado|madera|^tablon|^tablas|^parque|roble|abedul|abeto|acacia|jungla|cerezo|mangle|bambu|carmesi|distorsionad/],
   // Duros y muy duros.
-  [4, /^mena/],
-  [2, /^bloque de carbon|^bloque de amatista|^netherrack/],
-  [8, /diamante|esmeralda|netherita|^bloque de lapis/],
-  [6, /^bloque de hierro|^bloque de acero|^hierro|^acero|hierro/],
-  [5, /^bloque de oro|^bloque de bronce|^cobre|cobre|^bronce|^laton|chapa|^caldero|^marmol|^granito|^basalto|^silleria|catedral|^columna|^fuste|^basa|^capitel/],
-  [3.5, /^ladrillo|ladrillos|^azulejo|^terracota|^hormigon|^adobe|^arenisca|^toba|^pizarra|^caliza|^teja|tejas/],
-  [4, /./],
+  [4, 'stone', /^mena/],
+  [2, 'brick', /^bloque de carbon|^bloque de amatista|^netherrack/],
+  [8, 'gem', /diamante|esmeralda|netherita|^bloque de lapis/],
+  [6, 'metal', /^bloque de hierro|^bloque de acero|^hierro|^acero|hierro/],
+  [5, 'metal', /^bloque de oro|^bloque de bronce|^cobre|cobre|^bronce|^laton|chapa|^caldero/],
+  [5, 'hard', /^marmol|^granito|^basalto|^silleria|catedral|^columna|^fuste|^basa|^capitel/],
+  [3.5, 'brick', /^ladrillo|ladrillos|^azulejo|^terracota|^hormigon|^adobe|^arenisca|^toba|^pizarra|^caliza|^teja|tejas/],
+  [4, 'stone', /./],
 ];
 
-const TOUGH_CACHE = new Map();
+// Qué parte del daño llega a cada clase de material según el tipo de golpe. 0 = no le hace nada.
+// Lo frágil cae con cualquier cosa. Un filo no corta piedra, el plomo apenas la raspa y el fuego no quema hierro.
+const DAMAGE_TYPES = {
+  //        blando madera ladrillo piedra duro  metal gema
+  blade:    [0.8,   0.6,  0.15,    0.1,   0.05, 0,    0],    // espadas, dagas, cuchillos
+  cut:      [0.6,   1.5,  0.25,    0.15,  0.1,  0.05, 0],    // hachas: pensadas para la madera
+  blunt:    [0.6,   0.8,  0.7,     0.5,   0.4,  0.25, 0.15], // mazas
+  arrow:    [0.7,   0.5,  0.1,     0.05,  0,    0,    0],    // flechas y jabalinas
+  bolt:     [1,     1,    0.4,     0.3,   0.2,  0.1,  0],    // virotes de escorpión y balista
+  shot:     [0.8,   0.7,  0.3,     0.2,   0.15, 0.1,  0],    // balas de plomo
+  shrapnel: [1,     0.7,  0.4,     0.3,   0.2,  0.1,  0],    // metralla
+  impact:   [1,     1.1,  1,       0.9,   0.7,  0.5,  0.3],  // piedras lanzadas
+  ball:     [1,     1.1,  1.1,     1,     0.85, 0.6,  0.4],  // balas de cañón
+  blast:    [1.2,   1,    1,       1,     0.8,  0.6,  0.5],  // explosivos
+  fire:     [0.5,   1.5,  0.2,     0.1,   0.05, 0.02, 0],    // fuego: la madera arde, la piedra no
+};
+const MATERIAL_ORDER = ['soft', 'wood', 'brick', 'stone', 'hard', 'metal', 'gem'];
+function damageFactor(type, def) {
+  const c = blockMaterial(def);
+  if (c === 'fragile') return 1;
+  if (type === 'fire' && c === 'soft' && def.flammable) return 1.5; // la lana y la paja arden; la tierra no
+  return (DAMAGE_TYPES[type] || DAMAGE_TYPES.blast)[MATERIAL_ORDER.indexOf(c)];
+}
+// Las máquinas son de madera, salvo los cañones y morteros, que son de metal.
+function machineFactor(spec, type) { return (DAMAGE_TYPES[type] || DAMAGE_TYPES.blast)[MATERIAL_ORDER.indexOf(spec.gun ? 'metal' : 'wood')]; }
+
+const TOUGH_CACHE = new Map(), CLASS_CACHE = new Map();
+function blockMaterial(def) { blockToughness(def); return CLASS_CACHE.get(def.id); }
 function blockToughness(def) {
   if (TOUGH_CACHE.has(def.id)) return TOUGH_CACHE.get(def.id);
   const name = def.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  let t = 4;
+  let t = 4, c = 'stone';
   if (def.toughness !== undefined) t = def.toughness;
-  else if (def.plant || def.shape === 'cross') t = 0.1;
-  else if (def.userBlock !== undefined) t = { glass: 0.1, cloth: 0.8, grass: 0.8, sand: 0.8, gravel: 0.8, wood: 2.75, metal: 6 }[def.sound] || 4;
-  else for (const [v, re] of TOUGHNESS) if (re.test(name)) { t = v; break; }
+  else if (def.plant || def.shape === 'cross') { t = 0.1; c = 'fragile'; }
+  else if (def.userBlock !== undefined) [t, c] = { glass: [0.1, 'fragile'], cloth: [0.8, 'soft'], grass: [0.8, 'soft'], sand: [0.8, 'soft'], gravel: [0.8, 'soft'], wood: [2.75, 'wood'], metal: [6, 'metal'] }[def.sound] || [4, 'stone'];
+  else for (const [v, k, re] of TOUGHNESS) if (re.test(name)) { t = v; c = k; break; }
+  CLASS_CACHE.set(def.id, c);
   // Las piezas pequeñas (losas, escaleras, muros) aguantan algo menos que el bloque entero, salvo lo frágil.
   if (t > 0.1 && def.shape === 'boxes' && def.boxes) {
     let vol = 0;

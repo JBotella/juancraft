@@ -8,24 +8,24 @@
 // =====================================================================
 
 const SIEGE_AMMO = {
-  piedra: { name: 'Piedra', size: 0.5, color: 0x8a8a8a },
-  fuego: { name: 'Bola de fuego', size: 0.5, color: 0xe06a20, fire: true, blast: 0.8 },
-  explosiva: { name: 'Barril explosivo', size: 0.55, color: 0x6a4424, blast: 1.35, explosive: true },
-  brea: { name: 'Tonel de brea', size: 0.5, color: 0x2a1a10, fire: true, burn: 22, blast: 0.6 },
-  metralla: { name: 'Metralla de piedras', size: 0.28, color: 0x9a9a9a, blast: 0.5, scatter: 6 },
-  virote: { name: 'Virote', size: 0.14, long: 1.2, color: 0x5a4028, pierce: 7, blast: 0 },
-  virotefuego: { name: 'Virote incendiario', size: 0.14, long: 1.2, color: 0xe06a20, pierce: 4, fire: true, blast: 0 },
-  bala: { name: 'Bala de hierro', size: 0.34, color: 0x303036, blast: 1 },
-  bomba: { name: 'Bomba', size: 0.42, color: 0x1e1e22, blast: 1.5, explosive: true },
-  andanada: { name: 'Andanada', size: 0.2, color: 0x303036, blast: 0.7, scatter: 7 },
+  piedra: { type: 'impact', name: 'Piedra', size: 0.5, color: 0x8a8a8a },
+  fuego: { type: 'fire', name: 'Bola de fuego', size: 0.5, color: 0xe06a20, fire: true, blast: 0.8 },
+  explosiva: { type: 'blast', name: 'Barril explosivo', size: 0.55, color: 0x6a4424, blast: 1.35, explosive: true },
+  brea: { type: 'fire', name: 'Tonel de brea', size: 0.5, color: 0x2a1a10, fire: true, burn: 22, blast: 0.6 },
+  metralla: { type: 'shrapnel', name: 'Metralla de piedras', size: 0.28, color: 0x9a9a9a, blast: 0.5, scatter: 6 },
+  virote: { type: 'bolt', name: 'Virote', size: 0.14, long: 1.2, color: 0x5a4028, pierce: 7, blast: 0 },
+  virotefuego: { type: 'bolt', name: 'Virote incendiario', size: 0.14, long: 1.2, color: 0xe06a20, pierce: 4, fire: true, blast: 0 },
+  bala: { type: 'ball', name: 'Bala de hierro', size: 0.34, color: 0x303036, blast: 1 },
+  bomba: { type: 'blast', name: 'Bomba', size: 0.42, color: 0x1e1e22, blast: 1.5, explosive: true },
+  andanada: { type: 'ball', name: 'Andanada', size: 0.2, color: 0x303036, blast: 0.7, scatter: 7 },
   // Del jugador: no rompen bloques (salvo el cristal), hieren a los animales.
-  flecha: { name: 'Flecha', size: 0.07, long: 0.8, color: 0x7a5a30, small: true },
-  plomo: { name: 'Bala de plomo', size: 0.07, color: 0x50505a, small: true },
-  cuchillo: { name: 'Cuchillo', size: 0.08, long: 0.5, color: 0xc4c8d0, small: true },
-  jabalina: { name: 'Jabalina', size: 0.08, long: 1.5, color: 0x8a6a40, small: true },
-  granada: { name: 'Granada', size: 0.2, color: 0x26262a, blast: 1, explosive: true },
-  incendiaria: { name: 'Bomba incendiaria', size: 0.2, color: 0xc06a28, fire: true, blast: 0.8 },
-  cohete: { name: 'Cohete', size: 0.2, long: 1.1, color: 0xa02824, blast: 1.2, explosive: true, fire: true },
+  flecha: { type: 'arrow', name: 'Flecha', size: 0.07, long: 0.8, color: 0x7a5a30, small: true },
+  plomo: { type: 'shot', name: 'Bala de plomo', size: 0.07, color: 0x50505a, small: true },
+  cuchillo: { type: 'blade', name: 'Cuchillo', size: 0.08, long: 0.5, color: 0xc4c8d0, small: true },
+  jabalina: { type: 'arrow', name: 'Jabalina', size: 0.08, long: 1.5, color: 0x8a6a40, small: true },
+  granada: { type: 'blast', name: 'Granada', size: 0.2, color: 0x26262a, blast: 1, explosive: true },
+  incendiaria: { type: 'fire', name: 'Bomba incendiaria', size: 0.2, color: 0xc06a28, fire: true, blast: 0.8 },
+  cohete: { type: 'blast', name: 'Cohete', size: 0.2, long: 1.1, color: 0xa02824, blast: 1.2, explosive: true, fire: true },
 };
 const SIEGE_GRAVITY = 22;
 
@@ -98,6 +98,7 @@ class Siege {
     this.on = null;
     this.hud.classList.add('hidden');
     this.line.visible = this.mark.visible = false;
+    this.markCell = null;
   }
 
   spec() { return this.on && (BLOCKS[this.g.world.get(this.on.x, this.on.y, this.on.z)].siege || null); }
@@ -164,6 +165,7 @@ class Siege {
     this.line.geometry.attributes.position.needsUpdate = true;
     this.line.geometry.setDrawRange(0, i);
     this.mark.visible = !!hit;
+    this.markCell = hit;
     if (hit) this.mark.position.set(hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5);
   }
 
@@ -203,7 +205,7 @@ class Siege {
     for (let i = 0; i < count; i++) {
       const j = s.spread || (am.scatter ? 0.09 : 0);
       this.shots.push({
-        x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, gun: !!s.gun, bolt: s.bolt || 2.5, kind: s.kind || (s.gun ? 'bullet' : 'blade'),
+        x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, gun: !!s.gun, bolt: s.bolt || 2.5, kind: am.type,
         vx: a.vx * (1 + (Math.random() - 0.5) * j * 2), vy: a.vy * (1 + (Math.random() - 0.5) * j * 2), vz: a.vz * (1 + (Math.random() - 0.5) * j * 2),
         spin: Math.random() * 6, mesh: this.makeMesh(am),
       });
@@ -306,6 +308,7 @@ class Siege {
       if (a.t >= a.reload) { this.dropArm(a); this.arms.splice(i, 1); }
     }
     for (let i = this.shots.length - 1; i >= 0; i--) if (this.stepShot(this.shots[i], dt)) { this.dropMesh(this.shots[i]); this.shots.splice(i, 1); }
+    this.updateTarget();
   }
 
   // Avanza un proyectil. Devuelve true si se acabó.
@@ -397,15 +400,17 @@ class Siege {
     if (d.ghost || d.siege) { // las máquinas se desgastan poco a poco
       const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z);
       if (!m) return false;
-      const k = this.key(m[0], m[1], m[2]), c = (this.chips.get(k) || 0) + dmg;
+      const spec = BLOCKS[w.get(m[0], m[1], m[2])].siege, bite = dmg * machineFactor(spec, kind);
+      if (!(bite > 0)) { if (!quiet) Sound.block('place', 'metal'); return false; }
+      const k = this.key(m[0], m[1], m[2]), c = (this.chips.get(k) || 0) + bite;
       const worn = c >= 6 || !CONFIG.physics.weaponWear;
       this.chips.set(k, worn ? 0 : c);
       g.breakParticles(m[0], m[1], m[2], id, 3);
       if (worn) this.hurtMachine(m, 1);
       return false;
     }
-    const mat = soundMaterial(d), hard = mat === 'stone' || mat === 'metal';
-    const f = kind === 'cut' ? (mat === 'wood' ? 2 : hard ? 0.6 : 1) : kind === 'blunt' ? (hard ? 2 : 1) : kind === 'blade' ? (hard ? 0.5 : 1) : 1;
+    const mat = soundMaterial(d), f = damageFactor(kind, d);
+    if (!(f > 0)) { if (!quiet) { g.breakParticles(x, y, z, id, 2); Sound.block('place', mat); } return false; } // ni le araña
     const need = this.blockHealth(d), k = this.key(x, y, z);
     let e = this.cracks.get(k);
     if (!e || e.id !== id) { if (e) this.dropCrack(e); e = { id, dmg: 0, x, y, z, mesh: null }; this.cracks.set(k, e); }
@@ -421,6 +426,69 @@ class Siege {
     this.showDamage(e, e.dmg / need);
     this.crackList.push(x, y, z, +(e.dmg / need).toFixed(2));
     return false;
+  }
+
+  // Daño de un impacto directo. spec: máquina o arma; am: proyectil. { dmg, kind, machine } (machine: daño a otra máquina).
+  directHit(spec, am) {
+    // Lo que se reparte (metralla, trabuco): no todo cae en el mismo bloque; se cuenta algo más de la mitad.
+    const spread = Math.max(1, (spec.count || (am && am.scatter) || 1) * 0.6);
+    if (am && am.pierce) return { dmg: spec.bolt || 2.5, kind: am.type, machine: 1 };
+    if (am && !am.small) {
+      const r = (spec.blast || spec.damage) * (am.blast === undefined ? 1 : am.blast), boost = am.explosive || spec.gun ? 1.6 : 1;
+      if (r <= 0) return { dmg: 0, kind: am.type, machine: 0 };
+      return { dmg: r * 0.6 * boost * spread, kind: am.type, machine: (am.explosive ? 2.2 : 1.4) * 2 };
+    }
+    return { dmg: spec.dmg * spread, kind: am ? am.type : spec.kind || 'blade', chip: true };
+  }
+
+  // Datos del bloque (x, y, z) para el marcador: nombre, parte que le queda y texto.
+  targetInfo(x, y, z, hit) {
+    const w = this.g.world, id = w.get(x, y, z), d = BLOCKS[id];
+    if (id === B.AIR || d.liquid) return null;
+    const P = CONFIG.physics, n = (v) => v.toFixed(1).replace('.', ','), times = (c) => (c === 1 ? '1 impacto' : c + ' impactos');
+    const main = d.ghost ? siegeMainOf(w.getFn, x, y, z) : d.siege ? [x, y, z] : null;
+    if (main) {
+      const def = BLOCKS[w.get(main[0], main[1], main[2])], k = this.key(main[0], main[1], main[2]), left = this.hp.has(k) ? this.hp.get(k) : def.siege.hp;
+      // Daño real a esta máquina: las armas de mano desgastan de 6 en 6; lo demás, de golpe.
+      const mf = machineFactor(def.siege, hit.kind), bite = hit.chip ? hit.dmg * mf : 0;
+      const each = hit.chip ? (bite > 0 ? 1 / Math.ceil(6 / bite) : 0) : Math.round(hit.machine * mf);
+      const hits = !P.weaponWear ? 1 : Math.max(1, Math.ceil(left / Math.max(0.01, each)));
+      return { name: def.siege.name, f: left / def.siege.hp, text: `Resistencia ${left}/${def.siege.hp} · ${P.siegeBreaks && each > 0 ? times(hits) : 'sin daño'}` };
+    }
+    if (id === B.BEDROCK || id === B.OBSIDIAN) return { name: d.name, f: 1, text: 'Indestructible' };
+    const total = this.blockHealth(d), e = this.cracks.get(this.key(x, y, z)), done = e && e.id === id ? e.dmg : 0, left = Math.max(0, total - done);
+    if (!P.siegeBreaks) return { name: d.name, f: left / total, text: 'Las armas no rompen bloques' };
+    const power = hit.dmg * damageFactor(hit.kind, d);
+    if (!P.weaponWear) return { name: d.name, f: 1, text: power > 0 ? 'Cae de 1 impacto' : 'sin daño' };
+    if (total <= 0.1) return { name: d.name, f: 1, text: 'Frágil · cae de 1 impacto' };
+    return { name: d.name, f: left / total, text: `Aguante ${n(left)} / ${n(total)} · ${power > 0 ? times(Math.max(1, Math.ceil(left / power))) : 'sin daño'}` };
+  }
+
+  // Pinta el marcador. Solo toca la página si algo ha cambiado.
+  showTarget(i) {
+    const key = i ? i.name + '|' + i.text + '|' + i.f.toFixed(2) : '';
+    if (key === this.targetKey) return;
+    this.targetKey = key;
+    $('targetHud').classList.toggle('hidden', !i);
+    if (!i) return;
+    $('targetName').textContent = i.name; $('targetText').textContent = i.text;
+    const fill = $('targetFill');
+    fill.style.width = Math.max(2, i.f * 100) + '%';
+    fill.style.background = i.f > 0.6 ? '#6cc26c' : i.f > 0.3 ? '#e0b040' : '#d05040';
+  }
+
+  // Marcador: con una máquina, el bloque donde caerá el tiro; con un arma, el bloque al que se apunta.
+  updateTarget() {
+    const g = this.g;
+    if (this.on) {
+      const s = this.spec(), a = this.ammoNow();
+      this.showTarget(this.markCell && s ? this.targetInfo(...this.markCell, this.directHit(s, a)) : null);
+      return;
+    }
+    const w = g.playing ? this.heldWeapon() : null;
+    if (!w || !g.lastDir || !g.lastEye) { this.showTarget(null); return; }
+    const h = raycast(g.world, g.lastEye, g.lastDir, w.ammo ? 80 : w.reach);
+    this.showTarget(h ? this.targetInfo(h.x, h.y, h.z, this.directHit(w, w.ammo ? SIEGE_AMMO[w.ammo] : null)) : null);
   }
 
   // Daño que aguanta un bloque: depende del material (tabla en blocks-v9.js). Los portones aguantan el triple.
@@ -487,12 +555,12 @@ class Siege {
       // Atraviesa bloques en línea mientras le quede fuerza; los duros lo paran.
       const id = w.get(x, y, z), d = BLOCKS[id], rs = siegeResistance(d);
       if (d.ghost || d.siege) { // un virote se clava en la máquina
-        if (CONFIG.physics.siegeBreaks) { const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z); if (m) this.hurtMachine(m, 1); }
+        if (CONFIG.physics.siegeBreaks) { const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z); if (m && Math.round(machineFactor(BLOCKS[w.get(m[0], m[1], m[2])].siege, am.type)) > 0) this.hurtMachine(m, 1); }
         this.endBlast(s, x, y, z, am);
         return true;
       }
       // Si no lo rompe, se queda clavado y deja la grieta.
-      const broke = this.damageBlock(x, y, z, s.bolt, 'bullet');
+      const broke = this.damageBlock(x, y, z, s.bolt, am.type);
       this.flushCracks();
       if (!broke) { if (am.fire) this.endBlast(s, x, y, z, am); return true; }
       s.pierce -= 1 + Math.floor(rs);
@@ -564,14 +632,17 @@ class Siege {
         // Golpe en esta celda: mayor cuanto más cerca del centro. No rompe por azar: el daño se acumula.
         const dmg = hit * (1 - d / (r + 0.5)) * (0.85 + Math.random() * 0.3);
         if (dmg < 0.05) continue;
-        if (this.damageBlock(a, b, c, dmg, 'blast', true)) {
+        if (this.damageBlock(a, b, c, dmg, am.type, true)) {
           if (broken < 6 || Math.random() < 0.2) g.breakParticles(a, b, c, id, 5);
           broken++;
         }
       }
       this.flushCracks();
     }
-    for (const { m, f } of machines.values()) this.hurtMachine(m, Math.max(1, Math.round(f * 2)));
+    for (const { m, f } of machines.values()) {
+      const n = Math.round(f * 2 * machineFactor(BLOCKS[w.get(m[0], m[1], m[2])].siege, am.type));
+      if (n > 0) this.hurtMachine(m, n);
+    }
     // Lo incendiario prende alrededor (la brea, en más sitios y más lejos).
     if (am.fire && CONFIG.physics.fireSpreads) {
       const spots = am.burn || 10, spread = am.burn ? 9 : 5;
