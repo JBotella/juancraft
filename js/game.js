@@ -332,6 +332,7 @@ class Game {
     this.net = new Net(this);
     this.siege = new Siege(this);
     this.ambient = new Ambient(this);
+    this.collapse = new Collapse(this);
     this.targetMob = null;
     this.emitters = [];
     this.emitScanT = 0;
@@ -534,6 +535,7 @@ class Game {
     $('btnNew').addEventListener('click', () => this.openNewWorldDialog());
     $('btnTime').addEventListener('click', () => this.cycleTimeMode());
     $('btnLiquids').addEventListener('click', () => this.cycleLiquidMode());
+    $('btnCollapse').addEventListener('click', () => this.cycleCollapse());
     $('btnSound').addEventListener('click', () => { Sound.init(); this.cycleSound(); });
     $('btnWeather').addEventListener('click', () => this.cycleWeather());
     $('btnOptions').addEventListener('click', () => this.openOptions());
@@ -665,6 +667,7 @@ class Game {
           if (this.siege.on && e.code === 'KeyZ') break; // manejando una máquina, Z es el zoom
           if (this.buildMode || (this.stamp && e.code === 'KeyO')) this.buildKey(e.code);
           else if (e.code === 'KeyC') this.cycleView(); // fuera del modo construcción, C cambia de cámara
+          else if (e.code === 'KeyK') this.cycleCollapse(); // fuera del modo construcción, K cambia los derrumbes
           break;
         case 'Backspace': if (this.stamp) { this.stamp = null; this.toast('Modo plantilla desactivado'); } break;
         case 'Tab': if (this.buildMode) { document.exitPointerLock(); this.openToolsDialog(); } break;
@@ -726,6 +729,7 @@ class Game {
     this.emitters = [];
     this.siege.reset();
     this.ambient.reset();
+    this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
     this.env = createEnvironment(world);
     this.scene.add(this.env.group);
@@ -1268,6 +1272,8 @@ class Game {
     // Carteles que se unen: los de al lado pueden crecer o encoger.
     if (BLOCKS[old].sign || BLOCKS[id].sign) for (const [dx, dz] of DIR_XZ) if (BLOCKS[w.get(x + dx, y, z + dz)].sign) this.refreshSignRow(x + dx, y, z + dz);
     if (BLOCKS[id].sensor && this.sensors) this.sensors.add(this.cellKey(x, y, z));
+    // Derrumbes realistas: al quitar un bloque, lo que tenía al lado puede quedarse en el aire.
+    if (this.collapse && !this.bigMoving && !this.net.isClient && Collapse.holds(old) && !Collapse.holds(id)) this.collapse.noteRemoved(x, y, z);
     this.notify(x, y, z);
     if (this.net.active) this.net.queue({ t: 'b', x, y, z, id });
     return true;
@@ -1743,6 +1749,7 @@ class Game {
       case 'lightLevel': setBlockLightCurve(CONFIG.graphics.lightLevel); if (this.chunks) this.chunks.rebuildAll(this.player.pos); break;
       case 'glowLevel': if (this.glows) for (const g of this.glows) g.visible = CONFIG.graphics.glowLevel > 0; break;
       case 'allowFlying': if (!CONFIG.player.allowFlying && this.player) this.player.flying = false; break;
+      case 'collapse': this.updateCollapseButton(); break;
     }
   }
 
@@ -2185,6 +2192,18 @@ class Game {
   }
 
   updateLiquidButton() { $('btnLiquids').textContent = 'Líquidos: ' + LIQUID_MODES[this.liquidMode]; }
+
+  // Derrumbes realistas: lo que se queda colgando en el aire al destruir algo se cae (tecla K o menú).
+  cycleCollapse() {
+    const order = Object.keys(COLLAPSE_MODES);
+    const next = order[(order.indexOf(CONFIG.physics.collapseMode) + 1) % order.length];
+    CONFIG.physics.collapseMode = next;
+    Settings.save();
+    this.updateCollapseButton();
+    this.toast('Derrumbes realistas: ' + COLLAPSE_MODES[next]);
+  }
+
+  updateCollapseButton() { $('btnCollapse').textContent = 'Derrumbes: ' + (COLLAPSE_MODES[CONFIG.physics.collapseMode] || COLLAPSE_MODES.no); }
 
   // Ticks aleatorios alrededor del jugador: crecimiento de hierba y brotes.
   randomTicks() {
@@ -3020,7 +3039,11 @@ class Game {
     }
     const below = w.get(x, y - 1, z), fuel = BLOCKS[below].flammable;
     if (Math.random() < (fuel ? 0.08 : 0.25)) {
-      if (fuel && P.fireBurnsBlocks && Math.random() < 0.5) this.setBlock(x, y - 1, z, B.AIR);
+      if (fuel && P.fireBurnsBlocks && Math.random() < 0.5) {
+        this.collapse.startViolent();
+        this.setBlock(x, y - 1, z, B.AIR);
+        this.collapse.endViolent();
+      }
       this.setBlock(x, y, z, B.AIR);
       return;
     }
@@ -3030,6 +3053,7 @@ class Game {
   // Explosión de TNT: rompe una esfera irregular, enciende otras TNT, empuja al jugador.
   explode(x, y, z) {
     const w = this.world, r = CONFIG.physics.tntPower;
+    this.collapse.startViolent();
     this.setBlock(x, y, z, B.AIR);
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
     // Bajo el agua o junto a la lava no rompe bloques (como en Minecraft).
@@ -3047,6 +3071,7 @@ class Game {
         this.setBlock(tx, ty, tz, B.AIR);
       }
     }
+    this.collapse.endViolent();
     // Humo y fogonazo.
     if (CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME);
@@ -3139,7 +3164,7 @@ class Game {
 
     this.ticker.time += dt;
     if (this.net.isClient) this.ticker.due(100000); // el agua, el fuego... los simula el anfitrión
-    else for (const key of this.ticker.due(3000)) this.processTick(key);
+    else { for (const key of this.ticker.due(3000)) this.processTick(key); this.collapse.update(dt); }
     this.net.update(dt);
     this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
 
@@ -4046,7 +4071,7 @@ window.addEventListener('unhandledrejection', (e) => ErrorLog.report(e.reason &&
   if (g.saveStore.kind === 'server') for (const k of await Settings.loadRemote()) g.applySetting(k);
   if (location.protocol.startsWith('http') && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
     await g.joinMultiplayer();
-    g.updateTimeButton(); g.updateLiquidButton(); g.updateSoundButton(); g.updateWeatherButton();
+    g.updateTimeButton(); g.updateLiquidButton(); g.updateSoundButton(); g.updateWeatherButton(); g.updateCollapseButton();
     g.showMenu();
     return;
   }
@@ -4066,6 +4091,7 @@ window.addEventListener('unhandledrejection', (e) => ErrorLog.report(e.reason &&
   g.updateLiquidButton();
   g.updateSoundButton();
   g.updateWeatherButton();
+  g.updateCollapseButton();
   g.showMenu();
 })().catch((err) => {
   console.error(err);

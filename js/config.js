@@ -93,6 +93,10 @@ const CONFIG = {
     fireBurnsBlocks: true, // El fuego destruye la madera, la lana, las hojas... que quema.
     tntExplodes: true,     // La TNT se puede encender (clic derecho o fuego) y explota.
     tntPower: 4,           // Radio de la explosión de la TNT en bloques (1 a 10).
+    collapseMode: 'no',    // Derrumbes realistas: lo que se queda colgando en el aire al destruir algo se cae.
+                           //  'no' = nada se derrumba (como siempre),
+                           //  'asedio' = solo con explosiones, armas y fuego,
+                           //  'todo' = también al romper bloques a mano.
   },
 
   // ---- Sonido ----
@@ -205,5 +209,8 @@ const CONFIG = {
   fix(c.audio, 'stepVolume', 0, 1);
   fix(c.graphics, 'mirrorResolution', 32, 512, true);
   fix(c.graphics, 'resolution', 0.25, 2);
+  if (c.physics.collapseMode === true) c.physics.collapseMode = 'todo';   // por si se pone un sí/no
+  if (c.physics.collapseMode === false) c.physics.collapseMode = 'no';
+  if (!['no', 'asedio', 'todo'].includes(c.physics.collapseMode)) c.physics.collapseMode = 'no';
   if (!['ciclo', 'dia', 'noche'].includes(c.time.mode)) c.time.mode = 'ciclo';
 })(CONFIG);

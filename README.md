@@ -50,6 +50,7 @@ a `saves/` (o renombra un `.bak` a `.mcrf`).
 | F | distancia de visión |
 | R | reaparecer · Intro: fijar punto de aparición |
 | T | mapa del mundo |
+| K | derrumbes realistas (no / con armas y explosiones / siempre) |
 | G | herramientas de construcción (I: construcciones guardadas) |
 | F1 | modo foto (sin interfaz) · F2: captura de pantalla |
 | F3 | información de depuración |
@@ -84,6 +85,11 @@ a `saves/` (o renombra un `.bak` a `.mcrf`).
   cepo, jaula, ventana emplomada, ladrillo viejo, losas de piedra...). Tejados en pendiente lisa con esquinas automáticas
   y tejado automático a dos o cuatro aguas (Tab en modo construcción); agujas de torre; rampas lisas de 16
   materiales con 4 inclinaciones y rampa automática.
+- Versión 10: **derrumbes realistas**. Al destruir algo, lo que se queda colgando en el aire se cae y se
+  amontona como escombro, en vez de quedarse flotando (por ejemplo, la parte de arriba de una torre a la
+  que le vuelas la base con un trebuchet). Se enciende con la tecla **K**, con el botón *Derrumbes* del
+  menú de pausa o en *Opciones > Reglas del mundo*, y se elige entre no derrumbar nada, derrumbar solo
+  con armas, explosiones y fuego, o derrumbar siempre (también al picar a mano).
 - Partidas con nombre guardadas en la carpeta `saves/` (o en el navegador), con autoguardado cada 3 minutos.
 
 ## Estructura
@@ -118,8 +124,13 @@ js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
+js/collapse.js    derrumbes realistas (lo que se queda en el aire se cae)
 js/game.js        bucle principal, entrada, ticks y ventanas de partidas
 ```
+
+## Versión 10
+
+Derrumbes realistas: al destruir algo, lo que se queda colgando en el aire se cae y se amontona como escombro, en vez de quedarse flotando. Se enciende con la tecla K, con el botón *Derrumbes* del menú de pausa o en Opciones > Reglas del mundo. Detalles en MANUAL.md.
 
 ## Versión 9
 

@@ -81,6 +81,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | N | Hora: ciclo automático / siempre de día / siempre de noche |
 | J | Agua y lava: modernos / clásicos / quietos |
 | Y | Clima: variable / despejado / lluvia |
+| K | Derrumbes realistas: no / con armas y explosiones / siempre (en modo construcción, K sigue vaciando la selección) |
 | M | Sonido: efectos y música / solo efectos / silencio |
 | G | Activar o desactivar las herramientas de construcción |
 | T | Mapa del mundo |
@@ -89,7 +90,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | F4 | Muestra u oculta el minimapa |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, hora, luz, bioma, semilla…) |
-| Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido y clima |
+| Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
 
 ### Menú de bloques
 
@@ -895,6 +896,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `fireBurnsBlocks` | true | El fuego destruye lo que quema. Con `false` se propaga sin romper nada. |
 | `tntExplodes` | true | La TNT se puede encender y explota. |
 | `tntPower` | 4 | Radio de la explosión en bloques (1 a 10). |
+| `collapseMode` | `'no'` | **Derrumbes realistas:** lo que se queda colgando en el aire al destruir algo se cae. `'no'`, `'asedio'` (solo armas, explosiones y fuego) o `'todo'` (también a mano). En el juego se cambia con K o desde Opciones. |
 
 ### 5.6 Día y noche — `time`
 
@@ -1090,6 +1092,7 @@ Para cambios que no están en `config.js`:
 | Sonidos y música | `js\audio.js` |
 | Partículas | `js\particles.js` |
 | Fuego, TNT, lámparas, camas y carteles | `js\game.js` (`fireTick`, `explode`, `powered`, `sleep`, `editSign`) |
+| Derrumbes realistas (qué se considera apoyado, velocidad de caída, escombro) | `js\collapse.js`, constantes `COLLAPSE` |
 | Servidor y carpeta de partidas | `server.js` |
 
 > **Importante si añades bloques:** los números de bloque se reparten por orden en
@@ -1237,3 +1240,35 @@ Las pestañas se han reorganizado y tienen subcategorías. Solo cambia dónde se
 ### Seguridad
 - **Copia diaria**: `saves/copias` guarda las 7 últimas por partida.
 - **Registro de errores**: `saves/errores.txt`.
+
+## Novedades de la versión 10
+
+### Derrumbes realistas
+Hasta ahora, si volabas la base de una torre con un trebuchet, la parte de arriba se quedaba
+flotando en el aire. Con los derrumbes realistas, lo que se queda colgando **se cae**.
+
+**Dónde se enciende:** en el menú de pausa (Esc), botón **Derrumbes**; con la tecla **K**
+(fuera del modo construcción); o en *Opciones > Reglas del mundo > Derrumbes realistas*.
+Hay tres opciones y se recuerdan como las demás (en `saves/opciones.json` o en el navegador):
+
+| Opción | Qué hace |
+|---|---|
+| **No** | Como siempre: nada se derrumba. Es lo que viene puesto. |
+| **Con armas y explosiones** | Se derrumba lo que rompen las máquinas de asedio, las armas, la TNT y el fuego. Picar y construir a mano no derrumba nada. |
+| **Siempre** | También al romper bloques a mano. |
+
+**Cómo decide qué se cae:** desde el hueco que se acaba de abrir se recorre la construcción de
+bloque en bloque (por las caras, no en diagonal). Si ese trozo llega hasta el suelo, está apoyado
+y se queda. Si no llega, está suelto: cae, rueda por los lados y se amontona como escombro, con su
+polvo y su ruido. Los derrumbes en cadena también valen: al venirse abajo una pared, lo que estaba
+agarrado a ella se vuelve a comprobar.
+
+**Detalles:**
+- Puertas, camas, portones, carteles y cuadros no caen de una pieza: se rompen con el derrumbe.
+- Las máquinas de asedio no se derrumban nunca (se destruyen por su resistencia, como antes).
+- Un trozo enorme (más de 4.000 bloques) se deja como está, para no derrumbar medio mundo de golpe.
+- Lo que cae sobre ti se queda encima, no te atraviesa.
+- En red lo calcula el anfitrión y los demás lo ven; la opción es suya.
+- **Ctrl+Z no deshace un derrumbe** (sí el bloque que rompiste tú). Con la opción en *Siempre*,
+  romper un bloque de una plataforma que flota en el aire la tira entera: para construir en el aire,
+  déjala en *No* o en *Con armas y explosiones*.

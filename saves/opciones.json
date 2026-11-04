@@ -1,7 +1,9 @@
 {
   "renderDistance": "Lejana",
+  "farTerrain": false,
   "flySprintSpeed": 25,
   "instantBreak": true,
+  "collapse": "asedio",
   "sound": 0.35,
   "lightLevel": "normal",
   "mobs": false

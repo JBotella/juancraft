@@ -1097,7 +1097,10 @@ const MED7 = { banners: [], standing: [], shields: [], timber: [], awnings: [] }
       }
     });
     MED7.banners.push(defineWallThing('Bandera ' + CONCRETE_NAMES[i], t, [[2, 0, 0, 14, 16, 1], [1, 15, 0, 15, 16, 2]], { sound: 'cloth' }));
-    MED7.standing.push(defineFacingShape('Estandarte ' + CONCRETE_NAMES[i], t, [[7, 0, 7, 9, 16, 9], [2, 3, 9, 14, 15, 10], [1, 15, 8, 15, 16, 10]], { solid: false, sound: 'cloth' }));
+    const st = defineFacingShape('Estandarte ' + CONCRETE_NAMES[i], t, [[7, 0, 7, 9, 16, 9], [2, 3, 9, 14, 15, 10], [1, 15, 8, 15, 16, 10]], { solid: false, sound: 'cloth' });
+    // Mástil apoyado: necesita suelo debajo (o otro estandarte igual, para hacerlos altos).
+    for (let d = 0; d < 4; d++) BLOCKS[st + d].canStay = (get, x, y, z) => { const b = get(x, y - 1, z); return !!BLOCKS[b].solid || (b >= st && b < st + 4); };
+    MED7.standing.push(st);
   }
   // Escudos de armas en la pared.
   for (const [n, a1, a2] of [['rojo y oro', [180, 30, 30], [225, 185, 60]], ['azul y plata', [40, 70, 170], [210, 210, 215]], ['verde y oro', [40, 120, 50], [225, 185, 60]], ['negro y plata', [30, 30, 34], [210, 210, 215]]]) {
@@ -1431,6 +1434,8 @@ const FLAG7 = { waving: [], pennants: [], big: [] };
         // Ondeo: eje a lo largo de la tela (0 = x, 2 = z), borde del mástil en el bloque y hacia qué lado sale la tela.
         wave: { along: d % 2 === 0 ? 0 : 2, pole: d < 2 ? 9 / 16 : 7 / 16, dir: d < 2 ? 1 : -1, len: 12 / 16 },
         place: (cc) => base + (dirFromLook(cc.look.x, cc.look.z) + 2) % 4,
+        // Mástil apoyado: necesita suelo debajo (o otra bandera igual, para hacer mástiles altos).
+        canStay: (get, x, y, z, id) => { const b = get(x, y - 1, z); return !!BLOCKS[b].solid || (b >= base && b < base + 4); },
         rotate: (id) => base + ((id - base + 1) % 4),
       });
     }
@@ -1534,6 +1539,8 @@ FLAG7.longPennants = [];
         item: base, sound: 'cloth',
         wave: { along: d % 2 === 0 ? 0 : 2, pole: d < 2 ? 9 / 16 : 7 / 16, dir: d < 2 ? 1 : -1, len: 2 },
         place: (cc) => base + (dirFromLook(cc.look.x, cc.look.z) + 2) % 4,
+        // Mástil apoyado: necesita suelo debajo (o otra bandera igual, para hacer mástiles altos).
+        canStay: (get, x, y, z, id) => { const b = get(x, y - 1, z); return !!BLOCKS[b].solid || (b >= base && b < base + 4); },
         rotate: (id) => base + ((id - base + 1) % 4),
       });
       BLOCKS[base + d].tex[backFace[d]] = tBack;

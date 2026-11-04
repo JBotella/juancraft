@@ -606,7 +606,10 @@ class Siege {
   breakCell(x, y, z, id) {
     const g = this.g;
     if (id === B.TNT) { g.igniteTnt(x, y, z, 0.2 + Math.random() * 0.5); return; }
+    // Lo que rompe un arma cuenta como destrucción violenta (derrumbes realistas).
+    g.collapse.startViolent();
     g.setBlock(x, y, z, B.AIR);
+    g.collapse.endViolent();
   }
 
   // Cráter: cuanto más duro el bloque y más lejos del centro, menos probable es que se rompa.

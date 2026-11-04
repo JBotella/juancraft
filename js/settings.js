@@ -44,6 +44,8 @@ const SETTINGS_DEF = [
   { key: 'siegeBreaks', path: ['physics', 'siegeBreaks'], label: 'Las armas rompen bloques', type: 'check' },
   { key: 'weaponWear', path: ['physics', 'weaponWear'], label: 'Daño acumulado de las armas (si no, rompen de un golpe)', type: 'check' },
   { key: 'sandFalls', path: ['physics', 'sandFalls'], label: 'La arena y la grava caen', type: 'check' },
+  { key: 'collapse', path: ['physics', 'collapseMode'], label: 'Derrumbes realistas (lo que queda en el aire se cae)', type: 'select',
+    options: [['no', 'No (nada se cae)'], ['asedio', 'Al destruir con armas, explosiones y fuego'], ['todo', 'Siempre (también al romper a mano)']] },
   { key: 'grass', path: ['physics', 'grassGrows'], label: 'La hierba crece', type: 'check' },
   { key: 'saplings', path: ['physics', 'saplingsGrow'], label: 'Los brotes crecen a árboles', type: 'check' },
   { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus y caña crecen', type: 'check' },
