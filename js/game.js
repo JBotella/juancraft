@@ -1272,8 +1272,13 @@ class Game {
     // Carteles que se unen: los de al lado pueden crecer o encoger.
     if (BLOCKS[old].sign || BLOCKS[id].sign) for (const [dx, dz] of DIR_XZ) if (BLOCKS[w.get(x + dx, y, z + dz)].sign) this.refreshSignRow(x + dx, y, z + dz);
     if (BLOCKS[id].sensor && this.sensors) this.sensors.add(this.cellKey(x, y, z));
-    // Derrumbes realistas: al quitar un bloque, lo que tenía al lado puede quedarse en el aire.
-    if (this.collapse && !this.bigMoving && !this.net.isClient && Collapse.holds(old) && !Collapse.holds(id)) this.collapse.noteRemoved(x, y, z);
+    // Derrumbes realistas: al quitar un bloque, lo que tenía alrededor puede quedarse en el aire.
+    // Cuenta quitar cualquier cosa que no sea aire, líquido ni planta: también al romper un farol o
+    // una antorcha hay que volver a mirar lo de alrededor (si no, un trozo que se quedó flotando no
+    // se podía "despertar" de ninguna manera). Los líquidos y las plantas se quedan fuera porque
+    // cambian a cada tick y sembrarían sin parar.
+    if (this.collapse && !this.bigMoving && !this.net.isClient && !Collapse.holds(id)
+        && old !== B.AIR && !BLOCKS[old].liquid && !BLOCKS[old].plant) this.collapse.noteRemoved(x, y, z);
     this.notify(x, y, z);
     if (this.net.active) this.net.queue({ t: 'b', x, y, z, id });
     return true;

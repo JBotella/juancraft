@@ -35,6 +35,15 @@ const COLLAPSE = {
 // (así se busca el suelo cuanto antes y los trozos apoyados se resuelven enseguida).
 const COLLAPSE_ORDER = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
 
+// Para SEMBRAR (decidir qué celdas hay que mirar) se usan las 26 de alrededor, diagonales incluidas.
+// Un tejado de escaleras suele tocar el resto del edificio solo por una esquina: si solo se sembrase
+// por las caras, al caerse el edificio nadie llegaría a mirar el tejado y se quedaba flotando.
+// Ojo: para decidir si algo está APOYADO se siguen usando solo las caras (COLLAPSE_ORDER): tocar
+// de esquina no sostiene nada.
+const COLLAPSE_NEAR = [];
+for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++)
+  if (dx || dy || dz) COLLAPSE_NEAR.push([dx, dy, dz]);
+
 class Collapse {
   constructor(game) {
     this.g = game;
@@ -79,7 +88,7 @@ class Collapse {
   seedAround(x, y, z) {
     const g = this.g, w = g.world;
     if (!w) return;
-    for (const d of DIRS6) {
+    for (const d of COLLAPSE_NEAR) {
       const a = x + d[0], b = y + d[1], c = z + d[2];
       if (b <= 1 || !w.inBounds(a, b, c)) continue;
       if (!Collapse.holds(w.get(a, b, c))) continue;
@@ -117,12 +126,16 @@ class Collapse {
         break;
       }
       if (done.has(key)) continue;   // ya lo ha mirado otra semilla de esta misma tanda
+      if (this.falling.has(key)) { this.pending.add(key); continue; }   // aún cayendo: al aterrizar
       const x = key % w.sx, z = Math.floor(key / w.sx) % w.sz, y = Math.floor(key / (w.sx * w.sz));
       if (!w.inBounds(x, y, z) || !Collapse.holds(w.get(x, y, z))) continue;
       const r = this.findLoose(x, y, z, done);
       work += r.visited;
-      if (r.cells) { this.drop(r.cells); pieces++; }
+      if (r.cells && r.cells.length) { this.drop(r.cells); pieces++; }
     }
+    // Si ha quedado algo para la siguiente tanda, esperar un poco: así no se repite la
+    // comprobación en cada fotograma mientras el escombro sigue cayendo.
+    if (this.pending.size && this.timer <= 0) this.timer = COLLAPSE.checkDelay;
   }
 
   // Recorre la estructura desde (x0, y0, z0). Devuelve { cells } si está suelta (cells = bloques
@@ -136,6 +149,8 @@ class Collapse {
     let grounded = false;
     while (stack.length) {
       const [x, y, z] = stack.pop();
+      // Lo que está cayendo ahora mismo no cuenta: está de paso, no sostiene nada.
+      if (this.falling.has(g.cellKey(x, y, z))) continue;
       const id = w.get(x, y, z);
       const d = BLOCKS[id];
       // Apoyado: el suelo, la roca madre o una máquina (las máquinas no se derrumban).
@@ -179,7 +194,7 @@ class Collapse {
     this.moving = false;
     // Lo que estaba pegado al trozo puede quedarse ahora en el aire: se mira después.
     for (const [x, y, z] of cells) {
-      for (const d of DIRS6) {
+      for (const d of COLLAPSE_NEAR) {
         const a = x + d[0], b = y + d[1], c = z + d[2];
         if (b <= 1 || !w.inBounds(a, b, c) || own.has(g.cellKey(a, b, c))) continue;
         if (Collapse.holds(w.get(a, b, c))) this.pending.add(g.cellKey(a, b, c));
@@ -212,10 +227,21 @@ class Collapse {
     this.moving = false;
   }
 
+  // Lo que no sostiene nada (faroles, antorchas, plantas, alfombras, carteles) no para un derrumbe:
+  // el escombro se lo lleva por delante. Si no, un bloque se quedaba parado encima de un farol de
+  // techo y, al desaparecer el farol por quedarse sin techo, se quedaba flotando.
+  static crushable(id) {
+    if (id === B.AIR) return true;
+    const d = BLOCKS[id];
+    if (d.liquid) return true;
+    if (d.siege || d.ghost) return false;   // las máquinas de asedio no se arrollan
+    return !Collapse.holds(id);
+  }
+
   free(x, y, z, id) {
     const g = this.g, w = g.world;
     if (!w.inBounds(x, y, z)) return false;
-    if (!isReplaceable(w.get(x, y, z))) return false;
+    if (!Collapse.crushable(w.get(x, y, z))) return false;
     return !g.intersectsPlayer(x, y, z, id);
   }
 
@@ -242,8 +268,11 @@ class Collapse {
 
   move(f, nx, ny, nz) {
     const g = this.g;
+    const hit = g.world.get(nx, ny, nz);
     this.falling.delete(g.cellKey(f.x, f.y, f.z));
     g.setBlock(f.x, f.y, f.z, B.AIR);
+    // Si había algo que no es estructura, el escombro lo rompe al pasar (el agua se queda).
+    if (hit !== B.AIR && !BLOCKS[hit].liquid) { g.breakParticles(nx, ny, nz, hit, 4); g.setBlock(nx, ny, nz, B.AIR); }
     f.x = nx; f.y = ny; f.z = nz;
     g.setBlock(nx, ny, nz, f.id);
     this.falling.set(g.cellKey(nx, ny, nz), f);
@@ -260,5 +289,11 @@ class Collapse {
       Sound.block('break', soundMaterial(BLOCKS[f.id]));
     }
     g.notify(f.x, f.y, f.z);
+    // Se ha parado encima de algo. Si eso de debajo desaparece después (el jugador que se aparta,
+    // una pieza que se quita sola), hay que volver a mirar este bloque o se queda flotando.
+    if (this.mode !== 'no' && f.y > 1) {
+      this.pending.add(g.cellKey(f.x, f.y, f.z));
+      this.timer = COLLAPSE.checkDelay;
+    }
   }
 }

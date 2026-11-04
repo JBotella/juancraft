@@ -3,8 +3,10 @@
   "farTerrain": false,
   "flySprintSpeed": 25,
   "instantBreak": true,
+  "tntPower": 10,
   "collapse": "asedio",
   "sound": 0.35,
+  "resolution": 1.5,
   "lightLevel": "normal",
   "mobs": false
 }

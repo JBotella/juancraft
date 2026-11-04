@@ -383,7 +383,12 @@ const FOOD9 = { plates: [], food: [], drinks: [], hanging: [] };
   const plate = (c = PL) => [[4, 0, 2, 12, 1, 14, c], [2, 0, 4, 14, 1, 12, c], [3, 0, 3, 13, 1, 13, c], [2, 1, 3, 3, 1.5, 13, c], [13, 1, 3, 14, 1.5, 13, c], [3, 1, 2, 13, 1.5, 3, c], [3, 1, 13, 13, 1.5, 14, c]];
   const board = (c = WD) => [[2, 0, 3, 14, 1, 13, c]];
   const bowl = (c, liq) => [[5, 0, 5, 11, 1, 11, c], [4, 1, 3, 12, 4, 4, c], [4, 1, 12, 12, 4, 13, c], [3, 1, 4, 4, 4, 12, c], [12, 1, 4, 13, 4, 12, c], [4, 1, 4, 12, 3.2, 12, liq]];
-  const foodM = (list, name, parts, opts) => { const id = defineModel(name, parts, Object.assign({ solid: false, sound: 'cloth', noWet: true }, opts)); list.push(id); return id; };
+  // Platos, comida y bebidas: van encima de algo (una mesa, una encimera, el suelo). Sin esto se
+  // quedaban flotando al quitar la mesa de debajo, y se podían poner en el aire.
+  const foodM = (list, name, parts, opts) => {
+    const id = defineModel(name, parts, Object.assign({ solid: false, sound: 'cloth', noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) }, opts));
+    list.push(id); return id;
+  };
   const P = (name, parts) => foodM(FOOD9.plates, name, parts);
   const F = (name, parts, o) => foodM(FOOD9.food, name, parts, o);
   const D = (name, parts, o) => foodM(FOOD9.drinks, name, parts, o);
@@ -744,11 +749,11 @@ const STEAM9 = [];
   const stove = [[2, 0, 2, 14, 8, 14, IRON], [1, 8, 1, 15, 9, 15, DARK], [6, 2, 1.5, 10, 6, 2, DARK]];
   STEAM9.push(defineSwitch('Estufa de sauna', [...stove, ...stones(ROCK, ROCK2)], [...stove, ...stones(ROCK, ROCK2), [6.5, 2.5, 1, 9.5, 5.5, 1.5, GLOW]], { emitter: 'steam', steam: { input: 0.42, reach: 13, wait: 0.2 }, sound: 'metal', noWet: true, lightOn: 7 })); // pequeña: para una estancia
   STEAM9.push(defineModel('Banco de sauna', [[0, 7, 1, 16, 9, 15, W], [1, 0, 2, 3, 7, 14, W], [13, 0, 2, 15, 7, 14, W]], { sound: 'wood' }));
-  STEAM9.push(defineModel('Cubo de sauna', [[4, 0, 4, 12, 7, 12, W], [3.5, 2, 3.5, 12.5, 3, 12.5, COPPER], [3.5, 5, 3.5, 12.5, 6, 12.5, COPPER], [7, 7, 3, 9, 9, 4, BRASS], [7, 7, 12, 9, 9, 13, BRASS]], { solid: false, sound: 'wood', round: true }));
+  STEAM9.push(defineModel('Cubo de sauna', [[4, 0, 4, 12, 7, 12, W], [3.5, 2, 3.5, 12.5, 3, 12.5, COPPER], [3.5, 5, 3.5, 12.5, 6, 12.5, COPPER], [7, 7, 3, 9, 9, 4, BRASS], [7, 7, 12, 9, 9, 13, BRASS]], { solid: false, sound: 'wood', round: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) }));
 
   // Incensarios fijos.
   const cup = (c, y) => [[5, y, 5, 11, y + 4, 11, c], [4, y + 4, 4, 12, y + 5, 12, c], [6, y + 5, 6, 10, y + 7, 10, c], [7, y + 7, 7, 9, y + 8, 9, BRASS]];
-  STEAM9.push(defineSwitch('Incensario de mesa', [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], { emitter: 'incense', steam: { input: 0.3, reach: 13, smoke: true }, round: true, solid: false, sound: 'metal', noWet: true }));
+  STEAM9.push(defineSwitch('Incensario de mesa', [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], [[6, 0, 6, 10, 1, 10, BRASS], [7, 1, 7, 9, 3, 9, BRASS], ...cup(BRASS, 3)], { emitter: 'incense', steam: { input: 0.3, reach: 13, smoke: true }, round: true, solid: false, sound: 'metal', noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) }));
   STEAM9.push(defineSwitch('Incensario colgante', [[7.5, 11, 7.5, 8.5, 16, 8.5, IRON], ...cup(SILVER, 3)], [[7.5, 11, 7.5, 8.5, 16, 8.5, IRON], ...cup(SILVER, 3)], { emitter: 'incense', steam: { input: 0.4, reach: 14, smoke: true }, round: true, hang: true, sound: 'metal', noWet: true }));
 
   // Botafumeiro: dos ejes de oscilación, parado (cuelga en su celda) y en marcha (se dibuja aparte).

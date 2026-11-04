@@ -616,6 +616,52 @@ cualquier distancia, hasta 64 bloques), con al menos dos bloques libres encima d
 De pie sobre uno: **salta** para subir al siguiente y **agáchate** (Mayús) para bajar. Suena un
 «ding». Hay cuatro acabados: acero, dorado, negro y blanco.
 
+### Alcantarillado (versión 10)
+
+En la pestaña **Ciudad** hay un grupo nuevo, **Alcantarillado**, con los hierros de la calle y las
+piezas del túnel de debajo:
+
+- **Tapa de alcantarilla:** redonda, de hierro fundido. **Clic derecho** la abre y la cierra; abierta
+  solo queda el aro, así que se puede **bajar por el agujero**. Es la única pieza plana que se puede
+  poner sobre el aire, para tapar un pozo.
+- **Tapa de registro:** cuadrada, de chapa, para arquetas y registros.
+- **Rejillas de suelo**, de acero y oxidada: barras con hueco de verdad, se ve a través y se pisa.
+  **Se ponen como las losas**: si pinchas en la mitad de abajo de un bloque quedan apoyadas encima;
+  si pinchas en la mitad de arriba (o en la cara de abajo de un bloque) quedan **enrasadas con el
+  suelo de al lado**, sin escalón. No necesitan nada debajo, así que con ellas se hace un **suelo o
+  una pasarela de rejilla** sobre el vacío, sobre el agua o sobre el túnel: la luz y la lluvia pasan
+  por los huecos y se ve lo que hay debajo.
+- **Escaleras y rampa de rejilla** (de acero y oxidada): para subir entre plataformas. Usan las
+  formas del juego, así que hacen esquinas y se colocan igual que las demás escaleras y rampas
+  (la rampa es de 45°, de una pieza).
+- **Sumidero de acera:** la ranura del bordillo. Se pone en una **cara vertical** (como los cuadros).
+- **Respiradero de metal**, **desagüe de pared** y **bajante de metal**: también de pared.
+- **Boca de riego:** el hidrante rojo de la acera.
+- **Ladrillo de alcantarilla**, con y sin musgo, con sus escaleras y losas: la obra del túnel.
+- **Canaleta de alcantarilla:** la artesa del centro del túnel. Se orienta según cómo mires al ponerla
+  (a lo largo de x o de z) y la tecla de girar (**O** con la herramienta de copiar) la cambia.
+- **Tubo de alcantarilla:** anillo hueco de hormigón, **se pasa por dentro**. Se coloca según la cara
+  en la que pinches: en el suelo o el techo queda vertical, en una pared sigue la pared.
+
+La canaleta, el tubo y las rejillas **se mojan** como las losas y las escaleras: el agua corre por
+dentro del tubo y por la canaleta sin desbordarse al resto del túnel.
+
+### Hierros de calle (versión 10)
+
+Otro grupo nuevo en la pestaña **Ciudad**, con mobiliario urbano que no es de alcantarilla:
+
+- **Semáforo:** se pone mirando hacia ti y **da luz**. **Clic derecho** cambia de rojo a verde (y la
+  luz cambia de color con él).
+- **Alcorque de hierro:** la reja del árbol, plana en el suelo, con el hueco redondo del tronco.
+- **Reja de ventana** y **argolla de amarre:** de pared, como los cuadros.
+- **Buzón de correos** y **parquímetro:** miran hacia ti al ponerlos; el parquímetro da un poco de luz.
+- **Aparcabicis** y **valla de obra:** se orientan en uno de los dos ejes según cómo mires.
+- **Fuente de beber:** el pilón de fundición.
+- **Baliza de obra:** da luz ámbar. La baliza y la valla de obra son de chapa fina y plástico: se
+  rompen con cualquier golpe, a diferencia del resto, que es hierro y aguanta.
+
+Todo esto necesita **suelo debajo** (menos lo de pared): si se lo quitas, se cae.
+
 ### Herramientas de construcción (tecla G)
 
 Al pulsar **G** aparece un panel a la derecha con las teclas y el tamaño de la selección.
@@ -1141,6 +1187,9 @@ Elige varios bloques con su proporción. Con pincel, el clic derecho cambia los 
 - **Portones en arco:** colócalos en un hueco del muro del mismo tamaño (4 de ancho y 4 de alto, o 2 y 3 el mediano). Las esquinas sobre el arco se rellenan solas con la textura del muro de encima o de al lado, y se quedan en su sitio al abrir.
 - **Portones** de varios bloques (rectos, en arco, de hierro, de granero) y **puentes levadizos**: se colocan de una vez, se abren con clic derecho o con energía, y al romper una parte cae toda la hoja. Necesitan sitio libre para abrirse.
 - **Más puertas**, **sillas, mesas y estantes** en todas las maderas, y la pestaña **Comida**: platos, alimentos, bebidas y cosas colgadas del techo o de una barra en la pared.
+  Los platos, la comida y las bebidas **necesitan algo sólido debajo** (una mesa, una encimera, el
+  suelo): no se pueden poner en el aire y, si les quitas la mesa, se caen con ella. Lo colgado sigue
+  pidiendo techo o pared, como antes.
 
 ### Clima y hora
 - **Clima** (tecla Y o menú de pausa): Variable, Despejado, Nublado, Niebla ligera, Niebla, Niebla densa, Lluvia y Tormenta. La niebla llega y se va poco a poco.

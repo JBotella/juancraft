@@ -1,0 +1,99 @@
+# Comprobaciones (no son parte del juego)
+
+Estos scripts cargan los archivos de `js\` **fuera del navegador**, con un `document`, un
+`localStorage` y un `THREE` de mentira. Sirven para pillar en segundos fallos que, si no, solo se
+ven jugando (o no se ven: un bloque que se queda flotando puede pasar desapercibido mucho tiempo).
+
+El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, el mismo que para
+`crear-exe.bat`.
+
+## `node tools\comprobar.js`
+
+Revisa los bloques y las texturas. Comprueba:
+
+- que los 11 archivos de `js\` cargan sin reventar;
+- **cuántos identificadores quedan libres** antes de 8192, donde empiezan los bloques del editor
+  (avisa si bajan de 64: pasado ese punto, un paquete nuevo pisaría los bloques propios);
+- cuántas casillas quedan en el atlas de texturas;
+- que **todos los pintores de textura** se ejecutan sin errores y pintan al menos un píxel (un
+  pintor que falla deja el bloque transparente, y en el navegador no se ve ningún error claro);
+- que cada bloque tiene sus seis caras, que sus cajas no tienen ejes del revés ni valores
+  disparatados, y que `item`, `place`, `rotate`, `canStay` y `switchTo` apuntan a bloques que existen
+  y no lanzan excepciones;
+- que los interruptores (tapas de alcantarilla, semáforo…) **vuelven a su estado**;
+- que el menú de bloques no lista huecos vacíos.
+
+Devuelve 0 si todo está bien y 1 si encuentra algo, así que se puede poner en un gancho de git.
+
+Además imprime un **AVISO** con las piezas no sólidas que no dicen dónde se apoyan. No es un fallo:
+un arco ojival, un nervio de bóveda o una puerta de valla abierta van en el aire a propósito. Pero
+si en esa lista aparece un adorno que debería caerse al quitarle el apoyo, ahí está el fallo (así
+se encontraron los gallardetes y las banderas con mástil, que se quedaban flotando).
+
+Ojo con dos cosas que en este motor son legales y no hay que "arreglar":
+
+- una caja **plana** (grosor cero en un eje) es como se hacen las telas de las banderas;
+- una caja puede **salirse del bloque**: el gallardete mide dos bloques de largo, y las máquinas de
+  asedio ocupan varias celdas.
+
+## `node tools\simular-derrumbe.js`
+
+```
+node tools\simular-derrumbe.js                 una tanda, con el detalle de cada escenario
+node tools\simular-derrumbe.js --repetir=300   300 tandas, solo los fallos
+node tools\simular-derrumbe.js --viejo         con el código de antes de los arreglos
+```
+
+Monta un edificio en un mundo de mentira, lo demuele y usa el `Collapse` de verdad para comprobar
+que **no queda nada flotando**. Cada escenario exige dos cosas: que haya caído algo (si no, no está
+probando nada) y que todo bloque de estructura tenga camino por caras hasta el suelo.
+
+Escenarios:
+
+| Escenario | Qué vigila |
+|---|---|
+| Muro volado por la mitad | que una explosión grande no pierda semillas por el camino |
+| Torre con planta y faroles colgando | el caso de las torres de MundoTest |
+| Chimenea estrecha con farol | hueco de 1x1, donde el escombro no puede rodar de lado |
+| Pasillo con antorchas encima | que la decoración del trozo que cae no frene el escombro |
+| Tejado de escaleras de esquina | un chapitel escalonado se une al resto solo en diagonal |
+| Despertar un trozo flotante | que romper un farol haga mirar otra vez lo de alrededor |
+| Mesa con vajilla encima | que al quitar la mesa los platos no se queden en el aire |
+
+Con `--viejo` se vuelve al código de antes de los arreglos: `free()` y `land()` como eran, los
+`canStay` de la vajilla y la comida fuera, y sembrando solo por las seis caras (sin diagonales).
+Entonces **fallan 5 de los 7 escenarios**. Sirve para comprobar que cada escenario prueba de
+verdad lo que dice probar: uno que pasa en los dos modos no está midiendo nada.
+
+Ese modo **cambia la tabla de bloques y `COLLAPSE_NEAR`** para el resto de la ejecución, así que
+es solo para diagnosticar; no mezcles `--viejo` con una comprobación normal en el mismo proceso.
+
+### Por qué hace falta `--repetir`
+
+El escombro usa `Math.random()` para decidir si rueda a un lado al chocar (`slideChance`), así que
+dos pasadas del mismo escenario no recorren el mismo camino. Un fallo puede salir **1 vez de 40**:
+así se encontró el caso de un cascote que aterriza encima de otro que todavía está cayendo, se da
+por apoyado en él y se queda flotando cuando el de abajo se marcha.
+
+Por eso, después de tocar `collapse.js`, una sola pasada no vale: `--repetir=300` (unos segundos)
+da 2100 pasadas. Con el código arreglado salen 0 fallos; con `--viejo`, 5 de los 7 escenarios
+fallan en todas las tandas y el del muro en 1 de cada 20.
+
+## Dos vecindades distintas en `collapse.js`
+
+Es el error fácil al tocar ese archivo:
+
+- **`COLLAPSE_NEAR`** (las 26 celdas de alrededor) decide *qué celdas hay que mirar*. Tiene que
+  incluir las diagonales: un tejado de escaleras toca el resto del edificio solo por las esquinas,
+  y si no se siembra ahí, nadie llega a mirarlo.
+- **`COLLAPSE_ORDER`** (las 6 caras) decide *si algo está apoyado*. Aquí las diagonales no valen:
+  tocar de esquina no sostiene nada.
+
+Cambiar la segunda por la primera haría que medio castillo se considerase apoyado por una esquina.
+
+## Para añadir un escenario
+
+En `simular-derrumbe.js`, un objeto más en la lista `escenarios`. `montar(w)` construye y devuelve
+la función que demuele; `w` trae `suelo()`, `poner()`, `volar()`, `picar()`, `buscar(nombre)` para
+encontrar un bloque por su nombre, y `B` con los identificadores de siempre. El resto (correr el
+reloj, buscar lo que flota) lo hace el script.

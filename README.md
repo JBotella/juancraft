@@ -124,11 +124,20 @@ js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
+js/blocks-v9.js   paquete v9: asedio, portones, muebles, comida y categorías del inventario (añadir al final)
+js/blocks-v10.js  paquete v10: alcantarillado y hierros de calle (añadir al final)
 js/collapse.js    derrumbes realistas (lo que se queda en el aire se cae)
 js/game.js        bucle principal, entrada, ticks y ventanas de partidas
+tools/            comprobaciones fuera del navegador (no son parte del juego; ver tools/LEEME.md)
 ```
 
 ## Versión 10
+
+Alcantarillado y hierros de calle: tapas de alcantarilla que se abren, rejillas de suelo que se ponen
+como losas (para hacer pasarelas de rejilla), sumideros, respiraderos, bajantes, bocas de riego,
+ladrillo, canaleta y tubo para el túnel, y mobiliario urbano (semáforo que cambia con clic derecho,
+alcorque, reja de ventana, buzón, parquímetro, aparcabicis, fuente de beber, baliza y valla de obra).
+Todo en la pestaña *Ciudad*. Detalles en MANUAL.md.
 
 Derrumbes realistas: al destruir algo, lo que se queda colgando en el aire se cae y se amontona como escombro, en vez de quedarse flotando. Se enciende con la tecla K, con el botón *Derrumbes* del menú de pausa o en Opciones > Reglas del mundo. Detalles en MANUAL.md.
 
