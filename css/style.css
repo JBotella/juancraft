@@ -40,6 +40,13 @@ html, body {
 #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
 #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
 
+/* Distancia a lo que apunta la mira, debajo del punto de mira (sale con el zoom). */
+#zoomInfo {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, 20px);
+  font-size: 20px; white-space: nowrap;
+  text-shadow: 2px 2px 0 var(--shadow);
+}
+
 #hotbar {
   position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
   display: flex; padding: 2px;

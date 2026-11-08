@@ -36,6 +36,35 @@ Ojo con dos cosas que en este motor son legales y no hay que "arreglar":
 - una caja puede **salirse del bloque**: el gallardete mide dos bloques de largo, y las máquinas de
   asedio ocupan varias celdas.
 
+## `node tools\probar-mira.js`
+
+Comprueba el **telémetro de la mira**: el rótulo de distancia que sale con el zoom (Z) y las tres
+líneas que añadió al F3 (distancia y nombre de lo apuntado, velocidad y rumbo).
+
+Saca de `js\game.js` los métodos `aimAt`, `updateZoomInfo` y `updateDebug` **tal cual están** y los
+ejecuta con un mundo, unos bloques, unos animales y un DOM de mentira. Así se ve sin abrir el juego
+que el bloque gana al animal cuando está más cerca (y al revés), que el rótulo no sale sin zoom ni
+manejando una máquina de asedio, y que los rumbos y los cabeceos salen con el signo correcto.
+
+Si cambias esos métodos y el script dice "no encuentro los métodos", es que se movió el comentario
+por el que los busca (`// A qué apunta el centro de la mira`) o el método `clockText` que los cierra.
+
+## `node tools\probar-naturaleza.js`
+
+Comprueba las **luciérnagas y los sonidos de la naturaleza** (`js\nature.js` y `Sound.nature`) con un
+mundo, un THREE y un Web Audio de mentira: qué suena y qué se ve en cada bioma según la hora y la lluvia,
+que las luciérnagas se posan en el suelo (no en las hojas ni sobre lava), no se meten en los bloques, se
+van al amanecer y desaparecen con la opción apagada, y que cada canto suena sin errores.
+
+También las **hojas que caen** (con el `Particles` de verdad): que salen de las copas con aire debajo, no se
+meten en los bloques, caen despacio y se posan en el suelo, y que el viento sopla más con tormenta. Y el
+**arcoíris**: que sale al acabar un chaparrón con el sol de mañana o de tarde, de espaldas al sol, y no de
+noche, a mediodía ni en la tundra; que se apaga si vuelve a llover y se acaba solo.
+
+Varias cosas dependen del azar (cuándo canta un búho, cuántas hojas caen): las comprobaciones dejan
+margen para que no fallen por mala suerte. Si alguna falla de vez en cuando, ejecútalo varias veces antes
+de buscar un fallo.
+
 ## `node tools\simular-derrumbe.js`
 
 ```

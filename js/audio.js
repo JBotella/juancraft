@@ -242,8 +242,77 @@ const Sound = (() => {
   // Campanita del ascensor.
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
+  // ---- Sonidos de la naturaleza (los decide nature.js) ----
+  // Nota con barrido de tono hacia un panoramizador (dest); filtro opcional para quitar aspereza.
+  function chirp(dest, f0, f1, dur, gain, type, when = 0, attack = 0.01, lp = 0) {
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); f.connect(g); } else o.connect(g);
+    g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  // kind: 'birds' | 'jungle' | 'crickets' | 'frogs' | 'owls'; vol 0-1; pan -1 (izquierda) a 1 (derecha).
+  function nature(kind, vol, pan = 0) {
+    if (!ctx || mode === 'silencio') return;
+    const v = vol * CONFIG.audio.ambientVolume;
+    if (v <= 0.002) return;
+    let dest = sfx;
+    if (ctx.createStereoPanner) {
+      const p = dest = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfx);
+      setTimeout(() => p.disconnect(), 3000); // el canto más largo dura menos de 2 s
+    }
+    const R = Math.random, r = 0.92 + R() * 0.16;
+    switch (kind) {
+      case 'birds': {
+        const song = (R() * 3) | 0;
+        if (song === 0) { // trino: unas notas que suben
+          const n = 3 + ((R() * 4) | 0), f = (2800 + R() * 1000) * r;
+          for (let i = 0; i < n; i++) chirp(dest, f * (1 + i * 0.03), f * 1.25, 0.08, 0.05 * v, 'sine', i * 0.13);
+        } else if (song === 1) { // silbido en dos tiempos ("ti-tuu")
+          chirp(dest, 2300 * r, 2700 * r, 0.22, 0.05 * v, 'sine', 0, 0.03);
+          chirp(dest, 2000 * r, 1850 * r, 0.3, 0.045 * v, 'sine', 0.3, 0.03);
+          if (R() < 0.5) chirp(dest, 2300 * r, 2700 * r, 0.22, 0.04 * v, 'sine', 0.75, 0.03);
+        } else { // gorjeo rápido
+          const n = 7 + ((R() * 6) | 0);
+          for (let i = 0; i < n; i++) { const f = (2600 + R() * 1800) * r; chirp(dest, f, f * (0.85 + R() * 0.3), 0.045, 0.035 * v, 'sine', i * 0.06); }
+        }
+        break;
+      }
+      case 'jungle': { // pájaros tropicales: un silbido largo que sube y algún grito suave
+        if (R() < 0.6) { chirp(dest, 900 * r, 1700 * r, 0.35, 0.05 * v, 'sine', 0, 0.05); chirp(dest, 1700 * r, 1200 * r, 0.25, 0.04 * v, 'sine', 0.4, 0.04); }
+        else for (let i = 0; i < 3; i++) chirp(dest, 1300 * r, 900 * r, 0.12, 0.04 * v, 'triangle', i * 0.18, 0.01, 2500);
+        break;
+      }
+      case 'crickets': { // cri-cri: tres pulsos muy agudos y cortos, a veces dos tandas
+        const f = (4200 + R() * 500) * r, tandas = R() < 0.4 ? 2 : 1;
+        for (let k = 0; k < tandas; k++) for (let i = 0; i < 3; i++) chirp(dest, f, f * 0.98, 0.025, 0.022 * v, 'sine', k * 0.3 + i * 0.045, 0.004);
+        break;
+      }
+      case 'frogs': { // croac-croac: grave y rasposo, sin estridencias
+        const f = (190 + R() * 60) * r, n = R() < 0.5 ? 2 : 1;
+        for (let i = 0; i < n; i++) chirp(dest, f, f * 0.65, 0.14, 0.09 * v, 'sawtooth', i * 0.2, 0.01, 700);
+        break;
+      }
+      case 'owls': { // búho: "uuu... u-u", suave y redondo
+        chirp(dest, 420 * r, 380 * r, 0.45, 0.08 * v, 'sine', 0, 0.08);
+        chirp(dest, 400 * r, 370 * r, 0.18, 0.06 * v, 'sine', 0.75, 0.04);
+        chirp(dest, 400 * r, 360 * r, 0.25, 0.06 * v, 'sine', 1.0, 0.04);
+        break;
+      }
+    }
+  }
+
   return {
-    elevator, init, cycleMode, block, splash, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal,
+    elevator, init, cycleMode, block, splash, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

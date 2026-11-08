@@ -89,7 +89,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
 | F4 | Muestra u oculta el minimapa |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
-| F3 | Datos técnicos (posición, FPS, hora, luz, bioma, semilla…) |
+| F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
 
 ### Menú de bloques
@@ -424,6 +424,8 @@ efectos y música, solo efectos o silencio. Los volúmenes están en `config.js`
 - **Volumen de los pasos** en *Opciones → Sonido*; los pasos suenan suaves y apagados.
 - **Volumen del ambiente** (fuego, lluvia, agua de fuentes) en *Opciones → Sonido*. El fuego suena como un rumor
   suave con algún chasquido de la leña.
+- **Sonidos de la naturaleza:** pájaros de día; grillos, ranas y búhos de noche, según el bioma (ver *Novedades
+  de la versión 10*). Se quitan en *Opciones → Sonido* y usan el volumen del ambiente.
 ### Gráficos
 
 - **Iluminación suave:** las esquinas y los rincones se oscurecen un poco y la luz pasa de un bloque
@@ -444,6 +446,10 @@ efectos y música, solo efectos o silencio. Los volúmenes están en `config.js`
 - **Horizonte lejano:** más allá de la distancia de visión se ve el terreno simplificado (montañas, costas,
   lagos) hasta 4 veces más lejos, casi sin coste. Se actualiza solo cada poco si construyes. Se quita en
   *Opciones → Vista*.
+- **Luciérnagas:** de noche, en pantanos, bosques, llanuras, jungla y cerezales (ver *Novedades de la versión 10*).
+  Se quitan en *Opciones → Gráficos*; la calidad *Baja* las apaga.
+- **Hojas y pétalos que caen** de los árboles (pétalos rosas en el cerezal), más con viento y tormenta, y
+  **arcoíris** al acabar de llover (ver *Novedades de la versión 10*). Cada uno se quita en *Opciones → Gráficos*.
 
 ### Opciones (menú de pausa)
 
@@ -671,7 +677,7 @@ Son como un WorldEdit sencillo:
 |---|---|
 | **Z** | Marca la **esquina 1** en el bloque al que apuntas (o donde estás, si no apuntas a nada) |
 | **X** | Marca la **esquina 2**. La selección se dibuja con un recuadro amarillo |
-| **L** | **Rellena** la selección con el bloque que tienes en la mano |
+| **L** | **Rellena** la selección con el bloque que tienes en la mano. Con **losas**: si marcaste alguna esquina apuntando a la **mitad alta** del lateral de un bloque, se ponen arriba (el aviso dice *mitad alta*); si no, abajo. Igual con las formas del Tab |
 | **K** | **Vacía** la selección (la llena de aire) |
 | **H** | **Drena:** quita el agua y la lava de la selección |
 | **C** | **Copia** la selección |
@@ -966,6 +972,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 |---|---|---|
 | `soundVolume` | 0.8 | Volumen de los efectos (0 a 1). |
 | `musicVolume` | 0.35 | Volumen de la música (0 a 1). |
+| `natureSounds` | true | Pájaros de día y grillos, ranas y búhos de noche, según el bioma. Suenan con el volumen del ambiente (`ambientVolume`). |
 
 ### 5.6d Gráficos — `graphics`
 
@@ -977,6 +984,9 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `maxParticles` | 3000 | Máximo de partículas a la vez. |
 | `mirrorReflections` | true | El cristal espejo refleja el entorno. Con `false` solo brilla (más rápido). |
 | `mirrorResolution` | 128 | Nitidez del reflejo: 64, 128 o 256 (más nítido = más lento). |
+| `fireflies` | true | Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales. |
+| `fallingLeaves` | true | Hojas que caen de los árboles (pétalos en el cerezal), más con viento y tormenta. Necesita `particles`. |
+| `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera y no muy alto. |
 
 ### 5.6e Animales — `mobs`
 
@@ -984,6 +994,15 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 |---|---|---|
 | `enabled` | true | Mostrar y mover los animales. |
 | `density` | 1.0 | Cantidad de animales en los mundos nuevos (0 = ninguno, 2 = el doble). |
+
+### 5.6f Vista — `view`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `thirdDistance` | 4 | Distancia de la cámara al personaje en tercera persona (C o F5), en bloques. También con Alt + rueda. |
+| `zoomFactor` | 4 | Cuánto acerca el zoom (mantener Z). |
+| `aimMaxDist` | 0 | Hasta dónde mide la mira la distancia a lo que apuntas (el rótulo del zoom y el F3), en bloques. Con `0`, hasta donde se ve: el final de la niebla: con el horizonte lejano, 1024 bloques en distancia Lejana, 512 en Normal y 320 en Corta o Mínima; sin él, la distancia de visión (256, 128, 64 o 32). Un número la fija a mano (hasta 2048). |
+| `zoomRange` | true | Con el zoom, sacar debajo de la mira la distancia y el nombre de lo apuntado. Con `false` el zoom no pone nada (el F3 lo sigue diciendo). |
 
 ### 5.7 Partida — `game`
 
@@ -1139,6 +1158,7 @@ Para cambios que no están en `config.js`:
 | Partículas | `js\particles.js` |
 | Fuego, TNT, lámparas, camas y carteles | `js\game.js` (`fireTick`, `explode`, `powered`, `sleep`, `editSign`) |
 | Derrumbes realistas (qué se considera apoyado, velocidad de caída, escombro) | `js\collapse.js`, constantes `COLLAPSE` |
+| Luciérnagas, sonidos de la naturaleza, hojas que caen y arcoíris (cuántos hay en cada bioma) | `js\nature.js`, tabla `NATURE_BIOMES`; los cantos, `Sound.nature` en `js\audio.js` |
 | Servidor y carpeta de partidas | `server.js` |
 
 > **Importante si añades bloques:** los números de bloque se reparten por orden en
@@ -1167,6 +1187,14 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 - **Personaje** (menú de pausa): sigue el modelo de Minecraft, con una skin pintada de 64x64. Eliges complexión (esbelta o ancha), piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
 - **C** o **F5**: primera persona, tercera por detrás, tercera de frente. En modo construcción la C sigue copiando; ahí usa F5.
 - **Alt + rueda** o *Opciones > Vista*: distancia de la cámara. La cámara no atraviesa paredes.
+- **Z** (mantener): zoom. Debajo del punto de mira sale **a qué distancia está lo que apuntas** y
+  qué es (un bloque o un animal), como un telémetro. Mide bastante más lejos que el alcance de la
+  mano: hasta donde alcanza la vista (con el horizonte lejano y distancia Lejana, unos 1000 bloques), o hasta
+  `view.aimMaxDist` bloques si le pones un número. Más allá del borde del mundo no hay nada que
+  medir y sale *sin blanco*. Manejando una máquina de asedio no sale,
+  porque allí la Z lleva la vista al punto de caída.
+  Si molesta, se quita en *Opciones > Vista > Con el zoom, la distancia a lo que apuntas*
+  (o `view.zoomRange: false`); el F3 lo sigue diciendo igual.
 
 ### Funciones al estilo OptiFine
 OptiFine es un mod de Minecraft Java y no se puede instalar en JuanCraft; estas funciones están hechas dentro del juego:
@@ -1321,3 +1349,52 @@ agarrado a ella se vuelve a comprobar.
 - **Ctrl+Z no deshace un derrumbe** (sí el bloque que rompiste tú). Con la opción en *Siempre*,
   romper un bloque de una plataforma que flota en el aire la tira entera: para construir en el aire,
   déjala en *No* o en *Con armas y explosiones*.
+
+### Luciérnagas y sonidos de la naturaleza
+
+El campo tiene vida propia según **dónde estás, la hora y el tiempo**:
+
+| | Cuándo | Dónde se nota más |
+|---|---|---|
+| **Pájaros** (trinos, silbidos y gorjeos) | de día; al amanecer cantan más | bosques, abedules, cerezales; en la jungla, pájaros tropicales |
+| **Grillos** | de noche | llanura, sabana, jungla; nada en la tundra |
+| **Ranas** | al anochecer y de noche, también con lluvia | pantano y, menos, jungla |
+| **Búhos** | de noche, de vez en cuando | bosque oscuro y taiga |
+| **Luciérnagas** | de noche y sin lluvia | pantano (muchas), jungla, bosques, cerezales y llanura |
+
+- Entre dos biomas se mezclan poco a poco, y los sonidos llegan de un lado u otro y a distinta distancia.
+- Con lluvia callan pájaros y grillos y no salen luciérnagas (las ranas siguen).
+- Bajo techo se oyen apagados; bajo tierra o con la cabeza en el agua, nada.
+- Las luciérnagas vuelan despacio a poca altura sobre el suelo (no sobre las copas de los árboles) y
+  parpadean cada una a su ritmo. Al amanecer se van apagando.
+- Es solo adorno: no se guarda en la partida y en red cada uno ve y oye lo suyo.
+
+**Opciones:** *Opciones → Gráficos → Luciérnagas de noche* y *Opciones → Sonido → Sonidos de la naturaleza*
+(`graphics.fireflies` y `audio.natureSounds`). El volumen es el del ambiente. Cuántos hay en cada bioma
+se cambia en la tabla `NATURE_BIOMES` de `js/nature.js`.
+
+### Hojas que caen y arcoíris
+
+**Hojas y pétalos.** De las copas de los árboles cercanos se suelta de vez en cuando una hoja que cae
+despacio, meciéndose de lado a lado, y se queda un momento en el suelo antes de desaparecer. Llevan el
+color de su árbol: en el **cerezal** caen pétalos rosas (y muchos más que en otros sitios); en los bosques,
+hojas verdes; en la taiga y la tundra, muy pocas. Hay un **viento** suave que cambia de dirección poco a
+poco y las arrastra: con lluvia sopla más y con tormenta caen muchas más hojas y vuelan lejos. Contra una
+pared resbalan hacia abajo; no atraviesan bloques.
+
+**Arcoíris.** Cuando termina un chaparrón y el sol está fuera pero no muy alto (por la mañana o por la
+tarde; a mediodía quedaría bajo el horizonte, como en la realidad), sale casi siempre un arcoíris:
+
+- Está **de espaldas al sol**: si no lo ves, date la vuelta.
+- Tiene el arco principal (rojo por fuera, violeta por dentro) y uno **secundario** más tenue por encima,
+  con los colores al revés.
+- Aparece en unos segundos, dura unos dos minutos y medio y se desvanece despacio. Si vuelve a llover
+  o se pone el sol, se va antes. Las montañas y los edificios lo tapan.
+- En la tundra y el desierto no sale (allí nieva o no llueve).
+
+Para verlo sin esperar: con el sol de media mañana o de media tarde, pon *Clima: lluvia* en el menú de
+pausa, espera a que llueva fuerte y vuelve a *Clima: despejado*.
+
+**Opciones:** *Opciones → Gráficos → Hojas y pétalos que caen* y *Arcoíris al acabar de llover*
+(`graphics.fallingLeaves` y `graphics.rainbow`). Las hojas necesitan las partículas encendidas; la calidad
+*Baja* las apaga.

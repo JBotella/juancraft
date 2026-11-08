@@ -12,6 +12,7 @@ const SETTINGS_DEF = [
   { key: 'fov', path: ['player', 'fov'], label: 'Campo de visión', type: 'range', min: 50, max: 110, step: 1, unit: '°' },
   { key: 'thirdDistance', path: ['view', 'thirdDistance'], label: 'Distancia en tercera persona (C)', type: 'range', min: 1.5, max: 16, step: 0.5, unit: ' bloques' },
   { key: 'zoomFactor', path: ['view', 'zoomFactor'], label: 'Zoom (mantener Z)', type: 'range', min: 2, max: 10, step: 0.5, unit: '×' },
+  { key: 'zoomRange', path: ['view', 'zoomRange'], label: 'Con el zoom, la distancia a lo que apuntas', type: 'check' },
   { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina (F4)', type: 'check' },
   { key: 'farTerrain', path: ['graphics', 'farTerrain'], label: 'Horizonte lejano (ver más lejos)', type: 'check' },
   { group: 'Controles' },
@@ -54,7 +55,8 @@ const SETTINGS_DEF = [
   { key: 'sound', path: ['audio', 'soundVolume'], label: 'Volumen de efectos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'music', path: ['audio', 'musicVolume'], label: 'Volumen de la música', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'steps', path: ['audio', 'stepVolume'], label: 'Volumen de los pasos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
-  { key: 'ambient', path: ['audio', 'ambientVolume'], label: 'Volumen del ambiente (fuego, lluvia, agua)', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'ambient', path: ['audio', 'ambientVolume'], label: 'Volumen del ambiente (fuego, lluvia, agua, naturaleza)', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'natureSounds', path: ['audio', 'natureSounds'], label: 'Sonidos de la naturaleza (pájaros, grillos, ranas, búhos)', type: 'check' },
   { group: 'Gráficos' },
   { type: 'quality', label: 'Calidad de gráficos' },
   { key: 'resolution', path: ['graphics', 'resolution'], label: 'Resolución', type: 'range', min: 0.5, max: 1.5, step: 0.05, pct: true },
@@ -68,6 +70,9 @@ const SETTINGS_DEF = [
   { key: 'clouds', path: ['graphics', 'clouds'], label: 'Nubes', type: 'select', options: [['3d', 'En 3D'], ['planas', 'Planas (clásicas)'], ['ninguna', 'Sin nubes']] },
   { key: 'morningFog', path: ['graphics', 'morningFog'], label: 'Niebla al amanecer', type: 'check' },
   { key: 'mirror', path: ['graphics', 'mirrorReflections'], label: 'Reflejos del cristal espejo', type: 'check' },
+  { key: 'fireflies', path: ['graphics', 'fireflies'], label: 'Luciérnagas de noche', type: 'check' },
+  { key: 'fallingLeaves', path: ['graphics', 'fallingLeaves'], label: 'Hojas y pétalos que caen', type: 'check' },
+  { key: 'rainbow', path: ['graphics', 'rainbow'], label: 'Arcoíris al acabar de llover', type: 'check' },
   { group: 'Mundo' },
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Animales', type: 'check' },
   { key: 'autosave', path: ['game', 'autosaveMinutes'], label: 'Autoguardado', type: 'select',
@@ -77,7 +82,7 @@ const SETTINGS_DEF = [
 // Calidad de gráficos: cada nivel fija estas opciones de golpe. No se guarda aparte: el selector enseña el nivel
 // que coincide con las opciones actuales, o "Personalizada" si no coincide ninguno.
 const QUALITY_PRESETS = {
-  baja: { name: 'Baja', v: { renderDistance: 'Corta', farTerrain: false, resolution: 0.7, smooth: false, anim: false, particles: false, glowLevel: 0, clouds: 'planas', morningFog: false, mirror: false } },
+  baja: { name: 'Baja', v: { renderDistance: 'Corta', farTerrain: false, resolution: 0.7, smooth: false, anim: false, particles: false, glowLevel: 0, clouds: 'planas', morningFog: false, mirror: false, fireflies: false, fallingLeaves: false } },
   media: { name: 'Media', v: { renderDistance: 'Normal', farTerrain: true, resolution: 0.85, smooth: true, anim: true, particles: true, glowLevel: 0.15, clouds: 'planas', morningFog: false, mirror: false } },
   alta: { name: 'Alta', v: { renderDistance: 'Normal', farTerrain: true, resolution: 1, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },
   ultra: { name: 'Ultra', v: { renderDistance: 'Lejana', farTerrain: true, resolution: 1.25, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },

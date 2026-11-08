@@ -46,6 +46,7 @@ a `saves/` (o renombra un `.bak` a `.mcrf`).
 | Clic derecho | colocar bloque |
 | Clic central | copiar el bloque apuntado |
 | Rueda / 1-9 | elegir bloque de la barra |
+| Z (mantener) | zoom; debajo de la mira, la distancia a lo que apuntas (se puede quitar en Opciones) |
 | B o E | menú de bloques |
 | F | distancia de visión |
 | R | reaparecer · Intro: fijar punto de aparición |
@@ -53,7 +54,7 @@ a `saves/` (o renombra un `.bak` a `.mcrf`).
 | K | derrumbes realistas (no / con armas y explosiones / siempre) |
 | G | herramientas de construcción (I: construcciones guardadas) |
 | F1 | modo foto (sin interfaz) · F2: captura de pantalla |
-| F3 | información de depuración |
+| F3 | información de depuración (incluye distancia a lo apuntado, velocidad y rumbo) |
 | Esc | pausa (guardar, cargar, mundo nuevo, opciones, mapa) |
 
 ## Qué incluye
@@ -126,6 +127,7 @@ js/net.js         multijugador: conexión, muñecos de los jugadores y sincroniz
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
 js/blocks-v9.js   paquete v9: asedio, portones, muebles, comida y categorías del inventario (añadir al final)
 js/blocks-v10.js  paquete v10: alcantarillado y hierros de calle (añadir al final)
+js/nature.js      luciérnagas, sonidos de la naturaleza, hojas que caen, viento y arcoíris
 js/collapse.js    derrumbes realistas (lo que se queda en el aire se cae)
 js/game.js        bucle principal, entrada, ticks y ventanas de partidas
 tools/            comprobaciones fuera del navegador (no son parte del juego; ver tools/LEEME.md)
@@ -138,6 +140,10 @@ como losas (para hacer pasarelas de rejilla), sumideros, respiraderos, bajantes,
 ladrillo, canaleta y tubo para el túnel, y mobiliario urbano (semáforo que cambia con clic derecho,
 alcorque, reja de ventana, buzón, parquímetro, aparcabicis, fuente de beber, baliza y valla de obra).
 Todo en la pestaña *Ciudad*. Detalles en MANUAL.md.
+
+Luciérnagas de noche y sonidos de la naturaleza (pájaros de día; grillos, ranas y búhos de noche) según el
+bioma, la hora y la lluvia; hojas y pétalos que caen de los árboles, con viento; y arcoíris al acabar de llover.
+Se quitan en Opciones. Detalles en MANUAL.md.
 
 Derrumbes realistas: al destruir algo, lo que se queda colgando en el aire se cae y se amontona como escombro, en vez de quedarse flotando. Se enciende con la tecla K, con el botón *Derrumbes* del menú de pausa o en Opciones > Reglas del mundo. Detalles en MANUAL.md.
 

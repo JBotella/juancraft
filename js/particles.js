@@ -13,7 +13,7 @@ class Particles {
     // Estado de cada partícula.
     this.p = F(3); this.v = F(3); this.life = F(1); this.maxLife = F(1);
     this.size = F(1); this.grow = F(1); this.grav = F(1); this.drag = F(1);
-    this.uvr = F(4); this.col = F(3); this.kind = new Uint8Array(max); // 0 trozo, 1 humo, 2 llama/chispa, 3 burbuja, 4 gota
+    this.uvr = F(4); this.col = F(3); this.kind = new Uint8Array(max); // 0 trozo, 1 humo, 2 llama/chispa, 3 burbuja, 4 gota, 5 hoja
     // Atributos que van a la tarjeta gráfica.
     const g = new THREE.BufferGeometry();
     this.aPos = new THREE.BufferAttribute(F(3), 3);
@@ -104,7 +104,19 @@ class Particles {
       this.v[k] *= dr; this.v[k + 1] *= dr; this.v[k + 2] *= dr;
       // Solo frenan los bloques enteros (las hogueras, losas o escaleras no).
       const blocked = (x, y, z) => { const d = BLOCKS[world.get(Math.floor(x), Math.floor(y), Math.floor(z))]; return d.opaque || (d.solid && d.shape === 'cube') || (d.door && !d.door.open) || (d.big && !d.big.open) || d.connect === 'pane'; };
+      // Hojas y pétalos: caen despacio meciéndose de lado a lado y el viento los lleva (Particles.wind lo pone nature.js).
+      if (this.kind[i] === 5) {
+        const ph = this.p[k] * 0.9 + this.p[k + 2] * 0.7 + this.life[i] * 2.3, w = Particles.wind;
+        this.v[k] = w.x + Math.sin(ph) * 0.45; this.v[k + 2] = w.z + Math.cos(ph * 1.3) * 0.45;
+        this.v[k + 1] = -0.55 - 0.2 * Math.sin(ph * 2);
+      }
       const nx = this.p[k] + this.v[k] * dt, ny = this.p[k + 1] + this.v[k + 1] * dt, nz = this.p[k + 2] + this.v[k + 2] * dt;
+      if (this.kind[i] === 5 && blocked(nx, ny, nz)) {
+        // Contra una pared resbala hacia abajo; en el suelo se queda quieta hasta desaparecer.
+        if (!blocked(this.p[k], ny, this.p[k + 2])) this.p[k + 1] = ny;
+        else if (this.life[i] > 3) this.life[i] = 3;
+        continue;
+      }
       // Gotas: se acaban al caer al agua o al tocar el suelo.
       if (this.kind[i] === 4 && this.v[k + 1] < 0 && (blocked(nx, ny, nz) || BLOCKS[world.get(Math.floor(nx), Math.floor(ny), Math.floor(nz))].liquid)) { this.remove(i); i--; continue; }
       if (blocked(nx, ny, nz)) {
@@ -147,7 +159,7 @@ class Particles {
     this.aCol.array.set(this.col.subarray(0, this.n * 3));
     for (let i = 0; i < this.n; i++) {
       // Las llamas y el humo se encogen al final de su vida.
-      const fade = this.kind[i] === 0 ? 1 : Math.min(1, this.life[i] / (this.maxLife[i] * 0.35));
+      const fade = this.kind[i] === 0 ? 1 : this.kind[i] === 5 ? Math.min(1, this.life[i] / 1.5) : Math.min(1, this.life[i] / (this.maxLife[i] * 0.35));
       this.aSize.array[i] = this.size[i] * fade;
     }
     for (const a of [this.aPos, this.aUv, this.aCol, this.aSize]) a.needsUpdate = true;
@@ -156,3 +168,4 @@ class Particles {
 
   clear() { this.n = 0; this.geometry.setDrawRange(0, 0); }
 }
+Particles.wind = { x: 0, z: 0 }; // viento para las hojas que caen (lo mueve nature.js)

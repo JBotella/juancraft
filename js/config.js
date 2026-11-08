@@ -105,6 +105,7 @@ const CONFIG = {
     musicVolume: 0.35, // Volumen de la música (0 a 1). La tecla M cambia entre todo / solo efectos / silencio.
     ambientVolume: 0.6, // Volumen de los sonidos de ambiente: fuego, lluvia, agua (0 a 1).
     stepVolume: 0.7,   // Volumen de los pasos (0 a 1).
+    natureSounds: true, // Pájaros de día; grillos, ranas y búhos de noche (según el bioma). Usan el volumen del ambiente.
   },
 
   // ---- Gráficos ----
@@ -112,6 +113,8 @@ const CONFIG = {
   view: {
     thirdDistance: 4,      // Distancia de la cámara al personaje, en bloques.
     zoomFactor: 4,         // Cuánto acerca el zoom (mantener Z).
+    aimMaxDist: 0,         // Hasta dónde mide la mira la distancia (zoom y F3), en bloques. 0 = hasta donde se ve.
+    zoomRange: true,       // Con el zoom (Z), sacar debajo de la mira la distancia y el nombre de lo que apuntas.
   },
 
   graphics: {
@@ -129,6 +132,9 @@ const CONFIG = {
     maxParticles: 3000,     // Máximo de partículas a la vez.
     mirrorReflections: true, // El cristal espejo refleja el entorno (false = solo brilla, más rápido).
     mirrorResolution: 128,   // Calidad del reflejo (64, 128 o 256; más = más nítido y más lento).
+    fireflies: true,         // Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales.
+    fallingLeaves: true,     // Hojas que caen de los árboles (pétalos en el cerezal); más con viento y tormenta. Necesita las partículas.
+    rainbow: true,           // Arcoíris al acabar de llover, si el sol está fuera y no muy alto.
   },
 
   // ---- Animales ----
@@ -186,6 +192,7 @@ const CONFIG = {
   fix(c.player, 'width', 0.2, 0.95);
   fix(c.player, 'fov', 30, 120);
   fix(c.player, 'mouseSensitivity', 0.05, 10);
+  fix(c.view, 'aimMaxDist', 0, 2048);
   fix(c.building, 'reach', 1, 64);
   fix(c.building, 'firstRepeatDelay', 0.02, 5);
   fix(c.building, 'repeatDelay', 0.02, 5);

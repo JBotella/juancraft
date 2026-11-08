@@ -185,6 +185,10 @@ function raycast(world, o, dir, maxDist) {
     if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; n = [-sx, 0, 0]; }
     else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; n = [0, -sy, 0]; }
     else { z += sz; t = tmz; tmz += tdz; n = [0, 0, -sz]; }
+    // Fuera del mundo y alejándose: ya no puede encontrar nada (allí todo es aire). Así un rayo
+    // largo, como el del telémetro, no recorre en vano cientos de celdas vacías.
+    if ((x < 0 && sx <= 0) || (x >= world.sx && sx >= 0) || (z < 0 && sz <= 0) || (z >= world.sz && sz >= 0) ||
+        (y >= world.sy && sy >= 0) || (y < 0 && sy <= 0)) return null;
   }
   return null;
 }
@@ -230,6 +234,9 @@ function patchLighting(mat, uniforms) {
       'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
   };
 }
+
+// Los cuatro rumbos, en el orden de DIR_XZ (0 = -Z).
+const CARDINAL = ['Norte (-Z)', 'Este (+X)', 'Sur (+Z)', 'Oeste (-X)'];
 
 const TIME_MODES = { ciclo: 'Ciclo automático', dia: 'Siempre de día', atardecer: 'Siempre atardecer', noche: 'Siempre de noche', amanecer: 'Siempre amanecer' };
 const FIXED_HOURS = { dia: 0.25, noche: 0.75, atardecer: 0.475, amanecer: 0.025 }; // momento del día de cada modo fijo
@@ -332,6 +339,7 @@ class Game {
     this.net = new Net(this);
     this.siege = new Siege(this);
     this.ambient = new Ambient(this);
+    this.nature = new Nature(this);
     this.collapse = new Collapse(this);
     this.targetMob = null;
     this.emitters = [];
@@ -729,6 +737,7 @@ class Game {
     this.emitters = [];
     this.siege.reset();
     this.ambient.reset();
+    this.nature.reset();
     this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
     this.env = createEnvironment(world);
@@ -3194,6 +3203,10 @@ class Game {
     const mh = this.mobs.raycast(eye, dir, CONFIG.building.reach);
     this.targetMob = mh && (!this.target || mh.t < this.target.t) ? mh.mob : null;
     if (this.targetMob) this.target = null;
+    // Telémetro de la mira: llega más lejos que la mano, así que recorre hasta
+    // CONFIG.view.aimMaxDist bloques; solo se calcula si se va a ver (zoom o F3).
+    this.aim = (this.zooming || this.showDebug) ? this.aimAt(eye, dir) : null;
+    this.updateZoomInfo();
     if (this.target) {
       this.selection.visible = true;
       this.selection.position.set(this.target.x + 0.5, this.target.y + 0.5, this.target.z + 0.5);
@@ -3203,6 +3216,7 @@ class Game {
     this.updateEffects(dt);
     this.siege.update(dt);
     this.ambient.update(dt);
+    this.nature.update(dt, eye);
     if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player);
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
@@ -3370,13 +3384,42 @@ class Game {
     }
   }
 
+  // A qué apunta el centro de la mira y a qué distancia, en bloques desde los ojos. Mira
+  // bloques y animales, y llega más lejos que la mano (CONFIG.building.reach): con aimMaxDist a 0,
+  // hasta donde se ve (el final de la niebla: con el horizonte lejano, hasta 1024 bloques).
+  aimAt(eye, dir) {
+    const lim = CONFIG.view.aimMaxDist > 0 ? CONFIG.view.aimMaxDist : (this.fogFar || 160);
+    const max = Math.max(CONFIG.building.reach, lim);
+    const b = raycast(this.world, eye, dir, max);
+    const m = this.mobs.raycast(eye, dir, max);
+    if (m && (!b || m.t < b.t)) return { t: m.t, name: m.mob.def.name };
+    if (b) return { t: b.t, name: BLOCKS[b.id].name };
+    return null;
+  }
+
+  // Rótulo bajo el punto de mira mientras se mantiene el zoom (Z): a qué distancia está lo que
+  // se apunta. Manejando una máquina de asedio no sale: ahí el zoom se va al punto de caída.
+  updateZoomInfo() {
+    const on = !!this.zooming && CONFIG.view.zoomRange !== false && !this.siege.on && !this.viewMode;
+    $('zoomInfo').classList.toggle('hidden', !on);
+    if (!on) return;
+    const a = this.aim;
+    $('zoomInfo').textContent = a ? `${a.t.toFixed(1)} bloques · ${a.name}` : 'sin blanco';
+  }
+
   updateDebug() {
-    const p = this.player.pos, t = this.target;
+    const p = this.player.pos, t = this.target, a = this.aim;
+    const v = this.player.vel, d = this.lastDir || { x: 0, y: 0, z: -1 };
+    const yaw = Math.round((Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360);
+    const pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, d.y))) * 180 / Math.PI);
     $('debug').textContent =
       `mcrf  ${this.fps} fps\n` +
       `XYZ: ${p.x.toFixed(2)} / ${p.y.toFixed(2)} / ${p.z.toFixed(2)}\n` +
       `Bloque: ${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}\n` +
       `Mirando: ${t ? `${t.x} ${t.y} ${t.z} (${BLOCKS[t.id].name})` : '-'}\n` +
+      `Apuntando: ${a ? `${a.t.toFixed(1)} bloques (${a.name})` : '-'}\n` +
+      `Velocidad: ${Math.hypot(v.x, v.z).toFixed(1)} bloques/s  Vertical: ${v.y.toFixed(1)}\n` +
+      `Dirección: ${CARDINAL[dirFromLook(d.x, d.z)]}  Rumbo: ${yaw}°  Cabeceo: ${pitch > 0 ? '+' : ''}${pitch}°\n` +
       `Chunks pendientes: ${this.chunks.dirty.size + (this.chunks.pending ? this.chunks.pending.length : 0)}  Ticks: ${this.ticker.queue.size}\n` +
       `Vuelo: ${this.player.flying ? 'sí' : 'no'}  Distancia: ${RENDER_DISTANCES[this.renderDist].name}\n` +
       `Hora: ${this.clockText()} (${TIME_MODES[this.time.mode]})  Luz: ${this.world.lightAt(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))}\n` +
@@ -3411,6 +3454,21 @@ class Game {
     return [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)];
   }
 
+  // ¿Se marcó la esquina en la mitad alta de la cara lateral de un bloque? Como al poner una losa a mano.
+  // Apuntando a la cara de arriba o de abajo cuenta como mitad baja (lo de siempre).
+  toolUpper() {
+    const h = this.target;
+    if (!h || h.n[1] !== 0 || !this.lastEye || !this.lastDir) return false;
+    return this.lastEye.y + this.lastDir.y * h.t - h.y > 0.5;
+  }
+
+  // Bloque con el que rellenan las herramientas: las losas van arriba si alguna esquina se marcó en la mitad alta.
+  toolBlock(id) {
+    const d = BLOCKS[id];
+    if (d.slab && d.place) return d.place({ n: [0, 1, 0], look: this.lastDir || { x: 0, y: 0, z: -1 }, upper: !!(this.sel.aUp || this.sel.bUp) });
+    return id;
+  }
+
   selBounds() {
     const { a, b } = this.sel;
     if (!a || !b) return null;
@@ -3425,11 +3483,11 @@ class Game {
       if (vol > CONFIG.building.toolMaxBlocks) { this.toast(`Selección demasiado grande (${vol} bloques)`); return false; } return true; };
     switch (code) {
       case 'KeyI': document.exitPointerLock(); this.openBuildsDialog(); break;
-      case 'KeyZ': this.sel.a = this.toolPos(); this.toast('Esquina 1: ' + this.sel.a.join(', ')); break;
-      case 'KeyX': this.sel.b = this.toolPos(); this.toast('Esquina 2: ' + this.sel.b.join(', ')); break;
+      case 'KeyZ': this.sel.a = this.toolPos(); this.sel.aUp = this.toolUpper(); this.toast('Esquina 1: ' + this.sel.a.join(', ') + (this.sel.aUp ? ' (mitad alta)' : '')); break;
+      case 'KeyX': this.sel.b = this.toolPos(); this.sel.bUp = this.toolUpper(); this.toast('Esquina 2: ' + this.sel.b.join(', ') + (this.sel.bUp ? ' (mitad alta)' : '')); break;
       case 'KeyL': {
         if (!needSel()) break;
-        const id = itemOf(this.hotbar[this.slot]);
+        const id = this.toolBlock(itemOf(this.hotbar[this.slot]));
         if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar para rellenar'); break; }
         this.bulkMix = this.mixOn();
         const n = this.bulk((put) => { for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) put(x, y, z, id); });
@@ -3856,7 +3914,7 @@ class Game {
     if (!s) { this.toast('Marca antes las dos esquinas (Z y X)'); return; }
     const vol = (s.x1 - s.x0 + 1) * (s.y1 - s.y0 + 1) * (s.z1 - s.z0 + 1);
     if (vol > CONFIG.building.toolMaxBlocks) { this.toast(`Selección demasiado grande (${vol} bloques)`); return; }
-    const id = itemOf(this.hotbar[this.slot]), w = this.world;
+    const id = this.toolBlock(itemOf(this.hotbar[this.slot])), w = this.world;
     if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar con las herramientas'); return; }
     if (kind === 'replace' && (target === null || target === undefined)) { this.toast('Apunta al bloque que quieres cambiar antes de pulsar Tab'); return; }
     this.bulkMix = this.mixOn();
