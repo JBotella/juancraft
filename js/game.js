@@ -410,12 +410,19 @@ class Game {
       s.appendChild(document.createElement('img'));
       hb.appendChild(s);
     }
+    // Fondo de las ventanas: la tierra del propio juego, oscurecida (como las pantallas de Minecraft).
+    try { document.documentElement.style.setProperty('--dirt', 'url(' + Textures.tileCanvas(T.DIRT).toDataURL() + ')'); } catch (e) { /* sin fondo */ }
     const tabs = $('invTabs');
     tabs.innerHTML = '';
     INVENTORY_TABS.forEach((tab, i) => {
-      const b = tabs.appendChild(el('button', 'invTab', tab.name));
+      const b = tabs.appendChild(el('button', 'invTab'));
+      const icon = b.appendChild(el('img'));
+      icon.src = Textures.icon(tab.items[0]);
+      b.appendChild(el('span', '', tab.name));
+      b.title = tab.name;
       b.onclick = () => { this.invSub = -1; this.showInvTab(i); };
     });
+    try { this.recent = JSON.parse(localStorage.getItem('mcrf.recientes') || '[]').filter((id) => BLOCKS[id] && BLOCKS[id].name); } catch (e) { this.recent = []; }
     this.invTab = 0; this.invSub = -1;
     this.showInvTab(0);
     // Buscador: escribe parte del nombre y salen los bloques de todas las pestañas.
@@ -445,27 +452,40 @@ class Game {
       b.classList.toggle('active', k - 1 === this.invSub);
       b.onclick = () => { this.invSub = k - 1; this.showInvTab(i); };
     });
+    // Recientes: los últimos bloques elegidos en este menú (no salen mientras se busca).
+    const rec = $('invRecent');
+    rec.innerHTML = '';
+    if (!q && this.recent && this.recent.length) {
+      rec.appendChild(el('span', 'invRecentLabel', 'Recientes'));
+      for (const id of this.recent) rec.appendChild(this.invCell(id));
+    }
     let items = this.invSub >= 0 ? tab.groups[this.invSub].items : tab.items;
     if (q) {
       const words = q.split(/\s+/);
       items = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].filter((id) => { const n = norm(BLOCKS[id].name); return words.every((w) => n.includes(w)); });
       if (!items.length) grid.appendChild(el('div', 'saveEmpty', 'Ningún bloque se llama así.'));
     }
-    for (const id of items) {
-      const cell = el('button', 'invCell');
-      cell.title = BLOCKS[id].name;
-      const img = el('img');
-      img.src = Textures.icon(id);
-      cell.appendChild(img);
-      cell.addEventListener('mouseenter', () => { $('invName').textContent = BLOCKS[id].name; });
-      cell.addEventListener('click', () => {
-        this.hotbar[this.slot] = id;
-        this.updateHotbar();
-        this.closeInventory();
-      });
-      grid.appendChild(cell);
-    }
+    for (const id of items) grid.appendChild(this.invCell(id));
     grid.scrollTop = 0;
+  }
+
+  // Casilla de un bloque en el menú de bloques: al pulsarla va a la mano y se apunta en recientes.
+  invCell(id) {
+    const cell = el('button', 'invCell');
+    cell.title = BLOCKS[id].name;
+    const img = el('img');
+    img.src = Textures.icon(id);
+    cell.appendChild(img);
+    cell.addEventListener('mouseenter', () => { $('invName').textContent = BLOCKS[id].name; });
+    cell.addEventListener('mouseleave', () => { $('invName').textContent = 'Seleccionar bloque'; });
+    cell.addEventListener('click', () => {
+      this.hotbar[this.slot] = id;
+      this.recent = [id, ...(this.recent || []).filter((r) => r !== id)].slice(0, 12);
+      try { localStorage.setItem('mcrf.recientes', JSON.stringify(this.recent)); } catch (e) { /* sin almacenamiento */ }
+      this.updateHotbar();
+      this.closeInventory();
+    });
+    return cell;
   }
 
   updateHotbar() {
@@ -513,7 +533,8 @@ class Game {
     $('invName').textContent = 'Seleccionar bloque';
     document.exitPointerLock();
     const search = $('invSearch');
-    if (search.value) { search.value = ''; this.showInvTab(this.invTab); }
+    search.value = '';
+    this.showInvTab(this.invTab); // siempre: así los recientes salen al día
     setTimeout(() => search.focus(), 0);
   }
 
@@ -536,6 +557,7 @@ class Game {
 
   bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    this.snapPanels();
 
     $('btnPlay').addEventListener('click', () => this.lock());
     $('btnSave').addEventListener('click', () => this.openSaveDialog());
@@ -552,6 +574,8 @@ class Game {
     $('btnElements').addEventListener('click', () => { this.hideMenu(); new ElementEditor(this); });
     $('btnBlocks').addEventListener('click', () => { this.hideMenu(); new BlockEditor(this); });
     $('btnCharacter').addEventListener('click', () => openCharacterDialog(this));
+    $('btnEditors').addEventListener('click', () => this.openEditorsDialog());
+    $('btnControls').addEventListener('click', () => this.openControlsDialog());
     $('dialog').addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeDialog(); });
     $('importBuild').addEventListener('change', (e) => {
       const f = e.target.files[0];
@@ -906,16 +930,55 @@ class Game {
       : `Partida actual: ${this.saveName || 'sin guardar'} (sin guardar)`;
   }
 
+  // Centra las ventanas (pausa, bloques, diálogos) en un píxel entero. Centradas con CSS caen a medio píxel cuando
+  // el hueco que sobra es impar, y entonces los paneles con barra de desplazamiento dan saltitos de 1 px al pasar el
+  // ratón por encima (Chrome redondea distinto cada vez que redibuja).
+  snapPanels() {
+    const overlays = ['menu', 'inventory', 'dialog'].map((id) => $(id)).filter(Boolean);
+    const snap = (ov) => {
+      const p = ov.firstElementChild;
+      if (!p || ov.classList.contains('hidden')) return;
+      const cs = getComputedStyle(ov);
+      const freeY = ov.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - p.getBoundingClientRect().height;
+      const freeX = ov.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - p.getBoundingClientRect().width;
+      p.style.margin = Math.max(0, Math.floor(freeY / 2)) + 'px 0 0 ' + Math.max(0, Math.floor(freeX / 2)) + 'px';
+    };
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => overlays.forEach(snap));
+    for (const ov of overlays) { ro.observe(ov); if (ov.firstElementChild) ro.observe(ov.firstElementChild); }
+    window.addEventListener('resize', () => requestAnimationFrame(() => overlays.forEach(snap)));
+  }
+
   // ---------- Diálogos ----------
   openDialog(title) {
     $('dlgTitle').textContent = title;
     const body = $('dlgBody');
     body.innerHTML = '';
+    $('dialog').firstElementChild.classList.remove('wide');
     $('dialog').classList.remove('hidden');
     return body;
   }
 
   closeDialog() { $('dialog').classList.add('hidden'); }
+
+  openEditorsDialog() {
+    const body = this.openDialog('Editores');
+    const item = (label, note, btn) => {
+      const b = body.appendChild(el('button', 'mc-btn', label));
+      b.onclick = () => { this.closeDialog(); $(btn).click(); };
+      body.appendChild(el('p', 'dlgNote edNote', note));
+    };
+    item('Editor de elementos', 'Diseña muebles y adornos con piezas de varios bloques, y úsalos como uno más.', 'btnElements');
+    item('Editor de bloques', 'Pinta la textura de un bloque nuevo píxel a píxel y elige cómo se comporta.', 'btnBlocks');
+    body.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => this.closeDialog();
+  }
+
+  openControlsDialog() {
+    const body = this.openDialog('Controles');
+    $('dialog').firstElementChild.classList.add('wide');
+    body.appendChild($('helpTpl').content.cloneNode(true));
+    body.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => this.closeDialog();
+  }
 
   confirmDialog(text, okLabel) {
     return new Promise((resolve) => {
@@ -1656,10 +1719,25 @@ class Game {
       for (const d of SETTINGS_DEF) if (d.key) this.optionsBefore[d.key] = Settings.get(d.path);
     }
     const body = this.openDialog('Opciones');
+    $('dialog').firstElementChild.classList.add('wide');
+    // Secciones (Vista, Controles...): una columna a la izquierda y lo de la elegida a la derecha.
+    const groups = [];
     for (const d of SETTINGS_DEF) {
-      if (d.group) { body.appendChild(el('div', 'optGroup', d.group)); continue; }
-      if (d.type === 'quality') { this.qualityRow(body, d); continue; }
-      const row = body.appendChild(el('label', 'optRow'));
+      if (d.group) groups.push({ name: d.group, items: [] });
+      else if (groups.length) groups[groups.length - 1].items.push(d);
+    }
+    if (!(this.optTab >= 0 && this.optTab < groups.length)) this.optTab = 0;
+    const wrap = body.appendChild(el('div', 'optWrap'));
+    const side = wrap.appendChild(el('div', 'optSide'));
+    const pane = wrap.appendChild(el('div', 'optPane'));
+    groups.forEach((g, i) => {
+      const b = side.appendChild(el('button', 'mc-btn optTab', g.name));
+      b.classList.toggle('active', i === this.optTab);
+      b.onclick = () => { this.optTab = i; this.openOptions(true); };
+    });
+    for (const d of groups[this.optTab].items) {
+      if (d.type === 'quality') { this.qualityRow(pane, d); continue; }
+      const row = pane.appendChild(el('label', 'optRow'));
       row.appendChild(el('span', '', d.label));
       const v = Settings.get(d.path);
       let input;
@@ -1681,7 +1759,7 @@ class Game {
         input.oninput = () => { show(); this.changeSetting(d, Number(input.value)); };
       }
     }
-    const row = body.appendChild(el('div', 'row'));
+    const row = body.appendChild(el('div', 'row optButtons'));
     const done = row.appendChild(el('button', 'mc-btn', 'Hecho'));
     const cancel = row.appendChild(el('button', 'mc-btn', 'Cancelar'));
     const reset = row.appendChild(el('button', 'mc-btn', 'Valores de config.js'));

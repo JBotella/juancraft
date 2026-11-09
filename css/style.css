@@ -323,3 +323,178 @@ body.editing #hotbar, body.editing #crosshair { display: none; }
 #targetHud.hidden { display: none; }
 #targetBar { height: 8px; margin: 3px 0; background: rgba(255, 255, 255, 0.18); }
 #targetFill { height: 100%; width: 100%; background: #6cc26c; }
+
+/* =====================================================================
+   Menús al estilo Minecraft clásico, pulidos (versión 10).
+   Ventanas con el fondo de tierra oscurecido, botones de piedra iguales y
+   casillas, deslizadores, desplegables y barras de desplazamiento propios.
+   ===================================================================== */
+:root { --dirt: none; --frame-hi: rgba(255, 255, 255, 0.16); --frame-lo: rgba(0, 0, 0, 0.55); }
+
+/* Fondo de las ventanas: tierra oscurecida, en píxeles grandes. */
+.panel.dlg, .panel.inv, .edPanel {
+  background: linear-gradient(rgba(12, 10, 8, 0.80), rgba(12, 10, 8, 0.80)), var(--dirt) repeat;
+  background-size: auto, 64px 64px;
+  image-rendering: pixelated;
+  border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 var(--frame-hi), inset -2px -2px 0 var(--frame-lo), 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.panel.dlg h2, .panel.inv h2 { padding-bottom: 6px; margin-bottom: 10px; border-bottom: 2px solid rgba(0, 0, 0, 0.6); box-shadow: 0 2px 0 rgba(255, 255, 255, 0.08); }
+.panel.dlg.wide { max-width: 860px; }
+
+/* Botones: todos de piedra, del mismo alto, con el borde en relieve y un estado "pulsado". */
+.mc-btn {
+  font-size: 22px; line-height: 1.1; min-height: 40px; padding: 6px 10px;
+  background: #6f6f6f linear-gradient(rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.06));
+  border: 2px solid #000; border-radius: 0;
+}
+.mc-btn:active { box-shadow: inset 2px 2px 0 #3a3a3a, inset -2px -2px 0 #8a8a8a; }
+.mc-btn:focus-visible { outline: 2px solid #fff; outline-offset: 0; }
+.mc-btn:disabled { background: #2c2c2c; color: #8a8a8a; box-shadow: none; cursor: default; text-shadow: none; }
+
+/* ---------- Menú de pausa ---------- */
+.menuPanel { max-width: 540px; }
+#menu .menuPanel h1 { font-size: clamp(56px, 10vh, 92px); }
+#menu .subtitle { margin-bottom: 14px; }
+#worldInfo { margin: -6px 0 12px; }
+.mc-btn.menuPlay { margin: 0 0 8px; font-size: 26px; min-height: 46px; }
+.menuGrid, .quickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.menuGrid .mc-btn, .quickGrid .mc-btn { margin: 0; }
+.quickGrid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.quickGrid .mc-btn { font-size: 18px; min-height: 36px; padding: 4px 6px; }
+.menuSep {
+  display: flex; align-items: center; gap: 10px; margin: 16px 0 8px;
+  font-size: 19px; color: #c8c8c8; text-shadow: 2px 2px 0 #000;
+}
+.menuSep::before, .menuSep::after { content: ''; flex: 1; height: 2px; background: rgba(255, 255, 255, 0.25); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.dlgNote.edNote { margin: -2px 0 10px; }
+@media (max-width: 600px) {
+  .quickGrid { grid-template-columns: 1fr 1fr; }
+}
+
+/* Ayuda de controles (ventana "Controles..."). */
+#dlgBody .help { margin: 0 0 10px; background: rgba(0, 0, 0, 0.35); border: 2px solid #000; }
+
+/* ---------- Casillas, deslizadores y desplegables ---------- */
+input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; margin: 0; flex-shrink: 0;
+  width: 24px; height: 24px; cursor: pointer;
+  background: #000; border: 2px solid #a0a0a0;
+}
+input[type=checkbox]:hover { border-color: #fff; }
+input[type=checkbox]:checked {
+  background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 7' shape-rendering='crispEdges'%3E%3Cpath fill='%2380ff20' d='M6 1h1v1h-1zM7 1h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1z'/%3E%3C/svg%3E") center / 16px 14px no-repeat;
+}
+
+input[type=range] { appearance: none; -webkit-appearance: none; height: 24px; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 24px; background: #000; border: 2px solid #a0a0a0; }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 24px; margin-top: -2px;
+  background: #8b8b8b; border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 #c6c6c6, inset -2px -2px 0 #555;
+}
+input[type=range]:hover::-webkit-slider-thumb { background: #7e88c8; box-shadow: inset 2px 2px 0 #bcc4ff, inset -2px -2px 0 #4c5490; }
+input[type=range]::-moz-range-track { height: 20px; background: #000; border: 2px solid #a0a0a0; }
+input[type=range]::-moz-range-thumb { width: 10px; height: 24px; border-radius: 0; background: #8b8b8b; border: 2px solid #000; }
+
+select.mc-input {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 28px;
+  background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23d0d0d0' d='M1 2h6v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1z'/%3E%3C/svg%3E") right 8px center / 14px no-repeat;
+}
+select.mc-input option { background: #111; color: #fff; }
+
+/* Barras de desplazamiento de piedra, siempre del mismo ancho.
+   Ojo: NO usar scrollbar-width ni scrollbar-color. Si están, Chrome y Edge los prefieren a estos estilos y en
+   Windows 11 dibujan las barras finas de estilo Fluent, que se ensanchan o aparecen al pasar el ratón por
+   encima y hacen saltar el contenido. Con solo estos estilos la barra es fija y no cambia al pasar el ratón. */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.45); }
+::-webkit-scrollbar-thumb { background: #8b8b8b; border: 2px solid #000; box-shadow: inset 2px 2px 0 #c6c6c6, inset -2px -2px 0 #555; }
+::-webkit-scrollbar-thumb:hover { background: #9a9a9a; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- Opciones: secciones a la izquierda ---------- */
+.optWrap { display: grid; grid-template-columns: 190px 1fr; gap: 14px; }
+.optSide { display: flex; flex-direction: column; gap: 6px; }
+.optSide .mc-btn { margin: 0; font-size: 20px; min-height: 36px; text-align: left; padding: 4px 12px; }
+.optSide .mc-btn.active { background: #7e88c8; color: #ffffa0; box-shadow: inset 2px 2px 0 #bcc4ff, inset -2px -3px 0 #4c5490; }
+/* Alto fijo en píxeles enteros (nada en vh ni con decimales): un panel desplazado que cae a medio píxel hace que
+   Chrome redondee distinto al redibujar, y el contenido da saltitos de 1 px al pasar el ratón por encima. */
+.optPane { background: rgba(0, 0, 0, 0.35); border: 2px solid #000; padding: 8px 14px; height: 440px; overflow-y: auto; }
+@media (max-height: 720px) { .optPane { height: 360px; } }
+@media (max-height: 600px) { .optPane { height: 260px; } }
+/* Hueco de la barra siempre reservado: pasar de una sección que cabe (Vista) a una que no (Reglas del mundo)
+   no estrecha el contenido. */
+.optPane, #invGrid, #invTabs, .saveList, .panel.dlg, .edPanel, .edGrid { scrollbar-gutter: stable; }
+.optRow { min-height: 38px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.optRow:last-child { border-bottom: none; }
+.optRow input[type=range] { width: 220px; }
+.optRow select { width: 240px; }
+.optButtons { margin-top: 12px; }
+.optButtons .mc-btn { margin: 0; }
+@media (max-width: 760px) {
+  .optWrap { grid-template-columns: 1fr; }
+  .optSide { flex-direction: row; flex-wrap: wrap; }
+  .optSide .mc-btn { flex: 1 1 auto; width: auto; }
+  .optRow { gap: 8px; }
+  .optRow input[type=range] { width: auto; flex: 0 1 160px; min-width: 90px; }
+  .optRow .optVal { width: 84px; }
+  .optRow select { width: auto; max-width: 52%; }
+}
+
+/* ---------- Menú de bloques: categorías a la izquierda, recientes arriba ---------- */
+.panel.inv { max-width: 900px; height: min(680px, calc(100vh - 32px)); padding: 14px 16px; text-align: left; }
+.invHead { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.invHead h2 { flex: 0 0 auto; min-width: 230px; margin: 0; padding: 0; border: none; box-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.invHead #invSearch { margin: 0; flex: 1; }
+.invBody { flex: 1; min-height: 0; display: grid; grid-template-columns: 225px 1fr; gap: 12px; }
+#invTabs { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 3px; margin: 0; overflow-y: auto; padding-right: 2px; }
+.invTab {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 auto; text-align: left;
+  padding: 3px 8px; font-size: 20px; color: #ddd;
+  background: rgba(60, 60, 60, 0.75); border: 2px solid #000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+}
+.invTab img { width: 26px; height: 26px; image-rendering: pixelated; flex-shrink: 0; }
+.invTab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invTab:hover { background: rgba(110, 110, 150, 0.85); }
+.invTab.active { background: #7e88c8; color: #ffffa0; box-shadow: inset 2px 2px 0 #bcc4ff, inset -2px -2px 0 #4c5490; }
+.invMain { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#invRecent { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 6px; background: rgba(0, 0, 0, 0.35); border: 2px solid #000; overflow: hidden; }
+#invRecent:empty { display: none; }
+.invRecentLabel { font-size: 18px; color: #c8c8c8; margin-right: 6px; flex-shrink: 0; }
+#invRecent .invCell { width: 40px; height: 40px; flex: 0 0 40px; padding: 3px; }
+#invSubs .invSub { font-size: 18px; padding: 1px 10px; border: 2px solid #000; background: rgba(60, 60, 60, 0.75); }
+#invSubs .invSub.active { background: #5d8f6a; }
+#invGrid { flex: 1; max-height: none; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 3px; align-content: start; padding: 4px; background: rgba(0, 0, 0, 0.35); border: 2px solid #000; }
+/* Casillas como las del inventario de Minecraft: hundidas, gris. */
+.invCell {
+  background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737; padding: 4px;
+}
+.invCell:hover { background: #c5c5c5; border-color: #373737 #fff #fff #373737; outline: 2px solid #fff; outline-offset: -2px; }
+@media (max-width: 760px) {
+  .invHead { flex-direction: column; align-items: stretch; }
+  .invHead h2 { max-width: none; }
+  .invBody { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #invTabs { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .invTab span { display: none; }
+}
+
+/* ---------- Resto de ventanas ---------- */
+.saveList { background: rgba(0, 0, 0, 0.4); }
+.saveRow.clickable:hover { background: rgba(126, 136, 200, 0.35); }
+.mapBar { padding: 6px 8px; background: linear-gradient(rgba(12, 10, 8, 0.8), rgba(12, 10, 8, 0.8)), var(--dirt) repeat; background-size: auto, 64px 64px; image-rendering: pixelated; border: 2px solid #000; }
+.mapBar .mc-btn { min-height: 36px; font-size: 20px; }
+#toast { border: 2px solid #000; background: rgba(0, 0, 0, 0.7); }
+/* Con el menú de pausa abierto no asoma la barra de bloques por debajo. */
+body:has(#menu:not(.hidden)) #hotbar, body:has(#menu:not(.hidden)) #blockName { display: none; }
+
+/* Alturas de línea enteras en las ventanas (con "normal" o 1.1 salen decimales y las filas no caen en píxel justo). */
+.panel.dlg, .panel.inv { line-height: 22px; }
+.panel.dlg h2, .panel.inv h2 { line-height: 34px; }
+.mc-btn { line-height: 24px; }
+.optRow { line-height: 22px; font-size: 21px; }
+.dlgNote { line-height: 20px; }
+.optSide .mc-btn { line-height: 24px; }
+/* Las ventanas no se estiran a todo el alto: su posición la pone snapPanels() (game.js), en píxel entero. */
+.overlay > .panel { align-self: flex-start; }

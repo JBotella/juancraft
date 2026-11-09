@@ -9,8 +9,9 @@
 //
 //  Cómo decide si algo está apoyado: desde el bloque de al lado del hueco se
 //  recorre la estructura de bloque en bloque (por las caras, no en diagonal),
-//  bajando primero. Si se llega al suelo (y <= 1), a la roca madre o a una
-//  máquina de asedio, está apoyado. Si el recorrido se acaba sin llegar a
+//  bajando primero. Si se llega al suelo (y <= 1) o a la roca madre, está apoyado.
+//  Las máquinas de asedio no sujetan nada (ni hacen de suelo ni unen trozos): se
+//  sostienen si tienen algo firme debajo, y si no, se hacen pedazos (checkMachine). Si el recorrido se acaba sin llegar a
 //  ninguno de esos sitios, el trozo está suelto y cae. Si el trozo es enorme
 //  (más de maxPiece bloques) se deja estar: no se derrumba medio mundo.
 // =====================================================================
@@ -72,6 +73,9 @@ class Collapse {
     return !!d.solid && !d.liquid && !d.plant;
   }
 
+  // Celda de una máquina de asedio (la central o una de sus piezas).
+  static machine(d) { return !!(d.siege || d.ghost); }
+
   // Piezas de varios bloques o con datos propios: no caen de una pieza, se rompen con el derrumbe.
   static fragile(d) {
     return !!(d.door || d.bed || d.big || d.bigItem || d.bigPainting || d.tallLower || d.sign);
@@ -129,6 +133,7 @@ class Collapse {
       if (this.falling.has(key)) { this.pending.add(key); continue; }   // aún cayendo: al aterrizar
       const x = key % w.sx, z = Math.floor(key / w.sx) % w.sz, y = Math.floor(key / (w.sx * w.sz));
       if (!w.inBounds(x, y, z) || !Collapse.holds(w.get(x, y, z))) continue;
+      if (Collapse.machine(BLOCKS[w.get(x, y, z)])) { this.checkMachine(x, y, z, done); continue; }
       const r = this.findLoose(x, y, z, done);
       work += r.visited;
       if (r.cells && r.cells.length) { this.drop(r.cells); pieces++; }
@@ -153,14 +158,17 @@ class Collapse {
       if (this.falling.has(g.cellKey(x, y, z))) continue;
       const id = w.get(x, y, z);
       const d = BLOCKS[id];
-      // Apoyado: el suelo, la roca madre o una máquina (las máquinas no se derrumban).
-      if (y <= 1 || id === B.BEDROCK || d.siege || d.ghost) { grounded = true; break; }
+      // Apoyado: el suelo o la roca madre. Una máquina de asedio NO: si lo fuera, un escorpión en lo alto
+      // de una torre la sujetaría entera aunque le volaras la base (pasaba con el faro de MundoTest).
+      if (y <= 1 || id === B.BEDROCK) { grounded = true; break; }
+      if (Collapse.machine(d)) continue; // por si acaso: las máquinas no forman parte del trozo
       cells.push([x, y, z, id]);
       if (cells.length > COLLAPSE.maxPiece) { grounded = true; break; }   // demasiado grande: se deja estar
       for (const o of COLLAPSE_ORDER) {
         const a = x + o[0], b = y + o[1], c = z + o[2];
         if (!w.inBounds(a, b, c)) continue;
-        if (!Collapse.holds(w.get(a, b, c))) continue;
+        const nb = w.get(a, b, c);
+        if (!Collapse.holds(nb) || Collapse.machine(BLOCKS[nb])) continue; // las máquinas no unen ni sostienen
         const k = g.cellKey(a, b, c);
         if (seen.has(k)) continue;
         seen.add(k);
@@ -169,6 +177,34 @@ class Collapse {
     }
     for (const k of seen) done.add(k);
     return { cells: grounded ? null : cells, visited: seen.size };
+  }
+
+  // Una máquina de asedio sigue en pie si alguna de las celdas de su base tiene debajo algo firme que
+  // no esté cayendo. Si no, se hace pedazos (como cuando la destruye un arma).
+  checkMachine(x, y, z, done) {
+    const g = this.g, w = g.world, d = BLOCKS[w.get(x, y, z)];
+    const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z);
+    if (!m) return;
+    const mk = g.cellKey(m[0], m[1], m[2]);
+    if (done.has(mk)) return;
+    done.add(mk);
+    const id = w.get(m[0], m[1], m[2]);
+    if (!BLOCKS[id].siege) return;
+    for (const [a, b, c] of siegeCells(id, m[0], m[1], m[2])) {
+      if (b !== m[1]) continue; // solo la base
+      const below = w.get(a, b - 1, c);
+      if (b - 1 <= 1 || below === B.BEDROCK) return;
+      if (Collapse.holds(below) && !Collapse.machine(BLOCKS[below]) && !this.falling.has(g.cellKey(a, b - 1, c))) return;
+    }
+    this.wreckMachine(m, id);
+  }
+
+  wreckMachine(m, id) {
+    const g = this.g;
+    if (g.siege && g.siege.hurtMachine) { g.siege.hurtMachine(m, Infinity); return; } // la misma rotura que con armas
+    g.bigMoving = true;
+    for (const [a, b, c] of siegeCells(id, m[0], m[1], m[2])) g.setBlock(a, b, c, B.AIR);
+    g.bigMoving = false;
   }
 
   // ---------- Derrumbar un trozo ----------

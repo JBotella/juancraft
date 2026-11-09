@@ -871,7 +871,12 @@ function blockToughness(def) {
 
   // Primero lo que ya tiene pestaña propia bien definida.
   const food = old.Comida, energy = old['Energía'], animals = old.Animales, signs = old.Carteles;
-  const roofs = take(old.Tejados, () => true), ramps = take(old.Rampas, () => true);
+  // Los tejados de madera usan los tablones, escaleras y losas de madera de siempre, y las rampas, el bloque
+  // normal de su material (piedra, tierra, hierba...). Esos van a su pestaña de siempre (Construcción, Formas,
+  // Naturaleza...), no a Tejados ni a Rampas: si no, solo se encontraban allí. Las tejas, la pizarra, la paja y la
+  // chapa sí son de tejado.
+  const basics = new Set(ROOF8.filter((r) => /^madera/i.test(r.name)).flatMap((r) => [r.mat, r.stairs, r.slab]).concat(RAMP8.mats.map((m) => m.mat)));
+  const roofs = take(old.Tejados, (id) => !basics.has(id)), ramps = take(old.Rampas, (id) => !basics.has(id));
   take(all, inList(food)); take(all, inList(energy)); take(all, inList(animals)); take(all, inList(signs));
 
   const water = take(all, (id, n) => BLOCKS[id].liquid || /Surtidor|Cascada|Chorro|Burbujeador/.test(n));
@@ -922,7 +927,7 @@ function blockToughness(def) {
     ['Otras formas', take(old['Con forma'], () => true)],
   ];
   const building = [
-    ['Piedra y roca', take(all, re(/^Piedra|^Roca|^Granito|^Andesita|^Diorita|^Pizarra|^Basalto|^Mármol|^Caliza|^Toba|^Sillar|^Adoqu|^Mampost|^Obsidiana|^Arenisca|^Cuarzo|^Ladrillo de piedra|^Lecho|^Bedrock/))],
+    ['Piedra y roca', take(all, re(/^Piedra|^Roca|^Granito|^Andesita|^Diorita|^Pizarra|^Basalto|^Mármol|^Caliza|^Toba|^Sillar|^Adoqu|^Mampost|^Obsidiana|^Arenisca|^Cuarzo|^Ladrillo de piedra|^Lecho|^Bedrock|^Bloque de hormigón/))],
     ['Ladrillo', take(all, re(/^Ladrillos?|^Azulejo|^Baldosa/))],
     ['Madera', take(all, re(/^Madera|^Tablones?|^Tablas?|^Parqué|^Entramado/))],
     ['Metal', take(all, re(/^Bloque de|^Cobre|^Hierro|^Oro|^Acero|^Chapa/))],

@@ -37,35 +37,40 @@
   </div>
 
   <div id="menu" class="overlay hidden">
-    <div class="panel">
+    <div class="panel menuPanel">
       <h1>Juancraft</h1>
       <p class="subtitle">Una copiaza de Minecraft</p>
       <p id="worldInfo"></p>
-      <div class="row">
-        <button id="btnPlay" class="mc-btn btnWide">Jugar</button>
-        <button id="btnOptions" class="mc-btn">Opciones</button>
-        <button id="btnMap" class="mc-btn">Mapa</button>
-        <button id="btnNet" class="mc-btn">Multijugador</button>
-      </div>
-      <div class="row">
-        <button id="btnElements" class="mc-btn">Editor de elementos</button>
-        <button id="btnBlocks" class="mc-btn">Editor de bloques</button>
-        <button id="btnCharacter" class="mc-btn">Personaje</button>
-      </div>
-      <div class="row">
+      <button id="btnPlay" class="mc-btn menuPlay">Jugar</button>
+      <div class="menuGrid">
         <button id="btnSave" class="mc-btn">Guardar mundo</button>
         <button id="btnLoad" class="mc-btn">Cargar mundo</button>
-      </div>
-      <div class="row">
         <button id="btnNew" class="mc-btn">Nuevo mundo</button>
-        <button id="btnTime" class="mc-btn">Hora: Ciclo automático</button>
-        <button id="btnCollapse" class="mc-btn" title="Lo que se queda colgando en el aire al destruir algo se cae (K)">Derrumbes: No</button>
+        <button id="btnNet" class="mc-btn">Multijugador</button>
+        <button id="btnMap" class="mc-btn">Mapa</button>
+        <button id="btnCharacter" class="mc-btn">Personaje</button>
+        <button id="btnOptions" class="mc-btn">Opciones...</button>
+        <button id="btnEditors" class="mc-btn">Editores...</button>
       </div>
-      <div class="row">
-        <button id="btnLiquids" class="mc-btn">Líquidos: Modernos</button>
-        <button id="btnSound" class="mc-btn">Sonido: Efectos y música</button>
-        <button id="btnWeather" class="mc-btn">Clima: Variable</button>
+      <div class="menuSep">Ajustes rápidos</div>
+      <div class="quickGrid">
+        <button id="btnTime" class="mc-btn" title="Tecla N">Hora: Ciclo automático</button>
+        <button id="btnWeather" class="mc-btn" title="Tecla Y">Clima: Variable</button>
+        <button id="btnCollapse" class="mc-btn" title="Lo que se queda colgando en el aire al destruir algo se cae (tecla K)">Derrumbes: No</button>
+        <button id="btnLiquids" class="mc-btn" title="Tecla J">Líquidos: Modernos</button>
+        <button id="btnSound" class="mc-btn" title="Tecla M">Sonido: Efectos y música</button>
+        <button id="btnControls" class="mc-btn">Controles...</button>
       </div>
+      <!-- Los abre la ventana "Editores..." -->
+      <div class="hidden">
+        <button id="btnElements" class="mc-btn">Editor de elementos</button>
+        <button id="btnBlocks" class="mc-btn">Editor de bloques</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ayuda de los controles: la enseña la ventana "Controles..." del menú de pausa. -->
+  <template id="helpTpl">
       <div class="help">
         <div><b>WASD</b> moverse · <b>W W / Q</b> correr</div><div><b>Espacio</b> saltar / nadar</div>
         <div><b>Ratón izq.</b> romper</div><div><b>Ratón der.</b> colocar</div>
@@ -77,19 +82,26 @@
         <div><b>C / F5</b> cambiar cámara · <b>Z</b> zoom (con la distancia a lo que apuntas)</div><div><b>Alt + rueda</b> distancia de cámara</div>
         <div><b>N</b> hora · <b>Y</b> clima · <b>K</b> derrumbes</div><div><b>J</b> agua y lava · <b>M</b> sonido</div>
         <div><b>T</b> mapa · <b>F4</b> minimapa</div><div><b>F3</b> depuración · <b>Esc</b> pausa</div>
+        <div><b>F1</b> modo foto · <b>F2</b> captura</div><div><b>I</b> construcciones guardadas (en modo G)</div>
       </div>
-    </div>
-  </div>
+  </template>
 
   <div id="editor" class="hidden"></div>
 
   <div id="inventory" class="overlay hidden">
     <div class="panel inv">
-      <h2 id="invName">Seleccionar bloque</h2>
-      <input id="invSearch" class="mc-input" placeholder="Buscar bloque (p. ej. ladrillo, lámpara, silla)…" autocomplete="off">
-      <div id="invTabs"></div>
-      <div id="invSubs"></div>
-      <div id="invGrid"></div>
+      <div class="invHead">
+        <h2 id="invName">Seleccionar bloque</h2>
+        <input id="invSearch" class="mc-input" placeholder="Buscar bloque (p. ej. ladrillo, lámpara, silla)…" autocomplete="off">
+      </div>
+      <div class="invBody">
+        <div id="invTabs"></div>
+        <div class="invMain">
+          <div id="invRecent"></div>
+          <div id="invSubs"></div>
+          <div id="invGrid"></div>
+        </div>
+      </div>
     </div>
   </div>
 

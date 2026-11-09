@@ -94,9 +94,16 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 
 ### Menú de bloques
 
-Con **B** o **E** se abre el menú, organizado en pestañas: *Construcción*, *Con forma*, *Adornos*,
-*Colores* y *Naturaleza*. Si no caben todos los bloques, la lista tiene barra de desplazamiento.
-Al hacer clic en un bloque, se pone en la casilla seleccionada de la barra inferior.
+Con **B** o **E** se abre el menú. A la izquierda están las **categorías** (*Construcción*, *Formas*,
+*Tejados*, *Rampas*, *Puertas y ventanas*, *Luces*, *Muebles*...), cada una con el icono de uno de sus
+bloques; arriba, las **subcategorías** de la elegida (por ejemplo *Piedra y roca*, *Ladrillo*, *Madera*...),
+y encima de todo el **buscador**, que mira en todas las categorías a la vez.
+Al hacer clic en un bloque, se pone en la casilla seleccionada de la barra inferior. La fila
+**Recientes** guarda los últimos 12 bloques que has elegido, para volver a cogerlos sin buscarlos.
+
+Cada bloque está en un solo sitio: los tablones, escaleras y losas de madera están en *Construcción* y
+*Formas* (no en *Tejados*), y la piedra, la tierra, la hierba, la grava... en su categoría de siempre,
+no en *Rampas*; en *Tejados* y *Rampas* solo están las piezas propias de tejado y de rampa.
 
 ### Materiales
 
@@ -453,7 +460,8 @@ efectos y música, solo efectos o silencio. Los volúmenes están en `config.js`
 
 ### Opciones (menú de pausa)
 
-El botón **Opciones** permite cambiar sin tocar `config.js`, por grupos:
+El botón **Opciones...** permite cambiar sin tocar `config.js`. Las secciones están en una columna a la
+izquierda; al elegir una, a la derecha salen sus ajustes:
 
 - **Vista:** distancia de visión, campo de visión y minimapa.
 - **Controles:** sensibilidad e inversión del ratón.
@@ -1342,7 +1350,9 @@ agarrado a ella se vuelve a comprobar.
 
 **Detalles:**
 - Puertas, camas, portones, carteles y cuadros no caen de una pieza: se rompen con el derrumbe.
-- Las máquinas de asedio no se derrumban nunca (se destruyen por su resistencia, como antes).
+- Las máquinas de asedio **no sujetan nada**: una máquina en lo alto de una torre no impide que la torre caiga si
+  le vuelas la base. La máquina sigue en pie mientras tenga algo firme debajo; si lo que tiene debajo se derrumba,
+  **se hace pedazos** (como cuando la destruye un arma). Si la estabas manejando, te bajas de ella.
 - Un trozo enorme (más de 4.000 bloques) se deja como está, para no derrumbar medio mundo de golpe.
 - Lo que cae sobre ti se queda encima, no te atraviesa.
 - En red lo calcula el anfitrión y los demás lo ven; la opción es suya.
@@ -1398,3 +1408,16 @@ pausa, espera a que llueva fuerte y vuelve a *Clima: despejado*.
 **Opciones:** *Opciones → Gráficos → Hojas y pétalos que caen* y *Arcoíris al acabar de llover*
 (`graphics.fallingLeaves` y `graphics.rainbow`). Las hojas necesitan las partículas encendidas; la calidad
 *Baja* las apaga.
+
+### Menús nuevos
+
+Los menús tienen un aspecto de Minecraft clásico más cuidado: ventanas con el fondo de tierra oscurecido,
+botones de piedra todos iguales, y casillas, deslizadores, desplegables y barras de desplazamiento con el
+mismo estilo (antes eran los del navegador).
+
+- **Menú de pausa:** *Jugar* arriba; debajo, en dos columnas, *Guardar mundo*, *Cargar mundo*, *Nuevo
+  mundo*, *Multijugador*, *Mapa*, *Personaje*, *Opciones...* y *Editores...* (que abre el editor de
+  elementos o el de bloques). Aparte, los **ajustes rápidos**: hora, clima, derrumbes, líquidos y sonido
+  (con su tecla en la ayuda del botón), y *Controles...*, con la lista de teclas que antes ocupaba la parte de abajo.
+- **Opciones:** por secciones, a la izquierda (ver *Opciones (menú de pausa)*).
+- **Menú de bloques:** categorías a la izquierda con icono y fila de **Recientes** (ver *Menú de bloques*).

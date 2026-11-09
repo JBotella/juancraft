@@ -246,6 +246,37 @@ const escenarios = [
       return quedan ? quedan + ' piezas de vajilla siguen en el aire sin nada debajo' : null;
     },
   },
+  {
+    nombre: 'faro con escorpiones arriba al que se le vuela la base',
+    porqué: 'una máquina en lo alto no puede sujetar la torre: cae todo y las máquinas se hacen pedazos (faro de MundoTest)',
+    montar(w) {
+      const ESC = w.buscar('Escorpión', (d) => d.siege), cells = C.ejec('siegeCells');
+      w.escorpion = ESC;
+      w.suelo();
+      // Torre maciza de 3 x 3 hasta y=12, con dos escorpiones encima.
+      for (let y = 2; y <= 12; y++) for (let x = 10; x <= 12; x++) for (let z = 10; z <= 12; z++) w.poner(x, y, z, w.B.STONE_BRICK);
+      for (const [x, z] of [[10, 10], [12, 12]]) for (const [a, b, c, k] of cells(ESC, x, 13, z)) w.poner(a, b, c, k);
+      // Se vuela la base entera, muy por debajo de los escorpiones.
+      return () => w.volar([...celdas(10, 4, 12, 5, 10), ...celdas(10, 4, 12, 5, 11), ...celdas(10, 4, 12, 5, 12)]);
+    },
+    extra(w) { const n = w.cuenta(w.escorpion); return n ? n + ' escorpiones siguen en el aire' : null; },
+  },
+  {
+    nombre: 'escorpión sobre un pedestal junto a un muro que se derrumba',
+    porqué: 'la máquina bien apoyada sigue en pie, pero no sujeta el muro que solo toca con ella',
+    montar(w) {
+      const ESC = w.buscar('Escorpión', (d) => d.siege), cells = C.ejec('siegeCells');
+      w.escorpion = ESC;
+      w.suelo();
+      // Muro de 5 de ancho hasta y=9; al lado, un pedestal de 2 con el escorpión encima (toca el muro en y=4 y 5).
+      for (let y = 2; y <= 9; y++) for (let x = 8; x <= 12; x++) w.poner(x, y, 10, w.B.STONE_BRICK);
+      w.poner(7, 2, 10, w.B.STONE_BRICK); w.poner(7, 3, 10, w.B.STONE_BRICK);
+      for (const [a, b, c, k] of cells(ESC, 7, 4, 10)) w.poner(a, b, c, k);
+      // Se vuela la base del muro: lo de arriba solo toca el escorpión, y tiene que caer.
+      return () => w.volar([...celdas(8, 2, 12, 3, 10)]);
+    },
+    extra(w) { return w.cuenta(w.escorpion) ? null : 'el escorpión del suelo se ha roto'; },
+  },
 ];
 
 // Celdas de un prisma (x0..x1, y0..y1) en una z fija.
