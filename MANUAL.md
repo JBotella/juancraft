@@ -42,6 +42,42 @@ sus parámetros**: tamaño y altura del mundo, velocidad del personaje, alcance 
 - Windows puede avisar "Windows protegió su PC" la primera vez (el programa no está firmado):
   *Más información → Ejecutar de todas formas*.
 
+**Para un Mac:** doble clic en `crear-app-mac.bat` (en este PC, con Windows). Crea
+`dist\Juancraft-Mac\Juancraft.app` y lo mismo comprimido en `dist\Juancraft-Mac.zip` (unos 68 MB): lleva
+el zip al Mac, descomprímelo con doble clic y arrastra `Juancraft.app` a *Aplicaciones*. No hace falta
+instalar nada en el Mac: la aplicación lleva dentro el Node.js oficial, para Macs con chip Apple (M1, M2...)
+y con Intel, con macOS 11 o más nuevo. La primera vez descarga ese Node.js de nodejs.org (y comprueba que es
+idéntico al oficial); después reutiliza la descarga.
+
+- El juego se abre en su propia ventana con Chrome, Edge, Brave o Chromium; si el Mac no tiene ninguno,
+  se abre en Safari.
+- Al cerrar la ventana del juego, el programa se para solo a los pocos segundos. En Mac, cerrar la
+  ventana no cierra el navegador, así que la página avisa cada 5 s de que sigue abierta y el servidor se
+  para cuando deja de avisar.
+- Las partidas se guardan en **Documentos/Juancraft/saves** (dentro de una aplicación de Mac no se puede
+  escribir). Ahí también están `config.js` (se edita con TextEdit), `MANUAL.md` y `registro.txt`
+  (lo que hace el servidor, por si algo falla).
+- La aplicación no está firmada por Apple: la primera vez el Mac avisa. En macOS 15 o más nuevo se abre
+  desde *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*; en macOS 14 o anterior, con
+  clic derecho → *Abrir*. Si dice que "está dañada": en Terminal, `xattr -cr /Applications/Juancraft.app`.
+  Todo esto viene explicado en el `LEEME.txt` del zip.
+- Como el .exe, es una foto del código: si lo cambias, vuelve a ejecutar `crear-app-mac.bat`.
+
+**Para Linux:** doble clic en `crear-linux.bat` (en este PC). Crea `dist\Juancraft-Linux` y lo mismo comprimido
+en `dist\Juancraft-Linux.tar.gz` (unos 77 MB). En el Linux, descomprímelo en tu carpeta personal y ejecuta
+`./Juancraft` dentro de la carpeta. Para tenerlo en el menú de aplicaciones y en el escritorio, ejecuta una vez
+`./crear-acceso-directo.sh`. Tampoco hace falta instalar nada: lleva dentro el Node.js oficial para Linux de
+64 bits, de PC normal (x86-64) y ARM (por ejemplo, una Raspberry Pi 4 o 5 con sistema de 64 bits), y necesita
+una distribución de 2019 o más nueva (Ubuntu 20.04, Debian 10, Fedora 29 o posteriores).
+
+- Se abre en su propia ventana con Chrome, Chromium, Edge o Brave (también los de snap y flatpak); si no
+  hay ninguno, en el navegador normal. Al cerrar la ventana, el programa se para solo (con el mismo latido
+  que en Mac).
+- Las partidas se guardan en `saves` **dentro de la carpeta** del juego, como con el .exe. Ahí se crean
+  también `config.js` y `registro.txt` (los mensajes del servidor).
+- Instrucciones para el jugador en el `LEEME.txt` de la carpeta. Si cambias el código, vuelve a ejecutar
+  `crear-linux.bat`.
+
 **Si algo falla:** usa `jugar.bat`. Hace lo mismo, pero deja visible la ventana negra del servidor
 con sus mensajes (útil para ver errores). También para el servidor al cerrar el juego.
 

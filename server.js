@@ -256,6 +256,8 @@ async function handleApi(req, res, pathname, query) {
   // Las partidas y construcciones guardadas solo se ven desde este PC, nunca desde la red.
   if (!isLocal(req)) return send(res, 403, 'Solo desde el PC del anfitrión');
   if (pathname === '/api/info') return send(res, 200, JSON.stringify({ dir: SAVES }), 'application/json');
+  if (pathname === '/api/latido') { heartbeat(false); return send(res, 204, ''); }
+  if (pathname === '/api/adios') { heartbeat(true); return send(res, 204, ''); }
   // Registro de errores del juego: saves/errores.txt (como mucho 1 MB; se queda con lo último).
   if (pathname === '/api/errores' && req.method === 'POST') {
     const text = (await readBody(req)).toString('utf8').slice(0, 4000);
@@ -357,6 +359,10 @@ async function handleApi(req, res, pathname, query) {
 function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Método no permitido');
   const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
+  // Juancraft.app (Mac): la configuración que se puede editar está fuera de la aplicación (JUANCRAFT_CONFIG).
+  if (rel === 'js/config.js' && process.env.JUANCRAFT_CONFIG) {
+    try { return send(res, 200, fs.readFileSync(process.env.JUANCRAFT_CONFIG), MIME['.js']); } catch (e) { /* se usa la de dentro */ }
+  }
   const file = path.resolve(ROOT, rel);
   const top = path.relative(ROOT, file).split(path.sep)[0];
   if (!file.startsWith(ROOT + path.sep) || ['saves', 'node_modules'].includes(top) || top.startsWith('.'))
@@ -432,16 +438,51 @@ function openAppWindow(stopOnClose) {
   const candidates = process.platform === 'win32' ? [
     path.join(pf, ...chrome), path.join(pf86, ...chrome), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, ...chrome),
     path.join(pf86, ...edge), path.join(pf, ...edge),
-  ] :['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+  ] : process.platform === 'darwin' ? ['/Applications', path.join(require('os').homedir(), 'Applications')].flatMap((dir) => [
+    'Google Chrome.app/Contents/MacOS/Google Chrome', 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    'Chromium.app/Contents/MacOS/Chromium', 'Brave Browser.app/Contents/MacOS/Brave Browser',
+  ].map((f) => path.join(dir, f)))
+    : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+      '/usr/bin/microsoft-edge', '/usr/bin/microsoft-edge-stable', '/usr/bin/brave-browser', '/snap/bin/chromium',
+      '/var/lib/flatpak/exports/bin/com.google.Chrome', '/var/lib/flatpak/exports/bin/org.chromium.Chromium'];
   const exe = candidates.find((f) => f && fs.existsSync(f));
   if (!exe) { console.warn('No se encontró Chrome ni Edge: se abre el navegador normal.'); return false; }
-  const profile = path.join(env.LOCALAPPDATA || require('os').homedir(), 'Juancraft', 'navegador');
+  const home = require('os').homedir();
+  const profile = process.platform === 'darwin' ? path.join(home, 'Library', 'Application Support', 'Juancraft', 'navegador')
+    : process.platform === 'win32' ? path.join(env.LOCALAPPDATA || home, 'Juancraft', 'navegador')
+      : path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'Juancraft', 'navegador');
   const child = require('child_process').spawn(exe, [
     `--app=http://localhost:${port}`, `--user-data-dir=${profile}`, '--window-size=1366,800',
     '--no-first-run', '--no-default-browser-check', '--ignore-gpu-blocklist',
   ], { stdio: 'ignore', detached: !stopOnClose });
   if (stopOnClose) {
-    child.on('exit', () => { console.log('Ventana del juego cerrada: servidor parado.'); process.exit(0); });
+    gameWindow = child;
+    child.on('exit', () => {
+      // Con latido manda la página: en Linux, Chromium de snap o flatpak puede terminar el programa que se lanza
+      // nada más abrir el navegador de verdad. Si en un minuto no ha llegado ningún latido, se para igualmente.
+      if (HEARTBEAT) { gameWindow = null; setTimeout(() => { if (!lastBeat) stopAll(); }, 60000).unref(); return; }
+      console.log('Ventana del juego cerrada: servidor parado.'); process.exit(0);
+    });
   } else child.unref();
   return true;
 }
+
+// ---------- Latido (--latido, lo usa Juancraft.app en Mac) ----------
+// En Mac, cerrar la última ventana no cierra el navegador, así que no basta con esperar a que termine: la
+// página avisa cada 5 s de que sigue abierta (y "adiós" al cerrarse). Si deja de avisar, se cierra el
+// navegador del juego y se para el servidor. Solo cuenta después del primer aviso.
+let gameWindow = null, lastBeat = 0, byeTimer = null;
+const HEARTBEAT = process.argv.includes('--latido');
+function heartbeat(bye) {
+  if (!HEARTBEAT) return;
+  clearTimeout(byeTimer);
+  lastBeat = Date.now();
+  // "Adiós": la página se ha cerrado o recargado. Si es una recarga, enseguida llega otro latido.
+  if (bye) byeTimer = setTimeout(stopAll, 4000);
+}
+function stopAll() {
+  console.log('La ventana del juego se ha cerrado: servidor parado.');
+  if (gameWindow) { try { gameWindow.kill(); } catch (e) { /* ya estaba cerrado */ } }
+  process.exit(0);
+}
+if (HEARTBEAT) setInterval(() => { if (lastBeat && Date.now() - lastBeat > 20000) stopAll(); }, 2000).unref();

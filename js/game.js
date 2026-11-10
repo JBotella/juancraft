@@ -4199,6 +4199,16 @@ const ErrorLog = {
 window.addEventListener('error', (e) => ErrorLog.report(e.error && e.error.stack ? e.error.stack : e.message + ' (' + e.filename + ':' + e.lineno + ')'));
 window.addEventListener('unhandledrejection', (e) => ErrorLog.report(e.reason && e.reason.stack ? e.reason.stack : 'Promesa rechazada: ' + e.reason));
 
+// Latido para el servidor: en Mac (Juancraft.app) cerrar la ventana no cierra el navegador, así que el servidor
+// sabe que el juego sigue abierto porque la página avisa cada 5 s, y se para solo cuando deja de avisar.
+// Fuera de la aplicación de Mac el servidor no hace caso de estos avisos.
+if (location.protocol.startsWith('http') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+  const beat = () => fetch('api/latido', { method: 'POST', keepalive: true }).catch(() => {});
+  beat();
+  setInterval(beat, 5000);
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('api/adios'); } catch (e) { /* nada */ } });
+}
+
 // ---------- Arranque ----------
 (async function boot() {
   const g = window.__mcrf = (() => {

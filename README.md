@@ -6,6 +6,12 @@ Réplica de **Minecraft Classic** en el navegador (JavaScript + Three.js r149, s
 
 ## Cómo jugar
 
+**En Mac:** en Windows, doble clic en `crear-app-mac.bat`; lleva `dist/Juancraft-Mac.zip` al Mac y abre
+`Juancraft.app` (no hace falta instalar nada; las instrucciones, en el `LEEME.txt` del zip y en MANUAL.md).
+
+**En Linux:** en Windows, doble clic en `crear-linux.bat`; lleva `dist/Juancraft-Linux.tar.gz` al Linux,
+descomprímelo y ejecuta `./Juancraft` (instrucciones en el `LEEME.txt` de la carpeta y en MANUAL.md).
+
 **Recomendado:** doble clic en `Juancraft.vbs`. Arranca escondido un pequeño servidor local (necesita Node.js)
 y abre el juego en su propia ventana (Chrome o Edge en modo aplicación). Las partidas se guardan como archivos
 en `saves/`. Al cerrar la ventana del juego se para el servidor. `jugar.bat` hace lo mismo pero mostrando
@@ -101,6 +107,11 @@ index.html        página y HUD
 Juancraft.vbs     abre el juego en su ventana (servidor oculto)
 jugar.bat         igual, mostrando la ventana del servidor
 crear-exe.bat     crea dist/Juancraft/Juancraft.exe para jugar en otro PC sin instalar nada
+crear-app-mac.bat crea dist/Juancraft-Mac.zip con Juancraft.app para jugar en un Mac sin instalar nada
+build-mac.js      script que monta la aplicación de Mac (Node.js oficial para Mac dentro)
+crear-linux.bat   crea dist/Juancraft-Linux.tar.gz para jugar en Linux sin instalar nada
+build-linux.js    script que monta la versión de Linux (Node.js oficial para Linux dentro)
+build-comun.js    piezas que comparten build-mac.js y build-linux.js (descarga de Node.js, icono, zip y tar)
 build-exe.js      script que empaqueta el juego en el .exe (Node SEA)
 server.js         servidor local (Node, sin dependencias) que guarda en saves/
 saves/            partidas guardadas
