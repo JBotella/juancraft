@@ -167,6 +167,42 @@ const Trees = {
     Trees.disc(set, get, x, g + 2, z, 1, leaves, rnd, false);
     return true;
   },
+
+  // Brotes (versión 10): cada uno da el mismo árbol que sale en su bioma al generar el mundo.
+  SAPLING_TREES: {
+    birch: (s, g, x, y, z, r, W) => Trees.classic(s, g, x, y, z, r, W.log, W.leaves, 5, 3),
+    spruce: (s, g, x, y, z, r, W) => Trees.spruce(s, g, x, y, z, r, W.log, W.leaves),
+    darkOak: (s, g, x, y, z, r, W) => Trees.darkOak(s, g, x, y, z, r, W.log, W.leaves),
+    jungle: (s, g, x, y, z, r, W) => Trees.jungle(s, g, x, y, z, r, W.log, W.leaves),
+    acacia: (s, g, x, y, z, r, W) => Trees.acacia(s, g, x, y, z, r, W.log, W.leaves),
+    cherry: (s, g, x, y, z, r, W) => Trees.cherry(s, g, x, y, z, r, W.log, W.leaves),
+    mangrove: (s, g, x, y, z, r, W) => Trees.classic(s, g, x, y, z, r, W.log, W.leaves, 5, 3),
+  },
+
+  // Ensaya el árbol de un brote sin tocar el mundo y devuelve los bloques a poner ([x, y, z, id]), o null si no
+  // cabe. El brote está en (x, g + 1, z). En juego, a diferencia de al generar, no se puede pisar nada
+  // construido: si algún trozo de tronco caería en algo que no es aire, planta u hojas (o fuera del mundo), el
+  // árbol no crece; las hojas que no caben simplemente no se ponen.
+  fromSapling(kind, get, inside, x, g, z, rnd) {
+    const grow = Trees.SAPLING_TREES[kind], W = WOOD[kind];
+    if (!grow || !W) return null;
+    const planned = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
+    // Lo que "ve" el árbol: el mundo, con el brote ya quitado y lo que se ha ido planeando.
+    const see = (a, b, c) => {
+      const p = planned.get(key(a, b, c));
+      if (p) return p[3];
+      if (a === x && b === g + 1 && c === z) return B.AIR;
+      return get(a, b, c);
+    };
+    let ok = true;
+    const set = (a, b, c, id) => {
+      const trunk = id !== W.leaves;
+      if (!inside(a, b, c) || !Trees.free(see, a, b, c)) { if (trunk) ok = false; return; }
+      planned.set(key(a, b, c), [a, b, c, id]);
+    };
+    if (!grow(set, see, x, g, z, rnd, W) || !ok) return null;
+    return [...planned.values()];
+  },
 };
 
 // ---------------------------------------------------------------------

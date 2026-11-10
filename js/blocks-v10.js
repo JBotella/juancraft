@@ -517,4 +517,93 @@ TOUGHNESS.splice(1, 0,
   } else INVENTORY_TABS.push({ name: 'Alcantarillado', items: [...sewer, ...street] });
 }
 
+// ---------- Brotes de cada árbol ----------
+// Cada uno crece en su árbol (Trees.fromSapling en worldgen.js), el mismo que sale en su bioma. El brote de
+// siempre (B.SAPLING) sigue dando el roble. Van al final: sus identificadores son los últimos.
+const SAPLINGS10 = {};
+{
+  // [clave de WOOD, nombre, tallo, hojas, forma de la copa]
+  const kinds = [
+    ['birch', 'Brote de abedul', [214, 208, 190], [110, 160, 70], 'round'],
+    ['spruce', 'Brote de abeto', [92, 64, 38], [46, 92, 58], 'cone'],
+    ['darkOak', 'Brote de roble oscuro', [66, 46, 28], [38, 90, 30], 'round'],
+    ['jungle', 'Brote de jungla', [112, 86, 48], [52, 146, 32], 'big'],
+    ['acacia', 'Brote de acacia', [124, 112, 100], [112, 142, 42], 'flat'],
+    ['cherry', 'Brote de cerezo', [76, 42, 48], [238, 172, 200], 'round'],
+    ['mangrove', 'Brote de mangle', [104, 72, 50], [80, 130, 42], 'hang'],
+  ];
+  // Copa de cada forma: ¿hay hoja en (x, y)? (dibujo de 16 x 16, el tallo en la columna 7).
+  const crown = {
+    round: (x, y) => (x - 7.5) ** 2 + (y - 6) ** 2 < 22,
+    cone: (x, y) => y >= 1 && y <= 11 && Math.abs(x - 7.5) < 0.6 + (y - 1) * 0.5,
+    big: (x, y) => (x - 7.5) ** 2 + (y - 5.5) ** 2 < 30,
+    flat: (x, y) => (x - 7.5) ** 2 / 40 + (y - 5) ** 2 / 5 < 1,
+    hang: (x, y) => (x - 7.5) ** 2 + (y - 5) ** 2 < 16,
+  };
+  const canStay = (get, x, y, z) => { const b = get(x, y - 1, z); return b === B.GRASS || b === B.DIRT || !!BLOCKS[b].grassLike; };
+  const list = [];
+  for (const [key, name, stem, leaf, shape] of kinds) {
+    const tile = newTile((a, t) => {
+      for (let y = shape === 'cone' ? 11 : 9; y < 16; y++) a.px(t, 7, y, stem);
+      const inside = crown[shape];
+      // Hojas a manchas (como el brote de siempre), cada brote con su forma de copa.
+      for (let i = 0; i < (shape === 'big' ? 150 : shape === 'flat' ? 160 : 120); i++) {
+        const x = 1 + ((a.rand() * 14) | 0), y = 1 + ((a.rand() * 11) | 0);
+        if (inside(x, y)) a.px(t, x, y, a.sh(leaf, 0.7 + a.rand() * 0.5));
+      }
+      // El mangle lleva colgando una vaina alargada; el cerezo, alguna hoja verde entre las flores.
+      if (shape === 'hang') for (let y = 9; y < 13; y++) a.px(t, 10, y, a.sh([96, 120, 52], 0.9 + (y - 9) * 0.05));
+      if (key === 'cherry') for (let i = 0; i < 8; i++) { const x = 3 + ((a.rand() * 10) | 0), y = 2 + ((a.rand() * 8) | 0); if (inside(x, y)) a.px(t, x, y, a.sh([96, 150, 64], 0.85 + a.rand() * 0.3)); }
+    });
+    const id = newIds(1);
+    defBlock(id, name, tile, Object.assign({}, PLANT, { sapling: key, sound: 'grass', canStay }));
+    SAPLINGS10[key] = id;
+    list.push(id);
+  }
+  // Menú: Naturaleza > Troncos y hojas, justo detrás del brote de siempre.
+  const nat = INVENTORY_TABS.find((t) => t.name === 'Naturaleza');
+  if (nat) {
+    const g = nat.groups && nat.groups.find((x) => x.name === 'Troncos y hojas');
+    if (g) { const i = g.items.indexOf(B.SAPLING); g.items.splice(i >= 0 ? i + 1 : g.items.length, 0, ...list); }
+    const i = nat.items.indexOf(B.SAPLING);
+    nat.items.splice(i >= 0 ? i + 1 : nat.items.length, 0, ...list);
+  }
+}
+
+// ---------- Más plantas para las macetas ----------
+// Desde la versión 5 las macetas admitían 7 plantas (DECOR2.potPlants, en blocks-modern.js); las flores que se
+// añadieron después no tenían maceta. Estas son las que faltaban. Las 7 de siempre no se tocan (sus números son
+// los de antes, así que las partidas no cambian). Fuera se quedan la caña y el trigo (se cultivan en el suelo),
+// el musgo colgante (cuelga del techo) y la hierba alta y los juncos (en maceta quedan raros).
+const POTS10 = [];
+{
+  const names = ['Champiñón marrón', 'Champiñón rojo', 'Allium', 'Tulipán naranja', 'Tulipán blanco', 'Tulipán rosa',
+    'Margarita', 'Margarita amarilla', 'Aciano', 'Lirio de los valles', 'Lavanda', 'Amapola', 'Peonía', 'Campanilla',
+    'Rosa blanca', 'Clavel', 'Girasol', 'Arbusto seco', 'Arbusto de bayas', 'Helecho grande'];
+  const plants = [];
+  for (const n of names) for (const d of BLOCKS) if (d && BLOCKS[d.id] === d && d.plant && d.name === n) plants.push(d.id);
+  plants.push(...Object.values(SAPLINGS10));
+  const base = BLOCKS[DECOR2.pot];
+  for (const plant of plants) {
+    const id = newIds(1);
+    defBlock(id, 'Maceta con ' + BLOCKS[plant].name.toLowerCase(), 0, {
+      shape: 'boxes', boxes: base.boxes, opaque: false, blocksLight: false, cullSelf: false, solid: true,
+      item: DECOR2.pot, interact: 'pot', pot: { plant }, sound: 'stone',
+      innerCross: { tile: BLOCKS[plant].tex[0], y0: 0.3, h: 0.65, w: 0.6, still: true },
+      canStay: base.canStay,
+    });
+    BLOCKS[id].tex = base.tex.slice();
+    POTS10.push(id);
+  }
+}
+
+// Maceta en la que se convierte la vacía al plantarle "plant" (o null si esa planta no cabe en una maceta).
+function potFor(plant) {
+  if (!potFor.map) {
+    potFor.map = new Map();
+    for (const d of BLOCKS) if (d && BLOCKS[d.id] === d && d.interact === 'pot' && d.pot && d.pot.plant && !potFor.map.has(d.pot.plant)) potFor.map.set(d.pot.plant, d.id);
+  }
+  return potFor.map.get(plant) || null;
+}
+
 buildBlockTables();

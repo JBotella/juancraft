@@ -1740,11 +1740,18 @@ class Game {
       const row = pane.appendChild(el('label', 'optRow'));
       row.appendChild(el('span', '', d.label));
       const v = Settings.get(d.path);
+      const off = d.disabledBy && Settings.get(SETTINGS_DEF.find((s) => s.key === d.disabledBy).path);
+      row.classList.toggle('disabled', !!off);
+      if (off) row.title = 'Desactivado mientras esté marcado "' + SETTINGS_DEF.find((s) => s.key === d.disabledBy).label + '"';
       let input;
       if (d.type === 'check') {
         input = row.appendChild(el('input'));
         input.type = 'checkbox'; input.checked = !!v;
-        input.onchange = () => this.changeSetting(d, input.checked);
+        input.onchange = () => {
+          this.changeSetting(d, input.checked);
+          // Si otra opción depende de esta, se redibuja la sección para activarla o desactivarla.
+          if (SETTINGS_DEF.some((s) => s.disabledBy === d.key)) { const top = pane.scrollTop; this.openOptions(true); const p = document.querySelector('.optPane'); if (p) p.scrollTop = top; }
+        };
       } else if (d.type === 'select') {
         input = row.appendChild(el('select', 'mc-input'));
         for (const [val, text] of d.options) input.appendChild(el('option', '', text)).value = String(val);
@@ -1753,6 +1760,7 @@ class Game {
       } else {
         input = row.appendChild(el('input'));
         input.type = 'range'; input.min = d.min; input.max = d.max; input.step = d.step; input.value = v;
+        input.disabled = !!off;
         const out = row.appendChild(el('span', 'optVal'));
         const show = () => { out.textContent = d.pct ? Math.round(input.value * 100) + '%' : input.value + (d.unit || ''); };
         show();
@@ -2320,15 +2328,41 @@ class Game {
         let h = 1;
         while (h < 4 && w.get(x, y - h, z) === id) h++;
         if (h < 3 && w.get(x, y + 1, z) === B.AIR && Math.random() < 0.5 && BLOCKS[id].canStay(w.getFn, x, y + 1, z)) this.setBlock(x, y + 1, z, id);
-      } else if (id === B.SAPLING && CONFIG.physics.saplingsGrow) {
-        if (w.isLit(x, y, z) && Math.random() < 0.4) {
-          this.setBlock(x, y, z, B.AIR);
-          const ok = w.placeTree(x, y - 1, z, Math.random,
-            (a, b, c, v) => this.setBlock(a, b, c, v), (a, b, c) => w.get(a, b, c));
-          if (!ok) this.setBlock(x, y, z, B.SAPLING);
-        }
-      }
+      } else if (id === B.SAPLING || BLOCKS[id].sapling) this.trySapling(x, y, z, id);
     }
+    // Rapidez de crecimiento de los árboles (Opciones): con ×N se miran (N - 1) tandas más de celdas, pero solo para
+    // los brotes. Mirar una celda cuesta muy poco, así que ×10 es de verdad diez veces más rápido sin notarse.
+    const extra = 60 * ((CONFIG.physics.treeInstant ? 10 : CONFIG.physics.treeGrowth || 1) - 1);
+    for (let i = 0; i < extra; i++) {
+      const x = Math.floor(p.x + (Math.random() * 2 - 1) * R);
+      const z = Math.floor(p.z + (Math.random() * 2 - 1) * R);
+      const y = Math.floor(Math.random() * w.sy);
+      if (!w.inBounds(x, y, z)) continue;
+      const id = w.get(x, y, z);
+      if (id === B.SAPLING || BLOCKS[id].sapling) this.trySapling(x, y, z, id);
+    }
+  }
+
+  // Un brote al que le ha tocado: con luz del cielo, 4 de cada 10 veces intenta hacerse árbol.
+  // force: crecer sin sorteo (al plantarlo con el crecimiento instantáneo). Con el instantáneo, los brotes que ya
+  // estaban plantados también crecen sin sorteo en cuanto les toca.
+  trySapling(x, y, z, id, force) {
+    const w = this.world;
+    if (!CONFIG.physics.saplingsGrow || !w.isLit(x, y, z)) return;
+    if (!force && !CONFIG.physics.treeInstant && Math.random() >= 0.4) return;
+    if (id === B.SAPLING) {
+      // El brote de siempre: el roble, como siempre.
+      this.setBlock(x, y, z, B.AIR);
+      const ok = w.placeTree(x, y - 1, z, Math.random,
+        (a, b, c, v) => this.setBlock(a, b, c, v), (a, b, c) => w.get(a, b, c));
+      if (!ok) this.setBlock(x, y, z, B.SAPLING);
+      return;
+    }
+    // Brotes de abedul, abeto, cerezo...: su árbol se ensaya antes y solo crece si el tronco cabe entero.
+    const cells = Trees.fromSapling(BLOCKS[id].sapling, (a, b, c) => w.get(a, b, c), (a, b, c) => w.inBounds(a, b, c), x, y - 1, z, Math.random);
+    if (!cells) return;
+    this.setBlock(x, y, z, B.AIR);
+    for (const [a, b, c, v] of cells) this.setBlock(a, b, c, v);
   }
 
   // ---------- Acciones ----------
@@ -2518,6 +2552,8 @@ class Game {
     }
     if (pdef.canStay && !pdef.canStay(w.getFn, x, y, z, place)) return;
     this.setBlock(x, y, z, place);
+    // Crecimiento instantáneo (Opciones): el brote recién plantado se hace árbol en el acto, si cabe y le da el cielo.
+    if (CONFIG.physics.treeInstant && (place === B.SAPLING || pdef.sapling) && !this.net.isClient) this.trySapling(x, y, z, place, true);
     // Simetría: el mismo bloque reflejado, orientado como si se hubiera puesto mirando en espejo.
     for (const m of this.mirrors(x, y, z)) {
       if (!w.inBounds(m.x, y, m.z) || !isReplaceable(w.get(m.x, y, m.z))) continue;
@@ -2662,9 +2698,9 @@ class Game {
       this.sleep(h);
     } else if (def.interact === 'pot') {
       const held = itemOf(this.hotbar[this.slot]);
-      const k = DECOR2.potPlants.indexOf(held);
+      const potted = potFor(held); // las 7 de siempre y las que se añadieron en la versión 10
       if (def.pot.plant) this.setBlock(h.x, h.y, h.z, DECOR2.pot);          // quitar la planta
-      else if (k >= 0) this.setBlock(h.x, h.y, h.z, DECOR2.pot + 1 + k);    // plantar la de la mano
+      else if (potted) this.setBlock(h.x, h.y, h.z, potted);                // plantar la de la mano
       else return false;
       Sound.block('place', 'grass');
     } else if (def.interact === 'button') {
@@ -3244,7 +3280,10 @@ class Game {
         if (this.mouseTimer <= 0) { this.doMouseAction(this.mouse[0] ? 0 : 2); this.mouseTimer = CONFIG.building.repeatDelay; }
       }
       if (!this.net.isClient) {
-        this.randomTicks();
+        // Crecimiento (hierba, cobre, cactus, brotes...) a ritmo fijo de 60 tandas por segundo: antes iba una por
+        // fotograma, y a 144 fps todo crecía más del doble de rápido que a 60. Como mucho 4 por fotograma.
+        this.tickAcc = Math.min(4, (this.tickAcc || 0) + dt * 60);
+        while (this.tickAcc >= 1) { this.tickAcc--; this.randomTicks(); }
         this.updatePlates(dt);
         this.updateSensors(dt);
       }

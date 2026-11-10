@@ -65,6 +65,17 @@ Varias cosas dependen del azar (cuándo canta un búho, cuántas hojas caen): la
 margen para que no fallen por mala suerte. Si alguna falla de vez en cuando, ejecútalo varias veces antes
 de buscar un fallo.
 
+## `node tools\probar-brotes.js`
+
+Comprueba los **brotes de cada árbol** (`js\blocks-v10.js` y `Trees.fromSapling` en `js\worldgen.js`): que
+cada uno está en el menú y da su árbol completo, y que al crecer en juego nunca pisa nada: bajo un techo bajo no
+crece, junto a una pared no la atraviesa (la acacia, que tuerce el tronco, espera si no cabe), en el borde del
+mundo no se sale, y las flores de alrededor no le impiden crecer.
+
+También las **macetas** (`potFor` en `js\blocks-v10.js`): que las 7 de siempre conservan su número (si cambiara,
+las macetas de las partidas guardadas saldrían con otra planta), que caben las flores nuevas y los brotes, y
+que la caña, el trigo, el musgo colgante, la hierba alta y los juncos siguen sin maceta.
+
 ## `node tools\simular-derrumbe.js`
 
 ```

@@ -87,6 +87,8 @@ const CONFIG = {
     sandFalls: true,     // La arena y la grava caen.
     grassGrows: true,    // La tierra iluminada se cubre de hierba (y la hierba tapada muere).
     saplingsGrow: true,  // Los brotes se convierten en árboles.
+    treeGrowth: 1,       // Rapidez con que crecen los brotes: 1 = normal (unos 27 min de media) ... 10 = diez veces más rápido.
+    treeInstant: false,  // Crecimiento instantáneo: el brote se hace árbol nada más plantarlo (manda sobre treeGrowth).
     plantsGrow: true,    // El cactus y la caña de azúcar crecen (hasta 3 bloques).
     copperOxidizes: true, // El cobre se va oxidando (verde) con el tiempo.
     fireSpreads: true,     // El fuego se propaga y se apaga solo (false = fuego decorativo, siempre quieto).
@@ -194,6 +196,7 @@ const CONFIG = {
   fix(c.player, 'mouseSensitivity', 0.05, 10);
   fix(c.view, 'aimMaxDist', 0, 2048);
   fix(c.building, 'reach', 1, 64);
+  fix(c.physics, 'treeGrowth', 1, 10, true);
   fix(c.building, 'firstRepeatDelay', 0.02, 5);
   fix(c.building, 'repeatDelay', 0.02, 5);
   fix(c.building, 'breakSpeed', 0.1, 20);

@@ -49,6 +49,9 @@ const SETTINGS_DEF = [
     options: [['no', 'No (nada se cae)'], ['asedio', 'Al destruir con armas, explosiones y fuego'], ['todo', 'Siempre (también al romper a mano)']] },
   { key: 'grass', path: ['physics', 'grassGrows'], label: 'La hierba crece', type: 'check' },
   { key: 'saplings', path: ['physics', 'saplingsGrow'], label: 'Los brotes crecen a árboles', type: 'check' },
+  { key: 'treeInstant', path: ['physics', 'treeInstant'], label: 'Crecimiento instantáneo de los árboles', type: 'check' },
+  // disabledBy: esta opción no se puede tocar mientras la otra esté marcada (el instantáneo manda sobre la rapidez).
+  { key: 'treeGrowth', path: ['physics', 'treeGrowth'], label: 'Rapidez de crecimiento de los árboles', type: 'range', min: 1, max: 10, step: 1, unit: '×', disabledBy: 'treeInstant' },
   { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus y caña crecen', type: 'check' },
   { key: 'copper', path: ['physics', 'copperOxidizes'], label: 'El cobre se oxida', type: 'check' },
   { group: 'Sonido' },

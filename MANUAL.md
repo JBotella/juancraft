@@ -243,8 +243,13 @@ Funcionan como en las versiones modernas de Minecraft:
   cualquiera del grupo se edita su texto.
 - **Cama:** ocupa dos bloques (la cabecera queda hacia donde miras). Clic derecho de noche para
   **dormir hasta el amanecer**; también fija el punto de aparición.
-- **Macetas:** con una planta en la mano (rosa, diente de león, orquídea, tulipán rojo, helecho, brote
-  o cactus), clic derecho en la maceta para plantarla; con la mano vacía de plantas, la quita.
+- **Macetas:** con una planta en la mano, clic derecho en la maceta para plantarla; con la mano vacía de
+  plantas, la quita. Caben las flores (rosa, rosa blanca, diente de león, orquídea azul, allium, los tulipanes,
+  margarita, margarita amarilla, aciano, lirio de los valles, lavanda, amapola, peonía, campanilla, clavel y
+  girasol), los champiñones, el helecho y el helecho grande, el arbusto seco, el arbusto de bayas, el cactus y
+  todos los brotes. No caben la caña de azúcar ni el trigo (se cultivan en el suelo), el musgo colgante (cuelga
+  del techo), ni la hierba alta y los juncos. Hasta la versión 10 solo cabían siete de ellas; las flores
+  nuevas de las versiones 8 y 9 no tenían maceta.
 - **Lámparas, botones y palancas:** la lámpara se enciende si tiene al lado un botón o palanca
   activados, o si está junto al bloque en el que están pegados. La palanca se queda encendida;
   el botón se apaga solo al segundo. (No hay cables: tiene que estar cerca).
@@ -505,8 +510,9 @@ izquierda; al elegir una, a la derecha salen sus ajustes:
   (escalón), gravedad, velocidad nadando, efecto de vista al correr y permitir volar.
 - **Construir:** alcance, rotura instantánea, rapidez al romper y pausa entre golpes.
 - **Día y noche:** duración del día y luz por la noche.
-- **Reglas del mundo:** fuego que se propaga y quema, TNT (y su fuerza), arena que cae, hierba, brotes,
-  cactus y caña que crecen, cobre que se oxida.
+- **Reglas del mundo:** fuego que se propaga y quema, TNT (y su fuerza), arena que cae, hierba, brotes
+  (con **crecimiento instantáneo** o la **rapidez de crecimiento de los árboles**, de ×1 a ×10; mientras el
+  instantáneo está marcado, la rapidez está desactivada), cactus y caña que crecen, cobre que se oxida.
 - **Sonido, Gráficos y Mundo:** volúmenes, iluminación suave, texturas animadas, partículas, reflejos,
   animales y autoguardado.
 
@@ -985,7 +991,9 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `lavaDelay` | 0.9 | Segundos que tarda la lava en avanzar un bloque. |
 | `sandFalls` | true | La arena y la grava caen si no tienen nada debajo. |
 | `grassGrows` | true | La tierra al sol se convierte en hierba y la hierba tapada vuelve a ser tierra. |
-| `saplingsGrow` | true | Los brotes plantados al sol se convierten en árboles (tardan unos minutos). |
+| `saplingsGrow` | true | Los brotes plantados al sol se convierten en árboles (ver *Brotes de cada árbol*). |
+| `treeInstant` | false | Crecimiento instantáneo: el brote se hace árbol nada más plantarlo (si cabe y le da el cielo). Manda sobre `treeGrowth`: en *Opciones*, mientras está marcado, el deslizador de rapidez está desactivado. |
+| `treeGrowth` | 1 | Rapidez de crecimiento de los brotes, de 1 (normal, unos 27 min de media) a 10 (diez veces más rápido). También en *Opciones → Reglas del mundo*. |
 | `plantsGrow` | true | El cactus y la caña de azúcar crecen hasta 3 bloques. |
 | `copperOxidizes` | true | El cobre se va oxidando con el tiempo. |
 | `fireSpreads` | true | El fuego se propaga y se apaga solo. Con `false` es decorativo: ni se extiende ni se apaga. |
@@ -1457,3 +1465,51 @@ mismo estilo (antes eran los del navegador).
   (con su tecla en la ayuda del botón), y *Controles...*, con la lista de teclas que antes ocupaba la parte de abajo.
 - **Opciones:** por secciones, a la izquierda (ver *Opciones (menú de pausa)*).
 - **Menú de bloques:** categorías a la izquierda con icono y fila de **Recientes** (ver *Menú de bloques*).
+
+### Brotes de cada árbol
+
+Además del **brote** de siempre (que da un roble), hay un brote para cada árbol, en *Naturaleza → Troncos y
+hojas*: **abedul, abeto, roble oscuro, jungla, acacia, cerezo y mangle**. Cada uno da el mismo árbol que sale en
+su bioma al crear un mundo:
+
+| Brote | Árbol que da |
+|---|---|
+| Brote (el de siempre) | Roble: tronco de 4 a 6, copa redonda |
+| Brote de abedul | Abedul: tronco blanco de 5 a 7 |
+| Brote de abeto | Abeto: alto (6 a 9), en cono |
+| Brote de roble oscuro | Roble oscuro: tronco grueso de 2 × 2 (crece hacia el este y el sur del brote) y copa muy ancha |
+| Brote de jungla | Jungla: muy alto (8 a 13) con copa grande |
+| Brote de acacia | Acacia: el tronco se tuerce hacia un lado y la copa es plana |
+| Brote de cerezo | Cerezo: copa rosa, redonda y ancha |
+| Brote de mangle | Mangle: tronco de 5 a 7, copa redonda |
+
+**Cómo se plantan y crecen:** sobre hierba o tierra, con el cielo encima (bajo techo no crecen). No crecen
+mientras el juego está en pausa ni si estás lejos: solo los que están a menos de unos 48 bloques de ti.
+
+**No rompen nada:** antes de crecer se comprueba que el tronco cabe entero; si chocaría con algo construido
+(un techo, una pared, el borde del mundo), el brote espera y lo vuelve a intentar más tarde. Las hojas que no
+caben simplemente no se ponen. Las flores y la hierba de alrededor sí se sustituyen.
+
+**Cuánto tardan:** todos los brotes tardan lo mismo, y es al azar: unos crecen enseguida y otros se hacen
+esperar. En un mundo de altura 256 (lo normal):
+
+| Rapidez (*Opciones → Reglas del mundo*) | La mitad ya ha crecido a los | De media | 9 de cada 10 han crecido a los |
+|---|---|---|---|
+| ×1 (normal) | 19 min | 27 min | 63 min |
+| ×2 | 9 min | 14 min | 31 min |
+| ×3 | 6 min | 9 min | 21 min |
+| ×5 | 4 min | 5 min y medio | 13 min |
+| ×10 | 2 min | 3 min | 6 min |
+
+En mundos más bajos crecen antes, porque el juego reparte sus comprobaciones por toda la altura del mundo: a ×1,
+de media, 7 min con altura 64, 14 min con 128 y 20 min con 192. (La cuenta es: media = 6,4 × altura del mundo ÷
+rapidez, en segundos.)
+
+**Crecimiento instantáneo** (*Opciones → Reglas del mundo*): el brote se hace árbol en el momento de plantarlo,
+si cabe y le da el cielo; si no, se queda como brote y crece en cuanto haya sitio. Los brotes que ya estaban
+plantados crecen enseguida. Mientras está marcado, el deslizador de rapidez está desactivado (el instantáneo
+manda); al desmarcarlo, vuelve a valer lo que diga el deslizador.
+
+**Igual en cualquier ordenador:** el crecimiento (también el de la hierba, el cactus, la caña y el óxido del
+cobre) va ahora a un ritmo fijo de 60 comprobaciones por segundo. Antes iba una por fotograma, así que en un
+ordenador que mueve el juego a 144 fps todo crecía más del doble de rápido que a 60, y a 30 fps la mitad.

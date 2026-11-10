@@ -498,3 +498,8 @@ body:has(#menu:not(.hidden)) #hotbar, body:has(#menu:not(.hidden)) #blockName { 
 .optSide .mc-btn { line-height: 24px; }
 /* Las ventanas no se estiran a todo el alto: su posición la pone snapPanels() (game.js), en píxel entero. */
 .overlay > .panel { align-self: flex-start; }
+
+/* Opción desactivada porque otra manda sobre ella (p. ej. la rapidez de los árboles con el crecimiento instantáneo). */
+.optRow.disabled > span:first-child, .optRow.disabled .optVal { opacity: 0.45; }
+input[type=range]:disabled { cursor: not-allowed; opacity: 0.45; }
+input[type=range]:disabled::-webkit-slider-thumb { background: #555; box-shadow: none; }
