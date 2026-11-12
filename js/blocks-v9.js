@@ -857,6 +857,19 @@ function blockToughness(def) {
   const old = {};
   for (const t of INVENTORY_TABS) old[t.name] = t.items;
   const all = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))];
+  // Bloques que ninguna pestaña vieja listaba (las escaleras de asfalto y de parqué, por ejemplo): también
+  // entran, para que caigan en su grupo. Se saltan las variantes (dan otro objeto al picarlas), las piezas
+  // fantasma de las máquinas grandes y los huecos sin definir.
+  // Las armas, la comida, la sauna y el incienso no hace falta: sus pestañas se arman más abajo con sus listas.
+  {
+    const seen = new Set([...all, ...Object.values(FOOD9).flat(), ...Object.values(WEAPON9).flat(), ...SIEGE9, ...STEAM9, ...CENSER9.list]);
+    for (let id = 1; id < BLOCKS.length; id++) {
+      const d = BLOCKS[id];
+      if (!d || d.id !== id || seen.has(id) || d.ghost || !d.name || d.name === 'Bloque desconocido') continue;
+      if (d.item != null && d.item !== id) continue;
+      all.push(id);
+    }
+  }
   const nameOf = (id) => BLOCKS[id].name;
   const used = new Set();
   // Toma de la lista los que aún no tienen sitio y cumplen la condición.
@@ -890,8 +903,9 @@ function blockToughness(def) {
     ['Ventanas y contraventanas', take(all, re(/ventana|Vidriera|Rosetón|Celosía|Tragaluz/i))],
   ];
   const lights = [
-    ['Antorchas y velas', take(all, re(/Antorcha|Vela\b|Velas|Candelabro|Candil|Hoguera|Brasero|Pebetero/i))],
-    ['Lámparas y faroles', take(all, re(/Lámpara|Farol|Foco|Araña|Linterna|Luminos|Tubo|Neón|Piedra brillante|Lucern|Aplique|Plafón|Bombilla|Glowstone|mar$/i))],
+    ['Antorchas, velas y fuego', take(all, re(/Antorcha|Vela\b|Velas|Candelabro|Candil|Hoguera|Brasero|Pebetero|^Fuego$/i))],
+    // Sin "Araña": se llevaba la telaraña (las lámparas de araña ya entran por "Lámpara").
+    ['Lámparas y faroles', take(all, re(/Lámpara|Farol|Foco|Linterna|Luminos|Tubo|Neón|Piedra brillante|Lucern|Aplique|Plafón|Bombilla|Glowstone|mar$/i))],
   ];
   const furniture = [
     ['Sillas y bancos', take(all, re(/^Silla|^Trono|^Taburete|^Banqueta|^Banco|Tronco para|^Sofá|^Sillón|^Puf|^Reclinatorio/))],
@@ -904,7 +918,7 @@ function blockToughness(def) {
     ['Más del interior', take(old.Interiores.concat(old.Muebles), (id, n) => !/^Cristal|^Panel|^Cadena/.test(n))],
   ];
   const nature = [
-    ['Tierra y arena', take(all, re(/^Tierra|^Hierba$|^Bloque de hierba|^Arena|^Grava|^Barro|^Nieve|^Hielo|^Arcilla|^Micelio|^Podsol|^Lodo|^Musgo/))],
+    ['Tierra y arena', take(all, re(/^Tierra|^Hierba$|^Bloque de hierba|^Arena|^Grava|^Barro\b|^Nieve|^Bloque de nieve|^Hielo|^Arcilla|^Micelio|^Podsol|^Lodo|^Musgo/))],
     ['Troncos y hojas', take(all, re(/^Tronco|^Hojas|^Seto|^Brote|^Rama/))],
     ['Plantas y flores', take(old.Naturaleza, (id, n) => BLOCKS[id].shape === 'cross' || /Flor|Planta|Hierba|Helecho|Seta|Rosa|Diente|Cactus|Caña|Bambú|Hiedra|Lirio|Tulipán|Amapola|Enredadera|Trigo|Calabaza|Sandía/.test(n))],
     ['Agua y líquidos', water],
@@ -915,33 +929,38 @@ function blockToughness(def) {
     ['Lana', take(old.Colores, re(/^Lana/))],
     ['Hormigón', take(old.Colores, re(/^Hormigón/))],
     ['Terracota', take(old.Colores, re(/^Terracota/))],
-    ['Cristal de color', take(all, re(/^Cristal |^Panel de cristal/))],
+    ['Cristales', take(all, re(/^Cristal |^Panel de cristal/))],
     ['Escaleras y losas', take(old.Colores, () => true)],
   ];
   const shapes = [
     ['Escaleras', take(all, re(/^Escaleras?/))],
     ['Losas', take(all, re(/^Losa/))],
     ['Muros', take(all, re(/^Muro/))],
-    ['Vallas', take(all, re(/^Valla|^Barandilla|^Barrotes/))],
+    ['Vallas y barrotes', take(all, re(/^Valla|^Barandilla|^Barrotes/))],
     ['Vigas y postes', take(all, re(/^Viga|^Poste|^Columna|^Pilar|^Cadena/))],
     ['Otras formas', take(old['Con forma'], () => true)],
   ];
   const building = [
-    ['Piedra y roca', take(all, re(/^Piedra|^Roca|^Granito|^Andesita|^Diorita|^Pizarra|^Basalto|^Mármol|^Caliza|^Toba|^Sillar|^Adoqu|^Mampost|^Obsidiana|^Arenisca|^Cuarzo|^Ladrillo de piedra|^Lecho|^Bedrock|^Bloque de hormigón/))],
+    ['Piedra y roca', take(all, re(/^Piedra|^Roca|^Granito|^Andesita|^Diorita|^Pizarra|^Basalto|^Mármol|^Caliza|^Toba|^Sillar|^Adoqu|^Mampost|^Obsidiana|^Arenisca|^Cuarzo|^Ladrillo de piedra|^Lecho|^Bedrock|^Bloque de hormigón|^Bloque de cuarzo|^Bloque de espeleotema/))],
     ['Ladrillo', take(all, re(/^Ladrillos?|^Azulejo|^Baldosa/))],
-    ['Madera', take(all, re(/^Madera|^Tablones?|^Tablas?|^Parqué|^Entramado/))],
-    ['Metal', take(all, re(/^Bloque de|^Cobre|^Hierro|^Oro|^Acero|^Chapa/))],
+    ['Madera', take(all, re(/^Madera|^Tablones?|^Tablas?|^Parqué|^Entramado|^Bloque de bambú/))],
+    // Antes era "^Bloque de" a secas y se traía aquí la nieve, el cuarzo, el bambú, el magma...
+    ['Metales y gemas', take(all, re(/^Bloque de (hierro|oro|diamante|esmeralda|lapislázuli|cobre|netherita|acero|bronce|carbón|amatista)|^Cobre|^Hierro|^Oro|^Acero|^Chapa/))],
     ['Más materiales', take(old['Construcción'], () => true)],
   ];
   const city = [['Ciudad', take(old.Ciudad, () => true)]];
+  // Las chimeneas son de construcción, no adornos: van a Tejados. Los cuadros se apartan antes de que Medieval
+  // se quede con los suyos ("Cuadro de la galería", "Cuadro grande").
+  const chimneys = take(all, (id) => !!BLOCKS[id].chimney);
+  const paintings = take(all, re(/Cuadro/));
   const medieval = [
     ['Arcos y columnas', take(old.Medieval, re(/Arco|columna|Almena|Tronera|Gárgola|Contrafuerte|Bóveda|Sillería|Adobe/))],
-    ['Banderas y escudos', take(old.Medieval, re(/Bandera|Estandarte|Gallardete|Escudo|Tapiz|Pendón/))],
-    ['Armas y armaduras', take(old.Medieval, re(/Armadura|Espada|Lanza|Hacha|Cañón|Catapulta|Ballesta|Yelmo|Armero/))],
-    ['Carro y taller', take(old.Medieval, re(/Rueda|Carro|Herrer|Fragua|Telar|Molino|Pozo|Heno|Paja|Cuba|Tina|Saco|Cesto|Cesta/))],
+    ['Banderas y escudos', take(old.Medieval, re(/Bandera|Banderín|Guirnalda de banderines|Estandarte|Gallardete|Escudo|Tapiz|Pendón/))],
+    ['Armas y entrenamiento', take(old.Medieval, re(/Armadura|Espada|Lanza|^Hacha|Cañón|Catapulta|Ballesta|Yelmo|Armero|^Diana|^Maniquí|^Muela/))],
+    ['Granja y taller', take(old.Medieval, re(/Rueda|Carr(o|eta)|Herrer|Fragua|Telar|Molino|Pozo|Heno|Paja|Cuba|Tina|Saco|Cesto|Cesta|Leña|Rueca|Tocón|Colmena/i))],
     ['Más medieval', take(old.Medieval, () => true)],
   ];
-  const decor = [['Cuadros', take(all, re(/Cuadro/))], ['Adornos', take(all, () => true)]];
+  const decor = [['Cuadros', paintings], ['Adornos', take(all, () => true)]];
 
   const roofUsed = new Set();
   tab('Construcción', building);
@@ -951,7 +970,7 @@ function blockToughness(def) {
     const rest = roofs.filter((id) => !roofUsed.has(id) && (s.has(id) || BLOCKS[id].name.endsWith(' ' + r.name)));
     rest.forEach((id) => roofUsed.add(id));
     return [r.name, rest];
-  }).concat([['Remates', roofs.filter((id) => !roofUsed.has(id) && /Pináculo|Aguja|Cruz|Bola|Veleta/.test(BLOCKS[id].name))], ['Más piezas', roofs.filter((id) => !roofUsed.has(id) && !/Pináculo|Aguja|Cruz|Bola|Veleta/.test(BLOCKS[id].name))]]));
+  }).concat([['Chimeneas', chimneys], ['Remates', roofs.filter((id) => !roofUsed.has(id) && /Pináculo|Aguja|Cruz|Bola|Veleta/.test(BLOCKS[id].name))], ['Más piezas', roofs.filter((id) => !roofUsed.has(id) && !/Pináculo|Aguja|Cruz|Bola|Veleta/.test(BLOCKS[id].name))]]));
   tab('Rampas', RAMP8.mats.map((m) => [m.name, ramps.filter((id) => id === m.mat || RAMP8.slopes.some(([n]) => m.pieces[n].includes(id)))]));
   tab('Puertas y ventanas', doors);
   tab('Luces', lights);

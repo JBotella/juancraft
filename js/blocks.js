@@ -299,9 +299,33 @@ defBlock(B.GLOWSTONE, 'Piedra luminosa', T.GLOWSTONE, { light: 15 });
 defBlock(B.SEA_LANTERN, 'Linterna marina', T.SEA_LANTERN, { light: 15 });
 defBlock(B.CRAFTING_TABLE, 'Mesa de trabajo', { top: T.CRAFTING_TOP, bottom: T.PLANKS, side: T.CRAFTING_SIDE });
 
+// ¿Hay en (x, y, z) un muro, una valla, unos barrotes...? Sirven de pared para colgar cosas aunque no sean un bloque entero.
+const wallLikeAt = (get, x, y, z) => { const d = BLOCKS[get(x, y, z)]; return !!(d.solid && (d.connect || d.joinAll)); };
+
+// Hueco (en dieciseisavos, de 0 a 8) entre el borde del bloque y la superficie del vecino que está en (x, y, z), en la
+// dirección d (índice de DIR_XZ, de mí hacia él), mirando la franja central (de 6 a 10 de ancho) entre las alturas y0
+// e y1. 0 si es un bloque entero o no hay nada que tocar en esa franja.
+function faceGap(get, x, y, z, d, y0 = 0, y1 = 16) {
+  const id = get(x, y, z), n = BLOCKS[id];
+  if (!n || n.shape !== 'boxes') return 0;
+  const bs = n.shapeFn ? n.shapeFn(get, x, y, z, id, false) : n.boxes;
+  if (!bs) return 0;
+  const [dx, dz] = DIR_XZ[d];
+  let near = null;
+  for (const { b } of bs) {
+    if (b[1] * 16 >= y1 || b[4] * 16 <= y0) continue;
+    const lo = dx ? b[2] : b[0], hi = dx ? b[5] : b[3];
+    if (hi <= 6 / 16 || lo >= 10 / 16) continue;
+    const f = (dx > 0 ? b[0] : dx < 0 ? 1 - b[3] : dz > 0 ? b[2] : 1 - b[5]) * 16;
+    near = near === null ? f : Math.min(near, f);
+  }
+  return near === null ? 0 : Math.max(0, Math.min(8, Math.round(near * 4) / 4));
+}
+
 const DECOR = { shape: 'boxes', solid: false, opaque: false, blocksLight: false, cullSelf: false };
 
 // Antorcha: 0 = en el suelo; 1-4 = en la pared situada en la dirección (estado - 1).
+const torchCache = new Map();
 {
   const floor = [7, 0, 7, 9, 10, 9];
   const shift = [[0, 3, -7], [7, 3, 0], [0, 3, 7], [-7, 3, 0]];
@@ -315,7 +339,22 @@ const DECOR = { shape: 'boxes', solid: false, opaque: false, blocksLight: false,
         const st = id - B.TORCH;
         if (st === 0) return solidBelow(get, x, y, z);
         const [dx, dz] = DIR_XZ[st - 1];
-        return opaqueAt(get, x + dx, y, z + dz);
+        return opaqueAt(get, x + dx, y, z + dz) || wallLikeAt(get, x + dx, y, z + dz);
+      },
+      // En la pared, la antorcha se acerca hasta tocar lo que tiene detrás: una columna o un muro son más estrechos
+      // que el bloque, y pegada al borde se quedaba flotando.
+      shapeFn: s === 0 ? undefined : (get, x, y, z) => {
+        const [dx, dz] = DIR_XZ[s - 1];
+        const e = faceGap(get, x + dx, y, z + dz, s - 1, 3, 13);
+        if (!e) return BLOCKS[B.TORCH + s].boxes;
+        const k = s * 100 + e;
+        let bs = torchCache.get(k);
+        if (!bs) {
+          const sh = [dx * e, 0, dz * e], oo = o.map((v, i) => v + sh[i]);
+          bs = [box(b.map((v, i) => v + sh[i % 3]), oo)];
+          torchCache.set(k, bs);
+        }
+        return bs;
       },
       rotate: (id) => (id === B.TORCH ? id : B.TORCH + 1 + (id - B.TORCH) % 4),
     }));
@@ -380,8 +419,9 @@ function isSlab(id) { return !!BLOCKS[id].slab; }
 // Vallas, muros, paneles y barrotes: se conectan con sus vecinos.
 // post = poste central; arms = brazos [lado bajo, lado alto, y0, y1] hacia cada vecino conectado.
 const connectCache = new Map();
-function connectedShape(kind, mask, collide) {
-  const key = kind + mask + (collide ? 'c' : '');
+// ext: cuánto (en dieciseisavos) se alarga cada brazo dentro del vecino, para llegar a una columna (ver postInset).
+function connectedShape(kind, mask, collide, ext) {
+  const key = kind + mask + (collide ? 'c' : '') + (ext ? ext.join(',') : '');
   let boxes = connectCache.get(key);
   if (boxes) return boxes;
   const S = {
@@ -396,12 +436,61 @@ function connectedShape(kind, mask, collide) {
     if (!(mask & (1 << d))) continue;
     for (const [lo, hi, y0, y1] of collide ? [[S.arms[0][0], S.arms[0][1], 0, top || 16]] : S.arms) {
       const yy0 = collide ? 0 : y0, yy1 = collide ? (top || 16) : y1;
-      const b = [[lo, yy0, 0, hi, yy1, p0], [p1, yy0, lo, 16, yy1, hi], [lo, yy0, p1, hi, yy1, 16], [0, yy0, lo, p0, yy1, hi]][d];
-      boxes.push(box(b));
+      const e = ext ? ext[d] : 0;
+      const b = [[lo, yy0, -e, hi, yy1, p0], [p1, yy0, lo, 16 + e, yy1, hi], [lo, yy0, p1, hi, yy1, 16 + e], [-e, yy0, lo, p0, yy1, hi]][d];
+      // Si sale del bloque, la textura se corre lo mismo: si no, se leería la casilla vecina del atlas (salía morado).
+      boxes.push(e ? box(b, [[0, 0, -e], [e, 0, 0], [0, 0, e], [-e, 0, 0]][d]) : box(b));
     }
   }
   connectCache.set(key, boxes);
   return boxes;
+}
+
+// ¿Se puede unir a la puerta de valla nid desde el lado d (índice de DIR_XZ, visto desde la puerta hacia fuera o al
+// revés: da igual, solo cuenta el eje)? Solo por los postes, no por delante ni por detrás. Lo que no es puerta, sí.
+function gateJoins(nid, d) {
+  const g = BLOCKS[nid].gate;
+  return !g || ((nid - g.base) & 1) !== (d & 1);
+}
+
+// ¿Es el vecino nid una columna o un poste (basa, fuste, capitel, poste de madera, de farola...)? Va por el nombre
+// (mirando solo la forma también entraban mesas redondas, yunques, rosetones...), y además tiene que ser sólido,
+// de cajas, y con algo macizo que cruce su centro de abajo arriba. Devuelve cuánto hay (en dieciseisavos) desde la
+// cara compartida, la del lado d (índice de DIR_XZ, de mí hacia él), hasta su superficie, para que el brazo que se
+// une llegue a tocarla; o null si no es una columna.
+const postCache = new Map(), POST_NAMES = /^(Basa|Fuste|Capitel) de columna|^Poste de|^Columna/;
+function postInset(nid, d) {
+  const key = nid * 4 + d;
+  if (postCache.has(key)) return postCache.get(key);
+  let out = null;
+  const n = BLOCKS[nid];
+  if (n && POST_NAMES.test(n.name || '') && n.solid && n.shape === 'boxes' && !n.shapeFn && !n.connect && !n.gate && n.boxes && n.boxes.length) {
+    const bs = n.boxes.map((x) => x.b);
+    // Lo que pasa por el centro tiene que cubrir de 0 a 1 de alto, sin huecos.
+    const mid = bs.filter((b) => b[0] <= 0.5 && b[3] >= 0.5 && b[2] <= 0.5 && b[5] >= 0.5).sort((a, b) => a[1] - b[1]);
+    let y = 0;
+    for (const b of mid) if (b[1] <= y + 0.01) y = Math.max(y, b[4]);
+    if (mid.length && y >= 0.99) {
+      // La superficie que mira hacia mí, frente al brazo (la franja central de 6 a 10), a cada altura; vale la más
+      // honda (el fuste, no la basa ancha), y lo que el brazo entre en las partes anchas queda dentro de la piedra.
+      const [dx, dz] = DIR_XZ[d];
+      let deepest = 0;
+      for (let yy = 0.5; yy < 16; yy++) {
+        const y = yy / 16;
+        let near = 8;
+        for (const b of bs) {
+          if (b[1] > y || b[4] < y) continue;
+          const lo = dx ? b[2] : b[0], hi = dx ? b[5] : b[3];
+          if (hi < 6 / 16 || lo > 10 / 16) continue;
+          near = Math.min(near, Math.max(0, (dx > 0 ? b[0] : dx < 0 ? 1 - b[3] : dz > 0 ? b[2] : 1 - b[5]) * 16));
+        }
+        deepest = Math.max(deepest, near);
+      }
+      out = Math.round(deepest * 4) / 4;
+    }
+  }
+  postCache.set(key, out);
+  return out;
 }
 
 function defConnected(id, name, tex, kind, group) {
@@ -410,12 +499,18 @@ function defConnected(id, name, tex, kind, group) {
     boxes: connectedShape(kind, 0, false),
     itemBoxes: connectedShape(kind, 0b1010, false), // en la mano y el menú: unido a ambos lados
     shapeFn: (get, x, y, z, i, collide) => {
-      let mask = 0;
+      let mask = 0, ext = null;
       for (let d = 0; d < 4; d++) {
-        const n = BLOCKS[get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1])];
-        if (n.connect === group || (n.shape === 'cube' && n.opaque && n.solid)) mask |= 1 << d;
+        const nid = get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1]), n = BLOCKS[nid];
+        if (!gateJoins(nid, d)) continue;
+        // joinAll: piezas que se unen con todo lo que se conecta (las verjas de lanzas de blocks-v10.js).
+        if (n.connect === group || n.joinAll || (n.shape === 'cube' && n.opaque && n.solid)) mask |= 1 << d;
+        else {
+          const e = postInset(nid, d);
+          if (e !== null) { mask |= 1 << d; if (e) (ext || (ext = [0, 0, 0, 0]))[d] = e; }
+        }
       }
-      return connectedShape(kind, mask, collide);
+      return connectedShape(kind, mask, collide, ext);
     },
   });
 }

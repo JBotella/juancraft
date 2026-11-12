@@ -606,4 +606,199 @@ function potFor(plant) {
   return potFor.map.get(plant) || null;
 }
 
+// ---------- Púas para los muros ----------
+// Remates de hierro para coronar muros, vallas y tapias: una hilera de púas (en los dos ejes), un erizo de púas
+// para las esquinas y lo alto de los pilares, y una verja de lanzas. Las púas, en hierro, hierro oxidado y fundición; igual que la verja. Van al final
+// del archivo: sus identificadores son los últimos y no mueven los de antes. Son de adorno: no hacen daño.
+const SPIKES10 = [];
+{
+  const P = (painter) => newTile(painter);
+  const IRON = [118, 122, 128], RUST = [138, 78, 46];
+  // Hierro con un poco de brillo en las puntas (arriba de la casilla) y más oscuro en la base.
+  const tex = (c, rusty) => P((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const k = 1.18 - y * 0.025;
+      a.px(t, x, y, a.vary(a.sh(c, k), 0.07));
+      if (rusty && a.rand() < 0.12) a.px(t, x, y, a.vary([92, 52, 30], 0.15));
+    }
+  });
+  // Una púa: tres cajas cada vez más estrechas, de la base a la punta (cx, cz: centro en dieciseisavos).
+  const spike = (cx, cz, h = 9) => [
+    [cx - 1.5, 1, cz - 1.5, cx + 1.5, 1 + h * 0.35, cz + 1.5],
+    [cx - 1, 1 + h * 0.35, cz - 1, cx + 1, 1 + h * 0.7, cz + 1],
+    [cx - 0.5, 1 + h * 0.7, cz - 0.5, cx + 0.5, 1 + h, cz + 0.5],
+  ];
+  // La base baja 2 dieciseisavos por debajo del bloque: así tapa el escalón entre el poste y los brazos del muro
+  // (los brazos llegan a 14 de 16) y en un bloque entero queda escondida dentro.
+  const row = [[0, -2, 6, 16, 1, 10], ...[2, 6, 10, 14].flatMap((x, i) => spike(x, 8, i & 1 ? 8 : 10))];
+  const grid = [[2, -2, 2, 14, 1, 14], ...[4, 8, 12].flatMap((x) => [4, 8, 12].flatMap((z) => spike(x, z, x === 8 && z === 8 ? 11 : 8)))];
+  // Verja de lanzas: se une como los barrotes de hierro, con las otras verjas, los barrotes, los paneles de
+  // cristal, los muros, las vallas y las paredes (bloques enteros); y ellos con ella (joinAll, en defConnected), así que sirve de barandilla de balcón. Hay una lanza en el centro y
+  // otra en cada brazo, cada 16/3 de bloque, así que la separación sigue igual de un bloque al siguiente; dos
+  // travesaños las unen.
+  const SP = 16 / 3;
+  const spear = (cx, cz) => [[cx - 0.75, 0, cz - 0.75, cx + 0.75, 11, cz + 0.75], [cx - 1.5, 11, cz - 1, cx + 1.5, 12.5, cz + 1],
+    [cx - 1, 12.5, cz - 0.75, cx + 1, 14, cz + 0.75], [cx - 0.5, 14, cz - 0.5, cx + 0.5, 16, cz + 0.5]];
+  const spearCache = new Map();
+  const spearShape = (mask, collide, ext) => {
+    const key = mask + (collide ? 'c' : '') + (ext ? ext.join(',') : '');
+    let out = spearCache.get(key);
+    if (out) return out;
+    const b = [];
+    if (collide) {
+      // Para chocar: un poste y brazos macizos de la altura del bloque, como los barrotes.
+      b.push([7, 0, 7, 9, 16, 9]);
+      for (let d = 0; d < 4; d++) if (mask & (1 << d)) { const e = ext ? ext[d] : 0; b.push([[7, 0, -e, 9, 16, 7], [9, 0, 7, 16 + e, 16, 9], [7, 0, 9, 9, 16, 16 + e], [-e, 0, 7, 7, 16, 9]][d]); }
+    } else {
+      b.push(...spear(8, 8));
+      for (let d = 0; d < 4; d++) {
+        if (!(mask & (1 << d))) continue;
+        const [dx, dz] = DIR_XZ[d];
+        b.push(...spear(8 + dx * SP, 8 + dz * SP));
+        // Travesaños abajo y arriba, del centro al borde (o hasta la columna de al lado, si la hay).
+        const e = ext ? ext[d] : 0;
+        for (const [y0, y1] of [[1.5, 3], [9, 10.5]]) {
+          const bb = dx ? [dx > 0 ? 8 : -e, y0, 7.25, dx > 0 ? 16 + e : 8, y1, 8.75] : [7.25, y0, dz > 0 ? 8 : -e, 8.75, y1, dz > 0 ? 16 + e : 8];
+          // Si sale del bloque, la textura se corre lo mismo (si no, se leería la casilla vecina del atlas).
+          b.push(e ? { b: bb, o: [dx * e, 0, dz * e] } : bb);
+        }
+      }
+    }
+    out = b.map((x) => (Array.isArray(x) ? box(x) : box(x.b, x.o)));
+    spearCache.set(key, out);
+    return out;
+  };
+  const spearFence = (name, t) => {
+    const id = newIds(1);
+    defBlock(id, name, t, {
+      shape: 'boxes', opaque: false, blocksLight: false, cullSelf: false, connect: 'pane', joinAll: true, sound: 'metal',
+      boxes: spearShape(0, false), itemBoxes: spearShape(0b1010, false),
+      shapeFn: (get, x, y, z, i, collide) => {
+        let mask = 0, ext = null;
+        for (let d = 0; d < 4; d++) {
+          const nid = get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1]), n = BLOCKS[nid];
+          if (!gateJoins(nid, d)) continue;
+          if (n.connect || (n.shape === 'cube' && n.opaque && n.solid)) mask |= 1 << d;
+          else { const e = postInset(nid, d); if (e !== null) { mask |= 1 << d; if (e) (ext || (ext = [0, 0, 0, 0]))[d] = e; } }
+        }
+        return spearShape(mask, collide, ext);
+      },
+    });
+    SPIKES10.push(id);
+  };
+  const canStay = (get, x, y, z) => solidBelow(get, x, y, z);
+  // La base que baja por debajo del bloque lleva la textura corrida lo mismo: si no, se leería la casilla vecina del
+  // atlas (salía morada).
+  const low = (list) => list.map((bx) => (bx.b[1] < 0 ? Object.assign(bx, { o: [0, bx.b[1], 0] }) : bx));
+  // Pieza en los dos ejes (la hilera de púas): se coloca a lo ancho de donde se mira.
+  const twoAxes = (name, t, boxes) => {
+    const base = newIds(2);
+    for (let s = 0; s < 2; s++) defBlock(base + s, name, t, {
+      shape: 'boxes', boxes: low(rotBoxes(boxes, s)), opaque: false, blocksLight: false, cullSelf: false,
+      item: base, sound: 'metal', canStay,
+      place: (c) => base + (dirFromLook(c.look.x, c.look.z) & 1),
+      rotate: (id) => base + (((id - base) + 1) & 1),
+    });
+    BLOCKS[base].itemBoxes = low(rotBoxes(boxes, 0));
+    SPIKES10.push(base);
+  };
+  const single = (name, t, boxes) => {
+    const id = newIds(1);
+    defBlock(id, name, t, {
+      shape: 'boxes', boxes: low(boxes.map((b) => box(b))), itemBoxes: low(boxes.map((b) => box(b))),
+      opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', canStay,
+    });
+    SPIKES10.push(id);
+  };
+  const tIron = tex(IRON, false), tRust = tex(RUST, true);
+  twoAxes('Púas de hierro', tIron, row);
+  single('Erizo de púas de hierro', tIron, grid);
+  spearFence('Verja de lanzas de hierro', tIron);
+  twoAxes('Púas de hierro oxidado', tRust, row);
+  single('Erizo de púas oxidado', tRust, grid);
+  spearFence('Verja de lanzas oxidada', tRust);
+  // Fundición: hierro colado, casi negro y mate, con el grano de la arena del molde y algún poro.
+  const tCast = P((a, t) => {
+    const CAST = [56, 55, 54];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = a.vary(a.sh(CAST, 1.1 - y * 0.014), 0.12);                       // grano del molde, algo más claro arriba
+      if (a.rand() < 0.08) c = a.sh(CAST, 0.62);                                // poros
+      else if (a.rand() < 0.05) c = a.mix(c, [74, 56, 44], 0.45);               // un punto de óxido apagado
+      a.px(t, x, y, c);
+    }
+  });
+  twoAxes('Púas de fundición', tCast, row);
+  single('Erizo de púas de fundición', tCast, grid);
+  spearFence('Verja de lanzas de fundición', tCast);
+
+  // Menú: Formas > Vallas y barrotes, que es donde están los remates de los muros.
+  const shapes = INVENTORY_TABS.find((t) => t.name === 'Formas');
+  const g = shapes && shapes.groups && shapes.groups.find((x) => x.name === 'Vallas y barrotes');
+  if (g) { g.items.push(...SPIKES10); shapes.items.push(...SPIKES10); }
+  else INVENTORY_TABS.push({ name: 'Púas', items: SPIKES10.slice() });
+  // Resistencia: son de hierro.
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^puas de |^erizo de puas|^verja de lanzas/]);
+}
+
+// ---------- Cosas de pared en columnas, muros y vallas ----------
+// Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
+// dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
+// también se cuelgan de un muro, una valla, unos barrotes o una columna, y se acercan hasta tocar su superficie.
+// No se toca cada familia: se averigua cuáles son de pared probando su canStay con un solo bloque de piedra al lado.
+// WALL_SIDE: bloque -> lado (índice de DIR_XZ) donde está su pared.
+const WALL_SIDE = new Map();
+{
+  const STONE = B.STONE;
+  const only = (dx, dy, dz) => (x, y, z) => (x === dx && y === dy && z === dz ? STONE : B.AIR);
+  const edgeTouch = (bs, d) => {
+    const [dx, dz] = DIR_XZ[d];
+    let best = -1;
+    for (const { b } of bs) {
+      for (const v of b) if (v < -0.001 || v > 1.001) return false;           // las que ocupan más de un bloque, no
+      best = Math.max(best, dx > 0 ? b[3] : dx < 0 ? 1 - b[0] : dz > 0 ? b[5] : 1 - b[2]);
+    }
+    return best > 1 - 0.5 / 16;                                                 // tiene que tocar ese borde
+  };
+  const cache = new Map();
+  for (let id = 1; id < BLOCKS.length; id++) {
+    const def = BLOCKS[id];
+    if (!def || def.id !== id || !def.canStay || def.shapeFn || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
+    // Fuera: puertas, piezas grandes y las banderas que ondean (su vaivén cuenta desde una posición fija en el bloque).
+    if (def.door || def.trapdoor || def.gate || def.big || def.ghost || def.bigPainting || def.painting2 || def.siege || def.wave) continue;
+    let side = -1, n = 0;
+    try {
+      if (def.canStay(() => B.AIR, 0, 0, 0, id) || def.canStay(only(0, -1, 0), 0, 0, 0, id) || def.canStay(only(0, 1, 0), 0, 0, 0, id)) continue;
+      for (let d = 0; d < 4; d++) if (def.canStay(only(DIR_XZ[d][0], 0, DIR_XZ[d][1]), 0, 0, 0, id)) { side = d; n++; }
+    } catch (e) { continue; }
+    if (n !== 1 || !edgeTouch(def.boxes, side)) continue;
+    WALL_SIDE.set(id, side);
+    const orig = def.canStay, boxes = def.boxes;
+    let y0 = 16, y1 = 0;
+    for (const { b } of boxes) { y0 = Math.min(y0, b[1] * 16); y1 = Math.max(y1, b[4] * 16); }
+    const [dx, dz] = DIR_XZ[side];
+    // Se sostiene donde antes, o en un muro, una valla... o una columna, si con piedra en su lugar también se sostendría.
+    def.canStay = (get, x, y, z, i) => {
+      if (orig(get, x, y, z, i)) return true;
+      const nx = x + dx, nz = z + dz;
+      if (!wallLikeAt(get, nx, y, nz) && postInset(get(nx, y, nz), side) === null) return false;
+      return orig((a, b, c) => (a === nx && b === y && c === nz ? STONE : get(a, b, c)), x, y, z, i);
+    };
+    def.shapeFn = (get, x, y, z) => {
+      const e = faceGap(get, x + dx, y, z + dz, side, y0, y1);
+      if (!e) return boxes;
+      const k = id * 64 + e * 4;
+      let bs = cache.get(k);
+      if (!bs) {
+        const sh = [dx * e / 16, 0, dz * e / 16];
+        bs = boxes.map((bx) => {
+          const o = bx.o || [0, 0, 0];
+          return Object.assign({}, bx, { b: bx.b.map((v, i) => v + sh[i % 3]), o: o.map((v, i) => v + sh[i]) });
+        });
+        cache.set(k, bs);
+      }
+      return bs;
+    };
+  }
+}
+
 buildBlockTables();

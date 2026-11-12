@@ -3113,7 +3113,10 @@ class Game {
     if (def.sign.wall) {
       const [bx, bz] = DIR_XZ[(def.sign.front + 2) % 4];
       const m = face(1);
-      m.position.set(x + 0.5 + bx * (0.5 - st.wallT) + fx * 0.006 + rx * shift, y + st.wallCy, z + 0.5 + bz * (0.5 - st.wallT) + fz * 0.006 + rz * shift);
+      // Si el cartel está en una columna o un muro, su caja se acerca a ellos (blocks-v10.js): el texto, lo mismo.
+      const sb = w.shapeBoxes(x, y, z, w.get(x, y, z)), b0 = def.boxes && def.boxes[0];
+      const ax = sb && sb[0] && b0 ? sb[0].b[0] - b0.b[0] : 0, az = sb && sb[0] && b0 ? sb[0].b[2] - b0.b[2] : 0;
+      m.position.set(x + 0.5 + bx * (0.5 - st.wallT) + fx * 0.006 + rx * shift + ax, y + st.wallCy, z + 0.5 + bz * (0.5 - st.wallT) + fz * 0.006 + rz * shift + az);
       group.add(m);
     } else {
       const d = st.postT / 2 + 0.006;

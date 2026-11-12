@@ -52,6 +52,9 @@ function natureGround(world, x, z) {
   return -1;
 }
 
+// Lo más que baja el centro del arcoíris bajo el horizonte (radianes): 20°.
+const RAINBOW_MAX_DIP = 20 * Math.PI / 180;
+
 class Nature {
   constructor(game) {
     this.g = game;
@@ -211,8 +214,8 @@ class Nature {
       return m;
     };
     this.bow = new THREE.Group();
-    this.bowMain = ring(39.8, 42.6, 0, 0.42);
-    this.bowSecond = ring(50.2, 53.8, 1, 0.14);
+    this.bowMain = ring(39.8, 42.6, 0, 0.55);
+    this.bowSecond = ring(50.2, 53.8, 1, 0.18);
     this.bow.add(this.bowMain, this.bowSecond);
     this.bow.visible = false;
     this.g.scene.add(this.bow);
@@ -220,7 +223,9 @@ class Nature {
     this.bowDir = new THREE.Vector3();
   }
 
-  // ¿Acaba de terminar un chaparrón con el sol fuera? Entonces sale un arcoíris (casi siempre).
+  // ¿Acaba de terminar un chaparrón con el sol fuera? Entonces sale un arcoíris. Antes solo salía con el sol bajo
+  // (por la mañana o por la tarde) y el 85 % de las veces: con días de 20 minutos y lluvias cada 13, se veía uno
+  // cada hora y pico de juego, y casi siempre a la espalda. Ahora sale siempre que hay sol (ver updateRainbow).
   checkRainbow(st, bw) {
     const wth = this.g.weather;
     if (!wth) return;
@@ -231,10 +236,10 @@ class Nature {
     this.rainPeak = 0;
     const sunH = Math.sin(st.t * Math.PI * 2);
     const snowy = (bw[BIOME.SNOWY] || 0) + (bw[BIOME.DESERT] || 0) > 0.5; // allí no llueve: nieva o nada
-    if (sunH > 0.03 && sunH < 0.75 && !snowy && Math.random() < 0.85) this.startRainbow();
+    if (sunH > 0.03 && !snowy) this.startRainbow();
   }
 
-  startRainbow(life = 150) { this.rb = { age: 0, life }; }
+  startRainbow(life = 240) { this.rb = { age: 0, life }; }
 
   updateRainbow(dt, eye) {
     const g = this.g, rb = this.rb;
@@ -242,15 +247,18 @@ class Nature {
     rb.age += dt;
     if (rb.age >= rb.life) { this.rb = null; this.bow.visible = false; return; }
     const st = g.skyState(), a = st.sunAngle, sunH = Math.sin(a);
-    // Aparece en unos segundos, se va despacio, y se apaga si el sol se pone o sube mucho.
+    // Aparece en unos segundos, se va despacio, y se apaga si el sol se pone.
     const k = natureSmooth(0, 12, rb.age) * natureSmooth(0, 40, rb.life - rb.age) *
-      natureSmooth(0.0, 0.08, sunH) * (1 - natureSmooth(0.6, 0.8, sunH)) *
+      natureSmooth(0.0, 0.08, sunH) * natureSmooth(0.05, 0.2, Math.abs(Math.cos(a))) * // justo a mediodía el arco cambia de lado: ahí se apaga un momento
       (1 - Math.min(1, (g.weather ? g.weather.intensity : 0) * 2.5)) * (1 - Math.min(1, st.fog || 0)) * (g.eyeLiquid ? 0 : 1);
     this.bow.visible = k > 0.003;
     if (!this.bow.visible) return;
     this.bowMain.material.uniforms.uAlpha.value = this.bowSecond.material.uniforms.uAlpha.value = k;
-    // De espaldas al sol: el centro del arco es el punto opuesto al sol (bajo el horizonte).
-    this.bowDir.set(-Math.cos(a), -sunH, 0).normalize();
+    // De espaldas al sol: el centro del arco es el punto opuesto al sol (bajo el horizonte). En la realidad, con
+    // el sol a más de 42° el arco queda entero bajo el horizonte; aquí el centro no baja de 20°, para que el arco
+    // asome siempre bien por encima del suelo y de los árboles (la cima, a 22° como poco).
+    const down = Math.min(Math.asin(Math.max(-1, Math.min(1, sunH))), RAINBOW_MAX_DIP);
+    this.bowDir.set(-Math.sign(Math.cos(a) || 1) * Math.cos(down), -Math.sin(down), 0);
     this.bow.quaternion.setFromUnitVectors(this.bowAxis, this.bowDir);
     this.bow.position.copy(eye);
   }

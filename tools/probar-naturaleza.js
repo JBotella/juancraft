@@ -207,7 +207,7 @@ const chaparron = (j, nat) => {
 j2.sky = 0.08; // media mañana: sol a unos 29°
 let salen = 0;
 for (let k = 0; k < 20; k++) { n2.rb = null; chaparron(j2, n2); if (n2.rb) salen++; }
-comp('al acabar de llover sale el arcoíris (casi siempre)', salen >= 12, salen + ' de 20');
+comp('al acabar de llover sale el arcoíris (siempre)', salen === 20, salen + ' de 20');
 n2.startRainbow();
 for (let i = 0; i < 400; i++) n2.update(0.05, ojo2); // 20 s
 comp('se ve', n2.bow.visible && n2.bowMain.material.uniforms.uAlpha.value > 0.5, f2(n2.bowMain.material.uniforms.uAlpha.value));
@@ -224,9 +224,13 @@ comp('se acaba solo', !n2.rb && !n2.bow.visible);
 j2.sky = MEDIANOCHE; salen = 0;
 for (let k = 0; k < 10; k++) { n2.rb = null; chaparron(j2, n2); if (n2.rb) salen++; }
 comp('de noche no hay arcoíris', salen === 0, salen);
-j2.sky = MEDIODIA; salen = 0;
+// Con el sol alto también sale, y bien por encima del horizonte (el centro no baja de 20°).
+j2.sky = 0.18; salen = 0;
 for (let k = 0; k < 10; k++) { n2.rb = null; chaparron(j2, n2); if (n2.rb) salen++; }
-comp('a mediodía (sol muy alto) tampoco', salen === 0, salen);
+comp('con el sol alto también sale', salen === 10, salen);
+n2.startRainbow(); for (let i = 0; i < 400; i++) n2.update(0.05, ojo2);
+comp('y asoma por encima del horizonte', n2.bow.visible && n2.bow.dir.y > -Math.sin(20.5 * Math.PI / 180), JSON.stringify(n2.bow.dir));
+n2.rb = null;
 j2.sky = 0.08; bosque.biomeAt = () => B.SNOWY; salen = 0;
 for (let k = 0; k < 10; k++) { n2.rb = null; chaparron(j2, n2); if (n2.rb) salen++; }
 comp('en la tundra (nieva) tampoco', salen === 0, salen);

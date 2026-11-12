@@ -124,10 +124,51 @@ const menu = ejec(`(function () {
     for (const id of items) { total++; if (!BLOCKS[id]) malos.push('la pestaña ' + t.name + ' lista un bloque que no existe (' + id + ')'); }
     if (t.groups) for (const g of t.groups) for (const id of g.items) if (!items.includes(id)) malos.push('la pestaña ' + t.name + ' / ' + g.name + ': el bloque ' + id + ' está en el grupo pero no en la pestaña');
   }
+  // Y al revés: ningún bloque colocable se queda sin pestaña (así se perdieron los barrotes de hierro, que
+  // acabaron en Naturaleza, y las escaleras de asfalto y de parqué, que no salían en ninguna).
+  const listed = new Set(INVENTORY_TABS.flatMap((t) => t.items || []));
+  for (let id = 1; id < BLOCKS.length; id++) {
+    const d = BLOCKS[id];
+    if (!d || d.id !== id || listed.has(id) || d.ghost || d.name === 'Bloque desconocido' || id === SIEGE_GHOST) continue;
+    if (d.item != null && d.item !== id) continue;
+    malos.push('el bloque ' + id + ' (' + d.name + ') no está en ninguna pestaña del menú');
+  }
+  const barrotes = INVENTORY_TABS.find((t) => t.groups && t.groups.some((g) => g.items.includes(B.IRON_BARS)));
+  if (barrotes && barrotes.name !== 'Formas') malos.push('los barrotes de hierro están en la pestaña ' + barrotes.name + ', no en Formas');
   return { total, malos, pestañas: INVENTORY_TABS.map((t) => t.name + (t.groups ? '(' + t.groups.length + ')' : '')).join(', ') };
 })()`);
 console.log('menú: ' + menu.total + ' huecos en ' + menu.pestañas);
 for (const m of menu.malos) avisa(m);
+
+// ---------- 6. Ninguna caja lee fuera de su casilla del atlas ----------
+// La textura de una caja se toma según su posición dentro del bloque. Una caja que sale del bloque (la base de las
+// púas, el brazo que llega a una columna) tiene que correr la textura (o) lo mismo, o lee la casilla de al lado del
+// atlas y sale de otro color (morado, en las verjas junto a las columnas).
+const fueraDeCasilla = ejec(`(function () {
+  const malos = [];
+  const mira = (nombre, cajas) => {
+    for (const bx of cajas || []) {
+      const b = bx.b, o = bx.o || [0, 0, 0], s = bx.s || [1, 1, 1];
+      for (let a = 0; a < 3; a++) for (const v of [b[a], b[a + 3]]) {
+        const t = (v - o[a]) * s[a];
+        if (t < -0.01 || t > 1.01) { malos.push(nombre + ': una caja lee fuera de su textura (' + t.toFixed(2) + ' en el eje ' + 'xyz'[a] + ')'); return; }
+      }
+    }
+  };
+  for (let id = 1; id < BLOCKS.length; id++) { const d = BLOCKS[id]; if (d && d.id === id) { mira(d.name, d.boxes); mira(d.name + ' (en la mano)', d.itemBoxes); } }
+  // Las piezas que se unen, con una columna a cada lado.
+  const postes = [];
+  for (let id = 1; id < BLOCKS.length; id++) if (BLOCKS[id] && BLOCKS[id].id === id && postInset(id, 0) !== null) postes.push(id);
+  const unen = [];
+  for (let id = 1; id < BLOCKS.length; id++) { const d = BLOCKS[id]; if (d && d.id === id && d.shapeFn && (d.connect || d.joinAll)) unen.push(id); }
+  for (const P of unen) for (const C of postes) for (let d = 0; d < 4; d++) {
+    const [dx, dz] = DIR_XZ[d];
+    mira(BLOCKS[P].name + ' junto a ' + BLOCKS[C].name, BLOCKS[P].shapeFn((x, y, z) => (y === 0 && x === dx && z === dz ? C : 0), 0, 0, 0, P, false));
+  }
+  return { malos: [...new Set(malos)], postes: postes.length, unen: unen.length };
+})()`);
+console.log('texturas de las cajas: revisadas (' + fueraDeCasilla.unen + ' piezas que se unen, junto a ' + fueraDeCasilla.postes + ' columnas)');
+for (const m of fueraDeCasilla.malos.slice(0, 20)) avisa(m);
 
 // ---------- Resultado ----------
 console.log('');

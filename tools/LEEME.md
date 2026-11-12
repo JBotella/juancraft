@@ -21,7 +21,9 @@ Revisa los bloques y las texturas. Comprueba:
   disparatados, y que `item`, `place`, `rotate`, `canStay` y `switchTo` apuntan a bloques que existen
   y no lanzan excepciones;
 - que los interruptores (tapas de alcantarilla, semáforo…) **vuelven a su estado**;
-- que el menú de bloques no lista huecos vacíos.
+- que el menú de bloques no lista huecos vacíos y que ningún bloque colocable se queda sin pestaña;
+- que ninguna caja lee fuera de su casilla del atlas (una caja que sale del bloque sin correr su textura sale
+  de otro color: así salían moradas las verjas junto a las columnas).
 
 Devuelve 0 si todo está bien y 1 si encuentra algo, así que se puede poner en un gancho de git.
 
@@ -58,8 +60,8 @@ van al amanecer y desaparecen con la opción apagada, y que cada canto suena sin
 
 También las **hojas que caen** (con el `Particles` de verdad): que salen de las copas con aire debajo, no se
 meten en los bloques, caen despacio y se posan en el suelo, y que el viento sopla más con tormenta. Y el
-**arcoíris**: que sale al acabar un chaparrón con el sol de mañana o de tarde, de espaldas al sol, y no de
-noche, a mediodía ni en la tundra; que se apaga si vuelve a llover y se acaba solo.
+**arcoíris**: que sale siempre al acabar un chaparrón con el sol fuera (también alto: asoma por encima del horizonte), de espaldas al sol, y no de
+noche ni en la tundra; que se apaga si vuelve a llover y se acaba solo.
 
 Varias cosas dependen del azar (cuándo canta un búho, cuántas hojas caen): las comprobaciones dejan
 margen para que no fallen por mala suerte. Si alguna falla de vez en cuando, ejecútalo varias veces antes
