@@ -110,7 +110,9 @@ class Particles {
         this.v[k] = w.x + Math.sin(ph) * 0.45; this.v[k + 2] = w.z + Math.cos(ph * 1.3) * 0.45;
         this.v[k + 1] = -0.55 - 0.2 * Math.sin(ph * 2);
       }
-      const nx = this.p[k] + this.v[k] * dt, ny = this.p[k + 1] + this.v[k + 1] * dt, nz = this.p[k + 2] + this.v[k + 2] * dt;
+      // Math.fround: la posición se guarda en un Float32Array, que redondea. Hay que mirar la que de verdad se va a guardar:
+      // 47,9999999 está fuera del tronco de x = 48, pero guardado queda en 48,0, dentro (así se metían hojas en los troncos).
+      const nx = Math.fround(this.p[k] + this.v[k] * dt), ny = Math.fround(this.p[k + 1] + this.v[k + 1] * dt), nz = Math.fround(this.p[k + 2] + this.v[k + 2] * dt);
       if (this.kind[i] === 5 && blocked(nx, ny, nz)) {
         // Contra una pared resbala hacia abajo; en el suelo se queda quieta hasta desaparecer.
         if (!blocked(this.p[k], ny, this.p[k + 2])) this.p[k + 1] = ny;

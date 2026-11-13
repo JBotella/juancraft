@@ -190,15 +190,17 @@ Funcionan como en las versiones modernas de Minecraft:
 - El clic central sobre una escalera colocada la pone en la mano, sea cual sea su orientación.
 - Hay escaleras de madera, roca, piedra, ladrillo, roca musgosa, arenisca, ladrillo de piedra y cuarzo.
 
-### Otros bloques con forma (pestaña *Con forma*)
+### Otros bloques con forma (pestaña *Formas*)
 
 - **Losas:** medio bloque. Van abajo o arriba según dónde apuntes, igual que las escaleras boca
   abajo. Si pones una losa sobre otra igual (o debajo de una losa de arriba), se juntan en el
   **bloque entero**. Se suben andando. Hay de piedra, roca, madera, ladrillo, ladrillo de piedra,
   arenisca, cuarzo y abeto.
 - **Vallas** (madera, abedul, abeto y Nether), **muros** (roca, roca musgosa y ladrillo de piedra),
-  **paneles de cristal** y **barrotes de hierro**: se **unen solos** con sus vecinos del mismo tipo
-  y con los bloques macizos. Las vallas y los muros no se pueden saltar (miden 1,5 bloques al chocar).
+  **paneles de cristal** y **barrotes de hierro**: se **unen solos** con sus vecinos del mismo tipo,
+  con los bloques macizos y con las **columnas y postes** (el brazo llega hasta tocarlos). Las vallas y los muros
+  no se pueden saltar (miden 1,5 bloques al chocar). Las **puertas de valla** solo se unen por sus postes, no por
+  delante ni por detrás. Más vallas y barandillas en *Novedades de la versión 10 → Púas, verjas y balaustradas*.
 - **Puertas** (de cada madera): ocupan dos bloques y necesitan suelo firme. Quedan en el borde más
   cercano a ti. Clic derecho para abrirlas o cerrarlas. Si rompes una mitad, se quita entera.
 - **Puertas dobles:** coloca una puerta y después otra igual **justo a su derecha** (mirando hacia el
@@ -214,7 +216,12 @@ Funcionan como en las versiones modernas de Minecraft:
 - **Trampilla de madera:** se coloca abajo o arriba del hueco según dónde apuntes; clic derecho
   para abrirla.
 
-### Adornos (pestaña *Adornos*)
+### Adornos, luces y cosas de pared
+
+(En el menú están repartidos por pestañas: las antorchas, faroles y velas en *Luces*; los carteles en *Carteles*;
+las alfombras, la cama y la mesa de trabajo en *Muebles*; las macetas, los cuadros y los adornos sueltos en
+*Adornos*.)
+
 
 - **Antorcha:** en el suelo o en una pared (apunta al lateral de un bloque). Da luz de nivel 14.
 - **Farol:** apoyado en el suelo o colgando del techo (apunta a la cara de abajo de un bloque). Luz 15.
@@ -260,7 +267,8 @@ Cada material tarda lo suyo (con la rapidez normal): tierra, arena y hojas 0,3 s
 Construir* puedes cambiar la **rapidez al romper** o activar la **rotura instantánea** (como antes).
 
 Las antorchas, faroles, escaleras de mano, cuadros, carteles, botones y palancas se caen si quitas
-el bloque que los sujeta.
+el bloque que los sujeta. Además de en paredes enteras, se pueden poner en **muros, vallas, columnas...**: ver
+*Novedades de la versión 10 → Colgar cosas de columnas, muros y vigas*.
 
 ### Tejados (pestaña *Tejados*)
 
@@ -309,7 +317,8 @@ y el ancho), **mira hacia donde quieres que suba**, pulsa **Tab** y en *Rampa* e
 
 ### Interiores y medieval (versión 8)
 
-Pestaña **Interiores** (lo de dentro de casa):
+Lo de dentro de casa (desde la versión 9 está repartido por la pestaña *Muebles* y sus subcategorías; los
+globos, mapas, libros sueltos y la calavera, en *Adornos*):
 - **Librerías** de 8 maderas (roble, abeto, abedul, roble oscuro, cerezo, acacia, mangle, jungla) y 9 estilos:
   antigua (lomos de piel con franjas doradas), desordenada, con pergaminos, con frascos, con adornos, de
   colores, archivador, casi vacía y de brujo (velas, calavera y telarañas). **Media librería** (roble y roble
@@ -318,7 +327,7 @@ Pestaña **Interiores** (lo de dentro de casa):
   **mesa con comida**, **cama de paja**, **tapices** (del león, de la cruz, ajedrezado, del árbol), **mapa antiguo**,
   **jarra y copas**, **plato con pan y queso** y **cestos** de manzanas, panes y pescado.
 
-En la pestaña **Medieval**, además de lo medieval de Interiores:
+En la pestaña **Medieval**:
 - Construcción: **sillería con hiedra**, **ladrillo viejo** (con escaleras, losa y muro), **losas de piedra**
   (con escaleras y losa), **ventana emplomada**, **contraventanas** (madera, negra, verde, roja, azul y blanca; se cuelgan en la pared, a los lados
   de la ventana) y **suelo de juncos**.
@@ -342,7 +351,7 @@ la partida.
 - La **lámpara de araña de hierro** tiene 4 velas encendidas, la **dorada** 8 y los **candelabros** (de pie y de pared) 3.
 - Se cuelgan del techo o de una **cadena** (de hierro o **dorada**), con tantos tramos de cadena como quieras.
 
-### Fuentes y cascadas (pestaña *Adornos*)
+### Fuentes y cascadas (*Naturaleza → Agua y líquidos*)
 
 - **Surtidor de fuente** y **Surtidor de fuente alto:** lanzan gotas de agua hacia arriba que caen en
   arco. Ponlos en el fondo de un estanque, con el agua alrededor.
@@ -359,7 +368,7 @@ la partida.
   el fuego a cielo abierto. Se puede desactivar o hacer solo decorativo (ver `fireSpreads`).
 - **Hoguera:** troncos con fuego encima; da luz y echa una **columna de humo** de unos 10 bloques.
   Clic derecho para encenderla o apagarla. No quema nada.
-- **Conductos de chimenea** (ladrillo y piedra): bloques huecos con un tiro de medio bloque. Ponlos
+- **Conductos de chimenea** (ladrillo y piedra; en *Tejados → Chimeneas*): bloques huecos con un tiro de medio bloque. Ponlos
   encima de la hoguera y apílalos atravesando los suelos de cada planta y el tejado: el humo **sube
   por dentro** de una planta a otra. No te puedes caer por el tiro.
 - **Remates de chimenea**, para el final:
@@ -627,7 +636,7 @@ Subida, la reja queda recogida arriba: solo se ven las puntas en el bloque más 
 
 ### Losas de pared (verticales)
 
-Todos los materiales que tienen losa de suelo tienen también **losa vertical** (pestaña *Con forma*, o
+Todos los materiales que tienen losa de suelo tienen también **losa vertical** (*Formas → Losas*, o
 busca «losa vertical»). Haz clic en la cara de un bloque y la losa se pega a ese lado; si haces clic
 en el suelo, se pone en el lado hacia el que miras. Dos losas verticales iguales enfrentadas en el
 mismo hueco se convierten en el bloque entero.
@@ -1038,7 +1047,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `mirrorResolution` | 128 | Nitidez del reflejo: 64, 128 o 256 (más nítido = más lento). |
 | `fireflies` | true | Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales. |
 | `fallingLeaves` | true | Hojas que caen de los árboles (pétalos en el cerezal), más con viento y tormenta. Necesita `particles`. |
-| `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera y no muy alto. |
+| `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera. |
 
 ### 5.6e Animales — `mobs`
 
@@ -1434,20 +1443,23 @@ despacio, meciéndose de lado a lado, y se queda un momento en el suelo antes de
 color de su árbol: en el **cerezal** caen pétalos rosas (y muchos más que en otros sitios); en los bosques,
 hojas verdes; en la taiga y la tundra, muy pocas. Hay un **viento** suave que cambia de dirección poco a
 poco y las arrastra: con lluvia sopla más y con tormenta caen muchas más hojas y vuelan lejos. Contra una
-pared resbalan hacia abajo; no atraviesan bloques.
+pared resbalan hacia abajo; no atraviesan bloques (antes, muy de vez en cuando, una se metía en un tronco por un
+redondeo de los números; ya no).
 
-**Arcoíris.** Cuando termina un chaparrón y el sol está fuera pero no muy alto (por la mañana o por la
-tarde; a mediodía quedaría bajo el horizonte, como en la realidad), sale casi siempre un arcoíris:
+**Arcoíris.** Cuando termina un chaparrón y el sol está fuera, sale **siempre** un arcoíris. Con el sol alto,
+uno de verdad quedaría bajo el horizonte; aquí asoma siempre bien por encima del suelo (la cima, a 22° como
+poco), para que se vea a cualquier hora del día:
 
 - Está **de espaldas al sol**: si no lo ves, date la vuelta.
 - Tiene el arco principal (rojo por fuera, violeta por dentro) y uno **secundario** más tenue por encima,
   con los colores al revés.
-- Aparece en unos segundos, dura unos dos minutos y medio y se desvanece despacio. Si vuelve a llover
-  o se pone el sol, se va antes. Las montañas y los edificios lo tapan.
+- Aparece en unos segundos, dura unos cuatro minutos y se desvanece despacio. Si vuelve a llover
+  o se pone el sol, se va antes. Justo a mediodía se apaga un momento (es cuando cambia de lado del cielo).
+  Las montañas y los edificios lo tapan.
 - En la tundra y el desierto no sale (allí nieva o no llueve).
 
-Para verlo sin esperar: con el sol de media mañana o de media tarde, pon *Clima: lluvia* en el menú de
-pausa, espera a que llueva fuerte y vuelve a *Clima: despejado*.
+Para verlo sin esperar: de día, pon *Clima: lluvia* en el menú de pausa, espera a que llueva fuerte y vuelve
+a *Clima: despejado*.
 
 **Opciones:** *Opciones → Gráficos → Hojas y pétalos que caen* y *Arcoíris al acabar de llover*
 (`graphics.fallingLeaves` y `graphics.rainbow`). Las hojas necesitan las partículas encendidas; la calidad
@@ -1513,3 +1525,107 @@ manda); al desmarcarlo, vuelve a valer lo que diga el deslizador.
 **Igual en cualquier ordenador:** el crecimiento (también el de la hierba, el cactus, la caña y el óxido del
 cobre) va ahora a un ritmo fijo de 60 comprobaciones por segundo. Antes iba una por fotograma, así que en un
 ordenador que mueve el juego a 144 fps todo crecía más del doble de rápido que a 60, y a 30 fps la mitad.
+
+### Menú de bloques ordenado
+
+Al repasar las categorías salieron bloques mal colocados (cada bloque va al primer grupo cuyo nombre encaja, y
+algunos nombres se parecían demasiado):
+
+- Los **barrotes de hierro** estaban en *Naturaleza → Tierra y arena* (por "**Barro**tes"). Ahora, en *Formas →
+  Vallas y barrotes*.
+- Las **escaleras de asfalto y de parqué** no salían en ninguna categoría. Ahora, en *Formas → Escaleras*.
+- En *Construcción* el grupo de metal se llevaba todo lo que empezaba por "Bloque de" (nieve, cuarzo, bambú,
+  magma...). Ahora se llama *Metales y gemas* y cada uno está en su sitio.
+- La **telaraña** estaba en *Luces* (por "araña"); ahora, en *Naturaleza*.
+- Las **chimeneas** y sus remates están en *Tejados → Chimeneas*, y el **fuego** en *Luces → Antorchas, velas y
+  fuego*: no son adornos.
+- *Adornos* tiene los **cuadros** (también los dos de *Medieval*) y los adornos sueltos: maceta, calavera, jaula
+  colgante, globo terráqueo, mapa antiguo, libros, jarrones y maceteros.
+- En *Medieval* hay grupos nuevos: *Armas y entrenamiento* y *Granja y taller*, y los banderines van con las banderas.
+
+### Púas, verjas y balaustradas
+
+En *Formas → Vallas y barrotes* (las puertas de verja, altas y bajas, en *Puertas y ventanas → Puertas*):
+
+- **Púas** (hierro, hierro oxidado y fundición): para coronar muros y tapias. La **hilera de púas** se coloca a lo
+  ancho de donde miras; el **erizo de púas** (púas en cuadrícula) es para esquinas y pilares. Encajan sobre un muro
+  sin hueco. Son de adorno: no hacen daño.
+- **Verja de lanzas** (hierro, oxidada y fundición): barrotes con punta de flecha y dos travesaños. Se **une sola**,
+  como los barrotes de hierro, con otras verjas, barrotes, muros, vallas, paredes y columnas: sirve de barandilla de
+  balcón. Al chocar es maciza, como los barrotes. **Se apila**: para una verja alta, pon una encima de otra; los
+  barrotes siguen rectos y solo la de arriba del todo remata en lanza.
+- **Puerta de verja** (hierro, oxidada y fundición): una puerta de verdad, como las de madera, de dos bloques de alto,
+  con una sola hoja y la bisagra a un lado. La hoja está hecha **como la verja**: los mismos barrotes con punta de
+  lanza, los mismos travesaños a la misma altura y un larguero en cada borde. Cerrada, va **por el centro del bloque**,
+  en la línea de la verja, y la verja se une a ella por los lados sin hueco; abierta, se pega al lado de la bisagra.
+  Clic derecho o energía para abrirla. **Puerta doble:** pon otra igual justo a su derecha, mirando al mismo lado, y
+  lleva la bisagra al otro lado. **Más alta:** con una en la mano, clic derecho encima de otra; se abren juntas y las
+  puntas solo salen arriba del todo (para la entrada de una verja alta).
+- **Puerta baja de verja** (hierro, oxidada y fundición): la misma hoja, de **un bloque** de alto, a la altura de la
+  verja. Se abre con clic derecho o energía, como las puertas de valla. La bisagra se pone sola: si pones **dos
+  juntas**, cada una lleva la bisagra en su extremo y forman una puerta doble que se abre por el centro. **Se apilan**
+  para una verja alta: la de encima copia la orientación de la de abajo y toda la pila se abre a la vez.
+- **Verja alta:** las puntas solo salen en la pieza de arriba del todo, aunque mezcles en la misma columna verjas,
+  puertas bajas y puertas altas (por ejemplo, una verja encima de una puerta baja).
+- **Balaustrada** (piedra, mármol, arenisca, piedra de catedral, ladrillo de piedra y ladrillo de toba): zócalo,
+  pasamanos y columnillas torneadas. Se une como la verja. En los tramos rectos lleva una columnilla en el centro;
+  en las esquinas, los extremos y sola, un pilar macizo. No se puede saltar.
+- **Pilar de balaustrada** (los mismos materiales): pilar suelto, para rematar escaleras y entradas. Las
+  balaustradas, verjas y muros se unen a él.
+- **Jarrón** y **macetero con boj** (los mismos materiales, en *Adornos*): para poner encima de los pilares.
+- **Balaustrada de escalera** (los mismos materiales): la balaustrada inclinada, para ponerla **encima de una
+  escalera**: sube sola hacia donde sube la escalera, y su pasamanos empalma a la misma altura con la balaustrada
+  plana del rellano de abajo y con la del de arriba, que se unen solas a ella (la de abajo, al primer peldaño). Va
+  centrada en su bloque, como la plana: para dejar el paso
+  libre, ponla sobre la columna de escalones del borde (en una escalera de dos o más de ancho).
+- **Poste de verja** (hierro, oxidado y fundición): pilar de hierro con basa y remate de bola, para los extremos y
+  las esquinas de la verja. La verja, las puertas, los muros y las balaustradas se unen a él. Se apila: con otro
+  poste encima sigue recto, sin remate.
+- **Farol** (hierro, oxidado y fundición, en *Luces*): con luz cálida. De pie (clic encima de un bloque) o
+  **colgado** de una argolla (clic en la cara de abajo de un bloque); colgado, bajo una viga, un brazo o una losa sube
+  solo hasta tocarlos.
+- **Brazo** y **curva de farola** (hierro, oxidado y fundición, en *Luces*), para farolas con tramos horizontales y
+  curvos. El **brazo** es un tramo horizontal arriba del bloque, a la altura del collarín del poste: se pone a lo
+  largo de donde miras, se une al poste (hasta tocarlo), a otros brazos, a la curva y a las paredes, y el extremo
+  libre lleva un remate; si lo pones de lado junto a un poste o una curva, se gira solo hacia fuera. La **curva** va
+  encima del último poste: sube por el centro y se dobla **hacia ti**. **Varias curvas en la punta:** con otra curva
+  en la mano, haz clic en un **lado** de la que ya está puesta y le sale un tramo hacia ese lado, hacia ti (hasta
+  cuatro, una por lado). Si ese lado ya tiene tramo, pone otra curva al lado; en la cara de arriba, otra curva encima
+  (la de abajo sube recta hasta engancharse con ella). También se dobla sola hacia cada lado donde tenga un brazo.
+  **Cuarto de bajada:** una curva puesta justo donde acaba otra (al lado, sin nada debajo), o al final de un brazo,
+  sigue la curva **hacia abajo** hasta el centro y acaba en una argolla, para colgar el farol debajo.
+- **Barra vertical de farola** (hierro, oxidado y fundición, en *Luces*): tramo vertical fino, del grueso de las curvas
+  y los brazos, para alargar las farolas. **Hacia abajo:** debajo de un cuarto de bajada o de un brazo (bajo el brazo
+  sube hasta tocarlo), para colgar el farol más bajo; se apilan, y la de abajo del todo lleva la argolla. **Hacia
+  arriba:** encima de un poste o de una curva (alineada con el mástil), para ganar altura; encima se puede poner otra
+  curva, que se apoya en ella como en el poste. La de arriba del todo, sin nada encima, lleva un remate de bola.
+- **Verjas blancas y doradas:** la verja de lanzas, la puerta de verja alta y la baja también están en **blanco**
+  (hierro pintado) y en **dorado**, y hay **poste de verja dorado** (el blanco está con las farolas). Funcionan igual
+  que las de hierro.
+- **Farolas blancas:** el poste, el farol (de pie y colgado), el brazo, la curva y la barra también están en
+  **blanco** (hierro pintado), con el mismo funcionamiento.
+- **Cómo hacer farolas:**
+  - **De pie:** dos o tres postes de verja y un farol encima.
+  - **De báculo:** postes, una curva encima y, donde acaba la curva, otra curva (con un clic en el lado de la
+    primera que ya tiene tramo): baja sola cerrando el báculo. Debajo, el farol colgado. Para un báculo más largo,
+    pon uno o más brazos entre las dos curvas.
+  - **De varios brazos curvos** (de 2 a 4, uno por lado): postes y una curva encima; con otra curva en la mano, clic
+    en cada lado de la curva donde quieras un tramo. Después, un brazo en cada lado y un farol colgado bajo cada uno.
+  - **De brazo recto, de 1 a 4 brazos:** postes y, junto al de arriba, un brazo en cada lado que quieras, con su
+    farol colgado debajo. También sirve un brazo saliendo de una pared.
+- **Reja de ventana** (hierro, oxidada y fundición, en *Puertas y ventanas → Ventanas*): marco, tres barrotes y un
+  travesaño, a juego con la verja. Se cuelga en la pared o en un muro.
+
+### Colgar cosas de columnas, muros y vigas
+
+- **Antorchas y cosas de pared** (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano,
+  estantes, cuadros, tapices, cortinas, contraventanas, banderas de pared, gárgolas...): además de en paredes
+  enteras, se pueden poner en **muros, vallas, barrotes, verjas, balaustradas, columnas y postes**, y se acercan
+  hasta **tocar** su superficie (antes se quedaban pegadas al borde del bloque, flotando). El texto de los carteles
+  se mueve con ellos.
+- Lo **ancho** (cuadros, rejas, estantes, carteles, tapices, cortinas, escaleras de mano...) no se cuelga de
+  columnas, postes ni vallas: las tocaría solo por el centro y sobresaldría por los lados. Lo estrecho (apliques,
+  botones, palancas, gárgolas, placas de estancia...) sí.
+- **Lo que cuelga** (faroles, lámparas colgantes y de araña, plafones, la jaula colgante, jamones, ristras,
+  manojos...) sube hasta tocar lo que tiene encima: bajo una **viga** o una **losa de arriba** ya no se queda
+  flotando. El botafumeiro no, porque su incensario se mueve aparte.

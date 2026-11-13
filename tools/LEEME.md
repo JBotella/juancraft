@@ -78,6 +78,24 @@ También las **macetas** (`potFor` en `js\blocks-v10.js`): que las 7 de siempre 
 las macetas de las partidas guardadas saldrían con otra planta), que caben las flores nuevas y los brotes, y
 que la caña, el trigo, el musgo colgante, la hierba alta y los juncos siguen sin maceta.
 
+## `node tools\probar-verjas.js`
+
+Comprueba la **herrería y la piedra de la versión 10**: verjas de lanzas, puertas de verja altas y bajas, postes y
+faroles, balaustradas (también la de escalera), y cómo se unen y se cuelgan las cosas de columnas, muros, vallas y
+vigas. En concreto:
+
+- que los **números** de los bloques nuevos no cambian (si un bloque nuevo se mete en medio, las partidas guardadas
+  saldrían con otros bloques: los nuevos van siempre al final del archivo);
+- que el **menú** no vuelve a perder bloques (los barrotes de hierro acabaron en *Naturaleza* por «Barro»tes);
+- que la verja se une a la piedra, los muros, las vallas, los barrotes, las columnas, los postes y las puertas (y a
+  las puertas de valla y de verja solo por los lados de la hoja), y que apilada solo lleva puntas arriba del todo;
+- que las puertas de verja van por el centro del bloque, se abren contra el lado de la bisagra, forman puertas
+  dobles y se apilan (la pila de puertas bajas se abre entera: los métodos se toman de `js\game.js`);
+- que las antorchas y las cosas de pared se acercan hasta tocar columnas y muros (y lo ancho no va en columnas), y
+  que lo que cuelga sube hasta tocar una viga;
+- que la balaustrada de escalera sube hacia donde sube la escalera y empalma con las planas;
+- que una partícula pegada a la cara de un bloque no se mete dentro por el redondeo de los números.
+
 ## `node tools\simular-derrumbe.js`
 
 ```

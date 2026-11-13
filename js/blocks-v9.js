@@ -907,6 +907,8 @@ function blockToughness(def) {
     // Sin "Araña": se llevaba la telaraña (las lámparas de araña ya entran por "Lámpara").
     ['Lámparas y faroles', take(all, re(/Lámpara|Farol|Foco|Linterna|Luminos|Tubo|Neón|Piedra brillante|Lucern|Aplique|Plafón|Bombilla|Glowstone|mar$/i))],
   ];
+  // Adornos sueltos (de los que no hacen nada): se apartan antes de que Muebles y Medieval se los lleven.
+  const ornaments = take(all, re(/^Calavera|^Jaula colgante|^Globo terráqueo|^Mapa antiguo|^Pila de libros|^Libro abierto|^Maceta$/));
   const furniture = [
     ['Sillas y bancos', take(all, re(/^Silla|^Trono|^Taburete|^Banqueta|^Banco|Tronco para|^Sofá|^Sillón|^Puf|^Reclinatorio/))],
     ['Mesas', take(all, re(/^Mesa (?!de trabajo)|^Mesa$|^Escritorio|^Mesita/))],
@@ -960,7 +962,7 @@ function blockToughness(def) {
     ['Granja y taller', take(old.Medieval, re(/Rueda|Carr(o|eta)|Herrer|Fragua|Telar|Molino|Pozo|Heno|Paja|Cuba|Tina|Saco|Cesto|Cesta|Leña|Rueca|Tocón|Colmena/i))],
     ['Más medieval', take(old.Medieval, () => true)],
   ];
-  const decor = [['Cuadros', paintings], ['Adornos', take(all, () => true)]];
+  const decor = [['Cuadros', paintings], ['Adornos', [...ornaments, ...take(all, () => true)]]];
 
   const roofUsed = new Set();
   tab('Construcción', building);

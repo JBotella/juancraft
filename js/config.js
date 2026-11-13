@@ -136,7 +136,7 @@ const CONFIG = {
     mirrorResolution: 128,   // Calidad del reflejo (64, 128 o 256; más = más nítido y más lento).
     fireflies: true,         // Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales.
     fallingLeaves: true,     // Hojas que caen de los árboles (pétalos en el cerezal); más con viento y tormenta. Necesita las partículas.
-    rainbow: true,           // Arcoíris al acabar de llover, si el sol está fuera y no muy alto.
+    rainbow: true,           // Arcoíris al acabar de llover, si el sol está fuera.
   },
 
   // ---- Animales ----

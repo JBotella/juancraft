@@ -2495,6 +2495,14 @@ class Game {
       this.swingT = 1;
       return;
     }
+    // Curva de farola en un lado de otra igual: le añade un tramo hacia ese lado, hacia quien hace clic (en la punta de
+    // un poste caben cuatro). Si ese lado ya tenía tramo, o es la cara de arriba, se pone otra curva, como cualquier bloque.
+    if (def.curveFamily && tdef.curveFamily === def.curveFamily && h.n[1] === 0 && !(tdef.curveBits & (1 << dirIndex(h.n[0], h.n[2])))) {
+      this.setBlock(h.x, h.y, h.z, def.curveFamily + (tdef.curveBits | (1 << dirIndex(h.n[0], h.n[2]))));
+      Sound.block('place', 'metal');
+      this.swingT = 1;
+      return;
+    }
     const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
     if (!w.inBounds(x, y, z)) return;
     const cur = w.get(x, y, z);
@@ -2534,8 +2542,13 @@ class Game {
     }
     if (def.bigPainting) { this.placeBigPainting(x, y, z, h.n); return; }
     if (def.bed) { this.placeBed(x, y, z); return; }
-    const place = def.place ? def.place({ n: h.n, look: this.lastDir, upper }) : id;
+    let place = def.place ? def.place({ n: h.n, look: this.lastDir, upper }) : id;
     if (place === null || place === undefined) return;
+    // Puerta baja de verja encima de otra: misma orientación y abierta o cerrada igual, para formar una verja alta.
+    if (BLOCKS[place].lowSpearGate) {
+      const bd = BLOCKS[w.get(x, y - 1, z)];
+      if (bd.lowSpearGate) place = BLOCKS[place].gate.base + ((w.get(x, y - 1, z) - bd.gate.base) & 7);
+    }
     const pdef = BLOCKS[place];
     if (pdef.solid && this.intersectsPlayer(x, y, z, place)) return;
     // Piezas de dos bloques (bandera grande): la de abajo va debajo y se comprueban las dos juntas.
@@ -2733,7 +2746,8 @@ class Game {
       const base = def.gate.base, st = h.id - base;
       let d = st & 3;
       if (!def.gate.open) { const look = dirFromLook(this.lastDir.x, this.lastDir.z); if ((look & 1) === (d & 1)) d = look; }
-      this.setBlock(h.x, h.y, h.z, base + d + (def.gate.open ? 0 : 4));
+      if (def.lowSpearGate) this.setLowGateStack(h.x, h.y, h.z, d, !def.gate.open);
+      else this.setBlock(h.x, h.y, h.z, base + d + (def.gate.open ? 0 : 4));
       Sound.door(!def.gate.open);
     } else if (def.interact === 'campfire') {
       const lit = h.id === B.CAMPFIRE;
@@ -2847,6 +2861,14 @@ class Game {
         if (!wired(a, b, c)) continue;
         const open = on(a, b, c);
         if (open !== d.portcullis.up) this.setPortcullis(a, b, c, open);
+      } else if (d.gate && d.lowSpearGate) {
+        // Puertas bajas de verja apiladas: basta con que un tramo esté conectado o encendido para mover toda la pila.
+        const ys = this.lowGateStack(a, b, c);
+        if (!ys.some((yy) => wired(a, yy, c))) continue;
+        const open = ys.some((yy) => on(a, yy, c));
+        if (ys.every((yy) => BLOCKS[w.get(a, yy, c)].gate.open === open)) continue;
+        this.setLowGateStack(a, b, c, (id - d.gate.base) & 3, open);
+        Sound.door(open);
       } else if (d.gate) {
         if (!wired(a, b, c)) continue;
         const open = on(a, b, c);
@@ -2911,6 +2933,23 @@ class Game {
     const ys = [];
     for (let yy = y0; door(yy) && !door(yy).upper && door(yy + 1) && door(yy + 1).upper; yy += 2) ys.push(yy);
     return ys;
+  }
+
+  // Puertas bajas de verja apiladas (una verja alta): alturas de toda la columna seguida en la que está (x, y, z).
+  lowGateStack(x, y, z) {
+    const w = this.world, is = (yy) => !!BLOCKS[w.get(x, yy, z)].lowSpearGate;
+    let y0 = y; while (is(y0 - 1)) y0--;
+    const ys = []; for (let yy = y0; is(yy); yy++) ys.push(yy);
+    return ys;
+  }
+
+  // Abre o cierra a la vez toda la pila de puertas bajas de verja, con la orientación d (0-3) para todas.
+  setLowGateStack(x, y, z, d, open) {
+    const w = this.world;
+    for (const yy of this.lowGateStack(x, y, z)) {
+      const g = BLOCKS[w.get(x, yy, z)].gate, next = g.base + d + (open ? 4 : 0);
+      if (w.get(x, yy, z) !== next) this.setBlock(x, yy, z, next);
+    }
   }
 
   // Abre o cierra todas las puertas de la pila (ys = alturas de sus mitades de abajo).

@@ -447,10 +447,13 @@ function connectedShape(kind, mask, collide, ext) {
 }
 
 // ¿Se puede unir a la puerta de valla nid desde el lado d (índice de DIR_XZ, visto desde la puerta hacia fuera o al
-// revés: da igual, solo cuenta el eje)? Solo por los postes, no por delante ni por detrás. Lo que no es puerta, sí.
+// revés: da igual, solo cuenta el eje)? Solo por los postes, no por delante ni por detrás. Igual con las puertas de
+// verja (blocks-v10.js): solo por los lados de la hoja. Lo que no es puerta, sí.
 function gateJoins(nid, d) {
-  const g = BLOCKS[nid].gate;
-  return !g || ((nid - g.base) & 1) !== (d & 1);
+  const n = BLOCKS[nid], g = n.gate;
+  if (g) return ((nid - g.base) & 1) !== (d & 1);
+  if (n.spearDoor) return (n.door.facing & 1) !== (d & 1);
+  return true;
 }
 
 // ¿Es el vecino nid una columna o un poste (basa, fuste, capitel, poste de madera, de farola...)? Va por el nombre
@@ -458,13 +461,13 @@ function gateJoins(nid, d) {
 // de cajas, y con algo macizo que cruce su centro de abajo arriba. Devuelve cuánto hay (en dieciseisavos) desde la
 // cara compartida, la del lado d (índice de DIR_XZ, de mí hacia él), hasta su superficie, para que el brazo que se
 // une llegue a tocarla; o null si no es una columna.
-const postCache = new Map(), POST_NAMES = /^(Basa|Fuste|Capitel) de columna|^Poste de|^Columna/;
+const postCache = new Map(), POST_NAMES = /^(Basa|Fuste|Capitel) de columna|^Poste de|^Columna|^Pilar de balaustrada/;
 function postInset(nid, d) {
   const key = nid * 4 + d;
   if (postCache.has(key)) return postCache.get(key);
   let out = null;
   const n = BLOCKS[nid];
-  if (n && POST_NAMES.test(n.name || '') && n.solid && n.shape === 'boxes' && !n.shapeFn && !n.connect && !n.gate && n.boxes && n.boxes.length) {
+  if (n && POST_NAMES.test(n.name || '') && n.solid && n.shape === 'boxes' && !n.connect && !n.gate && n.boxes && n.boxes.length) {
     const bs = n.boxes.map((x) => x.b);
     // Lo que pasa por el centro tiene que cubrir de 0 a 1 de alto, sin huecos.
     const mid = bs.filter((b) => b[0] <= 0.5 && b[3] >= 0.5 && b[2] <= 0.5 && b[5] >= 0.5).sort((a, b) => a[1] - b[1]);
