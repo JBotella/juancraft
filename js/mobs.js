@@ -119,6 +119,9 @@ const AQUATIC_TYPES = ['fish', 'tropicalFish'];
 
 class Mob {
   constructor(type, x, y, z, yaw) {
+    // Número fijo (en esta sesión): en red, el anfitrión y los invitados se refieren al animal por él, no por su
+    // posición en la lista (que no coincide: al invitado solo le llegan los de cerca).
+    this.uid = Mob.nextUid = (Mob.nextUid || 0) + 1;
     this.type = type;
     this.def = MOB_TYPES[type];
     this.pos = new THREE.Vector3(x, y, z);
@@ -236,6 +239,8 @@ class Mobs {
   }
 
   has(types) { return this.list.some((m) => types.includes(m.type)); }
+
+  byUid(uid) { return this.list.find((m) => m.uid === uid) || null; }
 
   remove(m) {
     const i = this.list.indexOf(m);

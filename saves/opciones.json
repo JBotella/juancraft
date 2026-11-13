@@ -1,4 +1,5 @@
 {
+  "renderDistance": "Lejana",
   "farTerrain": false,
   "flySprintSpeed": 25,
   "instantBreak": true,

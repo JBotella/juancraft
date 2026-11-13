@@ -1629,3 +1629,39 @@ En *Formas → Vallas y barrotes* (las puertas de verja, altas y bajas, en *Puer
 - **Lo que cuelga** (faroles, lámparas colgantes y de araña, plafones, la jaula colgante, jamones, ristras,
   manojos...) sube hasta tocar lo que tiene encima: bajo una **viga** o una **losa de arriba** ya no se queda
   flotando. El botafumeiro no, porque su incensario se mueve aparte.
+
+### Multijugador más suave en los invitados
+
+En los invitados, los animales y los demás jugadores iban a tirones:
+
+- Cada vez que aparecía o desaparecía un animal (por ejemplo, un banco de peces cerca del anfitrión), el invitado
+  **borraba y volvía a crear todos los animales**. Con cientos de peces, era un parón cada vez. Ahora cada animal tiene
+  un número fijo y solo se crean los nuevos.
+- El anfitrión mandaba **todos los animales del mundo**, aunque estuvieran lejísimos. Ahora solo manda los que están a
+  menos de 96 bloques de algún invitado, y más a menudo (unas 7 veces por segundo en vez de 4).
+- Entre un mensaje y el siguiente, los demás jugadores y los animales se acercaban cada fotograma una parte del camino:
+  deprisa al principio y frenando, a tirones. Ahora van **a velocidad constante**, y se adaptan al ritmo al que llegan
+  los mensajes por la WiFi.
+- En los invitados, el **horizonte lejano** (*Opciones → Gráficos*) viene **apagado** de entrada, porque pesa y su
+  ordenador no tiene por qué ser como el del anfitrión. Si el invitado lo enciende, se le guarda en su navegador y la
+  próxima vez sigue encendido. (Las opciones de cada invitado son suyas: nunca se mezclan con las del anfitrión.)
+- En tercera persona, la cabeza del muñeco miraba arriba al mirar abajo, y al revés. Ya mira hacia donde miras.
+- **Tirones al girar corriendo o volando** (en cualquier PC, pero sobre todo en los menos potentes, como muchas veces
+  el del invitado): la tarjeta gráfica solo recibía cada trozo de mundo la primera vez que aparecía en pantalla, así
+  que al girar deprisa entraban muchos a la vez y se subían todos en el mismo fotograma. Ahora cada trozo se sube al
+  construirlo o al acercarte a él, poco a poco, y al girar ya está listo.
+
+### Medición del fotograma (F3)
+
+En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el juego en un PC concreto:
+
+- **ms (media/pico):** lo que tarda cada parte del fotograma en el último segundo, en milisegundos: la media y el peor
+  fotograma. **Total** es el fotograma entero (a 60 imágenes por segundo, unos 16,7). **Lógica**: el personaje, la
+  mira, los animales, el clima...; **red**: el multijugador; **trozos**: construir y mostrar trozos de mundo;
+  **dibujo**: mandar el mundo a la tarjeta gráfica; **espera**: lo que el fotograma dura de más (la tarjeta gráfica,
+  el navegador; con la pantalla a 60 Hz, unos 12-14 es normal, porque se espera a la pantalla).
+- **Dibujado:** cuántas llamadas de dibujo y cuántos triángulos ha costado el mundo, y cuántos trozos se han subido a
+  la tarjeta gráfica en el último segundo.
+
+Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
+**trozos** o **dibujo**, el procesador; si es **red**, el multijugador.

@@ -2451,7 +2451,7 @@ class Game {
       // Agachado (Mayús) + clic: quita el animal.
       if (this.player.sneaking && !this.net.isClient) { this.mobs.remove(this.targetMob); this.targetMob = null; Sound.pop(); this.swingT = 1; return; }
       this.mobs.hit(this.targetMob, this.lastDir);
-      if (this.net.isClient) this.net.queue({ t: 'hit', i: this.mobs.list.indexOf(this.targetMob), dx: this.lastDir.x, dz: this.lastDir.z });
+      if (this.net.isClient) this.net.queue({ t: 'hit', i: this.targetMob.rid, dx: this.lastDir.x, dz: this.lastDir.z });
       this.swingT = 1; return;
     }
     if (this.target && this.guestBlocked('build')) return;
@@ -3295,6 +3295,7 @@ class Game {
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }
     if (this.editor) { this.editor.frame(dt); return; }
     if (!this.world) { this.render(); return; }
+    const tf0 = performance.now();   // medición del fotograma (F3): ver profile()
 
     const p = this.player, k = this.keys;
     if (this.playing) {
@@ -3335,14 +3336,17 @@ class Game {
       if (CONFIG.game.autosaveMinutes > 0 && this.autosaveTimer > CONFIG.game.autosaveMinutes * 60) { this.autosaveTimer = 0; this.autosave(); }
     }
 
+    const tf1 = performance.now();
     this.ticker.time += dt;
     if (this.net.isClient) this.ticker.due(100000); // el agua, el fuego... los simula el anfitrión
     else { for (const key of this.ticker.due(3000)) this.processTick(key); this.collapse.update(dt); }
     this.net.update(dt);
+    const tf2 = performance.now();
     this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
 
     this.visTimer -= dt;
     if (this.visTimer <= 0) { this.visTimer = 0.3; this.chunks.updateVisibility(p.pos, RENDER_DISTANCES[this.renderDist].d); }
+    const tf3 = performance.now();
 
     // Cámara
     const eye = p.eye;
@@ -3381,8 +3385,30 @@ class Game {
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     this.updateHand(dt);
     this.updateEnvironment(dt, eye);
+    const tf4 = performance.now();
     if (this.showDebug) this.updateDebug();
     this.render();
+    this.profile(dt, tf0, tf1, tf2, tf3, tf4, performance.now());
+  }
+
+  // Medición del fotograma para F3: cuánto tarda cada parte (media y pico del último segundo, en ms). «Total» es el tiempo
+  // real de un fotograma al siguiente (sin el límite de 50 ms que usa la física); «espera», lo que dura de más sobre lo
+  // medido: la tarjeta gráfica, el navegador o el recolector de basura (con la pantalla a 60 Hz, unos 16 ms es normal).
+  profile(dt, t0, t1, t2, t3, t4, t5) {
+    const P = this.prof || (this.prof = { acc: {}, max: {}, n: 0, time: 0, show: null, uploads: 0, last: 0 });
+    const parts = { logica: t1 - t0 + (t4 - t3), red: t2 - t1, trozos: t3 - t2, dibujo: t5 - t4 };
+    parts.total = P.last ? t0 - P.last : t5 - t0;
+    parts.espera = Math.max(0, parts.total - (t5 - t0));
+    P.last = t0;
+    for (const [k, v] of Object.entries(parts)) { P.acc[k] = (P.acc[k] || 0) + v; P.max[k] = Math.max(P.max[k] || 0, v); }
+    P.n++; P.time += parts.total / 1000;   // segundos reales, no los de la física
+    if (P.time >= 1) {
+      P.show = {};
+      for (const k of Object.keys(P.acc)) P.show[k] = [P.acc[k] / P.n, P.max[k]];
+      P.show.uploads = this.chunks ? this.chunks.uploads || 0 : 0;
+      if (this.chunks) this.chunks.uploads = 0;
+      P.acc = {}; P.max = {}; P.n = 0; P.time = 0;
+    }
   }
 
   cycleView() {
@@ -3582,7 +3608,16 @@ class Game {
       `Chunks pendientes: ${this.chunks.dirty.size + (this.chunks.pending ? this.chunks.pending.length : 0)}  Ticks: ${this.ticker.queue.size}\n` +
       `Vuelo: ${this.player.flying ? 'sí' : 'no'}  Distancia: ${RENDER_DISTANCES[this.renderDist].name}\n` +
       `Hora: ${this.clockText()} (${TIME_MODES[this.time.mode]})  Luz: ${this.world.lightAt(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))}\n` +
-      `Bioma: ${BIOME_NAMES[this.world.biomeAt(Math.floor(p.x), Math.floor(p.z))]}  Semilla: ${this.world.seed}`;
+      `Bioma: ${BIOME_NAMES[this.world.biomeAt(Math.floor(p.x), Math.floor(p.z))]}  Semilla: ${this.world.seed}` + this.profileText();
+  }
+
+  // Las líneas de la medición del fotograma (ver profile()).
+  profileText() {
+    const s = this.prof && this.prof.show, di = this.drawInfo;
+    if (!s) return '';
+    const f = (k) => `${s[k][0].toFixed(1)}/${s[k][1].toFixed(0)}`;
+    return `\nms (media/pico): total ${f('total')}  lógica ${f('logica')}  red ${f('red')}  trozos ${f('trozos')}  dibujo ${f('dibujo')}  espera ${f('espera')}` +
+      (di ? `\nDibujado: ${di.calls} llamadas, ${Math.round(di.tris / 1000)} mil triángulos, ${s.uploads} trozos subidos/s` : '');
   }
 
   clockText() {
@@ -4239,6 +4274,9 @@ class Game {
     this.renderer.clear();
     if (this.chunks) this.chunks.updateOcclusion(this.camera.position);
     this.renderer.render(this.scene, this.camera);
+    // Para F3: lo que ha costado dibujar el mundo (la mano, que se dibuja después, no cuenta).
+    const ri = this.renderer.info.render;
+    this.drawInfo = { calls: ri.calls, tris: ri.triangles };
     if (this.world && !this.photoMode && !this.viewMode && !(this.zooming && this.siege.on)) {
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
@@ -4302,6 +4340,12 @@ if (location.protocol.startsWith('http') && ['localhost', '127.0.0.1', '[::1]'].
   g.buildStore = createBuildStore(g.saveStore);
   if (g.saveStore.kind === 'server') for (const k of await Settings.loadRemote()) g.applySetting(k);
   if (location.protocol.startsWith('http') && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    // Invitado: el horizonte lejano, apagado de entrada (pesa, y el PC del invitado no tiene por qué ser como el del
+    // anfitrión). Para él es lo de por defecto: si lo enciende, se le guarda en su navegador y la próxima vez sigue así.
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(Settings.STORE_KEY) || '{}'); } catch (e) { saved = {}; }
+    Settings.defaults.farTerrain = false;
+    if (!('farTerrain' in saved)) { CONFIG.graphics.farTerrain = false; g.applySetting('farTerrain'); }
     await g.joinMultiplayer();
     g.updateTimeButton(); g.updateLiquidButton(); g.updateSoundButton(); g.updateWeatherButton(); g.updateCollapseButton();
     g.showMenu();

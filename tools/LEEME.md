@@ -96,6 +96,23 @@ vigas. En concreto:
 - que la balaustrada de escalera sube hacia donde sube la escalera y empalma con las planas;
 - que una partícula pegada a la cara de un bloque no se mete dentro por el redondeo de los números.
 
+## `node tools\probar-red.js`
+
+Comprueba el **multijugador en el invitado** (`js\net.js` y `js\mobs.js`), sin red ni navegador:
+
+- que los animales que manda el anfitrión **no se rehacen todos** cada vez que aparece o desaparece uno (con cientos
+  de peces en el mundo, era un tirón cada vez que salía un banco): llegan con su número fijo y solo se crean los
+  nuevos y se quitan los que ya no llegan;
+- que los demás jugadores y los animales se mueven a **velocidad constante** entre un mensaje y el siguiente (antes
+  se acercaban cada fotograma una parte del camino: rápido y frenando, a tirones), adaptándose al ritmo real al que
+  llegan los mensajes, y que un salto grande no se recorre;
+- que los golpes del invitado a un animal llegan al animal correcto (por su número fijo, no por su sitio en la lista);
+- que el invitado arranca con el horizonte lejano apagado, salvo que él lo haya encendido (y que si lo enciende, se le
+  guarda);
+- que las mallas de los trozos se suben a la tarjeta gráfica al crearlas o al pasar a verse (`js\renderer.js`:
+  warmUp), no de golpe al girar, como mucho unas pocas por fotograma (en cola: forzarlas todas a la vez al cruzar
+  de trozo era otro tirón), y que al fotograma siguiente se vuelve a dibujar solo lo que está en pantalla.
+
 ## `node tools\simular-derrumbe.js`
 
 ```

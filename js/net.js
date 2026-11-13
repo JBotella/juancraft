@@ -53,12 +53,38 @@ function loadLook(name) {
   return Object.assign(defaultLook(name || 'Jugador'), cleanLook(saved) || {});
 }
 
+// Seguir algo que llega por red a saltos (otro jugador, un animal): en vez de acercarse cada fotograma una parte del
+// camino (rápido al principio y frenando, que se ve a tirones), va a velocidad constante desde donde está hasta la
+// nueva posición, y tarda lo que suele tardar en llegar el mensaje siguiente (medido: en la WiFi de casa varía).
+class NetFollow {
+  constructor() { this.from = new THREE.Vector3(); this.to = new THREE.Vector3(); this.t = 1; this.dur = 0.1; this.last = 0; this.yawFrom = 0; this.yawTo = 0; }
+  // pos, yaw: dónde se ve ahora; x, y, z, yaw2: lo que acaba de llegar; now: segundos.
+  push(pos, yaw, x, y, z, yaw2, now) {
+    if (this.last) this.dur = Math.max(0.05, Math.min(0.5, this.dur * 0.8 + (now - this.last) * 0.2));
+    this.last = now;
+    this.from.copy(pos); this.to.set(x, y, z); this.t = 0;
+    this.yawFrom = yaw; let dy = yaw2 - yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.yawTo = yaw + dy;
+    // Un salto grande (teletransporte, aparecer): directamente allí.
+    if (this.from.distanceToSquared(this.to) > 64) { this.from.copy(this.to); this.yawFrom = this.yawTo; this.t = 1; }
+  }
+  // Avanza y deja en pos la posición de ahora; devuelve el ángulo.
+  step(dt, pos) {
+    this.t = Math.min(1, this.t + dt / this.dur);
+    pos.lerpVectors(this.from, this.to, this.t);
+    return this.yawFrom + (this.yawTo - this.yawFrom) * this.t;
+  }
+}
+const netNow = () => performance.now() / 1000;
+
 // Muñeco de un jugador: cabeza, cuerpo, brazos y piernas, con su nombre encima.
 class Avatar {
   constructor(scene, name, look) {
     this.name = name;
     this.group = new THREE.Group();
-    this.pos = new THREE.Vector3(); this.target = new THREE.Vector3();
+    this.pos = new THREE.Vector3(); this.target = new THREE.Vector3(); this.follow = new NetFollow();
     this.yaw = 0; this.targetYaw = 0; this.pitch = 0; this.phase = 0; this.seen = false;
     this.buildBody(Object.assign(defaultLook(name), look || {}));
     // Nombre
@@ -223,24 +249,22 @@ class Avatar {
   set(ev) {
     this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn;
     if (!this.seen) { this.pos.copy(this.target); this.yaw = this.targetYaw; this.seen = true; this.group.visible = true; }
+    this.follow.push(this.pos, this.yaw, ev.x, ev.y, ev.z, ev.yaw, netNow());
   }
 
   // snap: sin suavizado (el muñeco propio, que tiene que ir pegado a la cámara).
   update(dt, brightness, snap) {
     if (!this.seen) return;
-    const k = snap ? 1 : Math.min(1, dt * 12);
-    const before = this.pos.clone();
-    this.pos.lerp(this.target, k);
-    let dy = this.targetYaw - this.yaw;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    this.yaw += dy * k;
-    const speed = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-3);
+    const bx = this.pos.x, bz = this.pos.z;
+    if (snap) { this.pos.copy(this.target); this.yaw = this.targetYaw; } else this.yaw = this.follow.step(dt, this.pos);
+    const speed = Math.hypot(this.pos.x - bx, this.pos.z - bz) / Math.max(dt, 1e-3);
     this.phase += speed * dt * 2.2;
     const sw = Math.sin(this.phase) * Math.min(0.8, speed * 0.25);
     this.legL.rotation.x = sw; this.legR.rotation.x = -sw; this.armL.rotation.x = -sw; this.armR.rotation.x = sw;
     if (this.cape) this.cape.rotation.x = 0.08 + Math.min(0.7, speed * 0.1);
-    this.head.rotation.x = -this.pitch * 0.8;
+    // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo. Antes iba
+    // con el signo cambiado y en tercera persona la cabeza miraba arriba al mirar abajo, y al revés.
+    this.head.rotation.x = this.pitch * 0.8;
     this.group.position.set(this.pos.x, this.pos.y - (this.sneak ? 0.15 : 0), this.pos.z);
     this.group.rotation.y = this.yaw;
     if (brightness !== undefined) for (const [m, c] of this.mats) m.color.copy(c).multiplyScalar(Math.max(0.12, brightness));
@@ -254,34 +278,36 @@ class Avatar {
 
 // Animales en los invitados: los mueve el anfitrión y aquí solo se siguen sus posiciones.
 const MOB_KINDS = Object.keys(MOB_TYPES);
+// Cada animal llega con el número fijo que tiene en el anfitrión (rid): solo se crean los nuevos y se quitan los que
+// ya no llegan (antes, si cambiaba un solo animal, se rehacían todos: un tirón cada vez que salía un banco de peces).
+// Mensaje: [número, tipo, x, y, z, ángulo, herido].
 Mobs.prototype.applyRemote = function (list) {
-  const same = list.length === this.list.length && list.every((m, i) => MOB_KINDS[m[0]] === this.list[i].type);
-  if (!same) {
-    this.clear();
-    for (const m of list) { const mob = this.add(MOB_KINDS[m[0]], m[1], m[2], m[3], m[4]); mob.target = mob.pos.clone(); mob.targetYaw = m[4]; }
-    return;
+  const byRid = new Map();
+  for (const m of this.list) if (m.rid !== undefined) byRid.set(m.rid, m);
+  const seen = new Set(), now = netNow();
+  for (const e of list) {
+    const [rid, kind, x, y, z, yaw, hurt] = e, type = MOB_KINDS[kind];
+    if (!type) continue;
+    seen.add(rid);
+    let mob = byRid.get(rid);
+    if (mob && mob.type !== type) { this.remove(mob); mob = null; }
+    if (!mob) { mob = this.add(type, x, y, z, yaw); mob.rid = rid; mob.follow = new NetFollow(); }
+    mob.follow.push(mob.pos, mob.yaw, x, y, z, yaw, now);
+    if (hurt) mob.hurt = 0.3;
   }
-  list.forEach((m, i) => {
-    const mob = this.list[i];
-    if (!mob.target) mob.target = mob.pos.clone();
-    mob.target.set(m[1], m[2], m[3]); mob.targetYaw = m[4]; mob.hurt = m[5] ? 0.3 : mob.hurt;
-  });
+  for (const m of this.list.slice()) if (m.rid === undefined || !seen.has(m.rid)) this.remove(m);
 };
+Mobs.prototype.byRid = function (rid) { return this.list.find((m) => m.rid === rid) || null; };
 Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
   if (!this.enabled) return;
-  const k = Math.min(1, dt * 8);
   for (const m of this.list) {
-    if (!m.mesh || !m.target) continue;
+    if (!m.mesh || !m.follow) continue;
+    const bx = m.pos.x, bz = m.pos.z;
+    m.yaw = m.follow.step(dt, m.pos);
     const near = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) < 80;
     m.mesh.visible = near;
-    if (!near) { m.pos.copy(m.target); continue; }
-    const before = m.pos.clone();
-    m.pos.lerp(m.target, k);
-    let dy = m.targetYaw - m.yaw;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    m.yaw += dy * k;
-    const moving = Math.hypot(m.pos.x - before.x, m.pos.z - before.z) / Math.max(dt, 1e-3);
+    if (!near) continue;
+    const moving = Math.hypot(m.pos.x - bx, m.pos.z - bz) / Math.max(dt, 1e-3);
     m.legPhase += moving * dt * 6;
     const swing = Math.sin(m.legPhase) * Math.min(0.7, moving * 0.5);
     m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
@@ -393,8 +419,14 @@ class Net {
         if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
         this.mobTimer -= 0.1;
         if (this.mobTimer <= 0 && g.mobs.enabled) {
-          this.mobTimer = 0.25;
-          this.out.push({ t: 'mobs', l: g.mobs.list.map((m) => [MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0]) });
+          // Solo los que están cerca de algún invitado (a más de 96 bloques no se ven): con cientos de peces en el
+          // mundo, mandarlos todos era mucho mensaje para nada.
+          this.mobTimer = 0.15;
+          const eyes = this.bodies();
+          if (eyes.length) {
+            const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter(near).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0]) });
+          }
         }
       }
       this.flush();
@@ -447,7 +479,7 @@ class Net {
       case 'sh': g.siege.remoteHp(ev); break; // daño a una máquina
       case 'cd': g.siege.remoteCracks(ev.l); break; // grietas en bloques
       case 'hm': // un invitado hiere a un animal
-        if (this.isHost && g.mobs.list[ev.i] && Number.isFinite(ev.d)) g.siege.hurtMob(g.mobs.list[ev.i], Math.min(20, ev.d), { x: ev.dx || 0, z: ev.dz || 0 });
+        { const m = this.isHost && g.mobs.byUid(ev.i); if (m && Number.isFinite(ev.d)) g.siege.hurtMob(m, Math.min(20, ev.d), { x: ev.dx || 0, z: ev.dz || 0 }); }
         break;
       case 'sb': { const am = SIEGE_AMMO[ev.a]; if (am && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.siege.blastFx(ev.x, ev.y, ev.z, am, ev.r); break; }
       case 'look': { // otro jugador cuenta cómo es
@@ -477,7 +509,7 @@ class Net {
         break;
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
       case 'hit':
-        if (this.isHost && g.mobs.list[ev.i]) g.mobs.hit(g.mobs.list[ev.i], { x: ev.dx, z: ev.dz });
+        { const m = this.isHost && g.mobs.byUid(ev.i); if (m) g.mobs.hit(m, { x: ev.dx, z: ev.dz }); }
         break;
       case 'kicked':
         this.cleanup();

@@ -53,6 +53,7 @@ const MeshWorkers = {
 };
 
 const MESH_SLOTS = ['solid', 'water', 'mirror', 'glass'];
+const WARM_PER_FRAME = 6;   // mallas que se fuerzan a subir a la tarjeta gráfica por fotograma (ver ChunkManager.warmUp)
 
 class ChunkManager {
   constructor(scene, world, materials) {
@@ -76,6 +77,10 @@ class ChunkManager {
     this.inFlight = 0;
     this.ready = [];   // mallas recibidas, pendientes de pasar a la escena
     this.lost = [];    // trozos que un hilo no llegó a terminar
+    // Mallas nuevas o cambiadas que se dibujan una vez aunque estén fuera de pantalla (ver warmUp): las de este
+    // fotograma, y las que esperan turno (como mucho WARM_PER_FRAME por fotograma).
+    this.warm = [];
+    this.warmQueue = new Set();
     // Conectividad entre caras de cada trozo (ver chunkConnectivity): 63 = todas con todas.
     this.conn = new Uint8Array(this.chunks.length * 6).fill(63);
     this.seen = new Uint8Array(this.chunks.length);
@@ -121,6 +126,30 @@ class ChunkManager {
   }
 
   // data: resultado de toBuffers(), o null si el trozo no tiene nada de este tipo.
+  // Three.js sube una malla a la tarjeta gráfica la primera vez que la dibuja, y solo dibuja lo que está en pantalla.
+  // Así, al girar deprisa (corriendo o volando) entraban de golpe muchos trozos sin subir y se subían todos en el mismo
+  // fotograma: un tirón, más fuerte cuanto más rápido se gira y en los PC menos potentes (los invitados, a menudo).
+  // Ahora cada malla nueva o cambiada se dibuja una vez aunque esté fuera de pantalla, al crearla: como los trozos se
+  // crean poco a poco, las subidas quedan repartidas. Al fotograma siguiente vuelve a dibujarse solo si se ve.
+  // Al cruzar de un trozo a otro pueden pasar a verse muchos de golpe: forzarlos todos en el mismo fotograma (también los
+  // de detrás) era un tirón en el dibujo, peor cuanto más deprisa se va. Por eso esperan en cola y se fuerzan como mucho
+  // WARM_PER_FRAME por fotograma; mientras, los que están en pantalla se dibujan (y suben) igualmente.
+  warmUp(m) { this.warmQueue.add(m); }
+
+  coolDown() {
+    for (const m of this.warm) { m.frustumCulled = true; for (const ch of m.children) ch.frustumCulled = true; }
+    this.warm.length = 0;
+    for (const m of this.warmQueue) {
+      if (this.warm.length >= WARM_PER_FRAME) break;
+      this.warmQueue.delete(m);
+      if (!m.visible || !m.parent) continue;   // ya no se ve o ya no está en la escena: nada que subir
+      m.frustumCulled = false;
+      for (const ch of m.children) ch.frustumCulled = false;
+      this.warm.push(m);
+      this.uploads = (this.uploads || 0) + 1;   // para F3 (Game.profile)
+    }
+  }
+
   setMesh(c, slot, data, material) {
     const old = c[slot];
     if (old) {
@@ -128,6 +157,7 @@ class ChunkManager {
       if (!data) { this.scene.remove(old); c[slot] = null; return; }
       old.geometry = geometryFromBuffers(data, true);
       for (const ch of old.children) ch.geometry = old.geometry;
+      if (old.visible) this.warmUp(old);
       return;
     }
     if (!data) return;
@@ -144,6 +174,7 @@ class ChunkManager {
     }
     this.scene.add(m);
     c[slot] = m;
+    if (m.visible) this.warmUp(m);
   }
 
   // Pone en la escena el resultado de mallar el trozo k. r[slot]: toBuffers() o null.
@@ -259,6 +290,7 @@ class ChunkManager {
   // Reconstruye los chunks pendientes más cercanos dentro de un presupuesto de tiempo.
   // Solo los que están dentro de la distancia de visión: los lejanos esperan a que te acerques.
   update(pos, budgetMs, distance = Infinity) {
+    this.coolDown();   // las del fotograma anterior ya se han dibujado (y subido) una vez
     const lim = (distance + CHUNK * 1.5) ** 2;
     const t0 = performance.now();
     if (this.dirty.size) this.updateDirty(pos, budgetMs);
@@ -317,10 +349,13 @@ class ChunkManager {
   }
 
   showChunk(c, v) {
-    if (c.solid) c.solid.visible = v;
-    if (c.water) c.water.visible = v;
-    if (c.mirror) c.mirror.visible = v;
-    if (c.glass) c.glass.visible = v;
+    for (const slot of MESH_SLOTS) {
+      const m = c[slot];
+      if (!m) continue;
+      // Si pasa a verse (al acercarse corriendo o volando), se sube ya a la tarjeta gráfica (ver warmUp).
+      if (v && !m.visible) this.warmUp(m);
+      m.visible = v;
+    }
   }
 
   // Oculta los trozos imposibles de ver desde la cámara: se recorre el mundo desde ella, de trozo en trozo, solo

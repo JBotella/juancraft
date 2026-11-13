@@ -355,7 +355,7 @@ class Siege {
   // Herida a un animal: los pequeños aguantan menos. En red manda el anfitrión.
   hurtMob(m, dmg, dir) {
     const g = this.g;
-    if (g.net.isClient) { g.net.queue({ t: 'hm', i: g.mobs.list.indexOf(m), d: dmg, dx: dir.x, dz: dir.z }); return; }
+    if (g.net.isClient) { g.net.queue({ t: 'hm', i: m.rid, d: dmg, dx: dir.x, dz: dir.z }); return; }
     m.wounds = (m.wounds || 0) + dmg;
     if (m.wounds >= (m.def.h > 1 ? 8 : 4)) {
       g.breakParticles(Math.floor(m.pos.x), Math.floor(m.pos.y), Math.floor(m.pos.z), B.PLANKS === 0 ? 1 : B.DIRT, 6);
