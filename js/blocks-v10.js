@@ -1382,6 +1382,56 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   put('Puertas y ventanas', 'Puertas', [made.white.door, made.white.low, made.gold.door, made.gold.low]);
 }
 
+// ---------- Orden del menú de farolas y verjas ----------
+// Cada color se fue añadiendo al final, y las piezas blancas y doradas salían sueltas. Aquí se juntan: cada pieza
+// (farol, brazo, curva, barra, poste, verja, puerta...) con todos sus colores seguidos, en el sitio donde aparecía la
+// primera. Solo cambia el orden del menú, no los números de los bloques.
+{
+  const COLORS = [/ de hierro$/, / oxidad[oa]$/, / de fundición$/, / blanc[oa]$/, / dorad[oa]$/];
+  const colorRank = (n) => { const k = COLORS.findIndex((r) => r.test(n)); return k < 0 ? 99 : k; };
+  const families = {
+    'Lámparas y faroles': [/^Farol (de hierro|oxidado|de fundición|blanco)$/, /^Brazo de farola /, /^Curva de farola /, /^Barra vertical de farola /],
+    'Vallas y barrotes': [/^Poste de verja /, /^Verja de lanzas /],
+    'Puertas': [/^Puerta de verja /, /^Puerta baja de verja /],
+  };
+  // Pone seguidas las piezas de cada familia (ordenadas por color) donde estaba la primera.
+  const regroup = (items, fams) => {
+    let out = items.slice();
+    for (const re of fams) {
+      const mine = out.filter((i) => BLOCKS[i] && re.test(BLOCKS[i].name));
+      if (mine.length < 2) continue;
+      const at = out.indexOf(mine[0]);
+      mine.sort((a, b) => colorRank(BLOCKS[a].name) - colorRank(BLOCKS[b].name));
+      const rest = out.filter((i) => !mine.includes(i));
+      rest.splice(at - out.slice(0, at).filter((i) => mine.includes(i)).length, 0, ...mine);
+      out = rest;
+    }
+    return out;
+  };
+  // Las familias van una detrás de otra: farol, brazo, curva, barra (y poste, verja; puerta alta, baja).
+  const chain = (items, fams) => {
+    const out = regroup(items, fams);
+    for (let f = 1; f < fams.length; f++) {
+      const prev = out.filter((i) => fams[f - 1].test(BLOCKS[i].name)), mine = out.filter((i) => fams[f].test(BLOCKS[i].name));
+      if (!prev.length || !mine.length) continue;
+      const rest = out.filter((i) => !mine.includes(i));
+      rest.splice(rest.indexOf(prev[prev.length - 1]) + 1, 0, ...mine);
+      out.splice(0, out.length, ...rest);
+    }
+    return out;
+  };
+  for (const t of INVENTORY_TABS) for (const g of t.groups || []) {
+    const fams = families[g.name];
+    if (!fams) continue;
+    const before = g.items.slice();
+    g.items.splice(0, g.items.length, ...chain(g.items, fams));
+    // La lista de la pestaña entera, en el mismo orden: las piezas del grupo ocupan los mismos huecos que antes.
+    const set = new Set(before), slots = [];
+    t.items.forEach((i, k) => { if (set.has(i)) slots.push(k); });
+    if (slots.length === g.items.length) slots.forEach((k, j) => { t.items[k] = g.items[j]; });
+  }
+}
+
 // ---------- Cosas de pared en columnas, muros y vallas ----------
 // Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
 // dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
