@@ -3149,21 +3149,22 @@ class Game {
     const [fx, fz] = DIR_XZ[def.sign.front];
     const rot = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][def.sign.front];
     const face = (dir) => { const m = new THREE.Mesh(geo, mat); m.rotation.y = rot + (dir < 0 ? Math.PI : 0); return m; };
+    // Si el cartel está en una columna o un muro, su caja se acerca a ellos; si está de pie sobre una losa, baja
+    // (blocks-v10.js: WALL_SIDE y SETTLE). El texto se mueve lo mismo.
+    const sb = w.shapeBoxes(x, y, z, w.get(x, y, z)), b0 = def.boxes && def.boxes[0];
+    const ax = sb && sb[0] && b0 ? sb[0].b[0] - b0.b[0] : 0, ay = sb && sb[0] && b0 ? sb[0].b[1] - b0.b[1] : 0, az = sb && sb[0] && b0 ? sb[0].b[2] - b0.b[2] : 0;
     if (def.sign.wall) {
       const [bx, bz] = DIR_XZ[(def.sign.front + 2) % 4];
       const m = face(1);
-      // Si el cartel está en una columna o un muro, su caja se acerca a ellos (blocks-v10.js): el texto, lo mismo.
-      const sb = w.shapeBoxes(x, y, z, w.get(x, y, z)), b0 = def.boxes && def.boxes[0];
-      const ax = sb && sb[0] && b0 ? sb[0].b[0] - b0.b[0] : 0, az = sb && sb[0] && b0 ? sb[0].b[2] - b0.b[2] : 0;
-      m.position.set(x + 0.5 + bx * (0.5 - st.wallT) + fx * 0.006 + rx * shift + ax, y + st.wallCy, z + 0.5 + bz * (0.5 - st.wallT) + fz * 0.006 + rz * shift + az);
+      m.position.set(x + 0.5 + bx * (0.5 - st.wallT) + fx * 0.006 + rx * shift + ax, y + st.wallCy + ay, z + 0.5 + bz * (0.5 - st.wallT) + fz * 0.006 + rz * shift + az);
       group.add(m);
     } else {
       const d = st.postT / 2 + 0.006;
       const m = face(1);
-      m.position.set(x + 0.5 + fx * d + rx * shift, y + st.postCy, z + 0.5 + fz * d + rz * shift);
+      m.position.set(x + 0.5 + fx * d + rx * shift, y + st.postCy + ay, z + 0.5 + fz * d + rz * shift);
       group.add(m);
       // Placas de calle y letreros sobre poste: el texto se lee por los dos lados.
-      if (st.twoSided) { const m2 = face(-1); m2.position.set(x + 0.5 - fx * d + rx * shift, y + st.postCy, z + 0.5 - fz * d + rz * shift); group.add(m2); }
+      if (st.twoSided) { const m2 = face(-1); m2.position.set(x + 0.5 - fx * d + rx * shift, y + st.postCy + ay, z + 0.5 - fz * d + rz * shift); group.add(m2); }
     }
     mat.color.setScalar(st.glow ? 1 : this.brightnessAt(x, y, z));
     Object.assign(group.userData, { geo, mat, glow: !!st.glow });

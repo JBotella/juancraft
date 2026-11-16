@@ -1542,10 +1542,18 @@ algunos nombres se parecían demasiado):
 - *Adornos* tiene los **cuadros** (también los dos de *Medieval*) y los adornos sueltos: maceta, calavera, jaula
   colgante, globo terráqueo, mapa antiguo, libros, jarrones y maceteros.
 - En *Medieval* hay grupos nuevos: *Armas y entrenamiento* y *Granja y taller*, y los banderines van con las banderas.
+- La **puerta de hierro** estaba en *Energía* (se abre con energía); ahora está con las demás puertas, en *Puertas y
+  ventanas → Puertas*. Lo mismo la **trampilla de hierro** (*Trampillas*), los **rastrillos** (*Portones y puentes*) y
+  las **farolas de calle** (*Luces → Farolas*). En *Energía* quedan palancas, botones, placas, sensores, cables,
+  ascensores y lámparas.
+- Grupos nuevos para lo de la herrería: en *Formas*, **Vallas y barandillas**, **Verjas y púas** (púas, verjas y postes
+  de verja) y **Balaustradas** (también los pilares y la de escalera); en *Puertas y ventanas*, **Puertas de verja**
+  (altas y bajas); en *Luces*, **Farolas** (faroles de hierro, brazos, curvas, barras y las farolas de calle).
 
 ### Púas, verjas y balaustradas
 
-En *Formas → Vallas y barrotes* (las puertas de verja, altas y bajas, en *Puertas y ventanas → Puertas*):
+En *Formas → Verjas y púas* y *Formas → Balaustradas* (las puertas de verja, altas y bajas, en *Puertas y ventanas →
+Puertas de verja*; las piezas de farola, en *Luces → Farolas*):
 
 - **Púas** (hierro, hierro oxidado y fundición): para coronar muros y tapias. La **hilera de púas** se coloca a lo
   ancho de donde miras; el **erizo de púas** (púas en cuadrícula) es para esquinas y pilares. Encajan sobre un muro
@@ -1587,7 +1595,7 @@ En *Formas → Vallas y barrotes* (las puertas de verja, altas y bajas, en *Puer
 - **Brazo** y **curva de farola** (hierro, oxidado y fundición, en *Luces*), para farolas con tramos horizontales y
   curvos. El **brazo** es un tramo horizontal arriba del bloque, a la altura del collarín del poste: se pone a lo
   largo de donde miras, se une al poste (hasta tocarlo), a otros brazos, a la curva y a las paredes, y el extremo
-  libre lleva un remate; si lo pones de lado junto a un poste o una curva, se gira solo hacia fuera. La **curva** va
+  libre lleva un remate. Varios brazos se unen entre sí **como las vallas**: en línea, en esquina, en T y en cruz; si lo pones de lado junto a un poste o una curva, se gira solo hacia fuera. La **curva** va
   encima del último poste: sube por el centro y se dobla **hacia ti**. **Varias curvas en la punta:** con otra curva
   en la mano, haz clic en un **lado** de la que ya está puesta y le sale un tramo hacia ese lado, hacia ti (hasta
   cuatro, una por lado). Si ese lado ya tiene tramo, pone otra curva al lado; en la cara de arriba, otra curva encima
@@ -1665,3 +1673,20 @@ En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el 
 
 Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
 **trozos** o **dibujo**, el procesador; si es **red**, el multijugador.
+
+### Cosas sobre losas
+
+Una valla, un mueble, un farol, una antorcha... encima de una **losa de abajo** se quedaba flotando medio bloque. Ahora
+**baja hasta tocarla**, y lo mismo sobre otras cosas bajas (una alfombra, un cofre...). Baja hasta el primer punto donde
+toca algo de lo que tiene debajo, así que no se mete en nada: una mesa encima de una silla no baja hasta el asiento,
+porque el respaldo se lo impide (y un farol colgado bajo un taburete no se mete entre las patas). Si apilas varias (dos vallas, una
+verja alta...), bajan todas. Pasa con las vallas, los muros, las verjas, las balaustradas, las puertas de valla, los
+muebles, los faroles y antorchas de suelo, los carteles de pie (con su texto) y demás objetos. No bajan las piezas de
+construcción, que tienen que cuadrar con los bloques enteros de alrededor: losas, escaleras, rampas, tejados, columnas,
+postes, puertas de casa y chimeneas.
+
+### Botafumeiro
+
+Se cuelga del techo o de una **cadena** (normal o dorada), igual que el incensario colgante, los faroles colgados,
+las lámparas y lo que se cuelga en la cocina (jamones, ristras...). Al activarlo, el botafumeiro deja **3 bloques libres por debajo** al oscilar, para no darle a nadie al pasar (antes
+bajaba hasta el suelo). Si el techo está muy bajo, la cuerda se queda corta.

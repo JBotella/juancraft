@@ -769,7 +769,7 @@ const STEAM9 = [];
       item: base, interact: 'switch', switchTo: base + (s ^ 2), emitter: on ? 'censer' : undefined, censer: { axis }, steam: { input: 3, reach: 24, smoke: true },
       place: (c) => (dirFromLook(c.look.x, c.look.z) & 1 ? base + 1 : base),
       rotate: (id) => base + ((id - base) & 2) + (((id - base) & 1) ^ 1),
-      canStay: (get, x, y, z) => BLOCKS[get(x, y + 1, z)].solid,
+      canStay: (get, x, y, z) => hangsBelow(get, x, y, z),   // del techo o de una cadena
     });
   }
   BLOCKS[base].itemBoxes = rotParts(censer, 0);
@@ -883,7 +883,10 @@ function blockToughness(def) {
   const inList = (l) => { const s = new Set(l); return (id) => s.has(id); };
 
   // Primero lo que ya tiene pestaña propia bien definida.
-  const food = old.Comida, energy = old['Energía'], animals = old.Animales, signs = old.Carteles;
+  // De Energía salen las puertas, trampillas y rastrillos de hierro y las farolas de calle: se abren o se encienden con
+  // energía, pero se buscan con las puertas y con las luces (la puerta de hierro no salía con las demás puertas).
+  const powered = (id) => { const d = BLOCKS[id]; return d.door || d.trapdoor || d.portcullis || /^(Poste de farola|Farola)/.test(d.name); };
+  const food = old.Comida, energy = old['Energía'].filter((id) => !powered(id)), animals = old.Animales, signs = old.Carteles;
   // Los tejados de madera usan los tablones, escaleras y losas de madera de siempre, y las rampas, el bloque
   // normal de su material (piedra, tierra, hierba...). Esos van a su pestaña de siempre (Construcción, Formas,
   // Naturaleza...), no a Tejados ni a Rampas: si no, solo se encontraban allí. Las tejas, la pizarra, la paja y la

@@ -113,6 +113,26 @@ Comprueba el **multijugador en el invitado** (`js\net.js` y `js\mobs.js`), sin r
   warmUp), no de golpe al girar, como mucho unas pocas por fotograma (en cola: forzarlas todas a la vez al cruzar
   de trozo era otro tirón), y que al fotograma siguiente se vuelve a dibujar solo lo que está en pantalla.
 
+## `node tools\probar-combinaciones.js`
+
+Pone **cada bloque con forma** (todo lo que no es un bloque entero: unos 7.600) junto a cada tipo de apoyo (aire,
+piedra, losas de abajo y de arriba, escaleras en sus cuatro orientaciones, una columna, un muro, una valla, una cadena,
+una verja, una mesa, un poste de verja, una viga y un farol colgado), encima, debajo y a los lados, y apilado sobre sí
+mismo encima de una losa: más de medio millón de combinaciones, en un par de segundos. Hay muchas reglas automáticas que
+se cruzan (lo que se apoya en las losas, lo que cuelga, las cosas de pared, las verjas, las farolas...) y esto busca los
+fallos que salen al mezclarlas, en todos los bloques y no solo en los de ejemplo:
+
+- que no hay errores ni **bucles** (un bloque que, para saber su forma, pregunta a otro que le pregunta a él: pasó con un
+  farol colgado y lo que tenía encima);
+- que todas las cajas son números normales, con los ejes en orden y la textura dentro de su casilla del atlas (las de
+  chocar pueden medir más de un bloque: las vallas, 1,5);
+- que **nada se mete** en el bloque de abajo ni en el de arriba (una mesa encima de una silla bajaba hasta el asiento y
+  se metía en el respaldo), salvo lo que ya sale de su bloque a propósito;
+- que **todo** lo que se apoya en el suelo toca la losa de abajo, todo lo que cuelga toca la losa de arriba, y todas las
+  cosas de pared tocan la columna (o, si son anchas, no se cuelgan de ella).
+
+Con `set DETALLE=1` antes de lanzarla, enseña los fallos agrupados por bloque.
+
 ## `node tools\simular-derrumbe.js`
 
 ```

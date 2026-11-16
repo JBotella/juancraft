@@ -566,7 +566,7 @@ const SHAPE7 = { gates: [], trapdoors: [], doors: [], fences: [], windows: [], w
 
   // Cadena (cuelga del techo o une farolillos).
   const tChain = newTile((a, t) => { a.blank(t); for (let y = 0; y < 16; y++) { const o = (y >> 2) & 1; a.px(t, 7 + o, y, [70, 72, 80]); a.px(t, 8 - o, y, y % 4 === 0 ? [110, 112, 120] : [55, 57, 64]); } });
-  SHAPE7.chain = cube('Cadena', tChain, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 16, 9])], solid: false, opaque: false, blocksLight: false, cullSelf: false, flatIcon: true, sound: 'metal' });
+  SHAPE7.chain = cube('Cadena', tChain, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 16, 9])], solid: false, opaque: false, blocksLight: false, cullSelf: false, flatIcon: true, sound: 'metal', chainLike: true });
 }
 
 // =====================================================================
@@ -2196,7 +2196,7 @@ for (const [n] of RAMP8.slopes) for (let i = 0; i < n; i++) {
 // Cadena dorada (versión 8): para colgar la lámpara de araña dorada y los farolillos.
 {
   const tChainGold = newTile((a, t) => { a.blank(t); for (let y = 0; y < 16; y++) { const o = (y >> 2) & 1; a.px(t, 7 + o, y, [205, 160, 45]); a.px(t, 8 - o, y, y % 4 === 0 ? [250, 215, 110] : [170, 125, 30]); } });
-  SHAPE7.chainGold = cube('Cadena dorada', tChainGold, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 16, 9])], solid: false, opaque: false, blocksLight: false, cullSelf: false, flatIcon: true, sound: 'metal' });
+  SHAPE7.chainGold = cube('Cadena dorada', tChainGold, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 16, 9])], solid: false, opaque: false, blocksLight: false, cullSelf: false, flatIcon: true, sound: 'metal', chainLike: true });
   for (const name of ['Muebles', 'Medieval', 'Interiores', 'Ciudad']) {
     const items = (INVENTORY_TABS.find((t) => t.name === name) || { items: [] }).items, i = items.indexOf(SHAPE7.chain);
     if (i >= 0) items.splice(i + 1, 0, SHAPE7.chainGold); else if (name !== 'Ciudad') items.push(SHAPE7.chainGold);

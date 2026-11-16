@@ -63,13 +63,19 @@ comp('los faroles colgados siguen siendo el 7976, 7977 y 7978', ejec('IRONWORK10
 for (const [n, num] of Object.entries(NUMEROS)) comp('el bloque «' + n + '» sigue siendo el ' + num, id(n) === num, id(n));
 
 // ---------- 2. Menú ----------
-comp('barrotes de hierro en Formas > Vallas y barrotes (no en Naturaleza: «Barro»tes)', enGrupo('Formas', 'Vallas y barrotes', B.IRON_BARS));
+comp('barrotes de hierro en Formas > Vallas y barandillas (no en Naturaleza: «Barro»tes)', enGrupo('Formas', 'Vallas y barandillas', B.IRON_BARS));
 comp('chimeneas en Tejados > Chimeneas', enGrupo('Tejados', 'Chimeneas', id('Chimenea de ladrillo')));
 comp('telaraña fuera de Luces', !TABS.find((t) => t.name === 'Luces').items.includes(id('Telaraña')));
 comp('bloque de nieve fuera de Metales y gemas', !enGrupo('Construcción', 'Metales y gemas', id('Bloque de nieve')));
-comp('puertas de verja (altas y bajas) en Puertas y ventanas > Puertas', enGrupo('Puertas y ventanas', 'Puertas', D) && enGrupo('Puertas y ventanas', 'Puertas', L));
-comp('verjas, postes y balaustradas en Formas > Vallas y barrotes', [V, POSTE, id('Balaustrada de mármol'), id('Balaustrada de escalera de mármol')].every((b) => enGrupo('Formas', 'Vallas y barrotes', b)));
-comp('rejas nuevas en Ventanas y faroles en Luces', enGrupo('Puertas y ventanas', 'Ventanas y contraventanas', id('Reja de ventana de fundición')) && enGrupo('Luces', 'Lámparas y faroles', FAROL));
+comp('puertas de verja (altas y bajas) en Puertas y ventanas > Puertas de verja', enGrupo('Puertas y ventanas', 'Puertas de verja', D) && enGrupo('Puertas y ventanas', 'Puertas de verja', L));
+comp('la puerta de hierro con las puertas (no en Energía), la trampilla de hierro con las trampillas, los rastrillos con los portones',
+  enGrupo('Puertas y ventanas', 'Puertas', id('Puerta de hierro')) && enGrupo('Puertas y ventanas', 'Trampillas', id('Trampilla de hierro')) && enGrupo('Puertas y ventanas', 'Portones y puentes', id('Rastrillo de hierro')));
+comp('en Energía se quedan palancas, botones, cables, ascensores y lámparas, sin puertas ni farolas',
+  ['Palanca', 'Cable de energía', 'Ascensor de acero', 'Lámpara'].every((n) => enGrupo('Energía', 'Energía', id(n))) && !TABS.find((t) => t.name === 'Energía').items.some((b) => BLOCKS[b].door || /^Farola/.test(BLOCKS[b].name)));
+comp('verjas, púas y postes en Formas > Verjas y púas; balaustradas en Formas > Balaustradas',
+  [V, POSTE, id('Púas de hierro')].every((b) => enGrupo('Formas', 'Verjas y púas', b)) && [id('Balaustrada de mármol'), id('Balaustrada de escalera de mármol'), id('Pilar de balaustrada de mármol')].every((b) => enGrupo('Formas', 'Balaustradas', b)));
+comp('rejas nuevas en Ventanas; faroles y piezas de farola (y las farolas de calle) en Luces > Farolas',
+  enGrupo('Puertas y ventanas', 'Ventanas y contraventanas', id('Reja de ventana de fundición')) && [FAROL, id('Brazo de farola de hierro'), id('Curva de farola blanca'), id('Farola'), id('Poste de farola')].every((b) => enGrupo('Luces', 'Farolas', b)));
 comp('jarrones y adornos sueltos en Adornos', ['Jarrón de mármol', 'Calavera', 'Globo terráqueo'].every((n) => enGrupo('Adornos', 'Adornos', id(n))));
 
 // ---------- 3. La verja de lanzas se une ----------
@@ -219,6 +225,17 @@ comp('baja: dos juntas, cada bisagra en su extremo (puerta doble)', lado(solo(1,
     comp('otra curva encima de la barra: sube (no baja)', caja(forma(CUR + 2, fm, 0, 3, 0))[0] > 5);
     comp('la barra de arriba del todo lleva remate; las de en medio, no', forma(BAR, fm, 0, 4, 0).length === 4 && forma(BAR, fm, 0, 2, 0).length === 1);
   }
+  // Brazos unidos entre sí, como las vallas: en línea (aunque uno se pusiera de lado), en esquina, en T y en cruz.
+  {
+    const enLinea = mundo({ '0,0,0': BRA, '1,0,0': BRA + 1, '2,0,0': BRA });
+    const remates = (bs) => bs.filter(({ b }) => f16(b[4] - b[1]) === 3).length;
+    comp('brazos en línea: el del medio (puesto de lado) se une, y solo los extremos llevan remate',
+      caja(forma(BRA + 1, enLinea, 1, 0, 0))[0] === 0 && caja(forma(BRA + 1, enLinea, 1, 0, 0))[3] === 16 && [0, 1, 2].map((x) => remates(forma(x === 1 ? BRA + 1 : BRA, enLinea, x, 0, 0))).join(',') === '1,0,1');
+    const esq = caja(forma(BRA, mundo({ '0,0,0': BRA, '1,0,0': BRA, '1,0,1': BRA }), 1, 0, 0));
+    comp('brazos en esquina: tramos hacia los dos lados unidos, sin remate', esq[0] === 0 && esq[3] < 10 && esq[5] === 16 && esq[2] > 6, esq.join(','));
+    const cruz = caja(forma(BRA, mundo({ '0,0,0': BRA, '1,0,0': BRA, '2,0,0': BRA, '1,0,1': BRA, '1,0,-1': BRA }), 1, 0, 0));
+    comp('brazos en cruz: los cuatro tramos', cruz[0] === 0 && cruz[3] === 16 && cruz[2] === 0 && cruz[5] === 16);
+  }
   // Brazo doble: un brazo a cada lado del poste; los dos llegan hasta tocar el collarín (5 a 11).
   const fd = mundo({ '0,0,0': POSTE, '0,1,0': POSTE, '1,1,0': BRA, '-1,1,0': BRA });
   comp('brazo doble: los dos brazos llegan hasta tocar el poste', caja(forma(BRA, fd, -1, 1, 0))[3] === 21 && caja(forma(BRA, fd, 1, 1, 0))[0] === -5);
@@ -278,6 +295,36 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
     comp('balaustrada de escalera, escalera que sube hacia ' + f + ': sube hacia el mismo lado y empalma con las planas (de -0,5 a 13,5)',
       hacia[0] === DIR_XZ[f][0] && hacia[1] === DIR_XZ[f][1] && f16(bajo.b[1]) + 1.5 === -0.5 && f16(alto.b[1]) + 1.5 === 13.5);
   }
+}
+
+// ---------- 9a. Colgar de una cadena ----------
+// Las cosas que cuelgan miraban si encima había una cadena (chainLike), pero ninguna cadena lo tenía; y el botafumeiro y
+// los faroles solo aceptaban un bloque sólido.
+{
+  const CH = id('Cadena'), CG = id('Cadena dorada'), deBajo = (sup) => solo(0, 1, 0, sup);
+  for (const [n, b] of [['incensario colgante', id('Incensario colgante')], ['botafumeiro', ejec('CENSER9.main')], ['farol colgado', B.LANTERN + 1],
+    ['farol de fundición colgado', ejec('IRONWORK10.hanging')[2]], ['jamón colgado', id('Jamón colgado')]]) {
+    comp(n + ': se cuelga de piedra, de una cadena y de una cadena dorada; del aire, no',
+      BLOCKS[b].canStay(deBajo(B.STONE), 0, 0, 0, b) && BLOCKS[b].canStay(deBajo(CH), 0, 0, 0, b) && BLOCKS[b].canStay(deBajo(CG), 0, 0, 0, b) && !BLOCKS[b].canStay(() => 0, 0, 0, 0, b));
+  }
+  comp('las cadenas cuelgan: no bajan sobre una losa', !ejec('SETTLE').has(CH) && !ejec('SETTLE').has(CG));
+}
+
+// ---------- 9b. Lo que se apoya en el suelo, sobre una losa ----------
+// Una valla, un farol, un cofre... sobre una losa de abajo flotaban medio bloque: ahora bajan hasta tocarla.
+{
+  const SETTLE = ejec('SETTLE'), suelo = (bs) => Math.min(...bs.map(({ b }) => f16(b[1])));
+  const SLAB = BLOCKS.findIndex((d) => d && d.name === 'Losa de piedra' && d.slab && !d.slab.top), SLABT = BLOCKS.findIndex((d) => d && d.name === 'Losa de piedra' && d.slab && d.slab.top);
+  for (const [n, b] of [['valla', B.FENCE0], ['farol', B.LANTERN], ['cofre', id('Cofre')], ['antorcha de suelo', B.TORCH], ['verja', V], ['balaustrada', id('Balaustrada de mármol')]]) {
+    comp(n + ': sobre una losa de abajo baja hasta tocarla; sobre una de arriba o sobre piedra, como siempre',
+      suelo(forma(b, mundo({ '0,0,0': SLAB }), 0, 1, 0)) === -8 && suelo(forma(b, mundo({ '0,0,0': SLABT }), 0, 1, 0)) === 0 && suelo(forma(b, mundo({ '0,0,0': B.STONE }), 0, 1, 0)) === 0);
+  }
+  const dos = mundo({ '0,0,0': SLAB, '0,1,0': B.FENCE0, '0,2,0': B.FENCE0 });
+  comp('dos vallas apiladas sobre una losa: bajan las dos', suelo(forma(B.FENCE0, dos, 0, 1, 0)) === -8 && suelo(forma(B.FENCE0, dos, 0, 2, 0)) === -8);
+  comp('y al chocar también están más abajo', suelo(forma(B.FENCE0, mundo({ '0,0,0': SLAB }), 0, 1, 0, true)) === -8);
+  comp('las piezas de construcción no bajan (escaleras, losas, columnas, puertas de casa)',
+    [id('Escaleras de piedra'), SLAB, FUSTE, id('Puerta de madera')].every((b) => !SETTLE.has(b)));
+  comp('lo que cuelga no sostiene nada (un farol colgado no hace bajar lo de encima)', suelo(forma(B.FENCE0, mundo({ '0,0,0': ejec('IRONWORK10.hanging')[0] }), 0, 1, 0)) === 0);
 }
 
 // ---------- 10. Partículas: ninguna se mete en un bloque por el redondeo ----------

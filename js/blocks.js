@@ -209,6 +209,8 @@ function quarterBox(a, b, y0, y1) {
 }
 
 const solidBelow = (get, x, y, z) => BLOCKS[get(x, y - 1, z)].solid;
+// ¿Se puede colgar algo en (x, y, z)? Si encima hay un bloque sólido o una cadena (chainLike: blocks-v7.js).
+const hangsBelow = (get, x, y, z) => { const d = BLOCKS[get(x, y + 1, z)]; return !!(d.solid || d.chainLike); };
 // ¿Se puede pegar algo a este bloque? Bloques enteros, o con forma marcados como apoyo (columnas, postes).
 const opaqueAt = (get, x, y, z) => { const d = BLOCKS[get(x, y, z)]; return (d.opaque || !!d.support) && d.solid; };
 
@@ -371,7 +373,7 @@ defBlock(B.LANTERN + 1, 'Farol', { top: T.LANTERN_TOP, bottom: T.LANTERN_TOP, si
 for (const id of [B.LANTERN, B.LANTERN + 1]) {
   Object.assign(BLOCKS[id], {
     place: (c) => (c.n[1] === -1 ? B.LANTERN + 1 : B.LANTERN),
-    canStay: (get, x, y, z, i) => (i === B.LANTERN ? solidBelow(get, x, y, z) : BLOCKS[get(x, y + 1, z)].solid),
+    canStay: (get, x, y, z, i) => (i === B.LANTERN ? solidBelow(get, x, y, z) : hangsBelow(get, x, y, z)),
   });
 }
 

@@ -6,6 +6,9 @@
 //  guarda si están en marcha.
 // =====================================================================
 
+// Bloques libres que deja el botafumeiro por debajo (para que no choque con la gente al oscilar).
+const CENSER_CLEAR = 3;
+
 class Ambient {
   constructor(game) {
     this.g = game;
@@ -71,7 +74,10 @@ class Ambient {
     const g = this.g, w = g.world;
     let free = 0;
     while (free < 14 && !BLOCKS[w.get(x, y - free - 1, z)].solid) free++;
-    const L = Math.max(1.5, free - 1.2), root = new THREE.Group();
+    // Largo de la cuerda: el incensario (2 bloques de alto, abajo del todo de la cuerda) deja CENSER_CLEAR bloques libres
+    // hasta el suelo, para no darle a nadie al pasar. Antes llegaba justo al suelo. Con poco sitio, una cuerda corta.
+    // (De la polea al suelo hay free + 0,3; la cuerda, L; el incensario, de L + 0,5 - 1 a L + 0,5 + 1 por debajo.)
+    const L = Math.max(0.8, free - 1.2 - CENSER_CLEAR), root = new THREE.Group();
     root.position.set(x + 0.5, y + 0.3, z + 0.5);
     const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, L, 0.05), new THREE.MeshBasicMaterial({ color: 0x4a4038 }));
     rope.position.y = -L / 2;

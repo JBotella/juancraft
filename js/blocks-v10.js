@@ -1116,7 +1116,7 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
     defBlock(hang, d.name, 0, {
       shape: 'boxes', boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', ironLamp: true,
       light: d.light, lightColor: d.lightColor, item: stand,
-      canStay: (get, x, y, z) => BLOCKS[get(x, y + 1, z)].solid,
+      canStay: (get, x, y, z) => hangsBelow(get, x, y, z),   // del techo o de una cadena
     });
     BLOCKS[hang].tex = d.tex.slice();
     // Colocarlo: en la cara de abajo de un bloque, colgado; en el resto, de pie.
@@ -1200,27 +1200,52 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   };
   const joins = (d) => !!(d && (d.lampArm || d.lampCurve || d.ironPost || (d.shape === 'cube' && d.opaque && d.solid) || (d.solid && d.connect)));
   IRONWORK10.arms = []; IRONWORK10.curves = []; IRONWORK10.curveMask = (m) => curveMask(m);
+  // Brazo unido por los lados de mask (bit k = lado k de DIR_XZ). own: a lo largo de x (0) o de z (1), si no hay nada.
+  // e: cuánto entra cada tramo en el bloque de al lado (para tocar un poste).
+  const armMaskCache = new Map();
+  const armMask = (mask, own, e) => {
+    const xs = mask & 0b1010, zs = mask & 0b0101;
+    const key = mask + ',' + own + ',' + e.join(',');
+    if (armMaskCache.has(key)) return armMaskCache.get(key);
+    let out;
+    if (!(xs && zs)) {
+      // En línea: de lado a lado por el eje que tenga uniones (o el suyo), con remate en los extremos libres.
+      const axis = xs ? 0 : zs ? 1 : own, [l, h] = axis ? [0, 2] : [3, 1];
+      out = armShape(axis, !(mask & (1 << l)), !(mask & (1 << h)), e[l], e[h]);
+    } else {
+      // Esquina, T o cruz: un nudo en el centro y un tramo hacia cada lado unido.
+      out = [box([6.75, BAR[0] - 0.25, 6.75, 9.25, BAR[1] + 0.25, 9.25])];
+      const half = [[7, BAR[0], -1, 9, BAR[1], 8], [8, BAR[0], 7, 17, BAR[1], 9], [7, BAR[0], 8, 9, BAR[1], 17], [-1, BAR[0], 7, 8, BAR[1], 9]];
+      for (let k = 0; k < 4; k++) {
+        if (!(mask & (1 << k))) continue;
+        const b = half[k].slice(), ek = e[k];
+        // Hasta el borde del bloque (o dentro del poste de al lado), con la textura corrida si sale del bloque.
+        if (k === 0) b[2] = -ek; else if (k === 1) b[3] = 16 + ek; else if (k === 2) b[5] = 16 + ek; else b[0] = -ek;
+        out.push(ek ? box(b, [[0, 0, -ek], [ek, 0, 0], [0, 0, ek], [-ek, 0, 0]][k]) : box(b));
+      }
+    }
+    armMaskCache.set(key, out);
+    return out;
+  };
   const makeArm = (m, t) => {
     const arm = newIds(2);
     for (let st = 0; st < 2; st++) {
-      // st = 0: a lo largo de x (lados 1 y 3); st = 1: a lo largo de z (lados 2 y 0).
-      const [lo, hi] = st ? [0, 2] : [3, 1];
+      // st = 0: a lo largo de x (lados 1 y 3); st = 1: a lo largo de z (lados 2 y 0), si no tiene nada al lado.
       defBlock(arm + st, 'Brazo de farola ' + m, t, {
         shape: 'boxes', boxes: armShape(st, true, true), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
         item: arm, lampArm: true,
         place: (c) => arm + ((dirFromLook(c.look.x, c.look.z) + 1) & 1),
         rotate: (id) => arm + (((id - arm) + 1) & 1),
+        // Se une como una valla: un tramo hacia cada lado donde haya otro brazo, un poste, una curva o una pared. En
+        // línea recta (o con un solo lado unido) va de lado a lado, con un remate en cada extremo libre; en esquina, T o
+        // cruz, solo los tramos de los lados unidos. Sin nada al lado, a lo largo de donde se puso.
         shapeFn: (get, x, y, z, id, collide) => {
           const at = (k) => BLOCKS[get(x + DIR_XZ[k][0], y, z + DIR_XZ[k][1])];
-          // Se orienta solo: si por su lado no toca un poste ni una curva y por el otro eje sí, gira hacia ellos (así
-          // los brazos alrededor de una curva o de un poste salen hacia fuera aunque se pusieran mirando de lado).
-          const anchor = (k) => { const d = at(k); return !!(d.ironPost || d.lampCurve); };
-          const ax = !(anchor(lo) || anchor(hi)) && (st ? anchor(3) || anchor(1) : anchor(0) || anchor(2)) ? 1 - st : st;
-          const [l, h] = ax ? [0, 2] : [3, 1];
-          // Con la referencia a lo largo de x, el extremo "bajo" es x- (lado 3); girada a z, el lado 0 (z-).
-          // Junto a un poste, la mitad de ese lado entra hasta tocarlo (a la altura del brazo).
-          const reach = (k) => (at(k).ironPost ? faceGap(get, x + DIR_XZ[k][0], y, z + DIR_XZ[k][1], k, BAR[0], BAR[1]) : 0);
-          return armShape(ax, !joins(at(l)), !joins(at(h)), reach(l), reach(h));
+          let mask = 0;
+          for (let k = 0; k < 4; k++) if (joins(at(k))) mask |= 1 << k;
+          // Junto a un poste, el tramo de ese lado entra hasta tocarlo (a la altura del brazo).
+          const reach = (k) => (mask & (1 << k) && at(k).ironPost ? faceGap(get, x + DIR_XZ[k][0], y, z + DIR_XZ[k][1], k, BAR[0], BAR[1]) : 0);
+          return armMask(mask, st, [0, 1, 2, 3].map(reach));
         },
       });
     }
@@ -1432,6 +1457,30 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   }
 }
 
+// ---------- Menú: grupos para verjas, balaustradas y farolas ----------
+// Con todo lo de la herrería, algunos grupos se habían llenado mucho: se parten. Cada bloque sigue en un solo sitio.
+{
+  // Parte el grupo «from» de la pestaña: lo que encaja con cada expresión pasa a su grupo (detrás del original); el resto
+  // se queda (con el nombre «rest», si se da).
+  const split = (tab, from, parts, rest) => {
+    const t = INVENTORY_TABS.find((x) => x.name === tab);
+    const i = t && t.groups ? t.groups.findIndex((g) => g.name === from) : -1;
+    if (i < 0) return;
+    const g = t.groups[i], made = [];
+    for (const [name, re] of parts) {
+      const items = g.items.filter((id) => re.test(BLOCKS[id].name));
+      g.items = g.items.filter((id) => !items.includes(id));
+      if (items.length) made.push({ name, items });
+    }
+    if (rest) g.name = rest;
+    t.groups.splice(i + 1, 0, ...made);
+    t.items = t.groups.flatMap((x) => x.items);
+  };
+  split('Formas', 'Vallas y barrotes', [['Verjas y púas', /^(Púas|Erizo de púas|Verja de lanzas|Poste de verja)/], ['Balaustradas', /^(Balaustrada|Pilar de balaustrada)/]], 'Vallas y barandillas');
+  split('Puertas y ventanas', 'Puertas', [['Puertas de verja', /^(Puerta de verja|Puerta baja de verja)/]]);
+  split('Luces', 'Lámparas y faroles', [['Farolas', /^(Poste de farola|Farola\b|Farol (de hierro|oxidado|de fundición|blanco)|Brazo de farola|Curva de farola|Barra vertical de farola)/]]);
+}
+
 // ---------- Cosas de pared en columnas, muros y vallas ----------
 // Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
 // dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
@@ -1503,6 +1552,11 @@ const WALL_SIDE = new Map(), WIDE_WALL_THINGS = new Set();
   }
 }
 
+// ¿Está la caja b (de un vecino de arriba o de abajo) encima o debajo de alguna de las cajas "mine" (vistas desde arriba,
+// en x y en z)? Lo que cuelga y lo que se apoya miran solo lo que tienen justo encima o debajo de su propia base: antes se
+// miraba solo el centro del bloque, y una mesa encima de una silla bajaba hasta el asiento, metiéndose en el respaldo.
+const overXZ = (b, mine) => mine.some(({ b: m }) => b[3] > m[0] + 1e-6 && b[0] < m[3] - 1e-6 && b[5] > m[2] + 1e-6 && b[2] < m[5] - 1e-6);
+
 // ---------- Cosas que cuelgan, bajo vigas, vallas y muros ----------
 // El farol colgante, las lámparas de techo, la jaula colgante... se sostienen bajo cualquier bloque sólido, pero se
 // dibujaban siempre contra el techo del bloque: bajo una viga (que empieza 4/16 más arriba) o una losa de arriba se
@@ -1514,13 +1568,14 @@ const HANGING = new Set();
   const only = (dx, dy, dz) => (x, y, z) => (x === dx && y === dy && z === dz ? STONE : B.AIR);
   // Hueco (en dieciseisavos, de 0 a 15) entre el techo de mi bloque y la parte de abajo de lo que hay encima, mirando el
   // centro (de 6 a 10 en x y en z). 0 si es un bloque entero o no hay nada en el centro.
-  const gapAbove = (get, x, y, z) => {
+  // mine: las cajas de lo que cuelga; solo cuenta lo que está justo encima de ellas.
+  const gapAbove = (get, x, y, z, mine) => {
     const id = get(x, y, z), n = BLOCKS[id];
     if (!n || n.shape !== 'boxes') return 0;
     const bs = n.shapeFn ? n.shapeFn(get, x, y, z, id, false) : n.boxes;
     let low = null;
     for (const { b } of bs || []) {
-      if (b[3] <= 6 / 16 || b[0] >= 10 / 16 || b[5] <= 6 / 16 || b[2] >= 10 / 16) continue;
+      if (!overXZ(b, mine)) continue;
       low = low === null ? b[1] : Math.min(low, b[1]);
     }
     return low === null ? 0 : Math.max(0, Math.min(15, Math.round(low * 16 * 4) / 4));
@@ -1541,7 +1596,7 @@ const HANGING = new Set();
     if (out || top < 1 - 1.5 / 16) continue;                                   // tiene que llegar al techo
     HANGING.add(id);
     def.shapeFn = (get, x, y, z) => {
-      const e = gapAbove(get, x, y + 1, z);
+      const e = gapAbove(get, x, y + 1, z, boxes);
       if (!e) return boxes;
       const k = id * 64 + e * 4;
       let bs = cache.get(k);
@@ -1551,6 +1606,63 @@ const HANGING = new Set();
         cache.set(k, bs);
       }
       return bs;
+    };
+  }
+}
+
+// ---------- Lo que se apoya en el suelo, sobre losas y cosas bajas ----------
+// Una valla, un mueble, un farol... encima de una losa de abajo (o de una mesa, un cofre, una alfombra) se dibujaba
+// en el bloque de encima, a la altura de siempre, flotando sobre la losa. Ahora baja hasta tocar lo que tiene debajo
+// (como lo que cuelga sube hasta lo que tiene encima: HANGING). Si se apilan, bajan todas. Se quedan como están las
+// piezas de construcción, que tienen que cuadrar con los bloques enteros de alrededor (losas, escaleras, rampas,
+// tejados, columnas, puertas de casa, chimeneas...) y lo que va en paredes y techos.
+const SETTLE = new Set();
+{
+  // Hueco (en dieciseisavos, de 0 a 15) entre el suelo de este bloque y lo de arriba de lo que tiene debajo, mirando el
+  // centro (de 4 a 12 en x y en z). 0 si debajo hay un bloque entero, algo que no es sólido, algo que cuelga o nada en el centro.
+  // mine: las cajas de lo que se apoya; solo cuenta lo que está justo debajo de ellas (baja hasta el primer punto
+  // donde tocaría algo).
+  const gapBelow = (get, x, y, z, mine) => {
+    const id = get(x, y - 1, z), n = BLOCKS[id];
+    // Lo que cuelga (un farol colgado...) no sostiene nada; y como sube hasta lo de encima, se buscarían el uno al otro.
+    if (!n || !n.solid || n.shape !== 'boxes' || HANGING.has(id)) return 0;
+    const bs = n.shapeFn ? n.shapeFn(get, x, y - 1, z, id, false) : n.boxes;
+    let top = null;
+    for (const { b } of bs || []) {
+      if (!overXZ(b, mine)) continue;
+      top = top === null ? b[4] : Math.max(top, b[4]);
+    }
+    if (top === null) return 0;
+    const g = Math.round((1 - top) * 16 * 4) / 4;
+    return g > 0 && g <= 15 ? g : 0;
+  };
+  const shifted = new WeakMap();
+  const lower = (bs, g) => {
+    let m = shifted.get(bs);
+    if (!m) shifted.set(bs, (m = new Map()));
+    let out = m.get(g);
+    if (!out) {
+      const sh = g / 16;
+      // Lo que baja por debajo del bloque lleva la textura corrida lo mismo (si no, se leería la casilla vecina del atlas).
+      out = bs.map((bx) => { const o = bx.o || [0, 0, 0]; return Object.assign({}, bx, { b: bx.b.map((v, i) => (i % 3 === 1 ? v - sh : v)), o: [o[0], o[1] - sh, o[2]] }); });
+      m.set(g, out);
+    }
+    return out;
+  };
+  const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege',
+    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike'];
+  for (let id = 1; id < BLOCKS.length; id++) {
+    const def = BLOCKS[id];
+    if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
+    if (SKIP.some((k) => def[k]) || WALL_SIDE.has(id) || HANGING.has(id) || /^(Losa|Escaleras|Rampa|Alero)/.test(def.name || '')) continue;
+    // Solo lo que se apoya en el suelo: alguna de sus cajas empieza abajo del todo.
+    if (!def.boxes.some(({ b }) => b[1] < 0.01)) continue;
+    SETTLE.add(id);
+    const orig = def.shapeFn;
+    def.shapeFn = (get, x, y, z, i, collide) => {
+      const bs = orig ? orig(get, x, y, z, i, collide) : def.boxes;
+      const g = gapBelow(get, x, y, z, bs);
+      return g ? lower(bs, g) : bs;
     };
   }
 }
