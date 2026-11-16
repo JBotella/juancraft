@@ -12,7 +12,7 @@ El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, 
 Revisa los bloques y las texturas. Comprueba:
 
 - que los 11 archivos de `js\` cargan sin reventar;
-- **cuántos identificadores quedan libres** antes de 8192, donde empiezan los bloques del editor
+- **cuántos identificadores quedan libres** antes de 32.768 (8.192 hasta la versión 10), donde empiezan los bloques del editor
   (avisa si bajan de 64: pasado ese punto, un paquete nuevo pisaría los bloques propios);
 - cuántas casillas quedan en el atlas de texturas;
 - que **todos los pintores de textura** se ejecutan sin errores y pintan al menos un píxel (un
@@ -132,6 +132,22 @@ fallos que salen al mezclarlas, en todos los bloques y no solo en los de ejemplo
   cosas de pared tocan la columna (o, si son anchas, no se cuelgan de ella).
 
 Con `set DETALLE=1` antes de lanzarla, enseña los fallos agrupados por bloque.
+
+## `node tools\probar-partidas.js`
+
+Comprueba el **formato de las partidas de la versión 11** (`js\saves.js`, `js\blocks-user.js` y `server.js`): desde
+esta versión los bloques del editor empiezan en el 32.768 (antes, en el 8.192) y las partidas apuntan dónde empezaban
+al guardarse. Fabrica una partida en el formato de la versión 10 y comprueba:
+
+- que al cargarla los bloques del juego no cambian y los del editor (y los de la barra de objetos) pasan a su sitio
+  nuevo, con el mismo hueco y estado;
+- que guardada otra vez apunta el sitio nuevo y no se vuelve a convertir; y que las de antes de la versión 3 (1 byte por
+  bloque) siguen cargando;
+- con el **servidor de verdad** (`server.js`, sobre una carpeta de partidas de prueba, sin tocar las de `saves\`), que
+  la primera vez que se guarda convertida deja una copia intacta de la de antes en `antiguas\` (la versión 10 la
+  seguiría viendo bien), y no más copias después;
+- cuánto tarda: la conversión de un mundo de 512 × 256 × 512 cuesta unas decenas de milisegundos, una sola vez; y
+  preparar las tablas de 65.536 bloques al arrancar, unos milisegundos.
 
 ## `node tools\simular-derrumbe.js`
 

@@ -4,6 +4,8 @@
 // gzip( "MCRF1" | uint32 LE longitud de metadatos | metadatos JSON (utf-8) | bloques del mundo )
 // Los bloques ocupan meta.idBytes bytes cada uno: 1 en las partidas antiguas (hasta 256 tipos),
 // 2 desde la versión 3 (hasta 65.536 tipos, little-endian). Las antiguas se convierten al cargar.
+// meta.customBase: dónde empezaban los bloques del editor al guardarse (desde la versión 11). Si falta, es una partida
+// de antes (empezaban en 8.192) y sus bloques del editor se pasan al sitio de ahora al cargarla (CUSTOM_BASE).
 const SAVE_MAGIC = 'MCRF1';
 
 async function gzipBytes(u8) {
@@ -18,7 +20,8 @@ async function gunzipBytes(u8) {
 
 // data: Uint8Array (formato antiguo) o Uint16Array (formato actual).
 async function encodeSave(meta, data) {
-  meta = Object.assign({}, meta, { idBytes: data.BYTES_PER_ELEMENT });
+  meta = Object.assign({}, meta, { idBytes: data.BYTES_PER_ELEMENT, customBase: CUSTOM_BASE });
+  delete meta.convertedFrom; // eso solo vale al cargar: lo que se guarda ya está en el sitio de ahora
   const mj = new TextEncoder().encode(JSON.stringify(meta));
   const blocks = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const buf = new Uint8Array(9 + mj.length + blocks.length);
@@ -46,7 +49,24 @@ async function decodeSave(bytes) {
     data = Uint16Array.from(body);
     meta.legacy = true;
   }
+  // Bloques del editor guardados donde empezaban antes: al sitio de ahora (en el mundo y en la barra de objetos).
+  // Los del juego no cambian. meta.convertedFrom dice desde dónde se ha convertido (para la copia de seguridad).
+  const base = idBytes === 2 ? meta.customBase || 8192 : CUSTOM_BASE;
+  if (base !== CUSTOM_BASE && OLD_CUSTOM_LAYOUTS[base]) {
+    const end = OLD_CUSTOM_LAYOUTS[base], shift = CUSTOM_BASE - base;
+    for (let i = 0; i < n; i++) { const v = data[i]; if (v >= base && v < end) data[i] = v + shift; }
+    if (Array.isArray(meta.hotbar)) meta.hotbar = meta.hotbar.map((v) => (typeof v === 'number' ? convertCustomId(v, base) : v));
+    meta.convertedFrom = base;
+  }
+  meta.customBase = CUSTOM_BASE;
   return { meta, data };
+}
+
+// ¿Cambia esta escritura el sitio de los bloques del editor de una partida que ya estaba guardada? (Entonces se guarda
+// antes una copia intacta de la de antes: si se volviera a una versión anterior, la seguiría viendo bien.)
+function customBaseChanged(oldMeta, newMeta) {
+  if (!oldMeta || (oldMeta.idBytes || 1) !== 2) return false;
+  return (oldMeta.customBase || 8192) !== (newMeta.customBase || 8192);
 }
 
 // Convierte un nombre en un identificador apto para nombre de archivo.
@@ -157,7 +177,7 @@ class LocalSaveStore {
     const { meta } = await decodeSave(bytes);
     // Si se sobrescribe una partida del formato antiguo, se conserva una copia intacta.
     const prev = this.prefix === 'save:' ? await this.tx('readonly', (s) => s.get('save:' + id)) : null;
-    if (prev && prev.meta && (prev.meta.idBytes || 1) === 1 && meta.idBytes === 2) {
+    if (prev && prev.meta && (((prev.meta.idBytes || 1) === 1 && meta.idBytes === 2) || customBaseChanged(prev.meta, meta))) {
       await this.tx('readwrite', (s) => s.put(prev, 'antigua:' + id + ':' + Date.now()));
     }
     await this.tx('readwrite', (s) => s.put({ meta, bytes }, this.prefix + id));

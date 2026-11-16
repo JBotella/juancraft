@@ -6,7 +6,18 @@
 //  del almacén del navegador. Cada bloque tiene un hueco fijo de identificadores (slot), para que las
 //  partidas sigan valiendo aunque se creen o se borren otros.
 // =====================================================================
-const CUSTOM_BASE = 8192, CUSTOM_STRIDE = 64, CUSTOM_MAX = Math.floor((MAX_BLOCK_IDS - CUSTOM_BASE) / CUSTOM_STRIDE);
+// Los bloques del editor empiezan en CUSTOM_BASE; por debajo, los del juego. Hasta la versión 10 empezaban en 8.192 y el
+// juego se había quedado casi sin números (51 libres); desde la 11, en 32.768 (unos 24.600 libres para el juego y sitio
+// para 512 bloques del editor). Las partidas apuntan dónde empezaban al guardarse (meta.customBase) y las de antes se
+// convierten al cargarlas (decodeSave, en saves.js).
+const CUSTOM_BASE = 32768, CUSTOM_STRIDE = 64, CUSTOM_MAX = Math.floor((MAX_BLOCK_IDS - CUSTOM_BASE) / CUSTOM_STRIDE);
+// Dónde empezaban los bloques del editor en las versiones anteriores, y hasta dónde llegaban (sin contar).
+const OLD_CUSTOM_LAYOUTS = { 8192: 32768 };
+// Pasa un número de bloque guardado con los del editor desde «base» al sitio de ahora.
+function convertCustomId(v, base) {
+  const end = OLD_CUSTOM_LAYOUTS[base];
+  return end && v >= base && v < end ? v - base + CUSTOM_BASE : v;
+}
 const USER_BLOCKS_STORE = 'mcrf.bloques';
 const USER_FACE_BYTES = 16 * 16 * 4;
 

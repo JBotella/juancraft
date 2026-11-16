@@ -619,7 +619,8 @@ function rotateBlock(id) { return BLOCKS[id].rotate ? BLOCKS[id].rotate(id) : id
 
 // Tablas rápidas por identificador (luz y sombreado). Se rellenan con buildBlockTables(),
 // que debe llamarse después de definir todos los bloques (al final de blocks-modern.js).
-const MAX_BLOCK_IDS = 32768;
+// Números de bloque posibles (las partidas los guardan en 2 bytes: hasta 65.536). Hasta la versión 10 eran 32.768.
+const MAX_BLOCK_IDS = 65536;
 const LIGHT_EMIT = new Uint8Array(MAX_BLOCK_IDS);
 const LIGHT_STOP = new Uint8Array(MAX_BLOCK_IDS);
 const OCCLUDES = new Uint8Array(MAX_BLOCK_IDS); // tapa la luz en las esquinas (iluminación suave)

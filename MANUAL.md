@@ -1690,3 +1690,21 @@ postes, puertas de casa y chimeneas.
 Se cuelga del techo o de una **cadena** (normal o dorada), igual que el incensario colgante, los faroles colgados,
 las lámparas y lo que se cuelga en la cocina (jamones, ristras...). Al activarlo, el botafumeiro deja **3 bloques libres por debajo** al oscilar, para no darle a nadie al pasar (antes
 bajaba hasta el suelo). Si el techo está muy bajo, la cuerda se queda corta.
+
+## Novedades de la versión 11
+
+### Sitio para muchos más bloques
+
+Cada partida guarda el mundo como una lista de números, uno por bloque. Los bloques del juego iban del 1 al 8.191 y los
+del editor de bloques empezaban en el 8.192, así que el juego se había quedado casi sin números (51 libres). Desde la
+versión 11 los bloques del editor empiezan en el **32.768**: el juego tiene unos **24.600 números libres** y el editor,
+sitio para **512 bloques** propios.
+
+**Las partidas de antes siguen valiendo.** Al abrirlas, si tienen bloques del editor, se pasan solos a su sitio nuevo
+(también los de la barra de objetos, las construcciones guardadas, las plantillas del editor de elementos y la fila de
+recientes); los bloques del juego no cambian. La primera vez que se guarda una partida de antes, queda una copia intacta
+en `saves\antiguas\`. Una partida guardada con la versión 11 que tenga bloques del editor **no se verá bien en la
+versión 10** (le saldrían como bloques desconocidos): para la 10, usa sus propias partidas o la copia de `antiguas\`.
+
+No cambia nada al jugar: ni el rendimiento ni el tamaño de las partidas. Convertir una partida grande cuesta unas
+decenas de milisegundos, una sola vez.

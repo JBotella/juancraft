@@ -422,7 +422,13 @@ class Game {
       b.title = tab.name;
       b.onclick = () => { this.invSub = -1; this.showInvTab(i); };
     });
-    try { this.recent = JSON.parse(localStorage.getItem('mcrf.recientes') || '[]').filter((id) => BLOCKS[id] && BLOCKS[id].name); } catch (e) { this.recent = []; }
+    // Recientes: guardados en el navegador con sus números. Si eran de antes de la versión 11, los bloques del editor
+    // se pasan a su sitio nuevo (mcrf.customBase: dónde empezaban cuando se guardaron).
+    try {
+      const base = Number(localStorage.getItem('mcrf.customBase')) || 8192;
+      this.recent = JSON.parse(localStorage.getItem('mcrf.recientes') || '[]').map((id) => convertCustomId(id, base)).filter((id) => BLOCKS[id] && BLOCKS[id].name);
+      if (base !== CUSTOM_BASE) { localStorage.setItem('mcrf.recientes', JSON.stringify(this.recent)); localStorage.setItem('mcrf.customBase', String(CUSTOM_BASE)); }
+    } catch (e) { this.recent = []; }
     this.invTab = 0; this.invSub = -1;
     this.showInvTab(0);
     // Buscador: escribe parte del nombre y salen los bloques de todas las pestañas.

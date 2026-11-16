@@ -329,13 +329,17 @@ async function handleApi(req, res, pathname, query) {
     const body = await readBody(req);
     let meta;
     try { meta = readMeta(body); } catch (e) { return send(res, 400, 'Partida no válida: ' + e.message); }
-    // Primera vez que una partida del formato antiguo se guarda en el nuevo: copia intacta en saves/antiguas/.
+    // Primera vez que una partida del formato antiguo se guarda en el nuevo: copia intacta en saves/antiguas/. Igual la
+    // primera vez que se guarda con los bloques del editor en su sitio nuevo (versión 11: meta.customBase).
     if (isSave && fs.existsSync(file) && (meta.idBytes || 1) === 2) {
       try {
-        if ((readMeta(fs.readFileSync(file)).idBytes || 1) === 1) {
+        const old = readMeta(fs.readFileSync(file));
+        const oldBytes = (old.idBytes || 1) === 1;
+        const oldBase = !oldBytes && (old.customBase || 8192) !== (meta.customBase || 8192);
+        if (oldBytes || oldBase) {
           fs.mkdirSync(OLD, { recursive: true });
           fs.copyFileSync(file, path.join(OLD, `${id}_${stamp()}.mcrf`));
-          console.log(`Copia del formato antiguo guardada en antiguas/: ${id}`);
+          console.log(oldBytes ? `Copia del formato antiguo guardada en antiguas/: ${id}` : `Copia de antes de la versión 11 guardada en antiguas/: ${id}`);
         }
       } catch (e) { console.warn(`No se pudo revisar la versión anterior de ${id}: ${e.message}`); }
     }
