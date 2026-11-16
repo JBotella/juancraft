@@ -56,6 +56,30 @@ const revisa = (bs) => {
   }
   return null;
 };
+// Caras que chocan (parpadean): dos cajas del mismo bloque con una cara en el mismo plano, mirando al mismo lado, que se
+// pisan, y que se pintarían distinto (otra casilla de textura o la textura corrida de otra manera). La tarjeta gráfica no
+// sabe cuál poner delante y va alternando. (Si se pintan igual, no se nota.) Devuelve un texto si hay alguna.
+const chocanCaras = (bs) => {
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+    const A = bs[i], Bx = bs[j], a = A.b, b = Bx.b;
+    for (let ax = 0; ax < 3; ax++) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3;
+      // ¿Se pisan en las otras dos direcciones?
+      const du = Math.min(a[u + 3], b[u + 3]) - Math.max(a[u], b[u]), dv = Math.min(a[v + 3], b[v + 3]) - Math.max(a[v], b[v]);
+      if (du <= 0.01 || dv <= 0.01) continue;
+      for (const side of [0, 3]) {
+        if (Math.abs(a[ax + side] - b[ax + side]) > 1e-6) continue;
+        // Misma cara, mismo plano: ¿se pintarían igual? (misma casilla y misma textura corrida en las dos direcciones del plano)
+        const oa = A.o || [0, 0, 0], ob = Bx.o || [0, 0, 0], sa = A.s || [1, 1, 1], sb = Bx.s || [1, 1, 1];
+        const igual = A.t === Bx.t && Math.abs(oa[u] - ob[u]) < 1e-6 && Math.abs(oa[v] - ob[v]) < 1e-6 && sa[u] === sb[u] && sa[v] === sb[v];
+        if (!igual) return 'cara ' + (side ? '+' : '-') + 'xyz'[ax] + ' en ' + (a[ax + side] * 16).toFixed(2);
+      }
+    }
+  }
+  return null;
+};
+const vistas = new WeakSet();
+
 // Las de chocar no se dibujan: solo números normales y ejes en orden (pueden medir más de un bloque: las vallas, 1,5).
 const revisaChoque = (bs) => { if (!Array.isArray(bs)) return 'la forma de chocar no es una lista'; for (const bx of bs) { const b = bx && bx.b; if (!b || b.length !== 6 || b.some((v) => !Number.isFinite(v))) return 'una caja de chocar con números raros'; for (let a = 0; a < 3; a++) if (b[a] > b[a + 3] + EPS) return 'una caja de chocar del revés'; } return null; };
 // ¿Se meten unas cajas (las del bloque) en otras (las del vecino, ya movidas a la posición del bloque)?
@@ -88,6 +112,7 @@ for (const S of sujetos) {
         continue;
       }
       const r = revisa(bs) || (bc && revisaChoque(bc));
+      if (!r && Array.isArray(bs) && !vistas.has(bs)) { vistas.add(bs); const z = chocanCaras(bs); if (z) anota('caras que chocan (parpadeo)', nombre(S) + ' ' + donde + ' ' + pn + ': ' + z); }
       if (r) { anota('cajas mal', nombre(S) + ' ' + donde + ' ' + pn + ': ' + r); continue; }
       if (!saleDeSuyo && dy !== 0 && P && BLOCKS[P].solid) {
         let pb;
@@ -134,7 +159,7 @@ for (const S of sujetos) {
 
 console.log('Bloques probados: ' + sujetos.length + ', combinaciones: ' + combinaciones + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
 console.log('Se apoyan en el suelo: ' + SETTLE.size + ', cuelgan: ' + HANGING.size + ', van en la pared: ' + WALL_SIDE.size);
-const TIPOS = ['bucle (pila desbordada)', 'error', 'cajas mal', 'se mete en el vecino', 'no toca la losa de abajo', 'no toca la losa de arriba',
+const TIPOS = ['bucle (pila desbordada)', 'error', 'cajas mal', 'caras que chocan (parpadeo)', 'se mete en el vecino', 'no toca la losa de abajo', 'no toca la losa de arriba',
   'cosa ancha colgada de una columna', 'cosa estrecha que no se cuelga de una columna', 'cosa de pared que no toca la columna'];
 if (process.env.DETALLE) for (const [t, l] of malos) { const porNombre = new Map(); for (const e of l) { const k = e.replace(/ [d+]/, '').split(' (')[0]; porNombre.set(k, (porNombre.get(k) || 0) + 1); } console.log('--- ' + t + ': ' + [...porNombre].slice(0, 60).map(([k, n]) => k + ' x' + n).join(' | ')); }
 for (const t of TIPOS) {

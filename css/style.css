@@ -503,3 +503,12 @@ body:has(#menu:not(.hidden)) #hotbar, body:has(#menu:not(.hidden)) #blockName { 
 .optRow.disabled > span:first-child, .optRow.disabled .optVal { opacity: 0.45; }
 input[type=range]:disabled { cursor: not-allowed; opacity: 0.45; }
 input[type=range]:disabled::-webkit-slider-thumb { background: #555; box-shadow: none; }
+
+/* Chat (multijugador, tecla º): mensajes abajo a la izquierda, encima de la barra de objetos, y la línea para escribir. */
+#chatLog { position: absolute; left: 10px; bottom: 120px; width: min(560px, 60vw); pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.chatLine { font-size: 21px; padding: 2px 8px; background: rgba(0, 0, 0, 0.55); text-shadow: 2px 2px 0 #000; color: #fff; transition: opacity 1s; overflow-wrap: anywhere; }
+.chatLine b { color: #ffe08a; font-weight: normal; }
+.chatLine.mine b { color: #a8e0ff; }
+.chatLine.old { opacity: 0; }
+#chatInput { position: fixed; z-index: 50; left: 10px; bottom: 84px; width: min(560px, 60vw); font-size: 21px; }
+#chatInput.hidden { display: none; }

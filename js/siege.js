@@ -244,11 +244,12 @@ class Siege {
   }
 
   // Tras disparar: la pieza móvil salta y vuelve a cargarse poco a poco.
+  // Sin recarga (Opciones → Reglas del mundo): lista en un cuarto de segundo, lo justo para ver el brazo moverse.
   startReload(x, y, z, s, f) {
-    const g = this.g;
+    const g = this.g, t = CONFIG.physics.weaponReload === false ? Math.min(s.reload, 0.25) : s.reload;
     g.setBlock(x, y, z, s.base + f + 4);
-    this.reload.set(this.key(x, y, z), { x, y, z, t: s.reload, s, f });
-    this.playArm(x, y, z, s, f, s.reload);
+    this.reload.set(this.key(x, y, z), { x, y, z, t, s, f });
+    this.playArm(x, y, z, s, f, t);
   }
 
   // Brazo que se mueve: se dibuja suelto mientras el bloque está sin él.
@@ -374,7 +375,9 @@ class Siege {
     const g = this.g, now = performance.now();
     if (now < (this.weaponReady || 0)) return;
     if (w.danger && g.guestBlocked('danger')) { this.weaponReady = now + 500; return; }
-    this.weaponReady = now + w.wait * 1000;
+    // Sin recarga (Opciones → Reglas del mundo), seguido; aun así, no más de un disparo cada 0,12 s (con el clic
+    // pulsado se dispara en cada fotograma: si no, serían 60 por segundo).
+    this.weaponReady = now + (CONFIG.physics.weaponReload === false ? Math.min(w.wait, 0.12) : w.wait) * 1000;
     g.swingT = 1;
     const dir = g.lastDir, eye = g.lastEye;
     if (!dir || !eye) return;

@@ -1381,152 +1381,16 @@ Las pestañas se han reorganizado y tienen subcategorías. Solo cambia dónde se
 
 ## Novedades de la versión 10
 
-### Derrumbes realistas
-Hasta ahora, si volabas la base de una torre con un trebuchet, la parte de arriba se quedaba
-flotando en el aire. Con los derrumbes realistas, lo que se queda colgando **se cae**.
+Por temas:
 
-**Dónde se enciende:** en el menú de pausa (Esc), botón **Derrumbes**; con la tecla **K**
-(fuera del modo construcción); o en *Opciones > Reglas del mundo > Derrumbes realistas*.
-Hay tres opciones y se recuerdan como las demás (en `saves/opciones.json` o en el navegador):
+- **Construcción y decoración:** Menú de bloques ordenado, Púas, verjas y balaustradas, Colgar cosas de columnas, muros y vigas, Cosas sobre losas, Botafumeiro.
+- **Mundo y naturaleza:** Derrumbes realistas, Brotes de cada árbol, Luciérnagas y sonidos de la naturaleza, Hojas que caen y arcoíris.
+- **Multijugador:** Multijugador más suave en los invitados.
+- **Interfaz y rendimiento:** Menús nuevos, Medición del fotograma (F3).
 
-| Opción | Qué hace |
-|---|---|
-| **No** | Como siempre: nada se derrumba. Es lo que viene puesto. |
-| **Con armas y explosiones** | Se derrumba lo que rompen las máquinas de asedio, las armas, la TNT y el fuego. Picar y construir a mano no derrumba nada. |
-| **Siempre** | También al romper bloques a mano. |
+### Construcción y decoración
 
-**Cómo decide qué se cae:** desde el hueco que se acaba de abrir se recorre la construcción de
-bloque en bloque (por las caras, no en diagonal). Si ese trozo llega hasta el suelo, está apoyado
-y se queda. Si no llega, está suelto: cae, rueda por los lados y se amontona como escombro, con su
-polvo y su ruido. Los derrumbes en cadena también valen: al venirse abajo una pared, lo que estaba
-agarrado a ella se vuelve a comprobar.
-
-**Detalles:**
-- Puertas, camas, portones, carteles y cuadros no caen de una pieza: se rompen con el derrumbe.
-- Las máquinas de asedio **no sujetan nada**: una máquina en lo alto de una torre no impide que la torre caiga si
-  le vuelas la base. La máquina sigue en pie mientras tenga algo firme debajo; si lo que tiene debajo se derrumba,
-  **se hace pedazos** (como cuando la destruye un arma). Si la estabas manejando, te bajas de ella.
-- Un trozo enorme (más de 4.000 bloques) se deja como está, para no derrumbar medio mundo de golpe.
-- Lo que cae sobre ti se queda encima, no te atraviesa.
-- En red lo calcula el anfitrión y los demás lo ven; la opción es suya.
-- **Ctrl+Z no deshace un derrumbe** (sí el bloque que rompiste tú). Con la opción en *Siempre*,
-  romper un bloque de una plataforma que flota en el aire la tira entera: para construir en el aire,
-  déjala en *No* o en *Con armas y explosiones*.
-
-### Luciérnagas y sonidos de la naturaleza
-
-El campo tiene vida propia según **dónde estás, la hora y el tiempo**:
-
-| | Cuándo | Dónde se nota más |
-|---|---|---|
-| **Pájaros** (trinos, silbidos y gorjeos) | de día; al amanecer cantan más | bosques, abedules, cerezales; en la jungla, pájaros tropicales |
-| **Grillos** | de noche | llanura, sabana, jungla; nada en la tundra |
-| **Ranas** | al anochecer y de noche, también con lluvia | pantano y, menos, jungla |
-| **Búhos** | de noche, de vez en cuando | bosque oscuro y taiga |
-| **Luciérnagas** | de noche y sin lluvia | pantano (muchas), jungla, bosques, cerezales y llanura |
-
-- Entre dos biomas se mezclan poco a poco, y los sonidos llegan de un lado u otro y a distinta distancia.
-- Con lluvia callan pájaros y grillos y no salen luciérnagas (las ranas siguen).
-- Bajo techo se oyen apagados; bajo tierra o con la cabeza en el agua, nada.
-- Las luciérnagas vuelan despacio a poca altura sobre el suelo (no sobre las copas de los árboles) y
-  parpadean cada una a su ritmo. Al amanecer se van apagando.
-- Es solo adorno: no se guarda en la partida y en red cada uno ve y oye lo suyo.
-
-**Opciones:** *Opciones → Gráficos → Luciérnagas de noche* y *Opciones → Sonido → Sonidos de la naturaleza*
-(`graphics.fireflies` y `audio.natureSounds`). El volumen es el del ambiente. Cuántos hay en cada bioma
-se cambia en la tabla `NATURE_BIOMES` de `js/nature.js`.
-
-### Hojas que caen y arcoíris
-
-**Hojas y pétalos.** De las copas de los árboles cercanos se suelta de vez en cuando una hoja que cae
-despacio, meciéndose de lado a lado, y se queda un momento en el suelo antes de desaparecer. Llevan el
-color de su árbol: en el **cerezal** caen pétalos rosas (y muchos más que en otros sitios); en los bosques,
-hojas verdes; en la taiga y la tundra, muy pocas. Hay un **viento** suave que cambia de dirección poco a
-poco y las arrastra: con lluvia sopla más y con tormenta caen muchas más hojas y vuelan lejos. Contra una
-pared resbalan hacia abajo; no atraviesan bloques (antes, muy de vez en cuando, una se metía en un tronco por un
-redondeo de los números; ya no).
-
-**Arcoíris.** Cuando termina un chaparrón y el sol está fuera, sale **siempre** un arcoíris. Con el sol alto,
-uno de verdad quedaría bajo el horizonte; aquí asoma siempre bien por encima del suelo (la cima, a 22° como
-poco), para que se vea a cualquier hora del día:
-
-- Está **de espaldas al sol**: si no lo ves, date la vuelta.
-- Tiene el arco principal (rojo por fuera, violeta por dentro) y uno **secundario** más tenue por encima,
-  con los colores al revés.
-- Aparece en unos segundos, dura unos cuatro minutos y se desvanece despacio. Si vuelve a llover
-  o se pone el sol, se va antes. Justo a mediodía se apaga un momento (es cuando cambia de lado del cielo).
-  Las montañas y los edificios lo tapan.
-- En la tundra y el desierto no sale (allí nieva o no llueve).
-
-Para verlo sin esperar: de día, pon *Clima: lluvia* en el menú de pausa, espera a que llueva fuerte y vuelve
-a *Clima: despejado*.
-
-**Opciones:** *Opciones → Gráficos → Hojas y pétalos que caen* y *Arcoíris al acabar de llover*
-(`graphics.fallingLeaves` y `graphics.rainbow`). Las hojas necesitan las partículas encendidas; la calidad
-*Baja* las apaga.
-
-### Menús nuevos
-
-Los menús tienen un aspecto de Minecraft clásico más cuidado: ventanas con el fondo de tierra oscurecido,
-botones de piedra todos iguales, y casillas, deslizadores, desplegables y barras de desplazamiento con el
-mismo estilo (antes eran los del navegador).
-
-- **Menú de pausa:** *Jugar* arriba; debajo, en dos columnas, *Guardar mundo*, *Cargar mundo*, *Nuevo
-  mundo*, *Multijugador*, *Mapa*, *Personaje*, *Opciones...* y *Editores...* (que abre el editor de
-  elementos o el de bloques). Aparte, los **ajustes rápidos**: hora, clima, derrumbes, líquidos y sonido
-  (con su tecla en la ayuda del botón), y *Controles...*, con la lista de teclas que antes ocupaba la parte de abajo.
-- **Opciones:** por secciones, a la izquierda (ver *Opciones (menú de pausa)*).
-- **Menú de bloques:** categorías a la izquierda con icono y fila de **Recientes** (ver *Menú de bloques*).
-
-### Brotes de cada árbol
-
-Además del **brote** de siempre (que da un roble), hay un brote para cada árbol, en *Naturaleza → Troncos y
-hojas*: **abedul, abeto, roble oscuro, jungla, acacia, cerezo y mangle**. Cada uno da el mismo árbol que sale en
-su bioma al crear un mundo:
-
-| Brote | Árbol que da |
-|---|---|
-| Brote (el de siempre) | Roble: tronco de 4 a 6, copa redonda |
-| Brote de abedul | Abedul: tronco blanco de 5 a 7 |
-| Brote de abeto | Abeto: alto (6 a 9), en cono |
-| Brote de roble oscuro | Roble oscuro: tronco grueso de 2 × 2 (crece hacia el este y el sur del brote) y copa muy ancha |
-| Brote de jungla | Jungla: muy alto (8 a 13) con copa grande |
-| Brote de acacia | Acacia: el tronco se tuerce hacia un lado y la copa es plana |
-| Brote de cerezo | Cerezo: copa rosa, redonda y ancha |
-| Brote de mangle | Mangle: tronco de 5 a 7, copa redonda |
-
-**Cómo se plantan y crecen:** sobre hierba o tierra, con el cielo encima (bajo techo no crecen). No crecen
-mientras el juego está en pausa ni si estás lejos: solo los que están a menos de unos 48 bloques de ti.
-
-**No rompen nada:** antes de crecer se comprueba que el tronco cabe entero; si chocaría con algo construido
-(un techo, una pared, el borde del mundo), el brote espera y lo vuelve a intentar más tarde. Las hojas que no
-caben simplemente no se ponen. Las flores y la hierba de alrededor sí se sustituyen.
-
-**Cuánto tardan:** todos los brotes tardan lo mismo, y es al azar: unos crecen enseguida y otros se hacen
-esperar. En un mundo de altura 256 (lo normal):
-
-| Rapidez (*Opciones → Reglas del mundo*) | La mitad ya ha crecido a los | De media | 9 de cada 10 han crecido a los |
-|---|---|---|---|
-| ×1 (normal) | 19 min | 27 min | 63 min |
-| ×2 | 9 min | 14 min | 31 min |
-| ×3 | 6 min | 9 min | 21 min |
-| ×5 | 4 min | 5 min y medio | 13 min |
-| ×10 | 2 min | 3 min | 6 min |
-
-En mundos más bajos crecen antes, porque el juego reparte sus comprobaciones por toda la altura del mundo: a ×1,
-de media, 7 min con altura 64, 14 min con 128 y 20 min con 192. (La cuenta es: media = 6,4 × altura del mundo ÷
-rapidez, en segundos.)
-
-**Crecimiento instantáneo** (*Opciones → Reglas del mundo*): el brote se hace árbol en el momento de plantarlo,
-si cabe y le da el cielo; si no, se queda como brote y crece en cuanto haya sitio. Los brotes que ya estaban
-plantados crecen enseguida. Mientras está marcado, el deslizador de rapidez está desactivado (el instantáneo
-manda); al desmarcarlo, vuelve a valer lo que diga el deslizador.
-
-**Igual en cualquier ordenador:** el crecimiento (también el de la hierba, el cactus, la caña y el óxido del
-cobre) va ahora a un ritmo fijo de 60 comprobaciones por segundo. Antes iba una por fotograma, así que en un
-ordenador que mueve el juego a 144 fps todo crecía más del doble de rápido que a 60, y a 30 fps la mitad.
-
-### Menú de bloques ordenado
+#### Menú de bloques ordenado
 
 Al repasar las categorías salieron bloques mal colocados (cada bloque va al primer grupo cuyo nombre encaja, y
 algunos nombres se parecían demasiado):
@@ -1550,7 +1414,7 @@ algunos nombres se parecían demasiado):
   de verja) y **Balaustradas** (también los pilares y la de escalera); en *Puertas y ventanas*, **Puertas de verja**
   (altas y bajas); en *Luces*, **Farolas** (faroles de hierro, brazos, curvas, barras y las farolas de calle).
 
-### Púas, verjas y balaustradas
+#### Púas, verjas y balaustradas
 
 En *Formas → Verjas y púas* y *Formas → Balaustradas* (las puertas de verja, altas y bajas, en *Puertas y ventanas →
 Puertas de verja*; las piezas de farola, en *Luces → Farolas*):
@@ -1624,7 +1488,7 @@ Puertas de verja*; las piezas de farola, en *Luces → Farolas*):
 - **Reja de ventana** (hierro, oxidada y fundición, en *Puertas y ventanas → Ventanas*): marco, tres barrotes y un
   travesaño, a juego con la verja. Se cuelga en la pared o en un muro.
 
-### Colgar cosas de columnas, muros y vigas
+#### Colgar cosas de columnas, muros y vigas
 
 - **Antorchas y cosas de pared** (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano,
   estantes, cuadros, tapices, cortinas, contraventanas, banderas de pared, gárgolas...): además de en paredes
@@ -1638,7 +1502,160 @@ Puertas de verja*; las piezas de farola, en *Luces → Farolas*):
   manojos...) sube hasta tocar lo que tiene encima: bajo una **viga** o una **losa de arriba** ya no se queda
   flotando. El botafumeiro no, porque su incensario se mueve aparte.
 
-### Multijugador más suave en los invitados
+#### Cosas sobre losas
+
+Una valla, un mueble, un farol, una antorcha... encima de una **losa de abajo** se quedaba flotando medio bloque. Ahora
+**baja hasta tocarla**, y lo mismo sobre otras cosas bajas (una alfombra, un cofre...). Baja hasta el primer punto donde
+toca algo de lo que tiene debajo, así que no se mete en nada: una mesa encima de una silla no baja hasta el asiento,
+porque el respaldo se lo impide (y un farol colgado bajo un taburete no se mete entre las patas). Si apilas varias (dos vallas, una
+verja alta...), bajan todas. Pasa con las vallas, los muros, las verjas, las balaustradas, las puertas de valla, los
+muebles, los faroles y antorchas de suelo, los carteles de pie (con su texto) y demás objetos. No bajan las piezas de
+construcción, que tienen que cuadrar con los bloques enteros de alrededor: losas, escaleras, rampas, tejados, columnas,
+postes, puertas de casa y chimeneas.
+
+#### Botafumeiro
+
+Se cuelga del techo o de una **cadena** (normal o dorada), igual que el incensario colgante, los faroles colgados,
+las lámparas y lo que se cuelga en la cocina (jamones, ristras...). Al activarlo, el botafumeiro deja **3 bloques libres por debajo** al oscilar, para no darle a nadie al pasar (antes
+bajaba hasta el suelo). Si el techo está muy bajo, la cuerda se queda corta.
+
+### Mundo y naturaleza
+
+#### Derrumbes realistas
+Hasta ahora, si volabas la base de una torre con un trebuchet, la parte de arriba se quedaba
+flotando en el aire. Con los derrumbes realistas, lo que se queda colgando **se cae**.
+
+**Dónde se enciende:** en el menú de pausa (Esc), botón **Derrumbes**; con la tecla **K**
+(fuera del modo construcción); o en *Opciones > Reglas del mundo > Derrumbes realistas*.
+Hay tres opciones y se recuerdan como las demás (en `saves/opciones.json` o en el navegador):
+
+| Opción | Qué hace |
+|---|---|
+| **No** | Como siempre: nada se derrumba. Es lo que viene puesto. |
+| **Con armas y explosiones** | Se derrumba lo que rompen las máquinas de asedio, las armas, la TNT y el fuego. Picar y construir a mano no derrumba nada. |
+| **Siempre** | También al romper bloques a mano. |
+
+**Cómo decide qué se cae:** desde el hueco que se acaba de abrir se recorre la construcción de
+bloque en bloque (por las caras, no en diagonal). Si ese trozo llega hasta el suelo, está apoyado
+y se queda. Si no llega, está suelto: cae, rueda por los lados y se amontona como escombro, con su
+polvo y su ruido. Los derrumbes en cadena también valen: al venirse abajo una pared, lo que estaba
+agarrado a ella se vuelve a comprobar.
+
+**Detalles:**
+- Puertas, camas, portones, carteles y cuadros no caen de una pieza: se rompen con el derrumbe.
+- Las máquinas de asedio **no sujetan nada**: una máquina en lo alto de una torre no impide que la torre caiga si
+  le vuelas la base. La máquina sigue en pie mientras tenga algo firme debajo; si lo que tiene debajo se derrumba,
+  **se hace pedazos** (como cuando la destruye un arma). Si la estabas manejando, te bajas de ella.
+- Un trozo enorme (más de 4.000 bloques) se deja como está, para no derrumbar medio mundo de golpe.
+- Lo que cae sobre ti se queda encima, no te atraviesa.
+- En red lo calcula el anfitrión y los demás lo ven; la opción es suya.
+- **Ctrl+Z no deshace un derrumbe** (sí el bloque que rompiste tú). Con la opción en *Siempre*,
+  romper un bloque de una plataforma que flota en el aire la tira entera: para construir en el aire,
+  déjala en *No* o en *Con armas y explosiones*.
+
+#### Brotes de cada árbol
+
+Además del **brote** de siempre (que da un roble), hay un brote para cada árbol, en *Naturaleza → Troncos y
+hojas*: **abedul, abeto, roble oscuro, jungla, acacia, cerezo y mangle**. Cada uno da el mismo árbol que sale en
+su bioma al crear un mundo:
+
+| Brote | Árbol que da |
+|---|---|
+| Brote (el de siempre) | Roble: tronco de 4 a 6, copa redonda |
+| Brote de abedul | Abedul: tronco blanco de 5 a 7 |
+| Brote de abeto | Abeto: alto (6 a 9), en cono |
+| Brote de roble oscuro | Roble oscuro: tronco grueso de 2 × 2 (crece hacia el este y el sur del brote) y copa muy ancha |
+| Brote de jungla | Jungla: muy alto (8 a 13) con copa grande |
+| Brote de acacia | Acacia: el tronco se tuerce hacia un lado y la copa es plana |
+| Brote de cerezo | Cerezo: copa rosa, redonda y ancha |
+| Brote de mangle | Mangle: tronco de 5 a 7, copa redonda |
+
+**Cómo se plantan y crecen:** sobre hierba o tierra, con el cielo encima (bajo techo no crecen). No crecen
+mientras el juego está en pausa ni si estás lejos: solo los que están a menos de unos 48 bloques de ti.
+
+**No rompen nada:** antes de crecer se comprueba que el tronco cabe entero; si chocaría con algo construido
+(un techo, una pared, el borde del mundo), el brote espera y lo vuelve a intentar más tarde. Las hojas que no
+caben simplemente no se ponen. Las flores y la hierba de alrededor sí se sustituyen.
+
+**Cuánto tardan:** todos los brotes tardan lo mismo, y es al azar: unos crecen enseguida y otros se hacen
+esperar. En un mundo de altura 256 (lo normal):
+
+| Rapidez (*Opciones → Reglas del mundo*) | La mitad ya ha crecido a los | De media | 9 de cada 10 han crecido a los |
+|---|---|---|---|
+| ×1 (normal) | 19 min | 27 min | 63 min |
+| ×2 | 9 min | 14 min | 31 min |
+| ×3 | 6 min | 9 min | 21 min |
+| ×5 | 4 min | 5 min y medio | 13 min |
+| ×10 | 2 min | 3 min | 6 min |
+
+En mundos más bajos crecen antes, porque el juego reparte sus comprobaciones por toda la altura del mundo: a ×1,
+de media, 7 min con altura 64, 14 min con 128 y 20 min con 192. (La cuenta es: media = 6,4 × altura del mundo ÷
+rapidez, en segundos.)
+
+**Crecimiento instantáneo** (*Opciones → Reglas del mundo*): el brote se hace árbol en el momento de plantarlo,
+si cabe y le da el cielo; si no, se queda como brote y crece en cuanto haya sitio. Los brotes que ya estaban
+plantados crecen enseguida. Mientras está marcado, el deslizador de rapidez está desactivado (el instantáneo
+manda); al desmarcarlo, vuelve a valer lo que diga el deslizador.
+
+**Igual en cualquier ordenador:** el crecimiento (también el de la hierba, el cactus, la caña y el óxido del
+cobre) va ahora a un ritmo fijo de 60 comprobaciones por segundo. Antes iba una por fotograma, así que en un
+ordenador que mueve el juego a 144 fps todo crecía más del doble de rápido que a 60, y a 30 fps la mitad.
+
+#### Luciérnagas y sonidos de la naturaleza
+
+El campo tiene vida propia según **dónde estás, la hora y el tiempo**:
+
+| | Cuándo | Dónde se nota más |
+|---|---|---|
+| **Pájaros** (trinos, silbidos y gorjeos) | de día; al amanecer cantan más | bosques, abedules, cerezales; en la jungla, pájaros tropicales |
+| **Grillos** | de noche | llanura, sabana, jungla; nada en la tundra |
+| **Ranas** | al anochecer y de noche, también con lluvia | pantano y, menos, jungla |
+| **Búhos** | de noche, de vez en cuando | bosque oscuro y taiga |
+| **Luciérnagas** | de noche y sin lluvia | pantano (muchas), jungla, bosques, cerezales y llanura |
+
+- Entre dos biomas se mezclan poco a poco, y los sonidos llegan de un lado u otro y a distinta distancia.
+- Con lluvia callan pájaros y grillos y no salen luciérnagas (las ranas siguen).
+- Bajo techo se oyen apagados; bajo tierra o con la cabeza en el agua, nada.
+- Las luciérnagas vuelan despacio a poca altura sobre el suelo (no sobre las copas de los árboles) y
+  parpadean cada una a su ritmo. Al amanecer se van apagando.
+- Es solo adorno: no se guarda en la partida y en red cada uno ve y oye lo suyo.
+
+**Opciones:** *Opciones → Gráficos → Luciérnagas de noche* y *Opciones → Sonido → Sonidos de la naturaleza*
+(`graphics.fireflies` y `audio.natureSounds`). El volumen es el del ambiente. Cuántos hay en cada bioma
+se cambia en la tabla `NATURE_BIOMES` de `js/nature.js`.
+
+#### Hojas que caen y arcoíris
+
+**Hojas y pétalos.** De las copas de los árboles cercanos se suelta de vez en cuando una hoja que cae
+despacio, meciéndose de lado a lado, y se queda un momento en el suelo antes de desaparecer. Llevan el
+color de su árbol: en el **cerezal** caen pétalos rosas (y muchos más que en otros sitios); en los bosques,
+hojas verdes; en la taiga y la tundra, muy pocas. Hay un **viento** suave que cambia de dirección poco a
+poco y las arrastra: con lluvia sopla más y con tormenta caen muchas más hojas y vuelan lejos. Contra una
+pared resbalan hacia abajo; no atraviesan bloques (antes, muy de vez en cuando, una se metía en un tronco por un
+redondeo de los números; ya no).
+
+**Arcoíris.** Cuando termina un chaparrón y el sol está fuera, sale **siempre** un arcoíris. Con el sol alto,
+uno de verdad quedaría bajo el horizonte; aquí asoma siempre bien por encima del suelo (la cima, a 22° como
+poco), para que se vea a cualquier hora del día:
+
+- Está **de espaldas al sol**: si no lo ves, date la vuelta.
+- Tiene el arco principal (rojo por fuera, violeta por dentro) y uno **secundario** más tenue por encima,
+  con los colores al revés.
+- Aparece en unos segundos, dura unos cuatro minutos y se desvanece despacio. Si vuelve a llover
+  o se pone el sol, se va antes. Justo a mediodía se apaga un momento (es cuando cambia de lado del cielo).
+  Las montañas y los edificios lo tapan.
+- En la tundra y el desierto no sale (allí nieva o no llueve).
+
+Para verlo sin esperar: de día, pon *Clima: lluvia* en el menú de pausa, espera a que llueva fuerte y vuelve
+a *Clima: despejado*.
+
+**Opciones:** *Opciones → Gráficos → Hojas y pétalos que caen* y *Arcoíris al acabar de llover*
+(`graphics.fallingLeaves` y `graphics.rainbow`). Las hojas necesitan las partículas encendidas; la calidad
+*Baja* las apaga.
+
+### Multijugador
+
+#### Multijugador más suave en los invitados
 
 En los invitados, los animales y los demás jugadores iban a tirones:
 
@@ -1659,7 +1676,22 @@ En los invitados, los animales y los demás jugadores iban a tirones:
   que al girar deprisa entraban muchos a la vez y se subían todos en el mismo fotograma. Ahora cada trozo se sube al
   construirlo o al acercarte a él, poco a poco, y al girar ya está listo.
 
-### Medición del fotograma (F3)
+### Interfaz y rendimiento
+
+#### Menús nuevos
+
+Los menús tienen un aspecto de Minecraft clásico más cuidado: ventanas con el fondo de tierra oscurecido,
+botones de piedra todos iguales, y casillas, deslizadores, desplegables y barras de desplazamiento con el
+mismo estilo (antes eran los del navegador).
+
+- **Menú de pausa:** *Jugar* arriba; debajo, en dos columnas, *Guardar mundo*, *Cargar mundo*, *Nuevo
+  mundo*, *Multijugador*, *Mapa*, *Personaje*, *Opciones...* y *Editores...* (que abre el editor de
+  elementos o el de bloques). Aparte, los **ajustes rápidos**: hora, clima, derrumbes, líquidos y sonido
+  (con su tecla en la ayuda del botón), y *Controles...*, con la lista de teclas que antes ocupaba la parte de abajo.
+- **Opciones:** por secciones, a la izquierda (ver *Opciones (menú de pausa)*).
+- **Menú de bloques:** categorías a la izquierda con icono y fila de **Recientes** (ver *Menú de bloques*).
+
+#### Medición del fotograma (F3)
 
 En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el juego en un PC concreto:
 
@@ -1673,23 +1705,6 @@ En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el 
 
 Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
 **trozos** o **dibujo**, el procesador; si es **red**, el multijugador.
-
-### Cosas sobre losas
-
-Una valla, un mueble, un farol, una antorcha... encima de una **losa de abajo** se quedaba flotando medio bloque. Ahora
-**baja hasta tocarla**, y lo mismo sobre otras cosas bajas (una alfombra, un cofre...). Baja hasta el primer punto donde
-toca algo de lo que tiene debajo, así que no se mete en nada: una mesa encima de una silla no baja hasta el asiento,
-porque el respaldo se lo impide (y un farol colgado bajo un taburete no se mete entre las patas). Si apilas varias (dos vallas, una
-verja alta...), bajan todas. Pasa con las vallas, los muros, las verjas, las balaustradas, las puertas de valla, los
-muebles, los faroles y antorchas de suelo, los carteles de pie (con su texto) y demás objetos. No bajan las piezas de
-construcción, que tienen que cuadrar con los bloques enteros de alrededor: losas, escaleras, rampas, tejados, columnas,
-postes, puertas de casa y chimeneas.
-
-### Botafumeiro
-
-Se cuelga del techo o de una **cadena** (normal o dorada), igual que el incensario colgante, los faroles colgados,
-las lámparas y lo que se cuelga en la cocina (jamones, ristras...). Al activarlo, el botafumeiro deja **3 bloques libres por debajo** al oscilar, para no darle a nadie al pasar (antes
-bajaba hasta el suelo). Si el techo está muy bajo, la cuerda se queda corta.
 
 ## Novedades de la versión 11
 
@@ -1708,3 +1723,92 @@ versión 10** (le saldrían como bloques desconocidos): para la 10, usa sus prop
 
 No cambia nada al jugar: ni el rendimiento ni el tamaño de las partidas. Convertir una partida grande cuesta unas
 decenas de milisegundos, una sola vez.
+
+### Verjas y farolas en rojo, verde y negro
+
+Además de hierro, oxidado, fundición, blanco y dorado, todas las piezas de verja y de farola están en **rojo cobrizo**,
+**verde inglés** y **negro mate**: verja de lanzas, puerta de verja alta y baja, poste de verja, verja de escalera,
+barandillas, farol (de pie y colgado), brazo, curva y barra de farola; y el mobiliario de parque. En el menú, cada pieza
+sale con todos sus colores seguidos, siempre en el mismo orden: hierro, oxidado, fundición, blanco, dorado, rojo, verde y
+negro.
+
+### Verja de escalera
+
+La verja de lanzas inclinada, para ponerla **encima de una escalera** (en *Formas → Verjas y púas*, en los ocho
+colores). Sube sola hacia donde sube la escalera. Sobre el peldaño alto va **igual de alta que la verja del rellano**
+(mismas puntas y travesaños), y sobre el bajo baja en rampa hasta la del rellano de abajo: empalma con las dos y con la
+siguiente verja de escalera. Las lanzas van a la misma separación que en la verja recta, cada una apoyada en su peldaño.
+Como la balaustrada de escalera, va centrada en su bloque: para dejar el paso libre, ponla sobre la columna de escalones
+del borde, o usa la barandilla.
+
+### Barandillas de escalera y rectas
+
+En *Formas → Vallas y barandillas*, en los ocho colores de las verjas: pasamanos moldurado, friso con bolitas, barrotes
+con collarín (en la recta, sobre un zócalo; en la de escalera, dos por peldaño) y un **pilar con bola** donde arranca y
+donde acaba.
+
+- **Barandilla de escalera:** encima de una escalera, pero **pegada a uno de sus bordes**, así que deja el paso libre.
+  Sube sola hacia donde sube la escalera y se pone en el borde que da al vacío (si a un lado hay pared o más escalera y
+  al otro no). **Clic derecho** la pasa al otro borde. Nunca va más alta que la recta: su pasamanos empalma a la misma
+  altura con el de las rectas de los dos rellanos.
+- **Barandilla recta:** para los rellanos y los tramos llanos; va en el borde del bloque hacia el que miras al ponerla.
+  Hace **esquinas curvas**: en la esquina pon una en cualquiera de los dos bordes, y si en el bloque de al lado, hacia
+  dentro, la barandilla va por el otro borde, las une con una curva. Así se rodea un rellano o un balcón. También en un
+  solo bloque: con una barandilla recta en la mano, haz clic en una que ya esté puesta **mirando hacia otro borde
+  perpendicular al suyo**, y pasa a ocupar los dos, con la curva, girada para seguir a las barandillas que ya tenga al
+  lado. Otro clic mirando a un tercer borde la convierte en una **U** (dos curvas), y otro más la **cierra** (cuatro).
+  Mirando al **borde de enfrente** pone la segunda en el mismo bloque: para un paso de un bloque de ancho, que con un clic
+  hacia el final se remata en U. **Clic derecho** en una esquina, U o cerrada cambia las curvas por un **pilar en cada
+  esquina**, y al revés. En las
+  esquinas **hacia dentro** (un rellano en forma de L) también: las dos barandillas, en bloques en diagonal, se unen
+  con un cuarto de vuelta, sin pilares.
+  Y cada extremo se une solo con lo que tenga al lado: si la de al lado va por el borde que comparten los dos bloques,
+  hacen un **codo** con curva (para una **S**); y en diagonal, la curva hacia dentro, también junto a una esquina hecha
+  con clic. Así la barandilla puede bordear un **bordillo en dientes de sierra**: en cada bloque una esquina con clic, y
+  entre uno y otro se curva sola. El **clic derecho** cambia el diseño de cualquier barandilla recta (también de una
+  sola) entre curvas y pilares: sus esquinas y sus uniones con las de al lado. Una unión entre dos (codo o curva hacia
+  dentro) lleva pilar si cualquiera de las dos está con pilares. (Para poner un bloque pegado a una barandilla recta,
+  agáchate con Mayús, como con las puertas.)
+
+Seguidas (de escalera una tras otra, o rectas en el mismo borde) hacen un pasamanos continuo, sin pilares entre medias.
+Donde una de escalera se une a una recta del rellano de arriba o de abajo queda **un pilar entre las dos**.
+
+### Mobiliario de parque
+
+En *Ciudad → Mobiliario de parque*, a juego con las farolas, en fundición, blanco, dorado, rojo, verde y negro:
+
+- **Banco de parque:** patas y brazos de hierro, asiento y respaldo de tablas. El respaldo queda al otro lado de donde
+  estás al ponerlo.
+- **Papelera**, **fuente de parque** (columna, pila con agua y caño, con un **chorro** que sube y cae en
+  cuatro chorritos a la pila) y
+  **jardinera** (con tierra y un arbusto).
+
+Como los demás objetos, sobre una losa bajan hasta tocarla.
+
+### Multijugador: los demás en el mapa, y chat
+
+- En el **mapa** (tecla T) y en el **minimapa** salen los demás jugadores: una flecha del color de su camiseta, hacia
+  donde miran, con su nombre. Con el mapa abierto se van moviendo.
+- **Chat:** pulsa la tecla **º** (la de debajo de Esc), escribe y pulsa **Intro**; **Esc** lo cierra sin mandar nada.
+  Los mensajes salen abajo a la izquierda unos segundos, con el nombre de quien los escribe (los tuyos, en azul). Como
+  mucho 160 letras. (Intro, fuera del chat, sigue fijando el punto de aparición.)
+
+### Armas sin espera de recarga
+
+En *Opciones → Reglas del mundo*, **Las armas tardan en recargar** (activado de entrada). Si lo desactivas, las armas
+de mano disparan seguido mientras mantienes el clic (como mucho una vez cada 0,12 segundos) y las máquinas de asedio y
+los cañones quedan listos casi al momento, en vez de esperar sus segundos de recarga.
+
+### Fuentes que se encienden y se apagan
+
+Clic derecho en un **surtidor de fuente** (normal o alto) o en una **fuente de parque** la apaga: sin chorro, ni gotas,
+ni ruido de agua. Otro clic derecho la vuelve a encender. (Para poner un bloque encima de una fuente, agáchate con Mayús.)
+
+### Sin parpadeos
+
+Algunas piezas parpadeaban en ciertas partes: la **verja de escalera** (también donde se une al escalón: su travesaño de
+abajo pasaba por dentro del peldaño, casi pegado a su superficie; ahora lo que queda dentro de la escalera no se dibuja),
+la **verja recta** y la **balaustrada** junto a una
+columna o un poste, los **bancos de parque** (entre el metal y la madera) y los **faroles**. Pasaba porque dos de sus
+piezas tenían una cara exactamente en el mismo plano, pintada distinto, y la tarjeta gráfica no sabía cuál poner
+delante. Ya no, y hay una prueba que lo vigila en todos los bloques.

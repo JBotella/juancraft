@@ -34,6 +34,8 @@ const NUMEROS = {
   'Macetero de ladrillo de toba con boj': 7909, 'Puerta baja de verja de hierro': 7910, 'Poste de verja de hierro': 7934,
   'Reja de ventana de hierro': 7937, 'Farol de fundición': 7951, 'Balaustrada de escalera de ladrillo de toba': 7972,
   'Brazo de farola de hierro': 7979, 'Curva de farola de fundición': 8017, 'Barra vertical de farola de hierro': 8033,
+  // Versión 11.
+  'Verja de escalera de hierro': 8267, 'Verja de escalera negra': 8291, 'Banco de parque de fundición': 8295, 'Jardinera negra': 8329,
 };
 comp('los faroles colgados siguen siendo el 7976, 7977 y 7978', ejec('IRONWORK10.hanging').slice(0, 3).join(',') === '7976,7977,7978', ejec('IRONWORK10.hanging').join(','));
 // Farolas blancas: las mismas piezas, al final.
@@ -51,8 +53,18 @@ comp('los faroles colgados siguen siendo el 7976, 7977 y 7978', ejec('IRONWORK10
 // Verjas blancas y doradas: verja, puerta alta y baja (y el poste dorado), al final.
 {
   const K = ejec('SPEAR10.colors');
-  comp('verjas blancas y doradas: sus números', JSON.stringify(K) === JSON.stringify({ white: { fence: 8058, door: 8059, low: 8091 }, gold: { fence: 8099, door: 8100, low: 8132, post: 8140 } }), JSON.stringify(K));
-  for (const [k, n] of [['white', 'blanca'], ['gold', 'dorada']]) {
+  comp('verjas blancas y doradas: sus números', JSON.stringify({ white: K.white, gold: K.gold }) === JSON.stringify({ white: { fence: 8058, door: 8059, low: 8091 }, gold: { fence: 8099, door: 8100, low: 8132, post: 8140 } }), JSON.stringify({ white: K.white, gold: K.gold }));
+  // Verde inglés y negro mate (versión 11): todas las piezas de verja y de farola.
+  const sinTex = (c) => { const o = Object.assign({}, c); delete o.tex; return JSON.stringify(o); };
+  comp('verjas y farolas verdes y negras: sus números',
+    sinTex(K.green) === JSON.stringify({ fence: 8141, door: 8142, low: 8174, post: 8182, lamp: 8183, hang: 8184, arm: 8185, curve: 8187, bar: 8203 }) &&
+    sinTex(K.black) === JSON.stringify({ fence: 8204, door: 8205, low: 8237, post: 8245, lamp: 8246, hang: 8247, arm: 8248, curve: 8250, bar: 8266 }), sinTex(K.green) + ' / ' + sinTex(K.black));
+  for (const [k, n] of [['green', 'verde'], ['black', 'negra']]) {
+    const c = K[k], fb = mundo({ '0,0,0': c.post, '0,1,0': c.post, '0,2,0': c.curve + 2, '1,2,0': c.curve + 2, '1,1,0': c.hang });
+    comp('farola ' + n + ' de báculo: la segunda curva baja y el farol llega a la argolla', caja(forma(c.curve + 2, fb, 1, 2, 0))[1] === 0 && caja(forma(c.hang, fb, 1, 1, 0))[4] === 16);
+    comp('farol ' + n + ': se cuelga y da luz', BLOCKS[c.lamp].place({ n: [0, -1, 0], look: { x: 0, z: -1 } }) === c.hang && BLOCKS[c.hang].light === 15);
+  }
+  for (const [k, n] of [['white', 'blanca'], ['gold', 'dorada'], ['green', 'verde'], ['black', 'negra']]) {
     const F = K[k].fence, Dk = K[k].door, Lk = K[k].low;
     comp('verja ' + n + ': con su punta, se une a la piedra y apilada pierde la punta', puntas(forma(F, () => 0)) === 1 && caja(forma(F, solo(1, 0, 0, B.STONE)))[3] === 16 && puntas(forma(F, solo(0, 1, 0, F))) === 0);
     comp('puerta de verja ' + n + ': por el centro y con puerta doble', caja(forma(Dk, () => 0))[2] === 7 && ejec('DOOR_MIRROR').has(Dk));
@@ -295,6 +307,331 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
     comp('balaustrada de escalera, escalera que sube hacia ' + f + ': sube hacia el mismo lado y empalma con las planas (de -0,5 a 13,5)',
       hacia[0] === DIR_XZ[f][0] && hacia[1] === DIR_XZ[f][1] && f16(bajo.b[1]) + 1.5 === -0.5 && f16(alto.b[1]) + 1.5 === 13.5);
   }
+}
+
+// ---------- 9c. Verja de escalera ----------
+// La verja de lanzas inclinada, encima de una escalera: sube hacia donde sube la escalera, y sus travesaños empalman con
+// los de la verja recta del rellano de abajo (un bloque más abajo: 1,5 y 9 de su bloque son -14,5 y -7 de este) y del
+// de arriba (1,5 y 9).
+{
+  const VE = ejec('SPEAR10.stairFences'), ESC = id('Escaleras de piedra');
+  {
+    const R = ejec('SPEAR10.colors.red'), id = (n) => BLOCKS.findIndex((b) => b && b.name === n);
+    const piezas = ['Verja de lanzas roja', 'Puerta de verja roja', 'Puerta baja de verja roja', 'Poste de verja rojo', 'Farol rojo',
+      'Brazo de farola rojo', 'Curva de farola roja', 'Barra vertical de farola roja', 'Verja de escalera roja', 'Barandilla de escalera roja',
+      'Barandilla recta roja', 'Banco de parque rojo', 'Papelera roja', 'Fuente de parque roja', 'Jardinera roja'];
+    comp('rojo cobrizo: todas las piezas, a partir del 8449 (nada de lo anterior cambia de número)', piezas.every((n) => id(n) >= 8449) && id('Verja de lanzas roja') === 8449 && id('Jardinera negra') === 8329 && id('Barandilla recta negra') === 8417,
+      piezas.filter((n) => id(n) < 8449).join());
+    comp('rojo cobrizo: la fuente de parque roja también se apaga, y su barandilla recta hace esquinas a mano',
+      ejec('FOUNTAINS11').some(([on]) => on === R.park.fountain) && BLOCKS[R.railing].railCornerBase === R.railCorner && BLOCKS[R.railCorner].item === R.railing);
+    // En el menú, cada pieza con sus colores en orden: ... dorado, rojo, verde, negro.
+    const orden = (g, a, b, c) => { const T = ejec('INVENTORY_TABS'); for (const t of T) for (const gr of t.groups || []) if (gr.name === g) { const i = [a, b, c].map((n) => gr.items.indexOf(id(n))); return i.every((k) => k >= 0) && i[0] + 1 === i[1] && i[1] + 1 === i[2]; } return false; };
+    comp('menú: el rojo, entre el dorado y el verde, en cada pieza',
+      orden('Verjas y púas', 'Verja de lanzas dorada', 'Verja de lanzas roja', 'Verja de lanzas verde') &&
+      orden('Vallas y barandillas', 'Barandilla recta dorada', 'Barandilla recta roja', 'Barandilla recta verde') &&
+      orden('Puertas de verja', 'Puerta baja de verja dorada', 'Puerta baja de verja roja', 'Puerta baja de verja verde') &&
+      orden('Farolas', 'Curva de farola blanca', 'Curva de farola roja', 'Curva de farola verde'));   // (no hay farolas doradas)
+    comp('menú: el mobiliario de parque, agrupado por pieza y por color', orden('Mobiliario de parque', 'Banco de parque dorado', 'Banco de parque rojo', 'Banco de parque verde') && orden('Mobiliario de parque', 'Jardinera dorada', 'Jardinera roja', 'Jardinera verde'));
+  }
+  comp('verja de escalera: ocho colores (con el rojo)', VE.length === 8 && VE.every((b) => /^Verja de escalera /.test(BLOCKS[b].name)));
+  // Las lanzas (su punta, 1 x 1) dicen hacia dónde sube: la de más abajo y la de más arriba.
+  const puntasDe = (bs) => bs.filter(({ b }) => f16(b[3] - b[0]) === 1 && f16(b[5] - b[2]) === 1);
+  for (let f = 0; f < 4; f++) {
+    const bs = forma(VE[0], solo(0, -1, 0, ESC + f)), pu = puntasDe(bs);
+    const bajo = pu.reduce((a, c) => (c.b[4] < a.b[4] ? c : a)), alto = pu.reduce((a, c) => (c.b[4] > a.b[4] ? c : a));
+    const hacia = [Math.sign(alto.b[0] - bajo.b[0]), Math.sign(alto.b[2] - bajo.b[2])];
+    comp('verja de escalera sobre una escalera que sube hacia ' + f + ': sube hacia el mismo lado', hacia[0] === DIR_XZ[f][0] && hacia[1] === DIR_XZ[f][1]);
+    // Nada dentro de un peldaño, ni casi pegado a uno (a menos de 1/16): parpadeaba donde la verja se une al escalón.
+    const [ex, ez] = DIR_XZ[f];
+    const u = (x, z) => (ex ? (ex > 0 ? x : 16 - x) : (ez > 0 ? z : 16 - z));   // lo que avanza la escalera, de 0 a 16
+    let mal = 0;
+    for (const { b } of bs) {
+      const u0 = Math.min(u(f16(b[0]), f16(b[2])), u(f16(b[3]), f16(b[5]))), u1 = Math.max(u(f16(b[0]), f16(b[2])), u(f16(b[3]), f16(b[5])));
+      const sup = Math.max(u0 < 8 ? -8 : -99, u1 > 8 ? 0 : -99), y0 = f16(b[1]);
+      if (y0 < sup - 1e-6 || (y0 > sup && y0 - sup < 1)) mal++;
+    }
+    comp('verja de escalera (sube hacia ' + f + '): nada dentro de los peldaños ni casi pegado a ellos', mal === 0, mal);
+  }
+  // Altura: sobre el peldaño alto, igual que la verja del rellano siguiente (puntas a 16, travesaños de 1,5 a 3 y de 9 a
+  // 10,5); sobre el bajo, en rampa desde la del rellano de abajo (travesaños a -14,5 y -7 en x = 0). Sube hacia x+.
+  {
+    const bs = forma(VE[0], solo(0, -1, 0, ESC + 1));
+    const pu = puntasDe(bs).map(({ b }) => [f16((b[0] + b[3]) / 2), f16(b[4])]).sort((p, q) => p[0] - q[0]);
+    comp('verja de escalera: las dos lanzas del peldaño alto, tan altas como las de la verja del rellano (16)',
+      pu.length === 3 && pu.filter(([x]) => x >= 8).every(([, y]) => Math.abs(y - 16) < 0.01) && pu[0][1] < 16, pu.map((q) => q.join('→')).join(' '));
+    const llanos = bs.filter(({ b }) => f16(b[0]) === 8 && f16(b[3]) === 16 && f16(b[5] - b[2]) === 1.2).map(({ b }) => f16(b[1]) + '-' + f16(b[4])).sort();
+    comp('sobre el peldaño alto, los travesaños como los de la verja del rellano', llanos.join() === '1.5-3,9-10.5', llanos.join());
+    const ini = bs.filter(({ b }) => f16(b[0]) === 0 && f16(b[5] - b[2]) === 1.2).map(({ b }) => f16(b[1]));
+    comp('abajo, el travesaño de arriba empieza a la altura del de la verja del rellano de abajo (-7)', ini.some((y) => Math.abs(y + 6.75) < 0.01), ini.join());
+    comp('sin postes', !bs.some(({ b }) => f16(b[5] - b[2]) === 2.5));
+  }
+  // Dos escalones seguidos (subiendo hacia x+), cada uno con su verja: la rampa de la de arriba empieza donde acaba lo
+  // llano de la de abajo (travesaño de arriba a 9: -7 en la de arriba, que va un bloque más arriba).
+  {
+    const dos = mundo({ '0,0,0': ESC + 1, '0,1,0': VE[0], '1,1,0': ESC + 1, '1,2,0': VE[0] });
+    const fin = forma(VE[0], dos, 0, 1, 0).some(({ b }) => f16(b[3]) === 16 && f16(b[1]) === 9);
+    const ini = forma(VE[0], dos, 1, 2, 0).some(({ b }) => f16(b[0]) === 0 && Math.abs(f16(b[1]) + 6.75) < 0.01);
+    comp('entre dos verjas de escalera seguidas, los travesaños continúan', fin && ini);
+  }
+  // Barandillas: de escalera (pegada a un borde, deja el paso libre; al lado abierto; clic derecho, al otro borde) y recta.
+  {
+    const BA = ejec('SPEAR10.stairRailings'), b0 = BA[0], BR = ejec('SPEAR10.railings'), r0 = BR[0];
+    comp('barandillas de escalera y rectas: ocho colores cada una',
+      BA.length === 8 && BA.every((b) => /^Barandilla de escalera /.test(BLOCKS[b].name)) && BR.length === 8 && BR.every((b) => /^Barandilla recta /.test(BLOCKS[b].name)));
+    // Sube hacia x+: el borde izquierdo es z- y el derecho z+.
+    const lado = (get, b = b0) => { const c = caja(forma(b, get, 0, 1, 0)); return c[5] <= 3.01 ? 'izquierda' : c[2] >= 12.99 ? 'derecha' : '?'; };
+    comp('sola: a la izquierda; con pared a la izquierda, a la derecha (al lado abierto)',
+      lado(solo(0, 0, 0, ESC + 1)) === 'izquierda' && lado(mundo({ '0,0,0': ESC + 1, '0,0,-1': B.STONE })) === 'derecha');
+    comp('en una escalera ancha (más escalera a la derecha), a la izquierda', lado(mundo({ '0,0,0': ESC + 1, '0,0,1': ESC + 1 })) === 'izquierda');
+    comp('clic derecho la pasa al otro borde', BLOCKS[b0].interact === 'switch' && lado(solo(0, 0, 0, ESC + 1), BLOCKS[b0].switchTo) === 'derecha');
+    const ch = caja(forma(b0, solo(0, 0, 0, ESC + 1), 0, 1, 0, true));
+    comp('deja libres 13 de 16 de ancho para subir', ch[5] - ch[2] <= 3, (ch[5] - ch[2]) + '');
+    // Pasamanos (su tapa: 2,3 de ancho): sobre la recta que une el suelo del rellano de abajo (-16 en x = 0) con el del de
+    // arriba (0 en x = 16), a 14 + 1,5 como el de la recta: empalma con ella y nunca va más alto sobre su peldaño.
+    const tapas = (bs) => bs.filter(({ b }) => Math.abs(f16(b[5] - b[2]) - 2.3) < 0.01);
+    const pas = tapas(forma(b0, solo(0, 0, 0, ESC + 1), 0, 1, 0));
+    const sueltas = forma(b0, mundo({ '0,0,0': ESC + 1, '-1,-1,0': ESC + 1, '1,1,0': ESC + 1, '-1,0,0': b0, '1,2,0': b0 }), 0, 1, 0);
+    const tapasS = tapas(sueltas).filter(({ b }) => !(f16(b[1]) % 16 === 0 && f16(b[1]) !== 15.5 && f16(b[4] - b[1]) < 0.75));
+    comp('el pasamanos de la de escalera, en la recta de los suelos de los rellanos y a la altura del de la recta',
+      tapasS.length >= 16 && tapasS.every(({ b }) => { const x = Math.floor(f16(b[0])), y = f16(b[1]); return Math.abs(y - (-16 + x + 15.5)) < 0.01 || (y % 16 === 0 && y > -16 + x + 15.5); }), tapasS.length);
+    const peld = (u) => (u < 8 ? -8 : 0);
+    comp('sobre cada peldaño, el pasamanos nunca más alto que el de la recta (16,25 con la tapa)',
+      tapas(sueltas).every(({ b }) => f16(b[4]) - peld(f16(b[0])) <= 16.25 + 1e-6));
+    // Los barrotes de la de escalera apoyan en los peldaños (dos por peldaño), sin meterse en ellos.
+    const barrotes = sueltas.filter(({ b }) => Math.abs(f16(b[3] - b[0]) - 0.8) < 0.01 && Math.abs(f16(b[5] - b[2]) - 0.8) < 0.01 && f16(b[4] - b[1]) > 2);
+    comp('barrotes de la de escalera: dos por peldaño, apoyados en él',
+      barrotes.length === 8 && barrotes.every(({ b }) => f16(b[1]) === peld(f16(b[0])) || f16(b[1]) === peld(f16(b[0])) + 0), barrotes.map(({ b }) => f16(b[1])).join());
+    // Pilares: con 2,5 de lado (2,5 de ancho en z).
+    const pilares = (bs) => [...new Set(bs.filter(({ b }) => f16(b[5] - b[2]) === 2.5 && f16(b[3] - b[0]) === 2.5).map(({ b }) => (f16(b[0]) < 8 ? 'x-' : 'x+')))].sort().join('+');
+    comp('barandilla de escalera sola: pilar abajo y arriba', pilares(forma(b0, solo(0, 0, 0, ESC + 1), 0, 1, 0)) === 'x+' + '+' + 'x-' || pilares(forma(b0, solo(0, 0, 0, ESC + 1), 0, 1, 0)) === 'x-+x+');
+    const dos = mundo({ '0,0,0': ESC + 1, '0,1,0': b0, '1,1,0': ESC + 1, '1,2,0': b0 });
+    comp('dos barandillas de escalera seguidas: pilar solo en el arranque y en el final',
+      pilares(forma(b0, dos, 0, 1, 0)) === 'x-' && pilares(forma(b0, dos, 1, 2, 0)) === 'x+');
+    // Recta: en el borde hacia el que mirabas (lado 0: z-), a 14 del suelo; dos seguidas en el mismo borde, sin pilar entre ellas.
+    const rr = forma(r0, solo(0, 0, 0, B.STONE), 0, 1, 0), cr = caja(rr);
+    comp('barandilla recta: pegada al borde, con el pasamanos a 14 del suelo', cr[5] <= 3.01 && tapas(rr).some(({ b }) => f16(b[1]) === 15.5) && tapas(rr).every(({ b }) => f16(b[1]) >= 15.5), cr.map((v) => +v.toFixed(2)).join());
+    comp('barandilla recta sola: pilar en los dos extremos', pilares(rr) === 'x+' + '+x-' || pilares(rr) === 'x-+x+');
+    const rr2 = mundo({ '0,0,0': B.STONE, '1,0,0': B.STONE, '0,1,0': r0, '1,1,0': r0 });
+    comp('dos barandillas rectas seguidas: sin pilar entre ellas', pilares(forma(r0, rr2, 0, 1, 0)) === 'x-' && pilares(forma(r0, rr2, 1, 1, 0)) === 'x+');
+    const rr3 = mundo({ '0,0,0': B.STONE, '1,0,0': B.STONE, '0,1,0': r0, '1,1,0': r0 + 2 });
+    comp('en bordes distintos, cada una con sus pilares', pilares(forma(r0, rr3, 0, 1, 0)) === 'x-+x+' || pilares(forma(r0, rr3, 0, 1, 0)) === 'x+' + '+x-');
+    // Con la escalera: la recta del rellano de arriba (adelante, a la misma altura) y la del de abajo (atrás, un bloque
+    // más abajo) se unen a la de escalera sin pilar entre medias; la de escalera, sin pilar en esos extremos.
+    const esc = mundo({ '0,0,0': ESC + 1, '0,1,0': b0, '1,0,0': B.STONE, '1,1,0': r0, '-1,-1,0': B.STONE, '-1,0,0': r0 });
+    comp('rellanos: la barandilla recta continúa la de escalera, arriba y abajo, con un solo pilar entre ellas (el de la de escalera)',
+      pilares(forma(b0, esc, 0, 1, 0)) === 'x++x-' && pilares(forma(r0, esc, 1, 1, 0)) === 'x+' && pilares(forma(r0, esc, -1, 0, 0)) === 'x-',
+      [pilares(forma(b0, esc, 0, 1, 0)), pilares(forma(r0, esc, 1, 1, 0)), pilares(forma(r0, esc, -1, 0, 0))].join(' / '));
+    // Una recta en el rellano de arriba pero en el otro borde no quita el pilar de la de escalera.
+    const otro = mundo({ '0,0,0': ESC + 1, '0,1,0': b0, '1,0,0': B.STONE, '1,1,0': r0 + 2 });
+    comp('una recta en el otro borde del rellano no se une a la de escalera (que conserva su pilar)', pilares(forma(b0, otro, 0, 1, 0)).includes('x+'));
+    // Esquinas: un rellano de 4 x 4 rodeado de rectas (en las esquinas, unas en un borde y otras en el otro): cuatro
+    // esquinas curvas y ningún pilar; y una esquina suelta, con pilar solo en sus dos extremos.
+    {
+      const c = {};
+      for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+      for (let i = 1; i < 3; i++) { c[i + ',1,0'] = r0; c['3,1,' + i] = r0 + 1; c[i + ',1,3'] = r0 + 2; c['0,1,' + i] = r0 + 3; }
+      c['0,1,0'] = r0; c['3,1,0'] = r0 + 1; c['3,1,3'] = r0 + 1; c['0,1,3'] = r0 + 2;
+      const w = mundo(c);
+      const post = (bs) => bs.some(({ b }) => f16(b[4] - b[1]) >= 15 && f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5);
+      const curva = (bs) => { const e = caja(bs); return e[0] <= 0.5 && e[3] >= 15.5 && e[2] <= 0.5 && e[5] >= 15.5; };
+      const esq = ['0,1,0', '3,1,0', '3,1,3', '0,1,3'].map((k) => forma(c[k], w, ...k.split(',').map(Number)));
+      comp('barandilla recta rodeando un rellano: las cuatro esquinas curvas, sin pilares', esq.every(curva) && Object.keys(c).filter((k) => c[k] !== B.STONE).every((k) => !post(forma(c[k], w, ...k.split(',').map(Number)))));
+      // Las cajas de la curva no se montan (si no, sus caras parpadearían): ninguna se mete en otra de la misma pieza.
+      const q = esq[0].map(({ b }) => b.map(f16));
+      let monta = 0;
+      for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
+        const A = q[i], Bq = q[j];
+        if (A[1] === Bq[1] && A[4] === Bq[4] && A[0] < Bq[3] - 0.01 && Bq[0] < A[3] - 0.01 && A[2] < Bq[5] - 0.01 && Bq[2] < A[5] - 0.01) monta++;
+      }
+      comp('en la curva, las piezas de una misma altura no se montan', monta === 0, monta);
+      const sola = mundo({ '0,0,0': B.STONE, '1,0,0': B.STONE, '1,0,1': B.STONE, '0,1,0': r0, '1,1,0': r0 + 1, '1,1,1': r0 + 1 });
+      const e1 = forma(r0 + 1, sola, 1, 1, 0);
+      comp('esquina con un tramo a cada lado: curva, sin pilares en ella; los extremos sueltos, con pilar',
+        curva(e1) && !post(e1) && post(forma(r0, sola, 0, 1, 0)) && post(forma(r0 + 1, sola, 1, 1, 1)));
+    }
+    // Esquina hacia dentro (rellano en L), en las cuatro orientaciones: una recta en el borde f y, en diagonal (adelante
+    // y hacia fuera), otra en el borde que mira a su extremo. Las une una curva (que asoma al rincón del bloque de al
+    // lado) y ninguna pone pilar en ese extremo.
+    {
+      const rotP = (x, z, r) => { for (let i = 0; i < r; i++) [x, z] = [-z, x]; return [x, z]; };
+      const post = (bs) => bs.some(({ b }) => f16(b[4] - b[1]) >= 15 && f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5);
+      const asoma = (bs) => bs.some(({ b }) => b[0] > 0.999 || b[3] < 0.001 || b[2] > 0.999 || b[5] < 0.001);
+      let bien = 0;
+      for (let r = 0; r < 4; r++) {
+        const [ax, az] = rotP(0, 0, r), [bx, bz] = rotP(1, -1, r);
+        const w = mundo({ [ax + ',1,' + az]: r0 + r, [bx + ',1,' + bz]: r0 + (3 + r) % 4 });
+        const fa = forma(r0 + r, w, ax, 1, az), fb = forma(r0 + (3 + r) % 4, w, bx, 1, bz);
+        // Cada una conserva el pilar de su otro extremo (suelto): uno por pieza.
+        const n = (bs) => new Set(bs.filter(({ b }) => f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5 && f16(b[4] - b[1]) >= 15).map(({ b }) => f16(b[0]) + ',' + f16(b[2]))).size;
+        if (asoma(fa) && !asoma(fb) && n(fa) === 1 && n(fb) === 1) bien++;
+      }
+      comp('esquina hacia dentro, en las cuatro orientaciones: una curva las une, sin pilar en la esquina', bien === 4, bien);
+    }
+    // Esquina hacia fuera puesta a mano (clic en una recta mirando a un borde perpendicular): ocupa sus dos bordes, con
+    // la curva; sola, pilar en sus dos extremos; con rectas siguiendo esos bordes, sin pilares; al romperla, una recta.
+    {
+      const EC = ejec('SPEAR10.railCorners'), e0 = EC[0];
+      // ¿Hay una pieza pegada al borde side (a menos de 3) que lo recorra (5 o más de largo)?
+      const toca = (bs, side) => bs.some(({ b }) => { const q = b.map(f16);
+        return [q[5] <= 3.1 && q[3] - q[0] >= 5, q[0] >= 12.9 && q[5] - q[2] >= 5, q[2] >= 12.9 && q[3] - q[0] >= 5, q[3] <= 3.1 && q[5] - q[2] >= 5][side]; });
+      let bien = 0;
+      for (let r = 0; r < 4; r++) {
+        const bs = forma(e0 + r, solo(0, -1, 0, B.STONE));
+        // Cubre los bordes r y r + 1 y no los otros dos (lo de la curva no llega al borde de enfrente).
+        if (toca(bs, r) && toca(bs, (r + 1) % 4) && !toca(bs, (r + 2) % 4) && !toca(bs, (r + 3) % 4)) bien++;
+      }
+      comp('esquina a mano: ocho colores, cada una en sus dos bordes, y al romperla da la recta de su color',
+        EC.length === 8 && bien === 4 && EC.every((b, i) => BLOCKS[b].item === BR[i] && BLOCKS[BR[i]].railCornerBase === b), bien);
+      const post = (bs) => new Set(bs.filter(({ b }) => f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5 && f16(b[4] - b[1]) >= 15).map(({ b }) => f16(b[0]) + ',' + f16(b[2]))).size;
+      // Esquina r = 0 (bordes z- y x+): sus tramos siguen hacia x- (borde z-) y hacia z+ (borde x+).
+      const w = mundo({ '0,1,0': e0, '-1,1,0': r0, '0,1,1': r0 + 1 });
+      comp('esquina a mano sola: pilar en sus dos extremos; con rectas siguiéndola, ninguno', post(forma(e0, solo(0, 0, 0, 0), 0, 1, 0)) === 2 && post(forma(e0, w, 0, 1, 0)) === 0 && post(forma(r0, w, -1, 1, 0)) === 1 && post(forma(r0 + 1, w, 0, 1, 1)) === 1);
+      // El clic (game.js): con una recta en la mano, en otra igual mirando a un borde perpendicular.
+      const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+      comp('game.js: clic en una recta mirando a un borde perpendicular la convierte en esquina', src.includes('SPEAR10.cornerFor(') && src.includes("ids[st][(1 << r) | (1 << ((r + 1) % 4))]") && src.indexOf('BLOCKS[def.item].railMaskIds') < src.indexOf('if (tdef.interact && !this.player.sneaking'));
+      // La esquina sigue a las rectas que ya hay al lado, mire hacia donde mire quien hace clic (en las cuatro
+      // orientaciones): al final de una fila (la recta de al lado, atrás), la curva va al otro extremo; con otra recta
+      // hacia dentro en el borde perpendicular, también la sigue. Sin nada al lado, hacia donde se mira.
+      const cornerFor = ejec('SPEAR10.cornerFor'), rotP = (x, z, r) => { for (let i = 0; i < r; i++) [x, z] = [-z, x]; return [x, z]; };
+      let sigue = 0;
+      for (let f = 0; f < 4; f++) {
+        // Referencia (f = 0, borde z-): la fila sigue hacia x- (la de atrás), o hacia x+.
+        const [ax, az] = rotP(-1, 0, f), [bx, bz] = rotP(1, 0, f), [ix, iz] = rotP(0, 1, f);
+        const fila = (x, z) => mundo({ '0,1,0': r0 + f, [x + ',1,' + z]: r0 + f });
+        const ok1 = [1, 3].every((k) => cornerFor(fila(ax, az), 0, 1, 0, f, (f + k) % 4) === f);           // atrás: esquina f, f + 1
+        const ok2 = [1, 3].every((k) => cornerFor(fila(bx, bz), 0, 1, 0, f, (f + k) % 4) === (f + 3) % 4); // delante: f + 3, f
+        // Hacia dentro, una recta en el borde f + 1: la esquina f, f + 1 (aunque se mire al f + 3).
+        const ok3 = cornerFor(mundo({ '0,1,0': r0 + f, [ix + ',1,' + iz]: r0 + (f + 1) % 4 }), 0, 1, 0, f, (f + 3) % 4) === f;
+        const ok4 = cornerFor(solo(0, 1, 0, r0 + f), 0, 1, 0, f, (f + 1) % 4) === f && cornerFor(solo(0, 1, 0, r0 + f), 0, 1, 0, f, (f + 3) % 4) === (f + 3) % 4;
+        if (ok1 && ok2 && ok3 && ok4) sigue++;
+      }
+      comp('la esquina a mano sigue a las rectas de al lado (no se separa de ninguna), en las cuatro orientaciones', sigue === 4, sigue);
+    }
+    // Varios bordes: esquina, U, cerrada y enfrentados; con curvas o con pilar en las esquinas (clic derecho).
+    {
+      const IDS = BLOCKS[r0].railMaskIds, post = (bs) => new Set(bs.filter(({ b }) => f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5 && f16(b[4] - b[1]) >= 15).map(({ b }) => f16(b[0]) + ',' + f16(b[2]))).size;
+      const masks = [3, 6, 12, 9, 7, 14, 13, 11, 15];
+      comp('varios bordes: esquina, U y cerrada en los dos diseños, y los enfrentados, en los ocho colores',
+        ejec('SPEAR10.railings').every((f) => { const m = BLOCKS[f].railMaskIds; return masks.every((k) => m.curve[k] && m.post[k] && m.curve[k] !== m.post[k]) && m.curve[5] && m.curve[10]; }));
+      comp('clic derecho: curvas por pilares y al revés (los enfrentados, sin esquinas, no cambian)',
+        masks.every((k) => BLOCKS[IDS.curve[k]].switchTo === IDS.post[k] && BLOCKS[IDS.post[k]].switchTo === IDS.curve[k]) && !BLOCKS[IDS.curve[5]].interact);
+      // Añadir un borde libre (clic con una recta en la mano): esquina -> U -> cerrada; enfrentados -> U.
+      comp('añadir un borde: esquina a U, U a cerrada, enfrentados a U (con el mismo diseño)',
+        IDS.curve[3 | 4] === IDS.curve[7] && IDS.post[7 | 8] === IDS.post[15] && IDS.curve[5 | 2] === IDS.curve[7] && BLOCKS[IDS.post[3]].railStyle === 'post');
+      // Solas: pilares en las esquinas (diseño pilar) y en los extremos sueltos; con curvas, solo en los extremos.
+      const sola = (id) => post(forma(id, solo(0, 0, 0, B.STONE), 0, 1, 0));
+      comp('solas: esquina con curva 2 pilares, con pilar 3; U 2 y 4; cerrada 0 y 4; enfrentados 4',
+        sola(IDS.curve[3]) === 2 && sola(IDS.post[3]) === 3 && sola(IDS.curve[7]) === 2 && sola(IDS.post[7]) === 4 && sola(IDS.curve[15]) === 0 && sola(IDS.post[15]) === 4 && sola(IDS.curve[5]) === 4,
+        [sola(IDS.curve[3]), sola(IDS.post[3]), sola(IDS.curve[7]), sola(IDS.post[7]), sola(IDS.curve[15]), sola(IDS.post[15]), sola(IDS.curve[5])].join());
+      // Paso de un bloque de ancho acabado en U: sin pilares entre bloques, solo los dos del principio.
+      const c = {}; for (let x = 0; x < 4; x++) c[x + ',1,0'] = x < 3 ? IDS.curve[5] : IDS.curve[7];
+      const w = mundo(c), n = [0, 1, 2, 3].map((x) => post(forma(c[x + ',1,0'], w, x, 1, 0)));
+      comp('paso de un bloque de ancho acabado en U: pilares solo al principio', n.join() === '2,0,0,0', n.join());
+      // Que nada se monte (cajas de una misma altura metidas unas en otras) en ninguna de las formas.
+      let monta = 0;
+      for (const k of [...masks, 5, 10]) for (const st of ['curve', 'post']) {
+        const q = forma(IDS[st][k], solo(0, 0, 0, B.STONE), 0, 1, 0).map(({ b }) => b.map(f16));
+        for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
+          const A = q[i], Bq = q[j];
+          if (A[1] === Bq[1] && A[4] === Bq[4] && A[0] < Bq[3] - 0.01 && Bq[0] < A[3] - 0.01 && A[2] < Bq[5] - 0.01 && Bq[2] < A[5] - 0.01 &&
+            !(A[0] >= Bq[0] - 0.01 && A[3] <= Bq[3] + 0.01 && A[2] >= Bq[2] - 0.01 && A[5] <= Bq[5] + 0.01) && !(Bq[0] >= A[0] - 0.01 && Bq[3] <= A[3] + 0.01 && Bq[2] >= A[2] - 0.01 && Bq[5] <= A[5] + 0.01)) monta++;
+        }
+      }
+      comp('varios bordes: ninguna pieza montada a medias sobre otra de la misma altura', monta === 0, monta);
+    }
+    // Bordillo en dientes de sierra y S con codos: cada extremo se une a lo que tiene al lado, sin pilares por medio.
+    {
+      const IDS = BLOCKS[r0].railMaskIds;
+      const nPost = (bs) => new Set(bs.filter(({ b }) => f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5 && f16(b[4] - b[1]) >= 15).map(({ b }) => f16(b[0]) + ',' + f16(b[2]))).size;
+      const asoma = (bs) => bs.some(({ b }) => b[0] > 0.999 || b[3] < 0.001 || b[2] > 0.999 || b[5] < 0.001);
+      const rotP = (x, z, r) => { for (let i = 0; i < r; i++) [x, z] = [-z, x]; return [x, z]; };
+      const rotM = (m, r) => { for (let i = 0; i < r; i++) m = ((m << 1) | (m >> 3)) & 15; return m; };
+      // Dientes de sierra (en las cuatro orientaciones): esquinas a mano en escalera; la curva hacia dentro, entre cada dos.
+      let sierra = 0;
+      for (let r = 0; r < 4; r++) {
+        const c = {}, pos = [0, 1, 2].map((i) => rotP(i, i, r));
+        for (const [x, z] of pos) c[x + ',1,' + z] = IDS.curve[rotM(3, r)];
+        const w = mundo(c), n = pos.map(([x, z]) => nPost(forma(c[x + ',1,' + z], w, x, 1, z))), k = pos.map(([x, z]) => asoma(forma(c[x + ',1,' + z], w, x, 1, z)));
+        if (n.join() === '1,0,1' && k.join() === 'true,true,false') sierra++;
+      }
+      comp('bordillo en dientes de sierra: curvas hacia fuera y hacia dentro alternadas, pilar solo al principio y al final', sierra === 4, sierra);
+      // Codo (las cuatro orientaciones y las dos manos): una recta en el borde f y, en el bloque de al lado, otra en el borde
+      // que comparten: la primera dibuja la curva (asoma al bloque de al lado) y ninguna pone pilar ahí.
+      let codo = 0;
+      for (let f = 0; f < 4; f++) for (const side of [1, 3]) {
+        const [qx, qz] = DIR_XZ[(f + side) % 4], qf = (f + side + 2) % 4;
+        const w = mundo({ '0,1,0': r0 + f, [qx + ',1,' + qz]: r0 + qf });
+        const a1 = forma(r0 + f, w, 0, 1, 0), b1 = forma(r0 + qf, w, qx, 1, qz);
+        if (asoma(a1) && !asoma(b1) && nPost(a1) === 1 && nPost(b1) === 1) codo++;
+      }
+      comp('codo entre dos bloques de al lado (S): la curva los une, sin pilares en el codo', codo === 8, codo);
+      // La S entera: recta, recta, esquina (bordes x- y z+), recta, recta: pilares solo en los dos extremos.
+      const c = { '-1,1,0': r0, '0,1,0': r0, '1,1,0': IDS.curve[12], '2,1,0': r0 + 2, '3,1,0': r0 + 2 }, w = mundo(c);
+      const tot = Object.keys(c).reduce((t, k) => t + nPost(forma(c[k], w, ...k.split(',').map(Number))), 0);
+      comp('una S: pilares solo en sus dos extremos', tot === 2, tot);
+      // La curva hacia dentro también junto a una esquina a mano (antes solo entre rectas).
+      const w2 = mundo({ '0,1,0': IDS.curve[3], '1,1,1': r0 });
+      // Con pilar: clic derecho en una recta cambia su diseño; la unión con otra (curva hacia dentro o codo) lleva pilar si
+      // cualquiera de las dos está en ese diseño, en el rincón donde se cruzan las dos líneas.
+      const RP = BLOCKS[r0].railPostBase;
+      comp('clic derecho en una recta: diseño de pilar, y vuelta (al romperla da la recta)',
+        [0, 1, 2, 3].every((f) => BLOCKS[r0 + f].switchTo === RP + f && BLOCKS[RP + f].switchTo === r0 + f && BLOCKS[RP + f].item === r0 && BLOCKS[RP + f].railFace === f));
+      const pilarRincon = (bs) => bs.some(({ b }) => f16(b[4] - b[1]) >= 15 && Math.abs(f16(b[3] - b[0]) - 2.5) < 0.01 && Math.abs(f16(b[5] - b[2]) - 2.5) < 0.01 && (b[0] > 0.999 || b[3] < 0.001));
+      let uni = 0;
+      for (const [a, b] of [[r0, r0 + 3], [RP, r0 + 3], [r0, RP + 3], [RP, RP + 3]]) {
+        // Curva hacia dentro: a en (0, 0) borde z-, b en (1, -1) borde x-.
+        const w = mundo({ '0,1,0': a, '1,1,-1': b }), fa = forma(a, w, 0, 1, 0), fb = forma(b, w, 1, 1, -1);
+        const conPilar = a === RP || b === RP + 3;
+        if (pilarRincon(fa) === conPilar && asoma(fa) && nPost(fb) === 1) uni++;
+        // Codo: a en (0, 0) borde z-, b en (1, 0) borde x-.
+        const w2 = mundo({ '0,1,0': a, '1,1,0': b }), ga = forma(a, w2, 0, 1, 0);
+        if (pilarRincon(ga) === conPilar && asoma(ga)) uni++;
+      }
+      comp('curva hacia dentro y codo: con pilar si cualquiera de las dos está en ese diseño', uni === 8, uni);
+      comp('curva hacia dentro junto a una esquina a mano', asoma(forma(IDS.curve[3], w2, 0, 1, 0)) && nPost(forma(r0, w2, 1, 1, 1)) === 1);
+    }
+    comp('barandillas en Formas > Vallas y barandillas', [r0, b0].every((b) => enGrupo('Formas', 'Vallas y barandillas', b)));
+  }
+  // Uniones: la verja del rellano de arriba (al lado, a la misma altura) y la del de abajo (junto al peldaño).
+  const w = mundo({ '0,0,0': ESC + 1, '0,1,0': VE[0], '1,1,0': V, '-1,0,0': V });
+  comp('la verja del rellano de arriba se une a la de escalera', caja(forma(V, w, 1, 1, 0))[0] === 0);
+  comp('la del rellano de abajo se une al peldaño que tiene la verja de escalera encima', caja(forma(V, w, -1, 0, 0))[3] === 16);
+  comp('la verja de escalera no baja sobre las losas (ya va en su sitio, sobre la escalera)', !ejec('SETTLE').has(VE[0]));
+}
+
+// ---------- 9d. Mobiliario de parque ----------
+{
+  const P11 = ejec('PARK11');
+  comp('mobiliario de parque: banco, papelera, fuente y jardinera en seis colores, en Ciudad > Mobiliario de parque',
+    ['benches', 'bins', 'fountains', 'planters'].every((k) => P11[k].length === 6 && P11[k].every((b) => enGrupo('Ciudad', 'Mobiliario de parque', b))));
+  // El respaldo (las tablas altas), al otro lado de quien pone el banco: mirando hacia el lado d, el respaldo queda en d.
+  const BANCO = P11.benches[0];
+  let bien = 0;
+  for (let d = 0; d < 4; d++) {
+    const st = BLOCKS[BANCO].place({ n: [0, 1, 0], look: { x: DIR_XZ[d][0], z: DIR_XZ[d][1] } });
+    const altas = BLOCKS[st].boxes.filter(({ b }) => f16(b[1]) >= 13);
+    const cx = altas.reduce((a, { b }) => a + (b[0] + b[3]) / 2, 0) / altas.length - 0.5, cz = altas.reduce((a, { b }) => a + (b[2] + b[5]) / 2, 0) / altas.length - 0.5;
+    if (Math.sign(Math.round(cx * 4)) === DIR_XZ[d][0] && Math.sign(Math.round(cz * 4)) === DIR_XZ[d][1]) bien++;
+  }
+  comp('banco de parque: el respaldo queda al otro lado de quien lo pone, en las cuatro orientaciones', bien === 4, bien);
+  comp('el mobiliario se apoya: sobre una losa baja hasta tocarla', [BANCO, P11.bins[0], P11.fountains[0], P11.planters[0]].every((b) => ejec('SETTLE').has(b)));
+}
+
+// ---------- 9e. Fuentes: chorrito, y encender y apagar con clic derecho ----------
+{
+  const F11 = ejec('FOUNTAINS11');
+  comp('fuentes que se encienden y apagan: los dos surtidores y las seis fuentes de parque', F11.length === 8);
+  comp('clic derecho: la encendida pasa a la apagada y al revés; la apagada no echa agua y al romperla da la encendida',
+    F11.every(([on, off]) => BLOCKS[on].interact === 'switch' && BLOCKS[on].switchTo === off && BLOCKS[off].switchTo === on && BLOCKS[on].emitter === 'fountain' && !BLOCKS[off].emitter && BLOCKS[off].item === on));
+  const fp = ejec('PARK11').fountains[0];
+  // El chorro va dibujado (continuo; con gotas sueltas iba a saltos y parecían burbujas): sale del caño (13,5), cae dentro
+  // de la pila (a 11,25, entre 4,5 y 11,5), y la apagada no lo tiene.
+  const jb = BLOCKS[fp].boxes.filter((x) => x.jet).map((x) => x.b), f16b = (v) => Math.round(v * 16 * 100) / 100;
+  const off = F11.find(([on]) => on === fp)[1];
+  comp('la fuente de parque echa un chorro continuo desde el caño, que cae en su pila',
+    BLOCKS[fp].jetDrops === 0 && jb.length >= 5 && jb.some((b) => f16b(b[1]) === 13.5) &&
+    jb.every((b) => f16b(b[1]) >= 11.25 && f16b(b[0]) >= 4.5 && f16b(b[3]) <= 11.5 && f16b(b[2]) >= 4.5 && f16b(b[5]) <= 11.5) &&
+    !BLOCKS[off].boxes.some((b) => b.jet), jb.length);
 }
 
 // ---------- 9a. Colgar de una cadena ----------

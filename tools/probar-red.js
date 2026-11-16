@@ -30,7 +30,7 @@ ctx.THREE = Object.assign(ctx.THREE, {
 ctx.THREE.Mesh.prototype = Object.create(Obj.prototype);
 ctx.performance = { now: () => ctx.__ahora * 1000 };
 ctx.__ahora = 0;
-for (const f of ['mobs.js', 'net.js']) vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f });
+for (const f of ['mobs.js', 'net.js', 'map.js']) vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f });
 
 // Un Mobs del invitado sin texturas ni escena: se cuenta cuántas mallas se construyen.
 const Mobs = ejec('Mobs'), MOB_KINDS = ejec('MOB_KINDS');
@@ -84,6 +84,38 @@ comp('cada animal guarda el número que tiene en el anfitrión', mobs.byRid(1007
   comp('el anfitrión lo busca por ese número', net.includes('g.mobs.byUid(ev.i)') && ejec('typeof Mobs.prototype.byUid') === 'function');
   const host = Object.create(Mobs.prototype); host.list = [{ uid: 7 }, { uid: 9 }];
   comp('byUid encuentra el animal', host.byUid(9) === host.list[1] && host.byUid(3) === null);
+}
+
+// ---------- 3b. Chat y los demás jugadores en el mapa ----------
+{
+  const limpia = ejec('cleanChat');
+  comp('el chat limpia los mensajes: sin saltos de línea ni caracteres de control, y como mucho 160 letras',
+    limpia('  hola\n\tqué\u0007 tal  ') === 'hola qué tal' && limpia('x'.repeat(500)).length === 160 && limpia(42) === '' && limpia('<b>hola</b>') === '<b>hola</b>');
+  const Net = ejec('Net');
+  const vistos = [];
+  const juego = { chatShow: (n, t, mine) => vistos.push([n, t, mine]) };
+  const red = new Net(juego);
+  red.role = 'client'; red.id = 2; red.myName = 'Ana'; red.flush = () => {};
+  red.names.set(1, 'Juan');
+  red.say('  hola a todos ');
+  comp('al escribir, se manda y se ve en la propia pantalla', red.out.some((e) => e.t === 'chat' && e.text === 'hola a todos') && vistos[0][0] === 'Ana' && vistos[0][2] === true);
+  red.receiveOne({ t: 'chat', text: 'buenas', from: 1 });
+  comp('el de otro sale con su nombre', vistos[1][0] === 'Juan' && vistos[1][1] === 'buenas' && vistos[1][2] === false);
+  red.receiveOne({ t: 'chat', text: '\n\n', from: 1 });
+  comp('un mensaje vacío no sale', vistos.length === 2);
+  // Los demás, para el mapa: nombre, posición, hacia dónde miran y un color.
+  red.avatars.set(1, { seen: true, pos: { x: 10, z: 20 }, yaw: 1.5 });
+  red.avatars.set(3, { seen: false, pos: { x: 0, z: 0 }, yaw: 0 });
+  const o = red.others();
+  comp('los demás jugadores para el mapa (solo los que ya se han visto)', o.length === 1 && o[0].name === 'Juan' && o[0].x === 10 && o[0].z === 20 && /^#[0-9a-f]{6}$/i.test(o[0].color), JSON.stringify(o));
+  // Y el mapa los dibuja: cada uno, una flecha y su nombre.
+  const textos = [];
+  const lienzo = new Proxy({ fillText: (t) => textos.push(t), strokeText() {}, save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }, { set: (t, k, v) => { t[k] = v; return true; } });
+  ejec('WorldMap').drawOthers(lienzo, o, (x, z) => [x, z], 9);
+  comp('el mapa dibuja a cada uno con su nombre', textos.includes('Juan'));
+  textos.length = 0;
+  ejec('WorldMap').drawOthers(lienzo, [{ name: 'Lejos', x: 900, z: 900, yaw: 0, color: '#fff' }], (x, z) => [x, z], 5, 100);
+  comp('en el minimapa, los que quedan fuera no se dibujan', textos.length === 0);
 }
 
 // ---------- 4. El invitado, sin horizonte lejano de entrada ----------

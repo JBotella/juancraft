@@ -44,6 +44,7 @@ const SETTINGS_DEF = [
   { key: 'tntPower', path: ['physics', 'tntPower'], label: 'Fuerza de la TNT', type: 'range', min: 1, max: 50, step: 1, unit: ' bloques' },
   { key: 'siegeBreaks', path: ['physics', 'siegeBreaks'], label: 'Las armas rompen bloques', type: 'check' },
   { key: 'weaponWear', path: ['physics', 'weaponWear'], label: 'Daño acumulado de las armas (si no, rompen de un golpe)', type: 'check' },
+  { key: 'weaponReload', path: ['physics', 'weaponReload'], label: 'Las armas tardan en recargar (si no, disparan seguido)', type: 'check' },
   { key: 'sandFalls', path: ['physics', 'sandFalls'], label: 'La arena y la grava caen', type: 'check' },
   { key: 'collapse', path: ['physics', 'collapseMode'], label: 'Derrumbes realistas (lo que queda en el aire se cae)', type: 'select',
     options: [['no', 'No (nada se cae)'], ['asedio', 'Al destruir con armas, explosiones y fuego'], ['todo', 'Siempre (también al romper a mano)']] },

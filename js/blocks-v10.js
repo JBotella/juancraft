@@ -664,7 +664,8 @@ const spearAbove = (get, x, y, z) => { const a = BLOCKS[get(x, y + 1, z)]; retur
         // Travesaños abajo y arriba, del centro al borde (o hasta la columna de al lado, si la hay).
         const e = ext ? ext[d] : 0;
         for (const [y0, y1] of [[1.5, 3], [9, 10.5]]) {
-          const bb = dx ? [dx > 0 ? 8 : -e, y0, 7.25, dx > 0 ? 16 + e : 8, y1, 8.75] : [7.25, y0, dz > 0 ? 8 : -e, 8.75, y1, dz > 0 ? 16 + e : 8];
+          // Algo más finos que las lanzas (7,4-8,6 frente a 7,25-8,75): si sus caras coincidieran, parpadearían.
+          const bb = dx ? [dx > 0 ? 8 : -e, y0, 7.4, dx > 0 ? 16 + e : 8, y1, 8.6] : [7.4, y0, dz > 0 ? 8 : -e, 8.6, y1, dz > 0 ? 16 + e : 8];
           // Si sale del bloque, la textura se corre lo mismo (si no, se leería la casilla vecina del atlas).
           b.push(e ? { b: bb, o: [dx * e, 0, dz * e] } : bb);
         }
@@ -684,7 +685,8 @@ const spearAbove = (get, x, y, z) => { const a = BLOCKS[get(x, y + 1, z)]; retur
         for (let d = 0; d < 4; d++) {
           const nid = get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1]), n = BLOCKS[nid];
           if (!gateJoins(nid, d)) continue;
-          if (n.connect || n.spearDoor || (n.shape === 'cube' && n.opaque && n.solid)) mask |= 1 << d;
+          // (También al peldaño que tiene una verja de escalera encima: es el rellano de abajo, un bloque más bajo.)
+          if (n.connect || n.spearDoor || (n.shape === 'cube' && n.opaque && n.solid) || (n.stair && BLOCKS[get(x + DIR_XZ[d][0], y + 1, z + DIR_XZ[d][1])].stairSpear)) mask |= 1 << d;
           else { const e = postInset(nid, d); if (e !== null) { mask |= 1 << d; if (e) (ext || (ext = [0, 0, 0, 0]))[d] = e; } }
         }
         return spearShape(mask, collide, ext, !collide && spearAbove(get, x, y, z));
@@ -751,7 +753,7 @@ const spearAbove = (get, x, y, z) => { const a = BLOCKS[get(x, y + 1, z)]; retur
     const b = [[0, 0, 7, 1.5, tips ? 13 : 16, 9], [14.5, 0, 7, 16, tips ? 13 : 16, 9]];          // largueros
     if (tips) b.push([0, 13, 6.75, 1.75, 14, 9.25], [14.25, 13, 6.75, 16, 14, 9.25]);           // remate de los largueros
     for (const cx of [4, 8, 12]) b.push(...(tips ? spear(cx, 8) : bar(cx, 8)));               // barrotes
-    for (const [y0, y1] of [[1.5, 3], [9, 10.5]]) b.push([1.5, y0, 7.25, 14.5, y1, 8.75]);       // travesaños
+    for (const [y0, y1] of [[1.5, 3], [9, 10.5]]) b.push([1.5, y0, 7.4, 14.5, y1, 8.6]);         // travesaños (más finos que los barrotes)
     // Abierta: girada 90° sobre la bisagra, pegada al borde de x = 0 (de 0 a 2,5 de grueso) y a lo largo de z.
     const out = open ? b.map(([x0, y0, z0, x1, y1, z1]) => [z0 - 6.75, y0, x0, z1 - 6.75, y1, x1]) : b;
     leafCache.set(key, out);
@@ -857,8 +859,14 @@ const BALUSTRADES10 = [], URNS10 = [];
         // Zócalo y pasamanos, del centro al borde (o hasta la columna de al lado). Si salen del bloque, la textura
         // se corre lo mismo (si no, se leería la casilla vecina del atlas).
         for (const [w, y0, y1] of [[2.5, 0, 2], [3, 13, 16]]) {
-          const bb = dx ? [dx > 0 ? 8 : -e, y0, 8 - w, dx > 0 ? 16 + e : 8, y1, 8 + w] : [8 - w, y0, dz > 0 ? 8 : -e, 8 + w, y1, dz > 0 ? 16 + e : 8];
-          b.push(e ? { b: bb, o: [dx * e, 0, dz * e] } : bb);
+          // Hasta el borde, como siempre; lo que entra en el bloque de al lado (para llegar a una columna), en otra caja con la
+          // textura corrida. (En una sola, la textura corrida de todo el tramo no casaba con la del pilar del centro, que
+          // tiene caras en el mismo plano: parpadeaba.)
+          b.push(dx ? [dx > 0 ? 8 : 0, y0, 8 - w, dx > 0 ? 16 : 8, y1, 8 + w] : [8 - w, y0, dz > 0 ? 8 : 0, 8 + w, y1, dz > 0 ? 16 : 8]);
+          if (e) {
+            const bb = dx ? [dx > 0 ? 16 : -e, y0, 8 - w, dx > 0 ? 16 + e : 0, y1, 8 + w] : [8 - w, y0, dz > 0 ? 16 : -e, 8 + w, y1, dz > 0 ? 16 + e : 0];
+            b.push({ b: bb, o: [dx * e, 0, dz * e] });
+          }
         }
       }
     }
@@ -1030,7 +1038,7 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   // Farol: de pie, encima de un poste de verja (o de cualquier cosa firme). Da luz cálida.
   const tGlow = newTile((a, t) => { a.fill(t, [255, 214, 140], 0.06); a.specks(t, 14, [[255, 236, 190], [246, 190, 110]]); });
   const lamp = [[5.5, 0, 5.5, 10.5, 1, 10.5],
-    [5, 1, 5, 6, 8, 6], [10, 1, 5, 11, 8, 6], [5, 1, 10, 6, 8, 11], [10, 1, 10, 11, 8, 11],
+    [5, 0, 5, 6, 9, 6], [10, 0, 5, 11, 9, 6], [5, 0, 10, 6, 9, 11], [10, 0, 10, 11, 9, 11],
     [4.5, 8, 4.5, 11.5, 9, 11.5], [5.5, 9, 5.5, 10.5, 10, 10.5], [6.5, 10, 6.5, 9.5, 11, 9.5], [7.5, 11, 7.5, 8.5, 12.5, 8.5]];
   const makeLamp = (m, t) => {
     const id = newIds(1);
@@ -1399,6 +1407,7 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   }
   made.gold.post = IRONWORK10.makePost('dorado', tGold);
   SPEAR10.colors = made;
+  SPEAR10.tex.white = tWhite; SPEAR10.tex.gold = tGold;
   const put = (tab, name, ids) => {
     const t = INVENTORY_TABS.find((x) => x.name === tab), g = t && t.groups && t.groups.find((x) => x.name === name);
     if (g) { g.items.push(...ids); t.items.push(...ids); }
@@ -1407,17 +1416,648 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
   put('Puertas y ventanas', 'Puertas', [made.white.door, made.white.low, made.gold.door, made.gold.low]);
 }
 
+// ---------- Verjas y farolas en verde inglés y negro mate ----------
+// Los dos colores clásicos de parques y jardines, con todas las piezas: verja de lanzas, puerta de verja alta y baja,
+// poste de verja, farol (de pie y colgado), brazo, curva y barra de farola. Van al final: sus números son los últimos.
+{
+  // Hierro pintado: el color, algo más claro arriba, y alguna mota gastada. «grain»: lo mate que es.
+  const painted = (c, grain) => newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let col = a.vary(a.sh(c, 1.08 - y * 0.012), grain);
+      if (a.rand() < 0.03) col = a.sh(c, 0.75);
+      a.px(t, x, y, col);
+    }
+  });
+  const colors = [['green', painted([44, 78, 56], 0.05), 'verde', 'verde'], ['black', painted([34, 34, 37], 0.035), 'negro', 'negra']];
+  const made = {};
+  for (const [k, t, m, f] of colors) {
+    const fence = SPEAR10.makeFence('Verja de lanzas ' + f, t), door = SPEAR10.makeDoor('Puerta de verja ' + f, t), low = SPEAR10.makeLowGate('Puerta baja de verja ' + f, t);
+    const post = IRONWORK10.makePost(m, t), lamp = IRONWORK10.makeLamp(m, t), hang = IRONWORK10.makeHanging(lamp);
+    const arm = IRONWORK10.makeArm(m, t), curve = IRONWORK10.makeCurve(f, t), bar = IRONWORK10.makeBar(f, t);
+    made[k] = { fence, door, low, post, lamp, hang, arm, curve, bar, tex: t };
+  }
+  SPEAR10.colors.green = made.green; SPEAR10.colors.black = made.black;
+  const put = (tab, name, ids) => {
+    const t = INVENTORY_TABS.find((x) => x.name === tab), g = t && t.groups && t.groups.find((x) => x.name === name);
+    if (g) { g.items.push(...ids); t.items.push(...ids); }
+  };
+  for (const c of [made.green, made.black]) {
+    put('Formas', 'Vallas y barrotes', [c.fence, c.post]);
+    put('Puertas y ventanas', 'Puertas', [c.door, c.low]);
+    put('Luces', 'Lámparas y faroles', [c.lamp, c.arm, c.curve, c.bar]);
+  }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^farol verde|^farol negro/]);
+}
+
+// ---------- Verja de escalera ----------
+// La verja de lanzas, inclinada, para ponerla encima de una escalera (como la balaustrada de escalera): sube sola hacia
+// donde sube la escalera (si debajo no hay escalera, hacia donde mirabas al ponerla). Sobre el peldaño alto va igual que
+// la verja del rellano siguiente, y sobre el bajo baja en rampa hasta la del rellano de abajo: empalma con las dos. Las
+// lanzas, a la misma separación que en la verja recta, cada una apoyada en su peldaño. Va centrada
+// en su bloque: para dejar el paso libre, ponla sobre la columna de escalones del borde. En los siete colores.
+{
+  // Referencia: sube hacia x+ (lado 1 de DIR_XZ), centrada en z = 8. Alturas en dieciseisavos del bloque de la verja:
+  // el peldaño bajo (de x 0 a 8) acaba en -8 y el alto (de 8 a 16) en 0. Sobre el peldaño alto es igual que la verja del
+  // rellano siguiente (travesaños a 1,5 y 9, puntas a 16: a la misma altura); sobre el bajo baja en rampa hasta la del
+  // rellano de abajo (un bloque más abajo: -14,5 y -7 en x = 0). Así empalma con las dos y con la siguiente verja de
+  // escalera (que empieza donde esta acaba). «floor»: el suelo de una verja normal que fuera a esa altura.
+  const floor = (u) => (u < 8 ? -16 + 2 * u : 0), step = (u) => (u < 8 ? -8 : 0);
+  // Las cajas que salen del bloque (por abajo) se parten por bandas de 16, cada una con su textura corrida a su sitio
+  // (si no, se leería la casilla vecina del atlas).
+  const bands = (b) => {
+    const out = [];
+    for (let k = Math.floor(b[1] / 16); k * 16 < b[4]; k++) {
+      const y0 = Math.max(b[1], k * 16), y1 = Math.min(b[4], k * 16 + 16);
+      if (y1 - y0 < 0.01) continue;
+      const q = [b[0], y0, b[2], b[3], y1, b[5]];
+      out.push(k ? box(q, [0, k * 16, 0]) : box(q));
+    }
+    return out;
+  };
+  const ref = [];
+  // Travesaños, en 8 tramos escalonados (más finos que las lanzas: si sus caras coincidieran, parpadearían). El de abajo
+  // pasa en parte por dentro de los peldaños: se recorta por su superficie (lo que quedaba dentro tenía caras casi
+  // pegadas a la del escalón, a 1/64 de bloque, y parpadeaba donde la verja se une al escalón).
+  for (const off of [1.5, 9]) {
+    // La rampa: 8 tramos de 1 que suben 2 cada uno; de 3,25 de alto (no 2), para que se monten y se vea un travesaño seguido
+    // (de 2 solo se tocaban por las esquinas y parecía a trozos).
+    for (let i = 0; i < 8; i++) {
+      const lo = Math.max(-16 + off + 2 * i + 0.25, step(i)), hi = -16 + off + 2 * i + 3.5;
+      if (hi - lo >= 0.5) ref.push([i, lo, 7.4, i + 1, hi, 8.6]);
+    }
+    // Lo llano, como en la verja normal.
+    ref.push([8, off, 7.4, 16, off + 1.5, 8.6]);
+  }
+  // Lanzas, donde la verja recta (8 y 8 ± 16/3): cada una desde su peldaño hasta su punta, a 16 de la línea.
+  for (const cx of [8 - 16 / 3, 8, 8 + 16 / 3]) {
+    const top = floor(cx) + 16;
+    ref.push([cx - 0.75, step(cx), 7.25, cx + 0.75, top - 5, 8.75], [cx - 1.5, top - 5, 7, cx + 1.5, top - 3.5, 9],
+      [cx - 1, top - 3.5, 7.25, cx + 1, top - 2, 8.75], [cx - 0.5, top - 2, 7.5, cx + 0.5, top, 8.5]);
+  }
+  const cache = new Map();
+  const at = (dir, collide) => {
+    const key = dir + (collide ? 'c' : '');
+    if (!cache.has(key)) {
+      const r = (dir + 3) % 4;   // de «sube hacia el lado 1» a «sube hacia el lado dir»
+      cache.set(key, collide ? rotBoxes([[0, 0, 7, 16, 16, 9]], r) : ref.map((b) => rot16(b, r)).flatMap(bands));
+    }
+    return cache.get(key);
+  };
+  const T = SPEAR10.tex, C = SPEAR10.colors;
+  const colors = [['de hierro', T.iron], ['oxidada', T.rust], ['de fundición', T.cast], ['blanca', T.white], ['dorada', T.gold], ['verde', C.green.tex], ['negra', C.black.tex]];
+  SPEAR10.stairFences = [];
+  // Una verja de escalera de un color (f: su nombre en femenino); la usan también los colores que van al final.
+  SPEAR10.makeStairFence = (f, t) => {
+    const base = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(base + st, 'Verja de escalera ' + f, t, {
+        shape: 'boxes', boxes: at(st, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        // connect: la verja recta del rellano de arriba se une a ella; la del de abajo, al peldaño (ver spearFence).
+        item: base, stairSpear: true, connect: 'pane',
+        place: (c) => base + dirFromLook(c.look.x, c.look.z),
+        rotate: (id) => base + ((id - base + 1) % 4),
+        shapeFn: (get, x, y, z, id, collide) => {
+          const under = get(x, y - 1, z);
+          let dir = id - base;
+          if (BLOCKS[under].stair) { const si = stairInfo(under); if (!si.upside) dir = si.facing; }
+          return at(dir, collide);
+        },
+      });
+    }
+    BLOCKS[base].itemBoxes = at(1, false);
+    SPEAR10.stairFences.push(base);
+    return base;
+  };
+  for (const [f, t] of colors) SPEAR10.makeStairFence(f, t);
+  const t = INVENTORY_TABS.find((x) => x.name === 'Formas'), g = t && t.groups && t.groups.find((x) => x.name === 'Vallas y barrotes');
+  if (g) { g.items.push(...SPEAR10.stairFences); t.items.push(...SPEAR10.stairFences); }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^verja de escalera/]);
+}
+
+// ---------- Mobiliario de parque ----------
+// A juego con las farolas y las verjas: banco de parque (patas y brazos de hierro, asiento y respaldo de tablas), papelera,
+// fuente de parque y jardinera con un arbusto. En fundición, blanco, dorado, verde y negro. En Ciudad > Mobiliario de
+// parque. Van al final: sus números son los últimos.
+const PARK11 = { benches: [], bins: [], fountains: [], planters: [] };
+{
+  const tWood = BLOCKS[B.PLANKS].tex[0], tDirt = BLOCKS[B.DIRT].tex[2];
+  const tBush = newTile((a, t) => { a.fill(t, [58, 104, 44], 0.16); a.specks(t, 40, [[40, 80, 32], [86, 134, 58], [50, 92, 38]]); });
+  const tWater = newTile((a, t) => { a.fill(t, [62, 108, 170], 0.06); a.specks(t, 10, [[120, 170, 220], [50, 90, 150]]); });
+  const T = SPEAR10.tex, C = SPEAR10.colors;
+  // [masculino, femenino, textura]
+  const colors = [['de fundición', 'de fundición', T.cast], ['blanco', 'blanca', T.white], ['dorado', 'dorada', T.gold],
+    ['verde', 'verde', C.green.tex], ['negro', 'negra', C.black.tex]];
+  const wood = (b) => Object.assign(box(b), { t: tWood });
+  // Banco: referencia con el respaldo hacia z+ (lado 2 de DIR_XZ). Laterales de hierro (pata delantera, pata trasera que
+  // sube hasta el respaldo, brazo y su apoyo), tres tablas de asiento y tres de respaldo.
+  const side = (x0, x1) => [[x0, 0, 3, x1, 6, 4.5], [x0, 0, 11, x1, 14, 12.5], [x0, 9, 3, x1, 10, 12.5], [x0, 6, 3, x1, 9, 4.5], [x0, 5, 4.5, x1, 6, 11]];
+  const benchRef = [...side(1, 2.5), ...side(13.5, 15)].map((b) => box(b))
+    .concat([[2.5, 6, 3, 13.5, 7, 5.5], [2.5, 6, 6, 13.5, 7, 8.5], [2.5, 6, 9, 13.5, 7, 11.5]].map(wood))   // entre los laterales
+    .concat([[2.5, 8, 11.5, 13.5, 9.5, 12.5], [2.5, 10.5, 11.5, 13.5, 12, 12.5], [2.5, 13, 11.5, 13.5, 14, 12.5]].map(wood));
+  const benchAt = (d) => benchRef.map((bx) => Object.assign(box(rot16(bx.b.map((v) => v * 16), (d + 2) % 4)), bx.t !== undefined ? { t: bx.t } : {}));
+  // Papelera: base, cuatro paredes y un borde.
+  const binRef = [[4.5, 0, 4.5, 11.5, 1, 11.5], [4.5, 1, 4.5, 11.5, 11, 5.5], [4.5, 1, 10.5, 11.5, 11, 11.5], [4.5, 1, 5.5, 5.5, 11, 10.5], [10.5, 1, 5.5, 11.5, 11, 10.5],
+    [4, 11, 4, 12, 12, 5], [4, 11, 11, 12, 12, 12], [4, 11, 5, 5, 12, 11], [11, 11, 5, 12, 12, 11], [5.5, 1, 5.5, 10.5, 1.5, 10.5]];
+  // Fuente de parque: basa, columna, pila con agua y caño.
+  // El chorro de la fuente: un hilo que sube del caño (de 13,5 a 15,5) y cuatro chorritos que salen de arriba y caen al agua
+  // (a 11,25), uno por lado. Agua algo más clara que la de la pila.
+  const tJet = newTile((a, t) => { a.fill(t, [150, 196, 236], 0.05); a.specks(t, 12, [[200, 228, 250], [120, 170, 220]]); });
+  const jetBoxes = [[7.6, 13.5, 7.6, 8.4, 15.5, 8.4],
+    [8.4, 15, 7.6, 9.6, 15.5, 8.4], [9.6, 11.25, 7.6, 10.2, 15.5, 8.4], [6.4, 15, 7.6, 7.6, 15.5, 8.4], [5.8, 11.25, 7.6, 6.4, 15.5, 8.4],
+    [7.6, 15, 8.4, 8.4, 15.5, 9.6], [7.6, 11.25, 9.6, 8.4, 15.5, 10.2], [7.6, 15, 6.4, 8.4, 15.5, 7.6], [7.6, 11.25, 5.8, 8.4, 15.5, 6.4]]
+    .map((b) => Object.assign(box(b), { t: tJet, jet: true }));
+  const fountainRef = [[4, 0, 4, 12, 1.5, 12], [6.5, 1.5, 6.5, 9.5, 9, 9.5], [3.5, 9, 3.5, 12.5, 10, 12.5],
+    [3.5, 10, 3.5, 12.5, 12, 4.5], [3.5, 10, 11.5, 12.5, 12, 12.5], [3.5, 10, 4.5, 4.5, 12, 11.5], [11.5, 10, 4.5, 12.5, 12, 11.5], [7.5, 11.25, 7.5, 8.5, 13.5, 8.5]];
+  // Jardinera: cuatro patas, cajón, borde, tierra y arbusto.
+  const planterRef = [[3, 0, 3, 4.5, 2, 4.5], [11.5, 0, 3, 13, 2, 4.5], [3, 0, 11.5, 4.5, 2, 13], [11.5, 0, 11.5, 13, 2, 13], [3, 2, 3, 13, 9, 13],
+    [2.5, 9, 2.5, 13.5, 10, 3.5], [2.5, 9, 12.5, 13.5, 10, 13.5], [2.5, 9, 3.5, 3.5, 10, 12.5], [12.5, 9, 3.5, 13.5, 10, 12.5]];
+  const one = (name, t, boxes, opts) => {
+    const id = newIds(1);
+    defBlock(id, name, t, Object.assign({ shape: 'boxes', boxes, itemBoxes: boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal' }, opts || {}));
+    return id;
+  };
+  // Banco, papelera, fuente y jardinera de un color (m / f: su nombre en masculino / femenino).
+  PARK11.make = (m, f, t) => {
+    const bench = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(bench + st, 'Banco de parque ' + m, t, {
+        shape: 'boxes', boxes: benchAt(st), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', item: bench,
+        // El respaldo, al otro lado de quien lo pone (se sienta mirando hacia él).
+        place: (c) => bench + dirFromLook(c.look.x, c.look.z),
+        rotate: (id) => bench + ((id - bench + 1) % 4),
+      });
+    }
+    BLOCKS[bench].itemBoxes = benchAt(0);
+    PARK11.benches.push(bench);
+    PARK11.bins.push(one('Papelera ' + f, t, binRef.map((b) => box(b))));
+    // El chorrito: sale del caño (a 13,5 de 16), sube poco y cae en la pila.
+    // El chorro, dibujado (siempre a la vista; con gotas sueltas iba a saltos y parecían burbujas): sube del caño y se
+    // abre en cuatro chorritos que caen a la pila. Sus cajas llevan «jet»: la fuente apagada no las tiene. El emisor solo
+    // pone el ruido del agua (jetDrops: 0, sin gotas).
+    PARK11.fountains.push(one('Fuente de parque ' + f, t, fountainRef.map((b) => box(b)).concat([Object.assign(box([4.5, 10, 4.5, 11.5, 11.25, 11.5]), { t: tWater })], jetBoxes),
+      { emitter: 'fountain', jetDrops: 0 }));
+    PARK11.planters.push(one('Jardinera ' + f, t, planterRef.map((b) => box(b)).concat([Object.assign(box([3.5, 9, 3.5, 12.5, 9.5, 12.5]), { t: tDirt }), Object.assign(box([4, 9.5, 4, 12, 14.5, 12]), { t: tBush })])));
+    const n = PARK11.benches.length - 1;
+    return { bench, bin: PARK11.bins[n], fountain: PARK11.fountains[n], planter: PARK11.planters[n] };
+  };
+  for (const [m, f, t] of colors) PARK11.make(m, f, t);
+  const all = [...PARK11.benches, ...PARK11.bins, ...PARK11.fountains, ...PARK11.planters];
+  const city = INVENTORY_TABS.find((x) => x.name === 'Ciudad');
+  if (city && city.groups) { city.groups.push({ name: 'Mobiliario de parque', items: all }); city.items.push(...all); }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^banco de parque|^papelera |^fuente de parque|^jardinera (de fundicion|blanca|dorada|verde|negra)/]);
+}
+
+// ---------- Fuentes que se encienden y se apagan ----------
+// Clic derecho en un surtidor de fuente o en una fuente de parque la apaga (sin chorro, ni gotas, ni ruido de agua) o la
+// vuelve a encender. Cada una tiene su versión apagada (al romperla da la encendida). Van al final: sus números son los
+// últimos.
+const FOUNTAINS11 = [];
+{
+  // La versión apagada de una fuente (la usan también las de los colores que van al final).
+  FOUNTAINS11.makeOff = (on) => {
+    const d = BLOCKS[on], off = newIds(1);
+    const dry = d.boxes.filter((bx) => !bx.jet);   // apagada, sin el chorro dibujado (las de parque lo tienen)
+    defBlock(off, d.name, 0, { shape: 'boxes', boxes: dry, itemBoxes: (d.itemBoxes || d.boxes).filter((bx) => !bx.jet), opaque: false, blocksLight: false, cullSelf: false, sound: d.sound, item: on, interact: 'switch', switchTo: on });
+    BLOCKS[off].tex = d.tex.slice();
+    Object.assign(d, { interact: 'switch', switchTo: off });
+    FOUNTAINS11.push([on, off]);
+    return off;
+  };
+  for (const on of [FOUNT8.jet, FOUNT8.jetTall, ...PARK11.fountains]) FOUNTAINS11.makeOff(on);
+}
+
+// ---------- Barandillas: de escalera y recta ----------
+// Para subir agarrado: pasamanos moldurado, friso con bolitas, barrotes con collarín (en la recta, sobre un zócalo; en la de
+// escalera, dos por peldaño) y un pilar con bola donde arranca y donde acaba. El pasamanos de la de escalera nunca va más
+// alto que el de la recta: empalma con ella a la misma altura en los dos rellanos.
+// - De escalera: encima de una escalera pero pegada a uno de sus bordes (la verja de escalera va por el centro y tapa el
+//   paso): deja libres 13 de 16 de ancho. Sube sola hacia donde sube la escalera y se pone en el borde que da al vacío
+//   (si a un lado hay pared o más escalera y al otro no); clic derecho la pasa al otro borde. Estado: hacia dónde sube
+//   (0-3) + 4 si está cambiada de borde.
+// - Recta (para los rellanos y los tramos llanos): en el borde del bloque hacia el que mirabas al ponerla. Estado: ese
+//   borde (0-3). Si la de al lado, hacia dentro, va en un borde perpendicular, hace esquina con ella: una curva que une
+//   los dos bordes (así se rodea un rellano o un balcón); también, con una recta en la mano, haciendo clic en otra
+  //   mirando hacia un borde perpendicular al suyo (y otra vez, mirando a otro borde libre: U, con dos curvas; y cerrada).
+  //   Clic derecho en una de esas: cambia las curvas por un pilar en cada esquina, y al revés. Y en las esquinas hacia dentro (rellano en L: dos rectas en
+//   bloques en diagonal, en bordes que se miran), las une un cuarto de vuelta, sin pilares.
+// Seguidas (rectas en el mismo borde, o de escalera una tras otra) hacen un pasamanos continuo, sin pilar entre medias.
+// Donde una de escalera se une a una recta del rellano queda un pilar entre las dos (el de la de escalera). En los siete
+// colores.
+{
+  // Referencia: corre a lo largo de x, pegada al borde z- (lado 0 de DIR_XZ), centrada en z = 1,5. En la de escalera
+  // sube hacia x+ (lado 1); alturas en dieciseisavos de su bloque: el peldaño bajo (x de 0 a 8) acaba en -8 y el alto
+  // (de 8 a 16) en 0. La recta va sobre el suelo (0).
+  // floor: el suelo de referencia. En la de escalera, la recta que une el suelo del rellano de abajo (-16 en x = 0) con
+  // el del de arriba (0 en x = 16): así el pasamanos (a 14 de él) empalma a la misma altura con el de las rectas de los
+  // dos rellanos, y sobre cada peldaño sube de 6 a 14: nunca más alto que el de la recta. tread: donde apoyan los
+  // barrotes (el peldaño; en la recta, el zócalo). low / high: pilar en el extremo x- / x+.
+  const refFor = (sloped, low, high) => {
+    const r = [], floor = sloped ? (u) => -16 + u : () => 0, tread = sloped ? (u) => (u < 8 ? -8 : 0) : () => 3.25;
+    const x0 = low ? 2.5 : 0, x1 = high ? 13.5 : 16;   // pasamanos y travesaños, cortados contra los pilares
+    // Inclinada: tramos de 1 (más suave que de 2); recta, de una pieza.
+    const runs = sloped ? [...Array(16).keys()].map((i) => [i, i + 1]) : [[0, 16]];
+    for (const [a, b] of runs) {
+      const u0 = Math.max(a, x0), u1 = Math.min(b, x1), y = floor(a);
+      if (u1 - u0 < 0.01) continue;
+      // Pasamanos: cuerpo y, encima, una tapa algo más ancha. Travesaño bajo el pasamanos (cierra el friso).
+      r.push([u0, y + 14, 0.6, u1, y + 15.5, 2.4], [u0, y + 15.5, 0.35, u1, y + 16.25, 2.65], [u0, y + 11, 0.95, u1, y + 12.2, 2.05]);
+      // Zócalo, solo en la recta (en la de escalera los barrotes apoyan en los peldaños, como en las escaleras de verdad).
+      if (!sloped) r.push([u0, 2, 0.85, u1, 3.25, 2.15]);
+    }
+    // Los barrotes y el friso van en el tramo de 1 donde están (bien encajados en él).
+    const at0 = (c) => floor(Math.floor(c));
+    for (let k = 0; k < 8; k++) {
+      // Barrotes, cada 2 (dos por peldaño), de su peldaño (o del zócalo) al travesaño, con un collarín: a 4 bajo el
+      // travesaño, alineados con la pendiente (en los más cortos, cerca del pie).
+      const c = 2 * k + 1, top = at0(c) + 11, foot = tread(c);
+      if (c - 0.7 > x0 && c + 0.7 < x1) {
+        const cy = Math.max(foot + 0.6, top - 4.4);
+        r.push([c - 0.4, foot, 1.1, c + 0.4, top, 1.9], [c - 0.7, cy, 0.8, c + 0.7, cy + 0.8, 2.2]);
+      }
+      // Friso: entre el travesaño y el pasamanos, un balaustre corto con una bolita en medio, entre barrote y barrote.
+      const d = 2 * k + 2, yd = at0(d);
+      if (d - 0.6 > x0 && d + 0.6 < x1) r.push([d - 0.3, yd + 12.2, 1.2, d + 0.3, yd + 14, 1.8], [d - 0.6, yd + 12.6, 0.9, d + 0.6, yd + 13.6, 2.1]);
+    }
+    // Pilares: cuadrados, sobre su peldaño (o el suelo), hasta 1 por encima de la tapa del pasamanos, con base, moldura y
+    // bola. Pegados al extremo del bloque, para que la barandilla de al lado llegue hasta ellos (donde una de escalera se
+    // une a una recta, el pilar es el de la de escalera); la base y la moldura, que sobresalen 0,25, se cortan ahí.
+    const post = (px, foot, top) => {
+      const cut = (b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]];
+      r.push(...[[px, foot + 1, 0.25, px + 2.5, top, 2.75], [px - 0.25, foot, 0, px + 2.75, foot + 1, 3],
+        [px - 0.25, top, 0, px + 2.75, top + 0.75, 3], [px + 0.25, top + 0.75, 0.5, px + 2.25, top + 1.25, 2.5],
+        [px + 0.5, top + 1.25, 0.75, px + 2, top + 2.75, 2.25]].map(cut));
+    };
+    if (low) post(0, tread(0) === 3.25 ? 0 : tread(0), floor(2.5) + 17);
+    if (high) post(13.5, 0, floor(16) + 17);
+    return r;
+  };
+  // Las cajas que salen del bloque (por abajo, por arriba o, las curvas que asoman al bloque de al lado, por un lado) se
+  // parten por bloques de 16, cada trozo con su textura corrida a su sitio (si no, se leería la casilla vecina del atlas).
+  const bands = (b) => {
+    const parts = (a0, a1) => { const o = []; for (let k = Math.floor(a0 / 16); k * 16 < a1; k++) { const s0 = Math.max(a0, k * 16), s1 = Math.min(a1, k * 16 + 16); if (s1 - s0 >= 0.01) o.push([k, s0, s1]); } return o; };
+    const out = [];
+    for (const [kx, x0, x1] of parts(b[0], b[3])) for (const [ky, y0, y1] of parts(b[1], b[4])) for (const [kz, z0, z1] of parts(b[2], b[5])) {
+      const q = [x0, y0, z0, x1, y1, z1];
+      out.push(kx || ky || kz ? box(q, [kx * 16, ky * 16, kz * 16]) : box(q));
+    }
+    return out;
+  };
+  const cache = new Map();
+  // r: giro (de la referencia a su sitio); right: pegada al borde z+ de la referencia (si no, al z-).
+  // knuckle: en el extremo x+, la curva de una esquina hacia dentro (ver knuckleRef).
+  const at = (sloped, r, right, collide, low = true, high = true, knuckle = false) => {
+    const key = [+sloped, r, +right, +!!collide, +low, +high, +knuckle].join();
+    if (!cache.has(key)) {
+      const mirror = (b) => (right ? [b[0], b[1], 16 - b[5], b[3], b[4], 16 - b[2]] : b);
+      const ref = knuckle ? refFor(sloped, low, high).concat(knuckleRef()) : refFor(sloped, low, high);
+      cache.set(key, collide ? rotBoxes([mirror([0, 0, 0, 16, 16, 3])], r) : ref.map((b) => rot16(mirror(b), r)).flatMap(bands));
+    }
+    return cache.get(key);
+  };
+  // Barandilla recta que ocupa varios bordes del bloque (mask: un bit por borde, 0-3 de DIR_XZ): esquina (dos bordes
+  // seguidos), U (tres) o cerrada (los cuatro). Donde se tocan dos bordes, una curva de 4 de radio (en la línea de los
+  // barrotes, a 1,5 de los bordes) o, con el diseño «pilar» (clic derecho), un pilar en la esquina. Cada borde se dibuja
+  // como el z- de la referencia girado a su sitio (rot16 lado e): su extremo x+ da al borde e + 1 y el x- al e + 3.
+  const R = 4, cx = 16 - 1.5 - R, cz = 1.5 + R;   // centro de la curva entre los bordes z- y x+: (10,5, 5,5)
+  // Las piezas que siguen el borde, con su ancho y altura: [y0, y1, medio ancho] (centradas en z = 1,5).
+  const RAILS = [[14, 15.5, 0.9], [15.5, 16.25, 1.15], [11, 12.2, 0.55], [2, 3.25, 0.65]];
+  // Tramo recto del borde z-, de u0 a u1: como el de la recta.
+  const leg = (u0, u1) => {
+    const out = [];
+    for (const [y0, y1, w] of RAILS) out.push([u0, y0, 1.5 - w, u1, y1, 1.5 + w]);
+    for (let c = 1; c < 16; c += 2) if (c - 0.7 > u0 && c + 0.7 < u1) out.push([c - 0.4, 3.25, 1.1, c + 0.4, 11, 1.9], [c - 0.7, 6.6, 0.8, c + 0.7, 7.4, 2.2]);
+    for (let d = 2; d < 16; d += 2) if (d - 0.6 > u0 && d + 0.6 <= u1 + 0.6) out.push([d - 0.3, 12.2, 1.2, d + 0.3, 14, 1.8], [d - 0.6, 12.6, 0.9, d + 0.6, 13.6, 2.1]);
+    return out;
+  };
+  // La curva entre el borde z- y el x+: cada pieza, en tiras de 0,5 a lo largo de x (sin montarse unas en otras: las
+  // caras de dos cajas en el mismo plano, pintadas distinto, parpadearían); dos barrotes (a 22,5 y 67,5 grados) y un
+  // balaustre del friso en medio.
+  const arc = () => {
+    const r = [];
+    for (const [y0, y1, w] of RAILS) {
+      const Ro = R + w, Ri = R - w;
+      for (let a = 0; a < Ro - 1e-6; a += 0.5) {
+        const b = Math.min(a + 0.5, Ro), z0 = cz - Math.sqrt(Ro * Ro - a * a), z1 = b < Ri ? cz - Math.sqrt(Ri * Ri - b * b) : cz;
+        if (z1 - z0 > 0.01) r.push([cx + a, y0, z0, cx + b, y1, z1]);
+      }
+    }
+    const on = (deg) => { const t = (deg * Math.PI) / 180; return [cx + R * Math.sin(t), cz - R * Math.cos(t)]; };
+    for (const deg of [22.5, 67.5]) { const [px, pz] = on(deg); r.push([px - 0.4, 3.25, pz - 0.4, px + 0.4, 11, pz + 0.4], [px - 0.7, 6.6, pz - 0.7, px + 0.7, 7.4, pz + 0.7]); }
+    { const [px, pz] = on(45); r.push([px - 0.3, 12.2, pz - 0.3, px + 0.3, 14, pz + 0.3], [px - 0.6, 12.6, pz - 0.6, px + 0.6, 13.6, pz + 0.6]); }
+    return r;
+  };
+  // Pilar en el borde z- (como los de la recta), pegado al extremo del bloque: base y moldura se cortan ahí.
+  const postAt = (px) => [[px, 1, 0.25, px + 2.5, 17, 2.75], [px - 0.25, 0, 0, px + 2.75, 1, 3], [px - 0.25, 17, 0, px + 2.75, 17.75, 3],
+    [px + 0.25, 17.75, 0.5, px + 2.25, 18.25, 2.5], [px + 0.5, 18.25, 0.75, px + 2, 19.75, 2.25]].map((b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]]);
+  // Lo que hace cada extremo suelto (sin otro borde del bloque al lado), según lo que haya alrededor (ver endMode):
+  //   'go'  sigue otra barandilla (o una esquina hacia dentro que dibuja la otra): el tramo llega al final, sin pilar;
+  //   'post' nada: pilar;
+  //   'out' codo: la de al lado va por el borde que comparten los dos bloques; desde aquí se dibuja la curva (de 4 de
+  //         radio, la de las esquinas corrida 3: llega a la línea de esa otra, 1,5 dentro de su bloque);
+  //   'in'  la otra mitad del codo: el tramo se acorta hasta donde acaba la curva;
+  //   'knuckle' esquina hacia dentro (la otra, en el bloque en diagonal): desde aquí se dibuja su cuarto de vuelta.
+  // Con una P al final ('outP', 'inP', 'knuckleP'), la unión lleva pilar en vez de curva (si cualquiera de las dos está
+  // en el diseño de pilar): un pilar cuadrado en el rincón del bloque de al lado, donde se cruzan las dos líneas, que
+  // dibuja la misma que dibujaría la curva; los tramos llegan hasta él.
+  // ends: [modo del extremo x-, modo del x+] de cada borde (null: todos sueltos, con pilar).
+  const shiftX = (bs, d) => bs.map((b) => [b[0] + d, b[1], b[2], b[3] + d, b[4], b[5]]);
+  const mirrorX = (bs) => bs.map((b) => [16 - b[3], b[1], b[2], 16 - b[0], b[4], b[5]]);
+  const LOW = { post: 2.5, go: 0, out: 2.5, in: 16 - cx, knuckle: 0, outP: 0, inP: 2.5, knuckleP: 0 };
+  const HIGH = { post: 13.5, go: 16, out: 13.5, in: cx, knuckle: 16, outP: 16, inP: 13.5, knuckleP: 16 };
+  // El pilar del rincón del bloque de al lado (x+, en su esquina z-): cuadrado de 2,5, con base, moldura y bola.
+  const cornerPost = () => [[16, 1, 0, 18.5, 17, 2.5], [16, 0, 0, 18.75, 1, 2.75], [16, 17, 0, 18.75, 17.75, 2.75],
+    [16.25, 17.75, 0.25, 18.25, 18.25, 2.25], [16.5, 18.25, 0.5, 18, 19.75, 2]];
+  const refMask = (mask, curved, ends) => {
+    const has = (e) => !!(mask & (1 << (e % 4))), r = [];
+    for (let e = 0; e < 4; e++) {
+      if (!has(e)) continue;
+      const lowC = has(e + 3), highC = has(e + 1), [lm, hm] = ends ? ends[e] : ['post', 'post'];
+      // (Con pilar en la esquina, el borde que sale de ella empieza en la cara del pilar, 2,75: si no, la tapa de su pasamanos,
+      // más ancha, se montaría un poco sobre la del otro.)
+      const u0 = lowC ? (curved ? 16 - cx : 2.75) : LOW[lm], u1 = highC ? (curved ? cx : 13.5) : HIGH[hm];
+      const part = leg(u0, u1);
+      // Con el diseño de pilar, el de la esquina lo pone el borde que llega a ella por su extremo x+.
+      if (highC) part.push(...(curved ? arc() : postAt(13.5)));
+      else if (hm === 'post') part.push(...postAt(13.5));
+      else if (hm === 'out') part.push(...shiftX(arc(), 3));
+      else if (hm === 'knuckle') part.push(...knuckleRef());
+      else if (hm === 'outP' || hm === 'knuckleP') part.push(...cornerPost());
+      if (!lowC && lm === 'post') part.push(...postAt(0));
+      else if (!lowC && lm === 'out') part.push(...mirrorX(shiftX(arc(), 3)));
+      else if (!lowC && lm === 'outP') part.push(...mirrorX(cornerPost()));
+      r.push(...part.map((b) => rot16(b, e)));
+    }
+    return r;
+  };
+  const maskAt = (mask, curved, collide, ends) => {
+    const key = 'm' + mask + +curved + +!!collide + ',' + (collide || !ends ? '' : ends.map((x) => x ? x.join('.') : '').join('/'));
+    if (!cache.has(key)) {
+      const edges = [0, 1, 2, 3].filter((e) => mask & (1 << e));
+      cache.set(key, collide ? edges.flatMap((e) => rotBoxes([[0, 0, 0, 16, 16, 3]], e)) : refMask(mask, curved, ends || null).flatMap(bands));
+    }
+    return cache.get(key);
+  };
+  const bit2 = (r) => (1 << r) | (1 << ((r + 1) % 4));
+  // Esquina hacia dentro (rellano en L): esta recta va en el borde z- y, en diagonal (adelante en x+ y fuera en z-), otra
+  // va en el borde x- de su bloque; las dos acaban en el rincón del bloque de al lado (x+), donde se cruzarían sus
+  // líneas. Las une un cuarto de vuelta alrededor de la esquina del suelo (radio 1,5: la línea de los barrotes), en ese
+  // rincón. Se dibuja desde esta (la otra, en su extremo, solo deja de poner pilar).
+  const knuckleRef = () => {
+    const r = [];
+    for (const [y0, y1, w] of RAILS) {
+      const Ro = 1.5 + w, Ri = 1.5 - w;
+      for (let a = 0; a < Ro - 1e-6; a += 0.5) {
+        const b = Math.min(a + 0.5, Ro), z0 = b < Ri ? Math.sqrt(Ri * Ri - b * b) : 0, z1 = Math.sqrt(Ro * Ro - a * a);
+        if (z1 - z0 > 0.01) r.push([16 + a, y0, z0, 16 + b, y1, z1]);
+      }
+    }
+    return r;
+  };
+  // Bordes que ocupa una barandilla recta: el suyo y, si hace esquina, el otro. Hace esquina cuando en el bloque de dentro
+  // (al otro lado del suyo) hay otra recta en un borde perpendicular: ese borde sigue hasta aquí y lo une con una curva.
+  const flatFace = (n) => (BLOCKS[n].railFace !== undefined ? BLOCKS[n].railFace : -1);
+  const cornerOf = (get, x, y, z, face) => {
+    const [ix, iz] = DIR_XZ[(face + 2) % 4], n = get(x + ix, y, z + iz), d = BLOCKS[n];
+    if (d.railKind !== 'flat') return -1;
+    const g = d.railMask !== undefined ? [0, 1, 2, 3].filter((e) => d.railMask & (1 << e)) : [flatFace(n)];
+    return g.includes((face + 1) % 4) ? face : g.includes((face + 3) % 4) ? (face + 3) % 4 : -1;   // giro de la esquina (bordes r y r+1)
+  };
+  const facesOf = (get, x, y, z) => {
+    const n = get(x, y, z);
+    if (BLOCKS[n].railKind !== 'flat') return [];
+    if (BLOCKS[n].railMask !== undefined) return [0, 1, 2, 3].filter((e) => BLOCKS[n].railMask & (1 << e));
+    const f = flatFace(n), r = cornerOf(get, x, y, z, f);
+    return r < 0 ? [f] : [r, (r + 1) % 4];
+  };
+  // Al convertir en esquina una recta del borde f (clic mirando hacia el borde perpendicular g): de las dos esquinas
+  // posibles (f con f + 1, o f + 3 con f), la que sigue a las rectas que ya hay al lado; si las dos por igual, la de g.
+  // (El tramo del borde f sigue hacia el lado contrario a la curva; el del otro borde, hacia dentro: lado f + 2.)
+  // Devuelve el giro r de la esquina (bordes r y r + 1).
+  SPEAR10.cornerFor = (get, x, y, z, f, g) => {
+    const cont = (side, edge) => { const [dx, dz] = DIR_XZ[side % 4]; return facesOf(get, x + dx, y, z + dz).includes(edge % 4) ? 1 : 0; };
+    const a = cont(f + 3, f) + cont(f + 2, f + 1), b = cont(f + 1, f) + cont(f + 2, f + 3);   // a: r = f; b: r = f + 3
+    if (a !== b) return a > b ? f : (f + 3) % 4;
+    return g === (f + 1) % 4 ? f : (f + 3) % 4;
+  };
+  // Qué hace el extremo del borde e que da al lado s (s = e + 1 o e + 3) cuando no hay otro borde del bloque ahí (ver
+  // refMask): mira el bloque de ese lado (N1), el de al otro lado del borde (N2) y el de en diagonal (N3).
+  // mine: esta está en el diseño de pilar. La unión con otra lleva pilar si cualquiera de las dos lo está.
+  const endMode = (get, x, y, z, e, s, mine) => {
+    const [sx, sz] = DIR_XZ[s], [ex, ez] = DIR_XZ[e];
+    const P = (n) => (mine || BLOCKS[n].railStyle === 'post' ? 'P' : '');
+    const n1 = get(x + sx, y, z + sz), d1 = BLOCKS[n1];
+    if (d1.railKind === 'flat') {
+      const f1 = facesOf(get, x + sx, y, z + sz);
+      if (f1.includes(e)) return 'go';                        // sigue por el mismo borde
+      if (f1.includes((s + 2) % 4)) return 'out' + P(n1);     // la de al lado va por el borde que compartimos: codo
+    } else if (d1.railKind === 'stair' || BLOCKS[get(x + sx, y + 1, z + sz)].railKind === 'stair') return 'go';
+    const n2 = get(x + ex, y, z + ez);
+    if (facesOf(get, x + ex, y, z + ez).includes(s)) return 'in' + P(n2);   // la de al otro lado de este borde hace el codo
+    // Esquina hacia dentro: la dibuja la que la tiene en su extremo x+ (lado e + 1); la otra solo sigue, sin pilar.
+    const n3 = get(x + sx + ex, y, z + sz + ez);
+    if (facesOf(get, x + sx + ex, y, z + sz + ez).includes((s + 2) % 4)) return s === (e + 1) % 4 ? 'knuckle' + P(n3) : 'go';
+    return 'post';
+  };
+  // Forma de una barandilla recta (de uno o varios bordes: mask) con su diseño de esquinas (curved).
+  const flatShape = (get, x, y, z, mask, curved, collide) => {
+    if (collide) return maskAt(mask, curved, true);
+    const ends = [0, 1, 2, 3].map((e) => (mask & (1 << e) ? [endMode(get, x, y, z, e, (e + 3) % 4, !curved), endMode(get, x, y, z, e, (e + 1) % 4, !curved)] : null));
+    return maskAt(mask, curved, false, ends);
+  };
+  // Las de varios bordes (railMask) con su diseño (railStyle: 'curve' o 'post').
+  SPEAR10.railMaskFn = (get, x, y, z, id, collide) => flatShape(get, x, y, z, BLOCKS[id].railMask, BLOCKS[id].railStyle !== 'post', collide);
+  SPEAR10.railMaskAt = maskAt;
+  const railAt = (get, x, y, z) => BLOCKS[get(x, y, z)].railKind;
+  // ¿Hay pared (o más escalera) a ese lado, a la altura del peldaño o de la barandilla?
+  const closed = (get, x, y, z) => !!(BLOCKS[get(x, y, z)].solid || BLOCKS[get(x, y - 1, z)].solid);
+  const T = SPEAR10.tex, C = SPEAR10.colors;
+  const colors = [['de hierro', T.iron], ['oxidada', T.rust], ['de fundición', T.cast], ['blanca', T.white], ['dorada', T.gold], ['verde', C.green.tex], ['negra', C.black.tex]];
+  SPEAR10.stairRailings = []; SPEAR10.railings = [];
+  // Cada pieza de un color (f: su nombre en femenino); las usan también los colores que van al final.
+  SPEAR10.makeStairRailing = (f, t) => {
+    const base = newIds(8);
+    for (let st = 0; st < 8; st++) {
+      defBlock(base + st, 'Barandilla de escalera ' + f, t, {
+        shape: 'boxes', boxes: at(true, ((st & 3) + 3) % 4, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item: base, stairRailing: true, railKind: 'stair', interact: 'switch', switchTo: base + (st ^ 4),
+        place: (c) => base + dirFromLook(c.look.x, c.look.z),
+        rotate: (id) => base + ((id - base) & 4) + (((id - base) & 3) + 1) % 4,
+        shapeFn: (get, x, y, z, id, collide) => {
+          const under = get(x, y - 1, z);
+          let dir = (id - base) & 3;
+          if (BLOCKS[under].stair) { const si = stairInfo(under); if (!si.upside) dir = si.facing; }
+          // Izquierda y derecha según se sube: con la referencia (sube hacia x+), la izquierda es z- (lado 0).
+          const L = DIR_XZ[(dir + 3) % 4], R = DIR_XZ[(dir + 1) % 4];
+          const left = closed(get, x + L[0], y - 1, z + L[1]) || closed(get, x + L[0], y, z + L[1]);
+          const right = closed(get, x + R[0], y - 1, z + R[1]) || closed(get, x + R[0], y, z + R[1]);
+          // Al lado abierto (si uno está cerrado y el otro no); si no, a la izquierda. Clic derecho, al otro.
+          let onRight = left && !right;
+          if ((id - base) & 4) onRight = !onRight;
+          // Pilar en cada extremo donde no sigue otra barandilla de escalera (abajo: un bloque más abajo y atrás; arriba:
+          // más arriba y adelante). Donde se une a una recta del rellano también lo lleva: queda uno entre las dos (la
+          // recta no pone el suyo en ese extremo).
+          const [dx, dz] = DIR_XZ[dir];
+          const low = railAt(get, x - dx, y - 1, z - dz) !== 'stair', high = railAt(get, x + dx, y + 1, z + dz) !== 'stair';
+          return at(true, (dir + 3) % 4, onRight, collide, low, high);
+        },
+      });
+    }
+    BLOCKS[base].itemBoxes = at(true, 0, false, false);
+    SPEAR10.stairRailings.push(base);
+    return base;
+  };
+  for (const [f, t] of colors) SPEAR10.makeStairRailing(f, t);
+  SPEAR10.makeFlatRailing = (f, t) => {
+    const base = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(base + st, 'Barandilla recta ' + f, t, {
+        shape: 'boxes', boxes: at(false, st, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item: base, railKind: 'flat', railFace: st,
+        place: (c) => base + dirFromLook(c.look.x, c.look.z),
+        rotate: (id) => base + ((id - base + 1) % 4),
+        // Su borde o, si hace esquina sola (la de dentro va por un borde perpendicular), los dos, con curva. Cada extremo,
+        // según lo que haya al lado (ver endMode).
+        shapeFn: (get, x, y, z, id, collide) => {
+          const face = BLOCKS[id].railFace, r = cornerOf(get, x, y, z, face);
+          return flatShape(get, x, y, z, r >= 0 ? bit2(r) : 1 << face, BLOCKS[id].railStyle !== 'post', collide);
+        },
+      });
+    }
+    BLOCKS[base].itemBoxes = at(false, 0, false, false);
+    SPEAR10.railings.push(base);
+    return base;
+  };
+  for (const [f, t] of colors) SPEAR10.makeFlatRailing(f, t);
+  // Esquinas hacia fuera puestas a mano: con una recta en la mano, clic en otra igual mirando hacia un borde perpendicular
+  // al suyo, y pasa a ocupar los dos, unidos por la curva (game.js). Estado: giro r de la esquina (bordes r y r + 1). Al
+  // romperla da una recta.
+  SPEAR10.railCorners = [];
+  // item: la recta de su color (la que da al romperla).
+  SPEAR10.makeRailCorner = (f, t, item) => {
+    const base = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(base + st, 'Barandilla recta ' + f, t, {
+        shape: 'boxes', boxes: maskAt(bit2(st), true, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item, railKind: 'flat', railCorner: st, railMask: bit2(st), railStyle: 'curve',
+        rotate: (id) => base + ((id - base + 1) % 4),
+        shapeFn: SPEAR10.railMaskFn,
+      });
+    }
+    BLOCKS[item].railCornerBase = base;
+    SPEAR10.railCorners.push(base);
+    return base;
+  };
+  colors.forEach(([f, t], i) => SPEAR10.makeRailCorner(f, t, SPEAR10.railings[i]));
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Formas'), g = tab && tab.groups && tab.groups.find((x) => x.name === 'Vallas y barrotes');
+  if (g) { g.items.push(...SPEAR10.railings, ...SPEAR10.stairRailings); tab.items.push(...SPEAR10.railings, ...SPEAR10.stairRailings); }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^barandilla (recta|de escalera)/]);
+}
+
+// ---------- Rojo cobrizo ----------
+// Un color más para todo lo de la herrería que va en colores: verja de lanzas, puerta de verja alta y baja, poste de
+// verja, verja de escalera, barandillas (recta, de escalera y esquina), farol (de pie y colgado), brazo, curva y barra de
+// farola, y el mobiliario de parque (banco, papelera, fuente y jardinera). Van al final: sus números son los últimos.
+{
+  // Hierro pintado de rojo cobrizo: rojo tostado, algo más claro arriba, con brillos cobrizos y alguna mota gastada.
+  const tRed = newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = a.vary(a.sh([150, 62, 40], 1.1 - y * 0.014), 0.05);
+      if ((x * 5 + y * 3) % 17 === 0) c = a.sh([196, 112, 70], 1.0 - y * 0.01);   // brillo cobrizo
+      else if (a.rand() < 0.03) c = a.sh([150, 62, 40], 0.72);                       // gastado
+      a.px(t, x, y, c);
+    }
+  });
+  const S = SPEAR10, W = IRONWORK10;
+  const fence = S.makeFence('Verja de lanzas roja', tRed), door = S.makeDoor('Puerta de verja roja', tRed), low = S.makeLowGate('Puerta baja de verja roja', tRed);
+  const post = W.makePost('rojo', tRed), lamp = W.makeLamp('rojo', tRed), hang = W.makeHanging(lamp);
+  const arm = W.makeArm('rojo', tRed), curve = W.makeCurve('roja', tRed), bar = W.makeBar('roja', tRed);
+  const stairFence = S.makeStairFence('roja', tRed), stairRailing = S.makeStairRailing('roja', tRed);
+  const railing = S.makeFlatRailing('roja', tRed), railCorner = S.makeRailCorner('roja', tRed, railing);
+  const park = PARK11.make('rojo', 'roja', tRed);
+  FOUNTAINS11.makeOff(park.fountain);
+  S.colors.red = { fence, door, low, post, lamp, hang, arm, curve, bar, stairFence, stairRailing, railing, railCorner, tex: tRed, park };
+  S.tex.red = tRed;
+  const put = (tab, name, ids) => {
+    const t = INVENTORY_TABS.find((x) => x.name === tab), g = t && t.groups && t.groups.find((x) => x.name === name);
+    if (g) { g.items.push(...ids); t.items.push(...ids); }
+  };
+  // (El orden del menú, justo debajo, pone cada pieza junto a las de los demás colores.)
+  put('Formas', 'Vallas y barrotes', [fence, post, stairFence, railing, stairRailing]);
+  put('Puertas y ventanas', 'Puertas', [door, low]);
+  put('Luces', 'Lámparas y faroles', [lamp, arm, curve, bar]);
+  put('Ciudad', 'Mobiliario de parque', [park.bench, park.bin, park.fountain, park.planter]);
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^farol rojo|^banco de parque rojo|^papelera roja|^fuente de parque roja|^jardinera roja/]);
+}
+
+// ---------- Barandilla recta: dos y cuatro curvas, y esquinas con pilar ----------
+// Con una recta en la mano, clic en una esquina mirando hacia un borde libre: lo añade (U, con dos curvas; y otra vez,
+// cerrada, con cuatro). Y en una recta mirando al borde de enfrente: las dos (un paso de un bloque de ancho), que con otro
+// clic hacia un extremo se cierran en U. Clic derecho en una esquina, U o cerrada: cambia entre las curvas y un pilar en cada esquina.
+// Al romperlas dan una recta. Van al final: sus números son los últimos.
+{
+  const rot = (m) => ((m << 1) | (m >> 3)) & 15;   // la misma máscara girada un lado
+  SPEAR10.railings.forEach((flat) => {
+    const name = BLOCKS[flat].name, t = BLOCKS[flat].tex[0], cb = BLOCKS[flat].railCornerBase;
+    const ids = { curve: {}, post: {} };
+    for (let r = 0; r < 4; r++) ids.curve[(1 << r) | (1 << ((r + 1) % 4))] = cb + r;
+    const base = newIds(16);
+    let k = 0;
+    const add = (mask, style) => {
+      const id = base + k++;
+      ids[style][mask] = id;
+      defBlock(id, name, t, {
+        shape: 'boxes', boxes: SPEAR10.railMaskAt(mask, style === 'curve', false, 0), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item: flat, railKind: 'flat', railMask: mask, railStyle: style, shapeFn: SPEAR10.railMaskFn,
+      });
+    };
+    for (let r = 0; r < 4; r++) add((1 << r) | (1 << ((r + 1) % 4)), 'post');   // esquinas con pilar
+    for (const style of ['curve', 'post']) for (let r = 0; r < 4; r++) add((7 << r | 7 >> (4 - r)) & 15, style);   // U: r, r + 1, r + 2
+    add(15, 'curve'); add(15, 'post');   // cerradas
+    // Dos bordes enfrentados (un paso de un bloque de ancho, con barandilla a los dos lados): sin esquinas, un solo diseño.
+    add(5, 'curve'); add(10, 'curve');
+    ids.post[5] = ids.curve[5]; ids.post[10] = ids.curve[10];
+    // Girar (con la herramienta) y alternar el diseño (clic derecho), en todas: también en las esquinas con curva (las de
+    // dos bordes enfrentados no tienen esquinas: solo se giran).
+    for (const style of ['curve', 'post']) for (const m in ids[style]) {
+      const d = BLOCKS[ids[style][m]], other = style === 'curve' ? 'post' : 'curve';
+      d.rotate = () => ids[style][rot(+m)];
+      if (+m !== 5 && +m !== 10) Object.assign(d, { interact: 'switch', switchTo: ids[other][m] });
+    }
+    BLOCKS[flat].railMaskIds = ids;
+  });
+}
+
+// ---------- Barandilla recta con diseño de pilar ----------
+// Clic derecho en una recta: cambia su diseño entre curvas y pilares, para las esquinas que hace sola y para sus uniones
+// con las de al lado (curva hacia dentro, codo): la unión lleva pilar si cualquiera de las dos está en ese diseño. Al
+// romperla da la recta. Van al final: sus números son los últimos.
+{
+  SPEAR10.railings.forEach((flat) => {
+    const name = BLOCKS[flat].name, t = BLOCKS[flat].tex[0], base = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(base + st, name, t, {
+        shape: 'boxes', boxes: BLOCKS[flat + st].boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item: flat, railKind: 'flat', railFace: st, railStyle: 'post', interact: 'switch', switchTo: flat + st,
+        rotate: (id) => base + ((id - base + 1) % 4), shapeFn: BLOCKS[flat].shapeFn,
+      });
+      Object.assign(BLOCKS[flat + st], { railStyle: 'curve', interact: 'switch', switchTo: base + st });
+    }
+    BLOCKS[flat].railPostBase = base;
+  });
+}
+
 // ---------- Orden del menú de farolas y verjas ----------
 // Cada color se fue añadiendo al final, y las piezas blancas y doradas salían sueltas. Aquí se juntan: cada pieza
 // (farol, brazo, curva, barra, poste, verja, puerta...) con todos sus colores seguidos, en el sitio donde aparecía la
 // primera. Solo cambia el orden del menú, no los números de los bloques.
 {
-  const COLORS = [/ de hierro$/, / oxidad[oa]$/, / de fundición$/, / blanc[oa]$/, / dorad[oa]$/];
+  const COLORS = [/ de hierro$/, / oxidad[oa]$/, / de fundición$/, / blanc[oa]$/, / dorad[oa]$/, / roj[oa]$/, / verde$/, / negr[oa]$/];
   const colorRank = (n) => { const k = COLORS.findIndex((r) => r.test(n)); return k < 0 ? 99 : k; };
   const families = {
-    'Lámparas y faroles': [/^Farol (de hierro|oxidado|de fundición|blanco)$/, /^Brazo de farola /, /^Curva de farola /, /^Barra vertical de farola /],
-    'Vallas y barrotes': [/^Poste de verja /, /^Verja de lanzas /],
+    'Lámparas y faroles': [/^Farol (de hierro|oxidado|de fundición|blanco|rojo|verde|negro)$/, /^Brazo de farola /, /^Curva de farola /, /^Barra vertical de farola /],
+    'Vallas y barrotes': [/^Poste de verja /, /^Verja de lanzas /, /^Verja de escalera /, /^Barandilla recta /, /^Barandilla de escalera /],
     'Puertas': [/^Puerta de verja /, /^Puerta baja de verja /],
+    'Mobiliario de parque': [/^Banco de parque /, /^Papelera /, /^Fuente de parque /, /^Jardinera /],
   };
   // Pone seguidas las piezas de cada familia (ordenadas por color) donde estaba la primera.
   const regroup = (items, fams) => {
@@ -1476,9 +2116,9 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
     t.groups.splice(i + 1, 0, ...made);
     t.items = t.groups.flatMap((x) => x.items);
   };
-  split('Formas', 'Vallas y barrotes', [['Verjas y púas', /^(Púas|Erizo de púas|Verja de lanzas|Poste de verja)/], ['Balaustradas', /^(Balaustrada|Pilar de balaustrada)/]], 'Vallas y barandillas');
+  split('Formas', 'Vallas y barrotes', [['Verjas y púas', /^(Púas|Erizo de púas|Verja de lanzas|Verja de escalera|Poste de verja)/], ['Balaustradas', /^(Balaustrada|Pilar de balaustrada)/]], 'Vallas y barandillas');
   split('Puertas y ventanas', 'Puertas', [['Puertas de verja', /^(Puerta de verja|Puerta baja de verja)/]]);
-  split('Luces', 'Lámparas y faroles', [['Farolas', /^(Poste de farola|Farola\b|Farol (de hierro|oxidado|de fundición|blanco)|Brazo de farola|Curva de farola|Barra vertical de farola)/]]);
+  split('Luces', 'Lámparas y faroles', [['Farolas', /^(Poste de farola|Farola\b|Farol (de hierro|oxidado|de fundición|blanco|rojo|verde|negro)|Brazo de farola|Curva de farola|Barra vertical de farola)/]]);
 }
 
 // ---------- Cosas de pared en columnas, muros y vallas ----------
@@ -1650,7 +2290,7 @@ const SETTLE = new Set();
     return out;
   };
   const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege',
-    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike'];
+    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'railKind'];
   for (let id = 1; id < BLOCKS.length; id++) {
     const def = BLOCKS[id];
     if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;

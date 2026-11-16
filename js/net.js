@@ -79,6 +79,13 @@ class NetFollow {
 }
 const netNow = () => performance.now() / 1000;
 
+// Mensajes del chat: como mucho CHAT_MAX letras, sin saltos de línea ni caracteres de control (llegan de otros PC).
+const CHAT_MAX = 160;
+function cleanChat(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+}
+
 // Muñeco de un jugador: cabeza, cuerpo, brazos y piernas, con su nombre encima.
 class Avatar {
   constructor(scene, name, look) {
@@ -475,6 +482,11 @@ class Net {
         a.set(ev);
         break;
       }
+      case 'chat': { // mensaje de otro jugador
+        const t = cleanChat(ev.text);
+        if (t) g.chatShow(this.names.get(ev.from) || 'Jugador', t, false);
+        break;
+      }
       case 'sg': g.siege.remote(ev); break; // disparo de un arma de asedio
       case 'sh': g.siege.remoteHp(ev); break; // daño a una máquina
       case 'cd': g.siege.remoteCracks(ev.l); break; // grietas en bloques
@@ -533,6 +545,28 @@ class Net {
 
   // Posiciones de los demás (para las placas de presión del anfitrión).
   bodies() { return [...this.avatars.values()].filter((a) => a.seen).map((a) => a.target); }
+
+  // Los demás jugadores, para el mapa y el minimapa: nombre, posición, hacia dónde miran y su color (el de su camiseta).
+  others() {
+    const out = [];
+    for (const [id, a] of this.avatars) {
+      if (!a.seen) continue;
+      const name = this.names.get(id) || 'Jugador';
+      const look = this.looks.get(id), shirt = look && look.shirt ? look.shirt : '#' + playerColors(name).shirt.getHexString();
+      out.push({ name, x: a.pos.x, z: a.pos.z, yaw: a.yaw, color: shirt });
+    }
+    return out;
+  }
+
+  // Chat: manda un mensaje a todos (como mucho CHAT_MAX letras, sin saltos de línea ni caracteres de control).
+  say(text) {
+    const t = cleanChat(text);
+    if (!t || !this.role) return false;
+    this.out.push({ t: 'chat', text: t });
+    this.flush();
+    this.game.chatShow(this.myName, t, true);
+    return true;
+  }
 
   playerNames() { return [this.myName + ' (tú)', ...[...this.names].filter(([id]) => id !== this.id).map(([, n]) => n)]; }
 }

@@ -77,6 +77,8 @@ const CONFIG = {
   physics: {
     siegeBreaks: true,    // Las armas (del jugador y de asedio) rompen bloques.
     weaponWear: true,     // Las armas acumulan daño según el material; false = rompen todo de un golpe.
+    weaponReload: true,   // Las armas tardan en recargar; false = disparan seguido (las de mano, como mucho cada 0,12 s;
+                          // las máquinas de asedio y los cañones quedan listos casi al momento).
     liquidMode: 'moderno', // Cómo se extienden el agua y la lava en los mundos nuevos:
                            //  'moderno' = hasta waterSpread / lavaSpread bloques desde su origen (como Minecraft actual),
                            //  'clasico' = sin límite (como Minecraft Classic), 'quieto' = no se mueven.

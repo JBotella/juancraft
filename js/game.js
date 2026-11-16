@@ -527,6 +527,55 @@ class Game {
   showMenu() { $('menu').classList.remove('hidden'); }
   hideMenu() { $('menu').classList.add('hidden'); }
 
+  // ---------- Chat (multijugador) ----------
+  // Tecla º: se suelta el ratón y sale una línea para escribir; Intro la manda, Esc la cierra. Los mensajes salen abajo a
+  // la izquierda unos segundos (y los de los demás también con un aviso en el registro de la partida).
+  chatEls() {
+    if (this.chatBox) return this.chatBox;
+    const log = document.createElement('div'); log.id = 'chatLog';
+    const input = document.createElement('input'); input.id = 'chatInput'; input.className = 'mc-input hidden'; input.maxLength = CHAT_MAX;
+    input.placeholder = 'Escribe y pulsa Intro (Esc para cerrar)';
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); this.net.say(input.value); this.closeChat(); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.closeChat(); }
+    });
+    // Los mensajes, con el resto de la interfaz (#hud); la línea para escribir, aparte (el #hud no recibe clics).
+    (document.getElementById('hud') || document.body).appendChild(log); document.body.appendChild(input);
+    this.chatBox = { log, input };
+    return this.chatBox;
+  }
+
+  openChat() {
+    const { input } = this.chatEls();
+    this.chatOpen = true;
+    input.value = '';
+    input.classList.remove('hidden');
+    document.exitPointerLock();
+    setTimeout(() => input.focus(), 0);
+  }
+
+  closeChat() {
+    const { input } = this.chatEls();
+    input.blur();
+    input.classList.add('hidden');
+    this.chatOpen = false;
+    this.lock();
+  }
+
+  // Muestra un mensaje del chat (mine: el propio). Se quedan los últimos 6, y cada uno se va a los 12 segundos.
+  chatShow(name, text, mine) {
+    const { log } = this.chatEls();
+    const line = document.createElement('div');
+    line.className = 'chatLine' + (mine ? ' mine' : '');
+    const who = document.createElement('b'); who.textContent = name + ': ';
+    line.appendChild(who); line.appendChild(document.createTextNode(text));
+    log.appendChild(line);
+    while (log.children.length > 6) log.firstChild.remove();
+    setTimeout(() => { line.classList.add('old'); setTimeout(() => line.remove(), 1000); }, 12000);
+    if (!mine) Sound.click();
+  }
+
   lock() {
     Sound.init(); // el navegador solo deja empezar el sonido tras un clic
     const p = this.canvas.requestPointerLock();
@@ -603,7 +652,7 @@ class Game {
         this.playing = false;
         this.keys = {};
         this.mouse = [false, false, false];
-        if (!this.inventoryOpen && !this.signEditing && !this.mapOpen) this.showMenu();
+        if (!this.inventoryOpen && !this.signEditing && !this.mapOpen && !this.chatOpen) this.showMenu();
       }
     });
     document.addEventListener('pointerlockerror', () => { if (!this.inventoryOpen && !this.signEditing && !this.mapOpen) this.showMenu(); });
@@ -658,8 +707,11 @@ class Game {
         if (e.code === 'KeyT' || e.code === 'Escape') { e.preventDefault(); this.closeMap(); }
         return;
       }
+      if (this.chatOpen) return; // se está escribiendo en el chat (ver openChat)
       if (!this.playing) return;
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) this.undo(); return; }
+      // Chat (multijugador): la tecla de debajo de Esc (º en el teclado español).
+      if (e.code === 'Backquote' && this.net.active) { e.preventDefault(); if (!e.repeat) this.openChat(); return; }
       if (e.code === 'F3') { e.preventDefault(); this.showDebug = !this.showDebug; $('debug').classList.toggle('hidden', !this.showDebug); return; }
       // Modo foto: sin interfaz ni mano. F2: captura de pantalla.
       if (e.code === 'F4' && !e.altKey) { // mostrar u ocultar el minimapa (se recuerda, como en Opciones)
@@ -1594,6 +1646,7 @@ class Game {
     if (this.mapSel && !(w.markers || []).includes(this.mapSel)) { const [x, y] = toScreen(this.mapSel.x, this.mapSel.z); g.strokeStyle = '#ffd23a'; g.lineWidth = 2; g.strokeRect(x - 10, y - 10, 20, 20); }
     const [sx, sy] = toScreen(w.spawn.x, w.spawn.z);
     g.fillStyle = '#ff5050'; g.strokeStyle = '#000'; g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (this.net.active) WorldMap.drawOthers(g, this.net.others(), toScreen, 9);
     const [px, py] = toScreen(p.x, p.z);
     WorldMap.drawPlayer(g, px, py, this.player.yaw, 10);
     // Coordenadas bajo el ratón.
@@ -2106,11 +2159,17 @@ class Game {
           e.t = 0.08 + Math.random() * 0.08;
           break;
         case 'fountain': {
-          // Chorro hacia arriba que cae en arco alrededor del surtidor.
-          const v = BLOCKS[this.world.get(e.bx, e.by, e.bz)].jet || 5, l = Math.max(0.35, this.brightnessAt(e.bx, e.by + 1, e.bz));
-          for (let k = 0; k < 5; k++) {
-            const a = Math.random() * Math.PI * 2, s = 0.35 + Math.random() * 0.5;
-            P.spawn({ x: e.bx + 0.5, y: e.by + 0.3, z: e.bz + 0.5, vx: Math.cos(a) * s, vy: v * (0.9 + Math.random() * 0.15), vz: Math.sin(a) * s, life: 3, size: 0.16 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
+          // Chorro hacia arriba que cae en arco alrededor del surtidor. Cada fuente dice con qué fuerza sale (jet), a qué altura
+          // (jetY, en bloques; 0,3 si no) y cuánto se abre (jetSpread: lo más que se separa del centro; si no, 0,35 a 0,85).
+          // jetLife: lo que dura cada gota (las de una fuente con su pila, lo que tardan en volver al agua). Si el bloque ha
+          // bajado (sobre una losa: SETTLE), el chorro sale de más abajo.
+          const id = this.world.get(e.bx, e.by, e.bz), d = BLOCKS[id], v = d.jet || 5, l = Math.max(0.35, this.brightnessAt(e.bx, e.by + 1, e.bz));
+          const sb = this.world.shapeBoxes(e.bx, e.by, e.bz, id), dy = sb && sb[0] && d.boxes ? sb[0].b[1] - d.boxes[0].b[1] : 0;
+          // jetDrops: cuántas gotas por tanda (0: el chorro va dibujado y aquí solo suena el agua).
+          const y0 = (d.jetY !== undefined ? d.jetY : 0.3) + dy, n = d.jetDrops !== undefined ? d.jetDrops : d.jetSpread ? 2 : 5;
+          for (let k = 0; k < n; k++) {
+            const a = Math.random() * Math.PI * 2, s = d.jetSpread ? Math.random() * d.jetSpread : 0.35 + Math.random() * 0.5;
+            P.spawn({ x: e.bx + 0.5, y: e.by + y0, z: e.bz + 0.5, vx: Math.cos(a) * s, vy: v * (0.9 + Math.random() * 0.15), vz: Math.sin(a) * s, life: d.jetLife || 3, size: d.jetSpread ? 0.08 + Math.random() * 0.04 : 0.16 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
           }
           e.t = 0.03;
           break;
@@ -2484,6 +2543,28 @@ class Game {
     const def = BLOCKS[id];
     // Con una puerta en la mano, clic encima de otra puerta la apila (en vez de abrirla).
     const stackDoor = def.door && tdef.door && tdef.door.upper && h.n[1] === 1;
+    // Barandilla recta sobre otra igual, mirando hacia un borde libre del bloque: lo añade. Una recta sola pasa a esquina
+    // (con curva), girada para seguir a las rectas que ya tenga al lado (si no, hacia donde se mira); una esquina, a U; una
+    // U, a cerrada (con el diseño que tuviera: curvas o pilares). Una recta, mirando al borde de enfrente, pasa a tener los
+    // dos (un paso de un bloque de ancho). Mirando a un borde que ya tiene no se añade: el clic derecho hace lo de siempre
+    // (en las de varios bordes, cambia curvas por pilares).
+    if (def.railKind === 'flat' && tdef.railKind === 'flat' && tdef.item === def.item && BLOCKS[def.item].railMaskIds) {
+      const g = dirFromLook(this.lastDir.x, this.lastDir.z), ids = BLOCKS[def.item].railMaskIds;
+      let to = 0;
+      if (tdef.railFace !== undefined) {
+        const f = tdef.railFace, k = (g - f + 4) % 4;
+        // (Con el diseño que tuviera la recta: curvas o pilares.)
+        const st = tdef.railStyle === 'post' ? 'post' : 'curve';
+        if (k === 1 || k === 3) { const r = SPEAR10.cornerFor((a, b, c) => w.get(a, b, c), h.x, h.y, h.z, f, g); to = ids[st][(1 << r) | (1 << ((r + 1) % 4))]; }
+        else if (k === 2) to = ids[st][(1 << f) | (1 << g)];   // la de enfrente: las dos (paso de un bloque de ancho)
+      } else if (tdef.railMask !== undefined && !(tdef.railMask & (1 << g))) to = ids[tdef.railStyle][tdef.railMask | (1 << g)] || 0;
+      if (to) {
+        this.setBlock(h.x, h.y, h.z, to);
+        Sound.block('place', 'metal');
+        this.swingT = 1;
+        return;
+      }
+    }
     if (tdef.interact && !this.player.sneaking && !stackDoor && this.interact(h) !== false) { this.swingT = 1; return; }
     if (this.mixOn() && this.mix.radius) { if (!this.guestBlocked('tools')) this.paintMix(h); this.swingT = 1; return; }
     // Huevo de animal: suelta el animal en la celda de delante de la cara apuntada.
@@ -3387,7 +3468,9 @@ class Game {
     this.siege.update(dt);
     this.ambient.update(dt);
     this.nature.update(dt, eye);
-    if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player);
+    if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player, this.net.active ? this.net.others() : []);
+    // Con el mapa abierto en multijugador, los demás se mueven: se redibuja dos veces por segundo.
+    if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     this.updateHand(dt);

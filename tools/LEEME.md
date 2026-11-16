@@ -107,6 +107,8 @@ Comprueba el **multijugador en el invitado** (`js\net.js` y `js\mobs.js`), sin r
   se acercaban cada fotograma una parte del camino: rápido y frenando, a tirones), adaptándose al ritmo real al que
   llegan los mensajes, y que un salto grande no se recorre;
 - que los golpes del invitado a un animal llegan al animal correcto (por su número fijo, no por su sitio en la lista);
+- que el **chat** limpia los mensajes (sin saltos de línea ni caracteres de control, como mucho 160 letras), los manda y
+  los enseña con el nombre de quien los escribe, y que los demás jugadores salen en el **mapa** y el minimapa con su nombre;
 - que el invitado arranca con el horizonte lejano apagado, salvo que él lo haya encendido (y que si lo enciende, se le
   guarda);
 - que las mallas de los trozos se suben a la tarjeta gráfica al crearlas o al pasar a verse (`js\renderer.js`:
@@ -126,6 +128,10 @@ fallos que salen al mezclarlas, en todos los bloques y no solo en los de ejemplo
   farol colgado y lo que tenía encima);
 - que todas las cajas son números normales, con los ejes en orden y la textura dentro de su casilla del atlas (las de
   chocar pueden medir más de un bloque: las vallas, 1,5);
+- que no hay **caras que chocan** (parpadeo): dos cajas del mismo bloque con una cara en el mismo plano, mirando al mismo
+  lado, que se pisan y que se pintarían distinto (otra textura, o la misma corrida de otra manera). La tarjeta gráfica
+  no sabe cuál poner delante y va alternando. Así salieron la verja de escalera, la verja recta junto a una columna, la
+  balaustrada junto a una columna, los bancos de parque (madera y hierro) y los faroles;
 - que **nada se mete** en el bloque de abajo ni en el de arriba (una mesa encima de una silla bajaba hasta el asiento y
   se metía en el respaldo), salvo lo que ya sale de su bloque a propósito;
 - que **todo** lo que se apoya en el suelo toca la losa de abajo, todo lo que cuelga toca la losa de arriba, y todas las
@@ -210,3 +216,12 @@ En `simular-derrumbe.js`, un objeto más en la lista `escenarios`. `montar(w)` c
 la función que demuele; `w` trae `suelo()`, `poner()`, `volar()`, `picar()`, `buscar(nombre)` para
 encontrar un bloque por su nombre, y `B` con los identificadores de siempre. El resto (correr el
 reloj, buscar lo que flota) lo hace el script.
+
+## `node tools\dibujar-escena.js <escena> [salida.png] [píxeles por bloque]`
+
+Dibuja una escena de bloques, con sus formas de verdad, de perfil o desde arriba, en un PNG: sirve para ver a ojo cómo
+encajan las piezas sin abrir el juego (a qué altura queda una barandilla junto a otra, si una curva cierra bien...).
+Escenas: `barandilla`, `verja`, `pilares` (de perfil: escalera con sus rellanos), `esquina`, `esquinaMano`, `anillo`,
+`ele`, `formas`, `paso`, `sierra`, `sierraPilar`, `ese` y `esePilar` (desde arriba: barandilla recta en las esquinas de un rellano, puestas a mano o solas, también en las de hacia
+dentro de uno en L). Están al final del archivo; añade las que necesites. Lo más cercano se
+pinta encima y algo más claro.

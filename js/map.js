@@ -73,17 +73,30 @@ const WorldMap = {
     return c;
   },
 
-  // Flecha del jugador mirando hacia donde mira.
-  drawPlayer(g, x, y, yaw, size) {
+  // Flecha del jugador mirando hacia donde mira. color: el de otro jugador (el propio, blanco); name: su nombre debajo.
+  drawPlayer(g, x, y, yaw, size, color = '#ffffff', name = '') {
     g.save();
     g.translate(x, y);
     g.rotate(-yaw);
     g.beginPath();
     g.moveTo(0, -size); g.lineTo(size * 0.65, size * 0.75); g.lineTo(0, size * 0.35); g.lineTo(-size * 0.65, size * 0.75);
     g.closePath();
-    g.fillStyle = '#ffffff'; g.fill();
+    g.fillStyle = color; g.fill();
     g.lineWidth = 2; g.strokeStyle = '#000000'; g.stroke();
     g.restore();
+    if (name) {
+      g.font = 'bold ' + Math.max(11, Math.round(size * 1.4)) + 'px "VT323", monospace'; g.textAlign = 'center';
+      g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(name, x, y + size + 12); g.fillStyle = color; g.fillText(name, x, y + size + 12);
+    }
+  },
+
+  // Los demás jugadores (multijugador): others = [{ name, x, z, yaw, color }]; toScreen(x, z) -> [x, y] en el lienzo.
+  drawOthers(g, others, toScreen, size, clip) {
+    for (const o of others) {
+      const [x, y] = toScreen(o.x, o.z);
+      if (clip && (x < 0 || y < 0 || x > clip || y > clip)) continue;
+      this.drawPlayer(g, x, y, o.yaw, size, o.color, o.name);
+    }
   },
 
   drawHouse(g, x, y, s, color) {
@@ -106,7 +119,8 @@ class Minimap {
     this.timer = 0;
   }
 
-  update(dt, world, player) {
+  // others: los demás jugadores (multijugador), como en WorldMap.drawOthers.
+  update(dt, world, player, others = []) {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.6;
@@ -120,7 +134,9 @@ class Minimap {
     const g = this.g, W = this.canvas.width;
     g.imageSmoothingEnabled = false;
     g.drawImage(this.buf, 0, 0, W, W);
+    const k = W / S;
+    WorldMap.drawOthers(g, others, (x, z) => [W / 2 + (x - player.pos.x) * k, W / 2 + (z - player.pos.z) * k], 5, W);
     WorldMap.drawPlayer(g, W / 2, W / 2, player.yaw, 7);
-    g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.fillText('N', W / 2 - 4, 13);
+    g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.textAlign = 'left'; g.fillText('N', W / 2 - 4, 13);
   }
 }
