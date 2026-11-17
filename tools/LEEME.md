@@ -254,3 +254,26 @@ Edge sin ventana (`?captura`: no carga ninguna partida), monta la escena en un m
 despejado, y saca 4 vistas alrededor más una de cerca. Con `--fotogramas`, además, varias seguidas desde la de cerca
 (para ver si una animación se mueve). Deja las imágenes en la carpeta temporal (`juancraft-capturas`) y escribe sus
 rutas. Usa WebGL por software: va en cualquier equipo, aunque tarda unos segundos.
+
+## `node tools\probar-juego.js`
+
+Comprobaciones en el **juego de verdad** (Chrome o Edge sin ventana, como `capturar.js`): lo que necesita el juego
+entero y no se puede probar solo con los bloques. Que un surtidor o una barandilla se redibujan cuando cambia algo
+lejos (en otro trozo del mundo) del que depende su forma; sentarse en bancos, taburetes y tronos (altura, hacia dónde
+se mira, el muñeco sentado, levantarse, que agachado no sienta); y que el sonido del agua y del fuego suena sin errores.
+Tarda unos segundos.
+
+## `node tools\comparar-capturas.js [--guardar] [escenas...]`
+
+**Capturas de referencia.** Saca capturas del juego de verdad de unas escenas fijas (barandillas, escaleras, bancos,
+fuentes, surtidores, fuegos, verjas), **quietas** (sin animaciones, partículas ni nubes que se muevan: salen idénticas
+cada vez), y las compara con las guardadas en `tools\referencias`. Si alguna ha cambiado más de un 0,1 % de sus píxeles,
+lo dice y deja en la carpeta temporal (`juancraft-comparar`) la captura nueva y otra con lo que ha cambiado en rojo.
+Sirve para ver si un cambio ha estropeado sin querer algo que ya estaba bien. Si el cambio es bueno, `--guardar` deja
+las nuevas como referencia. Tarda unos 20 segundos. Las referencias valen para este equipo.
+
+## `tools\navegador.js`
+
+No se ejecuta: es lo que abre el juego en el navegador sin ventana (servidor con partidas temporales, protocolo de
+depuración del navegador, modo `?captura`) para `capturar.js`, `probar-juego.js` y `comparar-capturas.js`.
+`capturar.js --quieto` saca las capturas sin nada que se mueva.

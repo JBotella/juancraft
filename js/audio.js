@@ -28,7 +28,7 @@ const Sound = (() => {
   let mode = 'todo';
   const loops = {};
   let nextPhrase = 0;
-  let nextCrackle = 0;
+  let nextCrackle = 0, nextDrip = 0;
 
   // Parámetros por material: filtro del ruido, duración y un "golpe" grave opcional.
   const MAT = {
@@ -151,6 +151,21 @@ const Sound = (() => {
     if (Math.random() < 0.3) burst({ type: 'bandpass', f: 1500 + Math.random() * 1500, q: 1.2 }, g * 0.7, 0.02, 1, sfx, 0.04 + Math.random() * 0.05);
   }
 
+  // Gota de agua: un «plic» corto que sube de tono (como la burbuja que hace al caer) y, a veces, un chapoteo flojo.
+  // DRIP_VOL: su volumen (a 1 sonaban algo altas).
+  const DRIP_VOL = 0.5;
+  function drip(v) {
+    if (!ctx || mode === 'silencio') return;
+    v *= DRIP_VOL;
+    const t = ctx.currentTime, f0 = 500 + Math.random() * 900;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random() * 0.6), t + 0.045);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((0.025 + Math.random() * 0.03) * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07);
+    o.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.1);
+    if (Math.random() < 0.35) burst({ type: 'bandpass', f: 1600 + Math.random() * 1800, q: 1.5 }, (0.015 + Math.random() * 0.02) * v, 0.05 + Math.random() * 0.04, 1);
+  }
+
   function pop() { burst({ type: 'bandpass', f: 700, q: 3 }, 0.25, 0.08, 0.8 + Math.random() * 0.4); }
   function explosion(dist) {
     const g = Math.max(0.15, 1 - dist / 40);
@@ -163,6 +178,8 @@ const Sound = (() => {
   // mínimo (FIRE_RUMBLE: era 0,16, luego 0,055 y 0,015, y aún parecía viento): lo mínimo que aún se nota; del fuego se
   // oyen sobre todo los chasquidos.
   const FIRE_RUMBLE = 0.005;
+  // El del agua, bajo (era 0,25: con varias fuentes sonaba a viento o a radio mal sintonizada); de ella se oyen las gotas.
+  const WATER_HISS = 0.1;
   function ambient(name, level) {
     if (!ctx) return;
     // El fuego chisporrotea: chasquidos cortos y flojos, a un ritmo tranquilo (más seguidos cuanto más cerca). Y, debajo,
@@ -171,6 +188,13 @@ const Sound = (() => {
       crackle(Math.min(1, level) * CONFIG.audio.ambientVolume);
       nextCrackle = ctx.currentTime + (0.12 + Math.random() * 0.5) / Math.max(0.3, level);
     }
+    // El agua (fuentes, surtidores, cascadas) gotea y chapotea: gotas a ritmo irregular, más seguidas cuanto más cerca y
+    // cuantas más fuentes (level llega hasta 0,5). Es lo que la hace sonar a agua; el rumor de debajo, bajito.
+    if (name === 'water' && level > 0.01 && ctx.currentTime >= nextDrip) {
+      const lv = Math.min(1, level * 2);
+      drip((0.4 + 0.6 * lv) * CONFIG.audio.ambientVolume);
+      nextDrip = ctx.currentTime + (0.04 + Math.random() * 0.22) / Math.max(0.25, lv);
+    }
     let l = loops[name];
     if (!l) {
       if (level <= 0) return;
@@ -178,7 +202,7 @@ const Sound = (() => {
       src.buffer = noiseBuf; src.loop = true;
       const f = ctx.createBiquadFilter();
       if (name === 'rain') { f.type = 'highpass'; f.frequency.value = 1100; }
-      else if (name === 'water') { f.type = 'lowpass'; f.frequency.value = 900; } // surtidores y cascadas
+      else if (name === 'water') { f.type = 'lowpass'; f.frequency.value = 650; f.Q.value = 0.3; } // surtidores y cascadas: murmullo suave
       else if (name === 'fire') { f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.3; } // fuego: rumor grave, casi nada
       else { f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 0.6; }
       const g = ctx.createGain(); g.gain.value = 0;
@@ -187,7 +211,7 @@ const Sound = (() => {
       l = loops[name] = { src, g };
     }
     const amb = CONFIG.audio.ambientVolume;
-    const target = Math.max(0, Math.min(1, level)) * (name === 'rain' ? 0.35 : name === 'fire' ? FIRE_RUMBLE : 0.25) * amb;
+    const target = Math.max(0, Math.min(1, level)) * (name === 'rain' ? 0.35 : name === 'fire' ? FIRE_RUMBLE : name === 'water' ? WATER_HISS : 0.25) * amb;
     l.g.gain.setTargetAtTime(target, ctx.currentTime, 0.4);
   }
 

@@ -236,6 +236,15 @@ function patchLighting(mat, uniforms) {
   };
 }
 
+// Bloques cuya forma depende de otros a más de un bloque (ver Game.refreshFar): barandillas rectas y de escalera, bancos que
+// se unen.
+const FAR_SHAPE = new Uint8Array(MAX_BLOCK_IDS);
+for (let i = 0; i < BLOCKS.length; i++) { const d = BLOCKS[i]; if (d && (d.railKind || d.benchJoin)) FAR_SHAPE[i] = 1; }
+
+// Asientos: bancos, sillas, taburetes, sofás y tronos (clic derecho: sentarse; ver Game.sitOn).
+const SEAT = new Uint8Array(MAX_BLOCK_IDS);
+for (let i = 0; i < BLOCKS.length; i++) { const d = BLOCKS[i]; if (d && d.shape === 'boxes' && /^(Silla|Taburete|Banco(?! de trabajo)|Banqueta|Sofá|Trono)/.test(d.name || '')) SEAT[i] = 1; }
+
 // Los cuatro rumbos, en el orden de DIR_XZ (0 = -Z).
 const CARDINAL = ['Norte (-Z)', 'Este (+X)', 'Sur (+Z)', 'Oeste (-X)'];
 
@@ -1391,6 +1400,7 @@ class Game {
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
     if (BLOCKS[old].door || BLOCKS[id].door) { this.chunks.markBlock(x, y - 2, z); this.chunks.markBlock(x, y + 2, z); }
+    this.refreshFar(x, y, z, x, z);
     if (oldH !== newH) this.chunks.markLight(x, z, Math.min(oldH, newH), Math.max(oldH, newH));
     if (LIGHT_EMIT[old] !== LIGHT_EMIT[id] || LIGHT_STOP[old] !== LIGHT_STOP[id]) this.relight(x, y, z);
     // Carteles: si el cartel desaparece se borra su texto; si cambia de forma se recoloca.
@@ -2136,7 +2146,8 @@ class Game {
     const sky = this.lightUniforms.uSkyLight.value.r;
     const flame = Particles.wholeTile(T_FLAME), smoke = Particles.wholeTile(T_SMOKE), spark = Particles.wholeTile(T_SPARK), drop = Particles.wholeTile(T_DROP);
     const gray = (k) => k * sky + 0.08;
-    if (on) for (const e of this.emitters) {
+    if (this.captureStill) P.clear();
+    if (on && !this.captureStill) for (const e of this.emitters) {
       e.t -= dt;
       if (e.t > 0) continue;
       // La lista se rehace cada medio segundo: si el bloque ya no está (roto o cambiado), nada.
@@ -2177,7 +2188,10 @@ class Game {
           // pequeñas que saltan poco y duran poco, seguidas (una o dos en cada tanda), para que se vea el agua viva.
           // splashFn (el surtidor regulable): los sitios donde cae, [x, y, z] (y: la altura del agua o del suelo), según lo
           // que tenga alrededor.
-          const pts = d.splashFn ? d.splashFn(this.world.getFn, e.bx, e.by, e.bz) : d.splash ? d.splash.map(([sx, sz]) => [sx, d.splashY, sz]) : null;
+          // (Dónde cae se recalcula cada medio segundo, o si cambia el surtidor: seguirle el chorro hasta el agua cuesta, y
+          // esto se hace unas 30 veces por segundo por cada fuente cercana.)
+          if (d.splashFn && (!e.splash || e.splashId !== id || performance.now() - e.splashAt > 500)) { e.splash = d.splashFn(this.world.getFn, e.bx, e.by, e.bz); e.splashAt = performance.now(); e.splashId = id; }
+          const pts = d.splashFn ? e.splash : d.splash ? d.splash.map(([sx, sz]) => [sx, d.splashY, sz]) : null;
           if (pts) {
             for (const [sx, sy0, sz] of pts) {
               const sy = sy0 + dy;
@@ -2297,11 +2311,91 @@ class Game {
     return this.setBlock(x, y, z, id); // otra cosa (roca, obsidiana...) sustituye a la pieza
   }
 
+  // ---------- Sentarse ----------
+  // Cómo es el asiento de (x, y, z), por su forma: top, lo alto del asiento (la pieza que pasa por el centro); face, hacia
+  // dónde se mira sentado (de espaldas al respaldo: lo que sube por encima del asiento, sin contar lo del centro; si no
+  // tiene, -1: se sigue mirando hacia donde se miraba); blockTop, lo alto del bloque (para levantarse encima).
+  seatInfo(x, y, z) {
+    const w = this.world, bs = w.shapeBoxes(x, y, z, w.get(x, y, z)) || [];
+    const covers = (b, m) => b[0] <= 0.5 + m && b[3] >= 0.5 - m && b[2] <= 0.5 + m && b[5] >= 0.5 - m;
+    let top = 0, blockTop = 0, sx = 0, sz = 0, sw = 0;
+    for (const { b } of bs) { if (covers(b, 0.12) && b[4] <= 1) top = Math.max(top, b[4]); blockTop = Math.max(blockTop, Math.min(1, b[4])); }
+    if (!top) top = 0.5;
+    for (const { b } of bs) {
+      if (b[4] <= top + 0.15 || covers(b, 0)) continue;
+      const a = (b[3] - b[0]) * (b[5] - b[2]) * (b[4] - b[1]);
+      sx += a * ((b[0] + b[3]) / 2 - 0.5); sz += a * ((b[2] + b[5]) / 2 - 0.5); sw += a;
+    }
+    let face = -1;
+    if (sw > 0 && Math.hypot(sx, sz) / sw > 0.08) { const bx = sx / sw, bz = sz / sw; face = Math.abs(bx) > Math.abs(bz) ? (bx > 0 ? 3 : 1) : (bz > 0 ? 0 : 2); }
+    return { top, face, blockTop };
+  }
+
+  // Sentarse: los ojos, a 0,85 por encima del asiento; mirando de espaldas al respaldo. Se levanta al moverse, saltar o
+  // agacharse (ver updateSeat), o si el asiento desaparece.
+  sitOn(x, y, z) {
+    const p = this.player, s = this.seatInfo(x, y, z);
+    this.seat = { x, y, z, id: this.world.get(x, y, z), face: s.face, blockTop: s.blockTop, t: 0,
+      pos: [x + 0.5, y + s.top + 0.85 - CONFIG.player.eyeHeight, z + 0.5] };
+    p.pos.set(...this.seat.pos); p.vel.set(0, 0, 0); p.flying = false;
+    if (s.face >= 0) { const [dx, dz] = DIR_XZ[s.face]; p.yaw = Math.atan2(-dx, -dz); }
+    this.toast('Te has sentado: muévete o salta para levantarte');
+  }
+
+  updateSeat(dt, ctl) {
+    const p = this.player, s = this.seat;
+    s.t += dt;
+    if (this.world.get(s.x, s.y, s.z) !== s.id || (s.t > 0.3 && (ctl.forward || ctl.back || ctl.left || ctl.right || ctl.jump || ctl.sneak))) { this.standUp(); return; }
+    p.pos.set(...s.pos); p.vel.set(0, 0, 0); p.onGround = true;
+  }
+
+  // Levantarse: delante del asiento si hay sitio (y suelo); si no, encima.
+  standUp() {
+    const p = this.player, s = this.seat, w = this.world;
+    this.seat = null;
+    const free = (x, y, z) => !BLOCKS[w.get(x, y, z)].solid;
+    if (s.face >= 0) {
+      const [dx, dz] = DIR_XZ[s.face], fx = s.x + dx, fz = s.z + dz;
+      if (free(fx, s.y, fz) && free(fx, s.y + 1, fz) && BLOCKS[w.get(fx, s.y - 1, fz)].solid) { p.pos.set(fx + 0.5, s.y, fz + 0.5); p.vel.set(0, 0, 0); return; }
+    }
+    p.pos.set(s.x + 0.5, s.y + (BLOCKS[w.get(s.x, s.y, s.z)].solid ? s.blockTop : 0) + 0.01, s.z + 0.5); p.vel.set(0, 0, 0);
+  }
+
+  // Piezas cuya forma depende de bloques más lejanos que los de al lado: al cambiar algo en (x0..x1, y, z0..z1), se
+  // redibujan también aunque estén en otro trozo del mundo (chunk; si no, se quedaban como estaban hasta que algo
+  // redibujara el suyo). y = -1: todo el alto (cambios grandes, que ya se redibujan por columnas enteras).
+  // - Barandillas y bancos: miran hasta 2 bloques (también en diagonal, y uno arriba o abajo).
+  // - Surtidores encendidos: su chorro cae donde haya agua o suelo, hasta ~7 bloques más allá y 16 más abajo (o más
+  //   arriba, si están bajo el agua): se buscan en la lista de cosas vigiladas (fuegos, fuentes...) de cada trozo ya
+  //   dibujado de alrededor (los que aún no lo están, ya saldrán bien al dibujarse). No la de las fuentes cercanas al
+  //   jugador: un surtidor subido muy por encima o por debajo de él no está en ella.
+  refreshFar(x0, y, z0, x1, z1) {
+    const w = this.world;
+    if (y >= 0) {
+      let near = false;
+      for (let dy = -2; dy <= 2 && !near; dy++) for (let z = z0 - 2; z <= z1 + 2 && !near; z++) for (let x = x0 - 2; x <= x1 + 2 && !near; x++) {
+        if (FAR_SHAPE[w.get(x, y + dy, z)]) near = true;
+      }
+      if (near) this.chunks.markRange(x0 - 2, y - 2, z0 - 2, x1 + 2, y + 2, z1 + 2);
+    }
+    const CM = this.chunks, ylo = y >= 0 ? Math.max(0, y - 17) : 0, yhi = y >= 0 ? Math.min(w.sy - 1, y + 17) : w.sy - 1;
+    const xlo = Math.max(0, x0 - 8), xhi = Math.min(w.sx - 1, x1 + 8), zlo = Math.max(0, z0 - 8), zhi = Math.min(w.sz - 1, z1 + 8);
+    for (let cy = ylo >> 4; cy <= yhi >> 4; cy++) for (let cz = zlo >> 4; cz <= zhi >> 4; cz++) for (let cx = xlo >> 4; cx <= xhi >> 4; cx++) {
+      const c = CM.chunks[CM.key(cx, cy, cz)];
+      if (!c || !c.marks) continue;
+      CM.forEachMark(c, (ex, ey, ez) => {
+        if (ex < xlo || ex > xhi || ez < zlo || ez > zhi || ey < ylo || ey > yhi) return;
+        if (BLOCKS[w.get(ex, ey, ez)].splashFn) CM.markBlock(ex, ey, ez);
+      });
+    }
+  }
+
   // Pone o quita el agua de dentro de una pieza con forma, con sus consecuencias (mallas, agua de al lado, red).
   setWet(x, y, z, level) {
     const w = this.world;
     if (!w.setWet(x, y, z, level)) return false;
     this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
+    this.refreshFar(x, y, z, x, z);
     this.notify(x, y, z);
     if (this.net.active) this.net.queue({ t: 'w', x, y, z, l: level === null || level === undefined ? -1 : level });
     return true;
@@ -2597,6 +2691,7 @@ class Game {
         return;
       }
     }
+    if (SEAT[h.id] && !this.player.sneaking && !this.seat) { this.sitOn(h.x, h.y, h.z); return; }
     if (tdef.interact && !this.player.sneaking && !stackDoor && this.interact(h) !== false) { this.swingT = 1; return; }
     if (this.mixOn() && this.mix.radius) { if (!this.guestBlocked('tools')) this.paintMix(h); this.swingT = 1; return; }
     // Huevo de animal: suelta el animal en la celda de delante de la cara apuntada.
@@ -3419,11 +3514,12 @@ class Game {
 
     const p = this.player, k = this.keys;
     if (this.playing) {
-      p.update(dt, {
+      const ctl = {
         forward: k.KeyW || k.ArrowUp, back: k.KeyS || k.ArrowDown,
         left: k.KeyA || k.ArrowLeft, right: k.KeyD || k.ArrowRight,
         jump: k.Space, sneak: k.ShiftLeft || k.ShiftRight, sprint: k.KeyQ || this.sprintTap,
-      }, this.world);
+      };
+      if (this.seat) this.updateSeat(dt, ctl); else p.update(dt, ctl, this.world);
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
       this.zooming = !!k.KeyZ && (!this.buildMode || !!this.siege.on);
@@ -3549,7 +3645,7 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
@@ -3630,8 +3726,10 @@ class Game {
     this.weather.updateSky(dt);
     const st = this.skyState();
     this.lightUniforms.uSkyLight.value.copy(st.light);
-    this.lightUniforms.uTime.value += dt;
-    this.env.update(dt, st, eye);
+    // (Capturas de revisión «quietas»: ni texturas animadas ni nubes que se muevan.)
+    const tdt = this.captureStill ? 0 : dt;
+    this.lightUniforms.uTime.value += tdt;
+    this.env.update(tdt, st, eye);
     if (this.glows) {
       const night = 1 - st.daylight, flick = 1 + Math.sin(performance.now() / 90) * 0.04 + Math.sin(performance.now() / 37) * 0.03;
       const k = CONFIG.graphics.glowLevel;
@@ -3913,7 +4011,8 @@ class Game {
       while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
     }
     // Sombras del sol: toda la altura de las columnas tocadas (y sus vecinas).
-    this.chunks.markRange(x0 - 1, 0, z0 - 1, x1 + 1, w.sy - 1, z1 + 1);
+    this.chunks.markRange(x0 - 2, 0, z0 - 2, x1 + 2, w.sy - 1, z1 + 2);   // (2: las barandillas y los bancos miran hasta ahí)
+    this.refreshFar(x0, -1, z0, x1, z1);
     this.rebuildSigns(); // borra los textos de carteles que ya no existen
     // Luz de bloques: se recalcula entera y se rehacen los chunks donde cambió.
     const before = w.light.slice();
@@ -4384,6 +4483,8 @@ class Game {
     this.weather.mode = 'despejado'; this.weather.reset();
     this.hotbar = this.hotbar.map(() => 0); this.updateHotbar();
     this.captureMode = true;
+    // still: todo quieto (sin animaciones, partículas ni nubes que se muevan): la misma escena sale siempre igual.
+    this.captureStill = !!scene.still; this.lightUniforms.uTime.value = 0;
     if (!this.photoMode) this.togglePhotoMode();
     await this.startWorld(w, { x: ox, y: H - 2, z: oz, yaw: 0, pitch: 0, flying: true });
     return { ox, oy, oz };

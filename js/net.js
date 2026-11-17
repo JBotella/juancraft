@@ -254,7 +254,7 @@ class Avatar {
   setLook(look) { const l = cleanLook(look); if (l) this.buildBody(Object.assign(defaultLook(this.name), l)); }
 
   set(ev) {
-    this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn;
+    this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn; this.sitting = !!ev.si;
     if (!this.seen) { this.pos.copy(this.target); this.yaw = this.targetYaw; this.seen = true; this.group.visible = true; }
     this.follow.push(this.pos, this.yaw, ev.x, ev.y, ev.z, ev.yaw, netNow());
   }
@@ -268,6 +268,8 @@ class Avatar {
     this.phase += speed * dt * 2.2;
     const sw = Math.sin(this.phase) * Math.min(0.8, speed * 0.25);
     this.legL.rotation.x = sw; this.legR.rotation.x = -sw; this.armL.rotation.x = -sw; this.armR.rotation.x = sw;
+    // Sentado: las piernas, hacia delante (el muñeco mira a -z: girar +90° en x las lleva hacia delante); los brazos, un poco.
+    if (this.sitting) { this.legL.rotation.x = this.legR.rotation.x = Math.PI / 2; this.armL.rotation.x = this.armR.rotation.x = 0.45; }
     if (this.cape) this.cape.rotation.x = 0.08 + Math.min(0.7, speed * 0.1);
     // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo. Antes iba
     // con el signo cambiado y en tercera persona la cabeza miraba arriba al mirar abajo, y al revés.
@@ -418,7 +420,7 @@ class Net {
     this.sendTimer -= dt;
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
-      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0 };
+      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat ? 1 : 0 };
       const key = JSON.stringify(pos);
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {

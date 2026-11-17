@@ -1822,6 +1822,13 @@ los cañones quedan listos casi al momento, en vez de esperar sus segundos de re
 Clic derecho en un **surtidor de fuente** (normal o alto) o en una **fuente de parque** la apaga: sin chorro, ni gotas,
 ni ruido de agua. Otro clic derecho la vuelve a encender. (Para poner un bloque encima de una fuente, agáchate con Mayús.)
 
+### Sentarse
+
+**Clic derecho** en un banco, una silla, un taburete, un sofá o un trono y te sientas: a la altura del asiento y de
+espaldas al respaldo (en un taburete, mirando hacia donde mirabas). Para levantarte, muévete, salta o agáchate: te
+levantas delante del asiento (o encima, si delante no hay sitio). En tercera persona, y los demás en una partida en red,
+ven tu muñeco sentado. Para poner un bloque encima de un asiento, agáchate con Mayús.
+
 ### Braseros y piras
 
 En *Luces → Antorchas, velas y fuego*, junto a la hoguera: fuegos grandes que dan **la luz más fuerte** del juego.
@@ -1852,7 +1859,9 @@ alto → apagado.
 
 El chorro sigue su parábola hasta el agua (su superficie), el suelo o un bloque, aunque estén muy por debajo de la
 boquilla (hasta 16 bloques): cuanto más alto la subes, más lejos cae, como el de verdad. Y salpica donde cae. La corona
-del vertical sale subiendo por encima del chorro antes de caer, como un paraguas.
+del vertical sale subiendo por encima del chorro antes de caer, como un paraguas. Si cambias el agua o el suelo donde cae
+(llenas o vacías el estanque), el chorro se adapta en el momento. El agua de fuentes y surtidores suena con gotas y
+chapoteos, sobre un murmullo bajito (antes era un ruido de fondo que, con varias fuentes, parecía viento).
 
 ### Sin parpadeos
 

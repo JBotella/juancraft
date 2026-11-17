@@ -801,7 +801,7 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
     comp('chorro animado: solo sus piezas, con la textura estirada dentro de su casilla', jb.every((x) => x.anim) && all.filter((x) => x.anim).length === jb.length && dentro && !BLOCKS[fp].animated);
     comp('salpica donde caen los chorritos, dentro de la pila', BLOCKS[fp].splash.length === 4 && BLOCKS[fp].splash.every(([x, z]) => x > 4.5 / 16 && x < 11.5 / 16 && z > 4.5 / 16 && z < 11.5 / 16));
     const mesher = fs.readFileSync(path.join(__dirname, '..', 'js', 'mesher.js'), 'utf8'), game = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
-    comp('mesher: animación por pieza (box.anim); game.js: las salpicaduras', mesher.includes('mb.anim = def.animated ? true : box.anim || false;') && mesher.includes("this.anim === 'fast' ? 2.25") && BLOCKS[fp].boxes.filter((x) => x.jet).every((x) => x.anim === 'fast') && game.includes('d.splashFn ? d.splashFn('));
+    comp('mesher: animación por pieza (box.anim); game.js: las salpicaduras', mesher.includes('mb.anim = def.animated ? true : box.anim || false;') && mesher.includes("this.anim === 'fast' ? 2.25") && BLOCKS[fp].boxes.filter((x) => x.jet).every((x) => x.anim === 'fast') && game.includes('e.splash = d.splashFn(') && game.includes('const pts = d.splashFn ? e.splash'));
   }
 }
 

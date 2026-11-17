@@ -2318,11 +2318,13 @@ const JET11 = {};
   };
   // Dónde cae en llano (a la altura y0 + dy): para la forma de entrada (el inventario, comprobar...).
   const flatLanding = (tanT, k, y0, yL) => (tanT + Math.sqrt(tanT * tanT + 4 * k * Math.max(0, y0 - yL))) / (2 * k);
-  // La parábola de 0 a sL, en tramos (más cuanto más sube y baja), cada uno con su casilla (sube o baja) estirada sobre él.
+  // La parábola de 0 a sL, en tramos (más cuanto más sube y baja, hasta 60), cada uno con su casilla (sube o baja) estirada sobre él.
   const para = (x0, y0, tanT, k, sL) => {
     const yAt = (t) => y0 + tanT * t - k * t * t, ta = tanT / (2 * k), yEnd = yAt(sL);
     const yMax = ta > 0 && ta < sL ? yAt(ta) : Math.max(y0, yEnd);
-    const n = Math.max(2, Math.ceil((sL + (yMax - y0) + (yMax - yEnd)) / 1.25)), r = [];
+    // (Como mucho 60 tramos: en una caída larga, más altos; en un chorrito que cae casi en vertical no se nota, y así un
+    // surtidor subido muy alto no se dibuja con cientos de cajas.)
+    const n = Math.min(60, Math.max(2, Math.ceil((sL + (yMax - y0) + (yMax - yEnd)) / 1.25))), r = [];
     for (let i = 0; i < n; i++) {
       const t0 = (sL * i) / n, t1 = (sL * (i + 1)) / n, ya = yAt(t0), yb = yAt(t1);
       r.push([[x0 + t0, Math.min(ya, yb) - 0.6, 7.4, x0 + t1, Math.max(ya, yb) + 0.6, 8.6], yb >= ya ? T.jetUp : T.jetDown]);
