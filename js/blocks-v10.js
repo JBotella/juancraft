@@ -1967,8 +1967,10 @@ const FOUNTAINS11 = [];
   SPEAR10.railMaskFn = (get, x, y, z, id, collide) => flatShape(get, x, y, z, BLOCKS[id].railMask, BLOCKS[id].railStyle !== 'post', collide);
   SPEAR10.railMaskAt = maskAt;
   const railAt = (get, x, y, z) => BLOCKS[get(x, y, z)].railKind;
-  // ¿Hay pared (o más escalera) a ese lado, a la altura del peldaño o de la barandilla?
-  const closed = (get, x, y, z) => !!(BLOCKS[get(x, y, z)].solid || BLOCKS[get(x, y - 1, z)].solid);
+  // ¿Hay pared (o más escalera) a ese lado, a la altura del peldaño o de la barandilla? (Solo a esas dos alturas: el
+  // suelo de debajo del peldaño no cuenta. Si contara, en el primer tramo de una escalera, puesta sobre el suelo, los dos
+  // lados saldrían cerrados y la barandilla iría siempre a la izquierda, aunque la derecha diera al vacío.)
+  const closed = (get, x, y, z) => !!BLOCKS[get(x, y, z)].solid;
   const T = SPEAR10.tex, C = SPEAR10.colors;
   const colors = [['de hierro', T.iron], ['oxidada', T.rust], ['de fundición', T.cast], ['blanca', T.white], ['dorada', T.gold], ['verde', C.green.tex], ['negra', C.black.tex]];
   SPEAR10.stairRailings = []; SPEAR10.railings = [];
