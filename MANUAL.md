@@ -1822,6 +1822,20 @@ los cañones quedan listos casi al momento, en vez de esperar sus segundos de re
 Clic derecho en un **surtidor de fuente** (normal o alto) o en una **fuente de parque** la apaga: sin chorro, ni gotas,
 ni ruido de agua. Otro clic derecho la vuelve a encender. (Para poner un bloque encima de una fuente, agáchate con Mayús.)
 
+### Braseros y piras
+
+En *Luces → Antorchas, velas y fuego*, junto a la hoguera: fuegos grandes que dan **la luz más fuerte** del juego.
+**Clic derecho** los apaga y los enciende, como la hoguera.
+
+- **Brasero:** base moldurada, columna y, arriba, una cesta de barrotes de hierro con brasas y llamas. Luz cálida, algo
+  de humo y chispas. En los ocho colores de la herrería. Para tenerlo más alto, ponlo sobre una columna o un pilar.
+- **Pira de leña:** troncos cruzados en cuatro capas, con brasas en medio y llamas grandes, como las de las almenaras y
+  los faros. Luz anaranjada, una columna de humo alta que se ve de lejos y chispas.
+
+El fuego (de la hoguera, los braseros y la pira) suena sobre todo con el chisporroteo de la leña: el rumor de fondo, que
+se oía demasiado y parecía viento, está al mínimo. Y el **humo** (de todos los fuegos y chimeneas) ya no es denso:
+es translúcido, más claro, y se va desvaneciendo al subir.
+
 ### Surtidores para estanques y fuentes hechas a mano
 
 En *Naturaleza → Agua y líquidos*, junto a los otros surtidores: boquillas de bronce que se pueden poner dentro del agua

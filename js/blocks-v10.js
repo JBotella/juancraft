@@ -2432,6 +2432,68 @@ const JET11 = {};
   JET11.landY = landY;
 }
 
+// ---------- Brasero de pie y pira de leña ----------
+// Fuegos grandes, que iluminan todo lo que se puede (luz 15). Clic derecho: se apagan y se encienden (como la hoguera).
+// - Brasero: base moldurada, columna y, arriba, una cesta de barrotes de hierro con brasas y llamas que asoman por encima.
+//   Luz cálida, algo de humo y chispas. En los ocho colores de la herrería.
+// - Pira de leña: troncos cruzados en cuatro capas con brasas en medio y llamas grandes (casi bloque y medio por encima),
+//   como las de las almenaras y los faros. Luz anaranjada, mucho humo y chispas.
+// Van al final: sus números son los últimos.
+const FIRE11 = { braziers: [], pyre: 0 };
+{
+  // Brasas: rojo oscuro con puntos naranjas y amarillos.
+  const tEmbers = newTile((a, t) => { a.fill(t, [70, 22, 10], 0.25); a.specks(t, 40, [[230, 90, 20], [255, 170, 40], [160, 40, 12]]); });
+  const fireCross = (y0, h, w) => ({ tile: T_FIRE_ANIM, y0, h, w });
+  // Brasero. En dieciseisavos; ninguna caja se mete en otra (se tocan).
+  const brazier = [
+    [4, 0, 4, 12, 1, 12], [5, 1, 5, 11, 2, 11], [7, 2, 7, 9, 8, 9], [5.5, 8, 5.5, 10.5, 9, 10.5], [3, 9, 3, 13, 10, 13],   // base, columna, collar, fondo
+    [3, 10, 3, 4, 14, 4], [12, 10, 3, 13, 14, 4], [3, 10, 12, 4, 14, 13], [12, 10, 12, 13, 14, 13],                       // barrotes de las esquinas
+    [7.5, 10, 3, 8.5, 14, 4], [7.5, 10, 12, 8.5, 14, 13], [3, 10, 7.5, 4, 14, 8.5], [12, 10, 7.5, 13, 14, 8.5],             // y de en medio
+    [2.5, 14, 2.5, 13.5, 15, 3.5], [2.5, 14, 12.5, 13.5, 15, 13.5], [2.5, 14, 3.5, 3.5, 15, 12.5], [12.5, 14, 3.5, 13.5, 15, 12.5],   // aro de arriba
+  ];
+  const coals = [4, 10, 4, 12, 11.5, 12];
+  const T = SPEAR10.tex, C = SPEAR10.colors;
+  const colors = [['de hierro', T.iron], ['oxidado', T.rust], ['de fundición', T.cast], ['blanco', T.white], ['dorado', T.gold], ['rojo', T.red], ['verde', C.green.tex], ['negro', C.black.tex]];
+  const brazierBoxes = (t) => brazier.map((b) => box(b)).concat([Object.assign(box(coals), { t: tEmbers })]);
+  for (const [m, t] of colors) {
+    const lit = newIds(2), boxes = brazierBoxes(t);
+    for (let s = 0; s < 2; s++) {
+      defBlock(lit + s, 'Brasero ' + m, t, {
+        shape: 'boxes', boxes, itemBoxes: boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', item: lit,
+        interact: 'switch', switchTo: lit + (1 - s),
+        // Encendido: la luz más fuerte, cálida; las llamas, desde las brasas; el brillo, encima de ellas (flameBoxes).
+        ...(s === 0 ? { light: 15, lightColor: LIGHT_TINT.calida, emitter: 'brazier', innerCross: fireCross(11 / 16, 0.7, 0.7), flameBoxes: [boxes.length - 1] } : {}),
+      });
+    }
+    FIRE11.braziers.push(lit);
+  }
+  // Pira de leña: troncos de 2,5 de grueso, cruzados en cuatro capas; brasas en el hueco de en medio.
+  const logT = BLOCKS[B.LOG].tex[0];   // la corteza
+  const logs = [];
+  for (let k = 0; k < 4; k++) {
+    const y0 = k * 2.5, y1 = y0 + 2.5;
+    if (k % 2 === 0) logs.push([1, y0, 3, 15, y1, 5.5], [1, y0, 10.5, 15, y1, 13]);
+    else logs.push([3, y0, 1, 5.5, y1, 15], [10.5, y0, 1, 13, y1, 15]);
+  }
+  const pyreBoxes = logs.map((b) => Object.assign(box(b), { t: logT })).concat([Object.assign(box([5.5, 0, 5.5, 10.5, 6, 10.5]), { t: tEmbers })]);
+  const pyre = newIds(2);
+  for (let s = 0; s < 2; s++) {
+    defBlock(pyre + s, 'Pira de leña', logT, {
+      shape: 'boxes', boxes: pyreBoxes, itemBoxes: pyreBoxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'wood', item: pyre,
+      interact: 'switch', switchTo: pyre + (1 - s),
+      ...(s === 0 ? { light: 15, lightColor: LIGHT_TINT.lava, emitter: 'pyre', innerCross: fireCross(0.3, 1.45, 1), flameBoxes: [pyreBoxes.length - 1] } : {}),
+    });
+  }
+  FIRE11.pyre = pyre;
+  // En el menú, junto a la hoguera.
+  for (const tab of INVENTORY_TABS) {
+    const put = (list) => { const k = list.indexOf(B.CAMPFIRE); if (k >= 0) list.splice(k + 1, 0, ...[...FIRE11.braziers, pyre].filter((i) => !list.includes(i))); };
+    put(tab.items);
+    for (const g of tab.groups || []) put(g.items);
+  }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^brasero /]);
+}
+
 // ---------- Orden del menú de farolas y verjas ----------
 // Cada color se fue añadiendo al final, y las piezas blancas y doradas salían sueltas. Aquí se juntan: cada pieza
 // (farol, brazo, curva, barra, poste, verja, puerta...) con todos sus colores seguidos, en el sitio donde aparecía la

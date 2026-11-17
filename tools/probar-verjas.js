@@ -805,6 +805,24 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
   }
 }
 
+// ---------- 9f. Brasero de pie y pira de leña ----------
+{
+  const F = ejec('FIRE11');
+  const ok = (lit) => BLOCKS[lit].light === 15 && BLOCKS[lit].innerCross && BLOCKS[lit].emitter && BLOCKS[lit].switchTo === lit + 1 &&
+    !BLOCKS[lit + 1].light && !BLOCKS[lit + 1].innerCross && !BLOCKS[lit + 1].emitter && BLOCKS[lit + 1].switchTo === lit && BLOCKS[lit + 1].item === lit;
+  comp('brasero: ocho colores; encendido, luz 15, llamas y humo; clic derecho lo apaga (sin luz ni llamas) y lo enciende', F.braziers.length === 8 && F.braziers.every(ok));
+  comp('pira de leña: luz 15 (anaranjada), llamas grandes (casi bloque y medio por encima); clic derecho la apaga y la enciende',
+    ok(F.pyre) && BLOCKS[F.pyre].lightColor === ejec('LIGHT_TINT.lava') && BLOCKS[F.pyre].innerCross.y0 + BLOCKS[F.pyre].innerCross.h > 1.6);
+  comp('las llamas del brasero salen de sus brasas (el brillo, encima de ellas)', BLOCKS[F.braziers[0]].innerCross.y0 * 16 >= 11 && BLOCKS[F.braziers[0]].boxes[BLOCKS[F.braziers[0]].flameBoxes[0]].b[4] * 16 === 11.5);
+  comp('braseros y pira, en Luces > Antorchas, velas y fuego, junto a la hoguera', [...F.braziers, F.pyre].every((b) => enGrupo('Luces', 'Antorchas, velas y fuego', b)));
+  const game = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8'), audio = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf8');
+  comp('game.js: humo, llamas y chispas del brasero y de la pira, y suenan como la hoguera', game.includes("case 'brazier': {") && game.includes("case 'pyre': {") && game.includes("type === 'brazier'") && game.includes("if (type === 'pyre') fire +="));
+  const part = fs.readFileSync(path.join(__dirname, '..', 'js', 'particles.js'), 'utf8');
+  comp('el humo, translúcido (por tramado) y se desvanece; lo demás, opaco', /const SMOKE_ALPHA = 0\.\d+;/.test(part) && part.includes('> vAlpha) discard;') && part.includes('this.kind[i] === 1 ? SMOKE_ALPHA : 1'));
+  { const m = audio.match(/const FIRE_RUMBLE = ([\d.]+);/), v = m ? +m[1] : NaN;
+    comp('el rumor de fondo del fuego, al mínimo que aún se nota (sonaba a viento); los chasquidos, igual', v > 0 && v <= 0.006 && audio.includes('crackle(Math.min(1, level)'), v); }
+}
+
 // ---------- 9a. Colgar de una cadena ----------
 // Las cosas que cuelgan miraban si encima había una cadena (chainLike), pero ninguna cadena lo tenía; y el botafumeiro y
 // los faroles solo aceptaban un bloque sólido.

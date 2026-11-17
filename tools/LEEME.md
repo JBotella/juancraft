@@ -231,6 +231,7 @@ Escenas:
   `estanque` (tres surtidores regulables, bajo, medio y alto, en un estanque); `surtidores` (estanque de dos de hondo
   con un regulable subido en tubos, uno cerrado y uno vertical); `tubos` (estanque de tres de hondo con los tres
   surtidores subidos en tubos: a ras del agua y cuatro bloques más arriba).
+- `fuegos` (una hoguera, dos braseros y una pira sobre un pedestal: mejor con `capturar.js fuegos --noche`).
 - De perfil: `barandilla`, `verja` y `pilares` (escalera con sus rellanos); `losas` (barandilla recta sobre suelo,
   losas y bloques enteros); `bancosFrente` (tres bancos de parque que se unen y uno individual; desde arriba, `bancos`;
   en U, con dos esquinas, `bancosL`); `adosada` (fuente adosada a una pared; desde arriba, `adosadaArriba`); `colgada`

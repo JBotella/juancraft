@@ -1984,7 +1984,7 @@ class Game {
           // Halos: llamas (en cada vela) y lámparas, faroles, piedra luminosa... (en el centro de la pieza).
           if (def.light >= 8 && !def.liquid && glowN < 1500) {
             const tint = LIGHT_TINTS[def.lightColor || 0];
-            if (type === 'candle' || type === 'torch' || type === 'campfire' || type === 'fire') {
+            if (type === 'candle' || type === 'torch' || type === 'campfire' || type === 'fire' || type === 'brazier' || type === 'pyre') {
               for (const i of def.flameBoxes || [0]) { const b = def.boxes && def.boxes[i] ? def.boxes[i].b : [0.4, 0.3, 0.4, 0.6, 0.7, 0.6];
                 glowAdd(0, x + (b[0] + b[3]) / 2, y + b[4] + 0.05, z + (b[2] + b[5]) / 2, tint, type === 'candle' ? 0.8 : 1); }
             } else if (!type) {
@@ -2000,7 +2000,8 @@ class Game {
             if (Math.random() > 0.35) return; // no hace falta seguirlas todas
           }
           const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y, z + 0.5 - p.z);
-          if (type === 'fire' || type === 'campfire') fire += Math.max(0, 1 - d / 12);
+          if (type === 'fire' || type === 'campfire' || type === 'brazier') fire += Math.max(0, 1 - d / 12);
+          if (type === 'pyre') fire += Math.max(0, 1.4 - d / 14);   // la pira, grande: se oye más y desde más lejos
           if (type === 'fountain' || type === 'waterfall') water += Math.max(0, 1 - d / 14);
           if (type === 'censer') {
             // El botafumeiro llena el aire desde abajo, por donde pasa.
@@ -2219,6 +2220,23 @@ class Game {
             P.spawn({ x: e.bx + 0.5 + (Math.random() - 0.5) * r * 2, y: e.by + 0.05, z: e.bz + 0.5 + (Math.random() - 0.5) * r * 2, vx: Math.cos(a) * 1.2, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * 1.2, life: 1.5, size: 0.14 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
           }
           e.t = 0.05;
+          break;
+        }
+        case 'brazier': {
+          // Brasero: llamas pequeñas desde las brasas (a 11,5 de 16), algo de humo por encima y alguna chispa.
+          const top = e.by + 0.72;
+          for (let i = 0; i < 2; i++) P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: top, z: e.bz + 0.3 + Math.random() * 0.4, vy: 0.9 + Math.random() * 0.5, life: 0.45, size: 0.26 + Math.random() * 0.1, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
+          if (Math.random() < 0.35) { const c = gray(0.6); P.spawn({ x: e.bx + 0.4 + Math.random() * 0.2, y: e.by + 1.3, z: e.bz + 0.4 + Math.random() * 0.2, vx: (Math.random() - 0.5) * 0.15, vy: 1.1, vz: (Math.random() - 0.5) * 0.15, life: 3, size: 0.35, grow: 0.3, uv: smoke, r: c, g: c, b: c, kind: 1 }); }
+          if (Math.random() < 0.12) P.spawn({ x: e.bx + 0.5, y: top + 0.2, z: e.bz + 0.5, vx: (Math.random() - 0.5) * 0.8, vy: 1.8 + Math.random(), vz: (Math.random() - 0.5) * 0.8, life: 0.9, size: 0.07, grav: 2, uv: spark, r: 1, g: 1, b: 1, kind: 2 });
+          e.t = 0.08 + Math.random() * 0.06;
+          break;
+        }
+        case 'pyre': {
+          // Pira: llamas grandes por toda la leña, una columna de humo alta (se ve de lejos, como la de una almenara) y chispas.
+          for (let i = 0; i < 4; i++) P.spawn({ x: e.bx + 0.15 + Math.random() * 0.7, y: e.by + 0.4 + Math.random() * 0.3, z: e.bz + 0.15 + Math.random() * 0.7, vy: 1.3 + Math.random() * 0.8, life: 0.6, size: 0.42 + Math.random() * 0.18, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
+          if (Math.random() < 0.7) { const c = gray(0.55); P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: e.by + 1.7, z: e.bz + 0.3 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.12, vy: 2 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.12, life: 7 + Math.random() * 2, size: 0.7, grow: 0.4, drag: 0.04, uv: smoke, r: c, g: c, b: c, kind: 1 }); }
+          if (Math.random() < 0.35) P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: e.by + 1, z: e.bz + 0.3 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 1.2, vy: 2.5 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.2, life: 1.2, size: 0.08, grav: 2, uv: spark, r: 1, g: 1, b: 1, kind: 2 });
+          e.t = 0.06 + Math.random() * 0.05;
           break;
         }
         case 'campfire': {

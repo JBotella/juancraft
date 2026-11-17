@@ -255,6 +255,14 @@ const escenas = {
     pon(-4, -2, 4, J.base + 4 + 3); pon(-4, -4, 4, J.closed.base + 4 + 3); pon(2, -3, 4, J.vertical.base + 3);
     return [c, 'arriba'];
   },
+  // Fuegos: una hoguera, dos braseros (de fundición y dorado) y una pira de leña sobre un pedestal de piedra (para ver la
+  // luz: tools/capturar.js fuegos --noche).
+  fuegos: () => {
+    const c = {}, F = ejec('FIRE11');
+    for (let x = -4; x < 5; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    c['-3,1,0'] = ejec('B.CAMPFIRE'); c['-1,1,0'] = F.braziers[2]; c['1,1,0'] = F.braziers[4]; c['3,1,0'] = PIEDRA; c['3,2,0'] = F.pyre;
+    return [c, 'arriba'];
+  },
   anillo: () => {
     const c = {}, R = SP.railings[0];
     for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++) c[x + ',0,' + z] = PIEDRA;

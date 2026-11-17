@@ -14,38 +14,45 @@ class Particles {
     this.p = F(3); this.v = F(3); this.life = F(1); this.maxLife = F(1);
     this.size = F(1); this.grow = F(1); this.grav = F(1); this.drag = F(1);
     this.uvr = F(4); this.col = F(3); this.kind = new Uint8Array(max); // 0 trozo, 1 humo, 2 llama/chispa, 3 burbuja, 4 gota, 5 hoja
+    // Cuánto se ve (1: del todo). El humo, translúcido (SMOKE_ALPHA), y se va desvaneciendo; lo demás, opaco.
+    this.alpha = F(1);
     // Atributos que van a la tarjeta gráfica.
     const g = new THREE.BufferGeometry();
     this.aPos = new THREE.BufferAttribute(F(3), 3);
     this.aUv = new THREE.BufferAttribute(F(4), 4);
     this.aCol = new THREE.BufferAttribute(F(3), 3);
     this.aSize = new THREE.BufferAttribute(F(1), 1);
-    for (const a of [this.aPos, this.aUv, this.aCol, this.aSize]) a.setUsage(THREE.DynamicDrawUsage);
+    this.aAlpha = new THREE.BufferAttribute(F(1), 1);
+    for (const a of [this.aPos, this.aUv, this.aCol, this.aSize, this.aAlpha]) a.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.aPos);
     g.setAttribute('aUv', this.aUv);
     g.setAttribute('aColor', this.aCol);
     g.setAttribute('aSize', this.aSize);
+    g.setAttribute('aAlpha', this.aAlpha);
     g.setDrawRange(0, 0);
     this.uniforms = { map: { value: texture }, uScale: { value: 400 } };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: `
-        attribute vec4 aUv; attribute vec3 aColor; attribute float aSize;
-        varying vec4 vUv; varying vec3 vColor;
+        attribute vec4 aUv; attribute vec3 aColor; attribute float aSize; attribute float aAlpha;
+        varying vec4 vUv; varying vec3 vColor; varying float vAlpha;
         uniform float uScale;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize * uScale / -mv.z;
-          vUv = aUv; vColor = aColor;
+          vUv = aUv; vColor = aColor; vAlpha = aAlpha;
         }`,
       fragmentShader: `
         uniform sampler2D map;
-        varying vec4 vUv; varying vec3 vColor;
+        varying vec4 vUv; varying vec3 vColor; varying float vAlpha;
         void main() {
           vec2 uv = vUv.xy + vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y) * vUv.zw;
           vec4 c = texture2D(map, uv);
           if (c.a < 0.5) discard;
+          // Translúcido por tramado: deja sin pintar una parte de los píxeles (fija en la pantalla), tanto más cuanto menos
+          // se ve. Sin mezclas ni ordenar: no cuesta nada y va con el estilo de píxeles.
+          if (vAlpha < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vAlpha) discard;
           gl_FragColor = vec4(c.rgb * vColor, 1.0);
         }`,
     });
@@ -71,6 +78,7 @@ class Particles {
     this.uvr.set(o.uv, i * 4);
     this.col[i * 3] = o.r; this.col[i * 3 + 1] = o.g; this.col[i * 3 + 2] = o.b;
     this.kind[i] = o.kind || 0;
+    this.alpha[i] = o.alpha !== undefined ? o.alpha : this.kind[i] === 1 ? SMOKE_ALPHA : 1;
   }
 
   // Trozo aleatorio de 4x4 píxeles de una casilla del atlas.
@@ -91,7 +99,7 @@ class Particles {
     this.life[i] = this.life[j]; this.maxLife[i] = this.maxLife[j];
     this.size[i] = this.size[j]; this.grow[i] = this.grow[j]; this.grav[i] = this.grav[j]; this.drag[i] = this.drag[j];
     this.uvr.copyWithin(i * 4, j * 4, j * 4 + 4); this.col.copyWithin(i * 3, j * 3, j * 3 + 3);
-    this.kind[i] = this.kind[j];
+    this.kind[i] = this.kind[j]; this.alpha[i] = this.alpha[j];
   }
 
   update(dt, world) {
@@ -160,14 +168,18 @@ class Particles {
     this.aUv.array.set(this.uvr.subarray(0, this.n * 4));
     this.aCol.array.set(this.col.subarray(0, this.n * 3));
     for (let i = 0; i < this.n; i++) {
-      // Las llamas y el humo se encogen al final de su vida.
+      // Las llamas se encogen al final de su vida; el humo, poco, y se desvanece (desde la mitad de su vida).
       const fade = this.kind[i] === 0 ? 1 : this.kind[i] === 5 ? Math.min(1, this.life[i] / 1.5) : Math.min(1, this.life[i] / (this.maxLife[i] * 0.35));
-      this.aSize.array[i] = this.size[i] * fade;
+      const smoke = this.kind[i] === 1;
+      this.aSize.array[i] = this.size[i] * (smoke ? 0.6 + 0.4 * fade : fade);
+      this.aAlpha.array[i] = smoke ? this.alpha[i] * Math.min(1, this.life[i] / (this.maxLife[i] * 0.5)) : this.alpha[i];
     }
-    for (const a of [this.aPos, this.aUv, this.aCol, this.aSize]) a.needsUpdate = true;
+    for (const a of [this.aPos, this.aUv, this.aCol, this.aSize, this.aAlpha]) a.needsUpdate = true;
     this.geometry.setDrawRange(0, this.n);
   }
 
   clear() { this.n = 0; this.geometry.setDrawRange(0, 0); }
 }
 Particles.wind = { x: 0, z: 0 }; // viento para las hojas que caen (lo mueve nature.js)
+// Cuánto se ve el humo al salir (luego se desvanece): más, parecía denso, como algodón.
+const SMOKE_ALPHA = 0.55;

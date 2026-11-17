@@ -159,9 +159,18 @@ const Sound = (() => {
     burst({ type: 'bandpass', f: 1500, q: 0.5 }, 0.4 * g, 0.6, 1, sfx, 0.05);
   }
 
-  // Sonidos continuos (fuego, lluvia): un ruido en bucle con el volumen que indique el juego.
+  // Sonidos continuos (fuego, lluvia, agua): un ruido en bucle con el volumen que indique el juego. El del fuego, casi al
+  // mínimo (FIRE_RUMBLE: era 0,16, luego 0,055 y 0,015, y aún parecía viento): lo mínimo que aún se nota; del fuego se
+  // oyen sobre todo los chasquidos.
+  const FIRE_RUMBLE = 0.005;
   function ambient(name, level) {
     if (!ctx) return;
+    // El fuego chisporrotea: chasquidos cortos y flojos, a un ritmo tranquilo (más seguidos cuanto más cerca). Y, debajo,
+    // un rumor grave casi al mínimo (más alto sonaba a viento).
+    if (name === 'fire' && level > 0.05 && ctx.currentTime >= nextCrackle) {
+      crackle(Math.min(1, level) * CONFIG.audio.ambientVolume);
+      nextCrackle = ctx.currentTime + (0.12 + Math.random() * 0.5) / Math.max(0.3, level);
+    }
     let l = loops[name];
     if (!l) {
       if (level <= 0) return;
@@ -170,7 +179,7 @@ const Sound = (() => {
       const f = ctx.createBiquadFilter();
       if (name === 'rain') { f.type = 'highpass'; f.frequency.value = 1100; }
       else if (name === 'water') { f.type = 'lowpass'; f.frequency.value = 900; } // surtidores y cascadas
-      else if (name === 'fire') { f.type = 'lowpass'; f.frequency.value = 320; f.Q.value = 0.4; } // fuego: rumor grave y suave
+      else if (name === 'fire') { f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.3; } // fuego: rumor grave, casi nada
       else { f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 0.6; }
       const g = ctx.createGain(); g.gain.value = 0;
       src.connect(f); f.connect(g); g.connect(sfx);
@@ -178,13 +187,8 @@ const Sound = (() => {
       l = loops[name] = { src, g };
     }
     const amb = CONFIG.audio.ambientVolume;
-    const target = Math.max(0, Math.min(1, level)) * (name === 'rain' ? 0.35 : name === 'fire' ? 0.16 : 0.25) * amb;
+    const target = Math.max(0, Math.min(1, level)) * (name === 'rain' ? 0.35 : name === 'fire' ? FIRE_RUMBLE : 0.25) * amb;
     l.g.gain.setTargetAtTime(target, ctx.currentTime, 0.4);
-    // El fuego chisporrotea: chasquidos cortos y flojos, a un ritmo tranquilo (más seguidos cuanto más cerca).
-    if (name === 'fire' && level > 0.05 && ctx.currentTime >= nextCrackle) {
-      crackle(Math.min(1, level) * amb);
-      nextCrackle = ctx.currentTime + (0.12 + Math.random() * 0.5) / Math.max(0.3, level);
-    }
   }
 
   // Música generativa: frases tranquilas sobre una escala pentatónica, con pausas largas.
