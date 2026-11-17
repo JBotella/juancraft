@@ -63,6 +63,10 @@ meten en los bloques, caen despacio y se posan en el suelo, y que el viento sopl
 **arcoíris**: que sale siempre al acabar un chaparrón con el sol fuera (también alto: asoma por encima del horizonte), de espaldas al sol, y no de
 noche ni en la tundra; que se apaga si vuelve a llover y se acaba solo.
 
+El azar del juego (viento, hojas, cantos) va con semilla, así que sale siempre igual. Con el azar de verdad, alguna
+comprobación fallaba muy de vez en cuando solo por mala suerte. Para probar con otra semilla:
+`set SEMILLA=7 && node tools\probar-naturaleza.js`.
+
 Varias cosas dependen del azar (cuándo canta un búho, cuántas hojas caen): las comprobaciones dejan
 margen para que no fallen por mala suerte. Si alguna falla de vez en cuando, ejecútalo varias veces antes
 de buscar un fallo.
@@ -221,7 +225,31 @@ reloj, buscar lo que flota) lo hace el script.
 
 Dibuja una escena de bloques, con sus formas de verdad, de perfil o desde arriba, en un PNG: sirve para ver a ojo cómo
 encajan las piezas sin abrir el juego (a qué altura queda una barandilla junto a otra, si una curva cierra bien...).
-Escenas: `barandilla`, `verja`, `pilares` (de perfil: escalera con sus rellanos), `esquina`, `esquinaMano`, `anillo`,
-`ele`, `formas`, `paso`, `sierra`, `sierraPilar`, `ese` y `esePilar` (desde arriba: barandilla recta en las esquinas de un rellano, puestas a mano o solas, también en las de hacia
-dentro de uno en L). Están al final del archivo; añade las que necesites. Lo más cercano se
+Escenas:
+
+- En 3D, para `capturar.js`: `escaleraL` y `escaleraU` (escaleras con giro, con la barandilla rodeando el rellano);
+  `estanque` (tres surtidores regulables, bajo, medio y alto, en un estanque); `surtidores` (estanque de dos de hondo
+  con un regulable subido en tubos, uno cerrado y uno vertical); `tubos` (estanque de tres de hondo con los tres
+  surtidores subidos en tubos: a ras del agua y cuatro bloques más arriba).
+- De perfil: `barandilla`, `verja` y `pilares` (escalera con sus rellanos); `losas` (barandilla recta sobre suelo,
+  losas y bloques enteros); `bancosFrente` (tres bancos de parque que se unen y uno individual; desde arriba, `bancos`;
+  en U, con dos esquinas, `bancosL`); `adosada` (fuente adosada a una pared; desde arriba, `adosadaArriba`); `colgada`
+  (la colgada, con aire debajo, junto a la de siempre); `fuentes` (una de parque y una adosada, para ver el chorro con
+  `capturar.js --fotogramas`).
+  La madera sale marrón y el hierro de los bancos, gris oscuro.
+- Desde arriba, barandilla recta: `esquina`, `esquinaMano`, `anillo` y `ele` (esquinas de un rellano, hechas
+  solas o con clic, también hacia dentro); `formas` (esquina, U y cerrada, con curvas y con pilares); `paso` (paso de
+  un bloque de ancho acabado en U); `sierra`, `sierraPilar`, `ese` y `esePilar` (bordillo en dientes de sierra y S con
+  codos, con curvas y con pilares).
+
+Están al final del archivo; añade las que necesites. Lo más cercano se
 pinta encima y algo más claro.
+
+## `node tools\capturar.js <escena> [--dir=carpeta] [--vistas=N] [--fotogramas=N --cada=ms] [--noche]`
+
+Capturas del juego de verdad (texturas, luz, animaciones) de una escena de las de `dibujar-escena.js`, sin abrir
+ninguna ventana: arranca el servidor con una carpeta de partidas temporal (no toca las tuyas), abre el juego en Chrome o
+Edge sin ventana (`?captura`: no carga ninguna partida), monta la escena en un mundo vacío sobre hierba, de día y
+despejado, y saca 4 vistas alrededor más una de cerca. Con `--fotogramas`, además, varias seguidas desde la de cerca
+(para ver si una animación se mueve). Deja las imágenes en la carpeta temporal (`juancraft-capturas`) y escribe sus
+rutas. Usa WebGL por software: va en cualquier equipo, aunque tarda unos segundos.

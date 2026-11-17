@@ -78,7 +78,9 @@ const informe = ejec(`(function () {
         for (let i = 0; i < 3; i++) {
           if (b[i] > b[i + 3]) malos.push(dónde + ': caja con el eje ' + 'xyz'[i] + ' del revés -> ' + b.join(','));
           // Las máquinas de asedio ocupan varios bloques a propósito, así que a esas no se les mira.
-          if (!d.siege && (b[i] < -2 || b[i + 3] > 3)) malos.push(dónde + ': caja con valores disparatados -> ' + b.join(','));
+          // (El chorro del surtidor regulable cae hasta a 3,5 bloques: sus cajas, «jet», pueden llegar a 5.)
+          const lim = caja.jet ? 5 : null;
+          if (!d.siege && (lim ? b[i] < -lim || b[i + 3] > lim + 1 : b[i] < -2 || b[i + 3] > 3)) malos.push(dónde + ': caja con valores disparatados -> ' + b.join(','));
         }
       }
     }
@@ -88,11 +90,13 @@ const informe = ejec(`(function () {
     if (d.place) { try { const r = d.place(ctxPoner); if (r !== null && r !== undefined && !BLOCKS[r]) malos.push(dónde + ': place() devuelve un bloque que no existe (' + r + ')'); } catch (e) { malos.push(dónde + ': place() falla -> ' + e.message); } }
     if (d.rotate) { try { const r = d.rotate(id); if (!BLOCKS[r]) malos.push(dónde + ': rotate() devuelve un bloque que no existe (' + r + ')'); } catch (e) { malos.push(dónde + ': rotate() falla -> ' + e.message); } }
     if (d.canStay) { try { d.canStay(get, 8, 8, 8, id); } catch (e) { malos.push(dónde + ': canStay() falla -> ' + e.message); } }
-    // Un interruptor (tapas, semáforo...) tiene que volver a su estado.
+    // Un interruptor (tapas, semáforo...) tiene que volver a su estado: dando la vuelta, en unos pocos clics (dos estados,
+    // o más: el surtidor regulable pasa por cuatro potencias).
     if (d.switchTo !== undefined) {
-      const otro = BLOCKS[d.switchTo];
-      if (!otro) malos.push(dónde + ': switchTo (' + d.switchTo + ') no existe');
-      else if (BLOCKS[otro.switchTo] !== d) malos.push(dónde + ': el interruptor no vuelve a su estado');
+      let k = d.switchTo, n = 0;
+      while (BLOCKS[k] && BLOCKS[k] !== d && n < 8) { k = BLOCKS[k].switchTo; n++; }
+      if (!BLOCKS[d.switchTo]) malos.push(dónde + ': switchTo (' + d.switchTo + ') no existe');
+      else if (BLOCKS[k] !== d) malos.push(dónde + ': el interruptor no vuelve a su estado');
     }
     // Aviso (no es un fallo): pieza no sólida que no dice dónde se apoya. Puede estar bien
     // (un arco, un nervio de bóveda o una puerta de valla abierta van en el aire a propósito),

@@ -29,7 +29,7 @@ function dibujar(cells, vista, color, salida, S = 64) {
   for (const k in cells) {
     const [x, y, z] = k.split(',').map(Number), b = cells[k], d = BLOCKS[b];
     const bs = d.shapeFn ? d.shapeFn(get, x, y, z, b, false) : d.boxes || [{ b: [0, 0, 0, 1, 1, 1] }];
-    for (const q of bs) { const v = q.b || q; boxes.push({ c: color(d, b), v: [x + v[0], y + v[1], z + v[2], x + v[3], y + v[4], z + v[5]] }); }
+    for (const q of bs) { const v = q.b || q; boxes.push({ c: color(d, b, q), v: [x + v[0], y + v[1], z + v[2], x + v[3], y + v[4], z + v[5]] }); }
   }
   // Ejes de la imagen: (u, w) y profundidad (lo más cercano, mayor).
   const U = (v) => (vista === 'lado' ? [v[0], v[3]] : [v[0], v[3]]);
@@ -59,7 +59,7 @@ function dibujar(cells, vista, color, salida, S = 64) {
 
 // ---------- Escenas ----------
 const SP = ejec('SPEAR10'), ESC = id('Escaleras de piedra'), PIEDRA = id('Piedra');
-const color = (d) => (d.railKind === 'flat' ? [60, 110, 220] : d.railKind === 'stair' ? [40, 40, 40] : d.stairSpear ? [30, 140, 60]
+const color = (d, b, q) => (q && q.jet ? [150, 200, 245] : q && q.t !== undefined && d.emitter === 'fountain' ? [70, 120, 190] : q && q.t !== undefined ? [176, 124, 72] : d.benchDir !== undefined ? [60, 70, 66] : d.railKind === 'flat' ? [60, 110, 220] : d.railKind === 'stair' ? [40, 40, 40] : d.stairSpear ? [30, 140, 60]
   : d.spear ? [200, 120, 30] : d.stair ? [150, 150, 150] : [190, 175, 150]);
 // Escalera de 3 escalones que sube hacia x+ (lado 1), de un rellano (x < 0, suelo a la altura 0) a otro (x > 2, a 3).
 function escalera(rellanoAbajo, encimaEsc, rellanoArriba, z = 0) {
@@ -67,6 +67,20 @@ function escalera(rellanoAbajo, encimaEsc, rellanoArriba, z = 0) {
   for (let x = -3; x <= -1; x++) { c[x + ',-1,' + z] = PIEDRA; if (rellanoAbajo) c[x + ',0,' + z] = rellanoAbajo; }
   for (let i = 0; i < 3; i++) { c[i + ',' + i + ',' + z] = ESC + 1; for (let y = -1; y < i; y++) c[i + ',' + y + ',' + z] = PIEDRA; if (encimaEsc) c[i + ',' + (i + 1) + ',' + z] = encimaEsc; }
   for (let x = 3; x <= 5; x++) { for (let y = -1; y <= 2; y++) c[x + ',' + y + ',' + z] = PIEDRA; if (rellanoArriba) c[x + ',3,' + z] = rellanoArriba; }
+  return c;
+}
+// Tres bancos que se unen y uno individual, en fila a lo largo de x, con el respaldo hacia z+ (estado 2).
+function bancos() {
+  const c = {}, P = ejec('PARK11');
+  for (let x = 0; x < 5; x++) c[x + ',0,0'] = PIEDRA;
+  for (let x = 0; x < 3; x++) c[x + ',1,0'] = P.benches[0] + 2;
+  c['3,1,0'] = P.singleBenches[0] + 2;
+  return c;
+}
+function adosada() {
+  const c = {}, F = ejec('PARK11.wallFountains')[0];
+  for (let x = -1; x < 2; x++) c[x + ',0,0'] = PIEDRA;
+  c['-1,1,0'] = PIEDRA; c['-1,2,0'] = PIEDRA; c['0,1,0'] = F + 3;
   return c;
 }
 const escenas = {
@@ -142,6 +156,105 @@ const escenas = {
     c['-1,1,0'] = R; c['0,1,0'] = P; c['1,1,0'] = ids.post[12]; c['2,1,0'] = R + 2; c['3,1,0'] = R + 2;
     return [c, 'arriba'];
   },
+  // Barandilla recta sobre suelo, sobre losas (medio bloque más arriba) y sobre bloques enteros (otro medio más): baja
+  // hasta la losa, y donde cambia la altura cada tramo acaba en su pilar.
+  losas: () => {
+    const c = {}, R = SP.railings[0], LOSA = id('Losa de piedra');
+    for (let x = 0; x < 9; x++) c[x + ',0,0'] = PIEDRA;
+    for (let x = 0; x < 3; x++) c[x + ',1,0'] = R;
+    for (let x = 3; x < 6; x++) { c[x + ',1,0'] = LOSA; c[x + ',2,0'] = R; }
+    for (let x = 6; x < 9; x++) { c[x + ',1,0'] = PIEDRA; c[x + ',2,0'] = R; }
+    return [c, 'lado'];
+  },
+  // Bancos de parque: tres seguidos (se unen en uno largo) y, al lado, uno individual (no se une). Desde arriba y de frente.
+  bancos: () => [bancos(), 'arriba'],
+  bancosFrente: () => [bancos(), 'lado'],
+  // Fuente adosada a una pared (al oeste, x-): de perfil y desde arriba. El chorro sale azul claro y el agua de la pila
+  // (y el caño) azul.
+  adosada: () => [adosada(), 'lado'],
+  adosadaArriba: () => [adosada(), 'arriba'],
+  // Colgada: puesta en la pared a la altura de los ojos (con aire debajo), baja un cuarto de bloque, sin pie. Al lado, la de
+  // siempre, sobre el suelo, para comparar.
+  colgada: () => {
+    const c = {}, F = ejec('PARK11.wallFountains')[0];
+    for (let z = 0; z < 3; z += 2) { for (let x = -1; x < 2; x++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 4; y++) c['-1,' + y + ',' + z] = PIEDRA; }
+    c['0,2,0'] = F + 3; c['0,1,2'] = F + 3;
+    return [c, 'lado'];
+  },
+  // Fuentes: una de parque y una adosada a una pared (para ver el chorro animado con tools/capturar.js --fotogramas).
+  fuentes: () => {
+    const c = {}, P = ejec('PARK11');
+    for (let x = -1; x < 3; x++) for (let z = -1; z < 2; z++) c[x + ',0,' + z] = PIEDRA;
+    c['0,1,0'] = P.fountains[0]; c['2,1,-1'] = PIEDRA; c['2,2,-1'] = PIEDRA; c['2,1,0'] = P.wallFountains[0];
+    return [c, 'arriba'];
+  },
+  // Bancos en L: una fila con el respaldo al norte (z-) y, en su esquina, otra hacia el sur con el respaldo al este;
+  // y, al otro lado, la L al revés (respaldo al oeste).
+  bancosL: () => {
+    const c = {}, B0 = ejec('PARK11').benches[0];
+    for (let x = -3; x < 4; x++) for (let z = 0; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    for (let x = 0; x < 3; x++) c[x + ',1,0'] = B0;          // fila, respaldo al norte (estado 0)
+    for (let z = 1; z < 3; z++) c['2,1,' + z] = B0 + 1;      // hacia el sur, respaldo al este
+    c['-1,1,0'] = B0; c['-2,1,0'] = B0; c['-3,1,1'] = B0 + 3; c['-3,1,2'] = B0 + 3; c['-3,1,0'] = B0;   // la L al revés
+    return [c, 'arriba'];
+  },
+  // Escalera en L: un tramo que sube hacia x+, un rellano con la barandilla en esquina y otro tramo que sube hacia z+;
+  // la barandilla, por fuera del giro.
+  escaleraL: () => {
+    const c = {}, R = SP.railings[0], ids = BLOCKS[R].railMaskIds, E = SP.stairRailings[0];
+    for (let x = -1; x < 5; x++) for (let z = -1; z < 5; z++) c[x + ',-1,' + z] = PIEDRA;
+    for (let i = 0; i < 3; i++) { c[i + ',' + i + ',0'] = ESC + 1; for (let y = 0; y < i; y++) c[i + ',' + y + ',0'] = PIEDRA; c[i + ',' + (i + 1) + ',0'] = E + 1; }
+    for (let y = 0; y < 3; y++) c['3,' + y + ',0'] = PIEDRA;
+    c['3,3,0'] = ids.curve[3];
+    for (let i = 0; i < 3; i++) { const z = i + 1, y = 3 + i; c['3,' + y + ',' + z] = ESC + 2; for (let k = 0; k < y; k++) c['3,' + k + ',' + z] = PIEDRA; c['3,' + (y + 1) + ',' + z] = E + 2; }
+    return [c, 'arriba'];
+  },
+  // Escalera en U: un tramo que sube hacia x+, un rellano de dos bloques con la barandilla en dos esquinas y otro tramo,
+  // al lado, que vuelve hacia x-; la barandilla, por fuera.
+  escaleraU: () => {
+    const c = {}, R = SP.railings[0], ids = BLOCKS[R].railMaskIds, E = SP.stairRailings[0];
+    for (let x = -2; x < 5; x++) for (let z = -1; z < 3; z++) c[x + ',-1,' + z] = PIEDRA;
+    for (let i = 0; i < 3; i++) { c[i + ',' + i + ',0'] = ESC + 1; for (let y = 0; y < i; y++) c[i + ',' + y + ',0'] = PIEDRA; c[i + ',' + (i + 1) + ',0'] = E + 1; }
+    for (let y = 0; y < 3; y++) { c['3,' + y + ',0'] = PIEDRA; c['3,' + y + ',1'] = PIEDRA; }
+    c['3,3,0'] = ids.curve[3]; c['3,3,1'] = ids.curve[6];
+    for (let i = 0; i < 3; i++) { const x = 2 - i, y = 3 + i; c[x + ',' + y + ',1'] = ESC + 3; for (let k = 0; k < y; k++) c[x + ',' + k + ',1'] = PIEDRA; c[x + ',' + (y + 1) + ',1'] = E + 3; }
+    return [c, 'arriba'];
+  },
+  // Estanque con tres surtidores regulables (potencia baja, media y alta) que echan el chorro hacia x+.
+  estanque: () => {
+    const c = {}, J = ejec('JET11.base'), AGUA = id('Agua');
+    for (let x = -5; x < 6; x++) for (let z = -3; z < 4; z++) { c[x + ',-1,' + z] = PIEDRA; c[x + ',0,' + z] = Math.abs(x) === 5 || Math.abs(z) === 3 ? PIEDRA : AGUA; }
+    for (let p = 1; p < 4; p++) c['-4,0,' + (p - 2)] = J + 4 + p;
+    return [c, 'arriba'];
+  },
+  // Estanque de dos de hondo: un surtidor regulable subido en dos tubos por encima del agua, uno cerrado sobre un tubo
+  // (a ras del agua) y uno vertical en medio, también sobre un tubo; todos a potencia alta.
+  surtidores: () => {
+    const c = {}, J = ejec('JET11'), AGUA = id('Agua');
+    for (let x = -5; x < 6; x++) for (let z = -3; z < 4; z++) {
+      c[x + ',-2,' + z] = PIEDRA;
+      const borde = Math.abs(x) === 5 || Math.abs(z) === 3;
+      c[x + ',-1,' + z] = borde ? PIEDRA : AGUA; c[x + ',0,' + z] = borde ? PIEDRA : AGUA;
+    }
+    c['-4,-1,-1'] = J.pipe; c['-4,0,-1'] = J.pipe; c['-4,1,-1'] = J.base + 4 + 3;    // regulable, por encima del agua
+    c['-4,-1,1'] = J.pipe; c['-4,0,1'] = J.closed.base + 4 + 3;                       // cerrado, a ras del agua
+    c['2,-1,0'] = J.pipe; c['2,0,0'] = J.vertical.base + 3;                            // vertical
+    return [c, 'arriba'];
+  },
+  // Estanque de tres de hondo con tubos desde el fondo que salen del agua: delante, los tres surtidores justo encima del
+  // agua; detrás, otros tres cuatro bloques más arriba (potencia alta).
+  tubos: () => {
+    const c = {}, J = ejec('JET11'), AGUA = id('Agua');
+    for (let x = -6; x < 7; x++) for (let z = -6; z < 7; z++) {
+      c[x + ',-4,' + z] = PIEDRA;
+      const borde = Math.abs(x) === 6 || Math.abs(z) === 6;
+      for (let y = -3; y < 0; y++) c[x + ',' + y + ',' + z] = borde ? PIEDRA : AGUA;
+    }
+    const pon = (x, z, n, id) => { for (let y = -3; y < n; y++) c[x + ',' + y + ',' + z] = J.pipe; c[x + ',' + n + ',' + z] = id; };
+    pon(-4, 2, 0, J.base + 4 + 3); pon(-4, 4, 0, J.closed.base + 4 + 3); pon(2, 3, 0, J.vertical.base + 3);
+    pon(-4, -2, 4, J.base + 4 + 3); pon(-4, -4, 4, J.closed.base + 4 + 3); pon(2, -3, 4, J.vertical.base + 3);
+    return [c, 'arriba'];
+  },
   anillo: () => {
     const c = {}, R = SP.railings[0];
     for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
@@ -156,4 +269,4 @@ if (require.main === module) {
   const [cells, vista] = f();
   console.log(dibujar(cells, vista, color, process.argv[3] || path.join(__dirname, '..', 'escena-' + e + '.png'), +(process.argv[4] || 64)));
 }
-module.exports = { dibujar };
+module.exports = { dibujar, escenas };

@@ -80,11 +80,12 @@ class MeshBuilder {
     this.tcol = up(this.tcol, this.cap * 3); this.idx = up(this.idx, this.cap * 2);
   }
 
-  // El canal azul marca las caras animadas (agua, lava, fuego...): 2 = animada.
+  // El canal azul marca las caras animadas (agua, lava, fuego...): 2 = animada (4 fotogramas, 5 por segundo); 2,25 =
+  // animada deprisa (anim: 'fast': 8 fotogramas, 12 por segundo; el chorro de las fuentes).
   light(sky, blk) {
     const c = this.col;
     if (this.item) { c[this.colN++] = sky; c[this.colN++] = sky; c[this.colN++] = sky; return; }
-    c[this.colN++] = sky; c[this.colN++] = blk; c[this.colN++] = this.anim ? 2 : 1;
+    c[this.colN++] = sky; c[this.colN++] = blk; c[this.colN++] = this.anim === 'fast' ? 2.25 : this.anim ? 2 : 1;
     const t = this.tint, tc = this.tcol;
     tc[this.tcolN++] = t[0]; tc[this.tcolN++] = t[1]; tc[this.tcolN++] = t[2];
   }
@@ -420,6 +421,8 @@ function meshChunk(world, cx, cy, cz) {
                 blk = !LIGHT_STOP[id] ? blkAt(x, y, z) : LIGHT_HALF[world.get(fx, fy, fz)] ? halfFaceLight(x, y, z, fx, fy, fz, box.b[1] + box.b[4] >= 1 || def.roof || def.ridge) : blkAt(fx, fy, fz);
               }
               const mb = def.transparent ? (def.liquid ? water : glass) : def.mirror ? mirror : solid;
+              // box.anim: solo esta caja va animada (el chorro de una fuente: su casilla tiene los fotogramas).
+              mb.anim = def.animated ? true : box.anim || false;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
               const tile = box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
               mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);

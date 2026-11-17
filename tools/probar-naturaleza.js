@@ -5,6 +5,10 @@ const fs = require('fs'), path = require('path');
 const { nuevoContexto, JS } = require('./contexto');
 
 const { ctx, ejec } = nuevoContexto();
+// El azar del juego (viento, hojas, cantos...), con semilla: la prueba sale siempre igual. Con el de verdad, alguna
+// comprobación (cuántos búhos se oyen, que se pose alguna hoja...) fallaba muy de vez en cuando solo por mala suerte.
+// (SEMILLA=n en el entorno: otra semilla, para ver si alguna comprobación va justa.)
+ejec('(() => { let s = ' + (+process.env.SEMILLA || 20261117) + '; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()');
 // Lo que nature.js necesita de fuera y el contexto no trae.
 ctx.BIOME = { PLAINS: 0, FOREST: 1, BIRCH: 2, DARK: 3, TAIGA: 4, SNOWY: 5, DESERT: 6, SAVANNA: 7, JUNGLE: 8, SWAMP: 9, CHERRY: 10 };
 ctx.document.createElement = () => ({ getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }), width: 0, height: 0 });

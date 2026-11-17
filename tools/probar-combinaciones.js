@@ -134,7 +134,9 @@ for (const S of sujetos) {
   try {
     if (SETTLE.has(S)) {
       const g = (x, y, z) => (x === 0 && y === -1 && z === 0 ? SLAB : 0);
-      const lo = bajo(forma(S, g, 0, 0, 0, false)), lo0 = bajo(d.boxes);
+      // (Sin el chorro de los surtidores: cae donde haya agua o suelo, que aquí no hay.)
+      const sinChorro = (bs) => bs.filter((x) => !x.jet);
+      const lo = bajo(sinChorro(forma(S, g, 0, 0, 0, false))), lo0 = bajo(sinChorro(d.boxes));
       if (Math.abs(lo - (lo0 - 0.5)) > EPS) anota('no toca la losa de abajo', nombre(S) + ': empieza en ' + (lo * 16).toFixed(1));
     }
     if (HANGING.has(S)) {

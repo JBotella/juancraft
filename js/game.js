@@ -217,11 +217,12 @@ function patchLighting(mat, uniforms) {
     sh.uniforms.uSkyLight = uniforms.uSkyLight;
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uDynPos = uniforms.uDynPos; sh.uniforms.uDynLight = uniforms.uDynLight; sh.uniforms.uDynTint = uniforms.uDynTint;
-    // Texturas animadas: las caras marcadas (canal azul = 2) avanzan de casilla en el atlas.
+    // Texturas animadas: las caras marcadas (canal azul = 2) avanzan de casilla en el atlas: 4 fotogramas, 5 por segundo;
+    // con 2,25 (el chorro de las fuentes), 8 a 12 por segundo.
     // Banderas que ondean: canal azul 3-4 = se mueve en z, 5-6 = en x; la parte decimal es cuánto.
     if (CONFIG.graphics.animatedTextures) {
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <uv_vertex>',
-        '#include <uv_vertex>\n  if (color.b > 1.5 && color.b < 2.5) vUv.x += floor(mod(uTime * 5.0, 4.0)) / ' + ATLAS_COLS.toFixed(1) + ';')
+        '#include <uv_vertex>\n  if (color.b > 1.5 && color.b < 2.5) vUv.x += (color.b > 2.1 ? floor(mod(uTime * 12.0, 8.0)) : floor(mod(uTime * 5.0, 4.0))) / ' + ATLAS_COLS.toFixed(1) + ';')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (color.b > 2.5) {\n' +
           '    float wv = sin(uTime * 4.0 - (position.x + position.z) * 3.0) * 0.09 + sin(uTime * 7.3 - (position.x + position.z) * 6.0) * 0.03;\n' +
           '    if (color.b > 4.5) transformed.x += wv * (color.b - 5.0); else transformed.z += wv * (color.b - 3.0);\n  }');
@@ -2171,6 +2172,19 @@ class Game {
             const a = Math.random() * Math.PI * 2, s = d.jetSpread ? Math.random() * d.jetSpread : 0.35 + Math.random() * 0.5;
             P.spawn({ x: e.bx + 0.5, y: e.by + y0, z: e.bz + 0.5, vx: Math.cos(a) * s, vy: v * (0.9 + Math.random() * 0.15), vz: Math.sin(a) * s, life: d.jetLife || 3, size: d.jetSpread ? 0.08 + Math.random() * 0.04 : 0.16 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
           }
+          // Salpicaduras donde caen los chorritos (splash: [x, z] en el bloque; splashY, la altura del agua): gotitas muy
+          // pequeñas que saltan poco y duran poco, seguidas (una o dos en cada tanda), para que se vea el agua viva.
+          // splashFn (el surtidor regulable): los sitios donde cae, [x, y, z] (y: la altura del agua o del suelo), según lo
+          // que tenga alrededor.
+          const pts = d.splashFn ? d.splashFn(this.world.getFn, e.bx, e.by, e.bz) : d.splash ? d.splash.map(([sx, sz]) => [sx, d.splashY, sz]) : null;
+          if (pts) {
+            for (const [sx, sy0, sz] of pts) {
+              const sy = sy0 + dy;
+              if (Math.random() < 0.55) continue;
+              const a = Math.random() * Math.PI * 2, sp = 0.15 + Math.random() * 0.35;
+              P.spawn({ x: e.bx + sx, y: e.by + sy + 0.01, z: e.bz + sz, vx: Math.cos(a) * sp, vy: 0.5 + Math.random() * 0.6, vz: Math.sin(a) * sp, life: 0.18 + Math.random() * 0.14, size: 0.035 + Math.random() * 0.03, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
+            }
+          }
           e.t = 0.03;
           break;
         }
@@ -3458,7 +3472,7 @@ class Game {
     // CONFIG.view.aimMaxDist bloques; solo se calcula si se va a ver (zoom o F3).
     this.aim = (this.zooming || this.showDebug) ? this.aimAt(eye, dir) : null;
     this.updateZoomInfo();
-    if (this.target) {
+    if (this.target && !this.captureMode) {   // (en las capturas de revisión, sin el recuadro)
       this.selection.visible = true;
       this.selection.position.set(this.target.x + 0.5, this.target.y + 0.5, this.target.z + 0.5);
     } else this.selection.visible = false;
@@ -4335,6 +4349,35 @@ class Game {
     for (const [i, l] of cb.wet || []) { const [x, y, z] = at(i); this.setWet(x, y, z, l); }
   }
 
+  // ---------- Capturas para revisar (tools/capturar.js) ----------
+  // Con ?captura en la dirección, el juego no abre ninguna partida: la herramienta le da una escena y lo dibuja en un
+  // mundo vacío que no se guarda, de día, despejado, sin interfaz ni mano. scene.cells: {'x,y,z': id} (las coordenadas de
+  // la escena; se ponen en el centro del mundo, sobre un suelo de hierba). Devuelve dónde quedó el (0, 0, 0) de la escena.
+  async captureScene(scene) {
+    const S = 64, H = 48, w = new World(S, H, S, 1, 0);
+    const cells = Object.entries(scene.cells).map(([k, id]) => [...k.split(',').map(Number), id]);
+    const minY = Math.min(0, ...cells.map((c) => c[1])), ox = S / 2, oz = S / 2, oy = 8 - minY;
+    const at = (x, y, z) => x + z * S + y * S * S;
+    for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) { for (let y = 0; y < oy + minY - 1; y++) w.data[at(x, y, z)] = B.DIRT; w.data[at(x, oy + minY - 1, z)] = B.GRASS; }
+    for (const [x, y, z, id] of cells) if (w.inBounds(x + ox, y + oy, z + oz)) w.data[at(x + ox, y + oy, z + oz)] = id;
+    w.spawn = { x: ox, y: H - 2, z: oz }; w.villages = []; w.markers = [];
+    w.inferWet(); w.computeHeightMap(); w.computeBlockLight(); w.computeBiomes();
+    this.time = { mode: scene.time || 'dia', t: FIXED_HOURS[scene.time || 'dia'] };
+    this.weather.mode = 'despejado'; this.weather.reset();
+    this.hotbar = this.hotbar.map(() => 0); this.updateHotbar();
+    this.captureMode = true;
+    if (!this.photoMode) this.togglePhotoMode();
+    await this.startWorld(w, { x: ox, y: H - 2, z: oz, yaw: 0, pitch: 0, flying: true });
+    return { ox, oy, oz };
+  }
+  // Pone la cámara (los ojos) en pos, mirando a 'at' (coordenadas del mundo).
+  captureView(pos, lookAt) {
+    const p = this.player, dx = lookAt[0] - pos[0], dy = lookAt[1] - pos[1], dz = lookAt[2] - pos[2];
+    p.pos.set(pos[0], pos[1] - CONFIG.player.eyeHeight, pos[2]); p.vel.set(0, 0, 0);
+    p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    this.chunks.updateVisibility(p.pos, RENDER_DISTANCES[this.renderDist].d);
+  }
+
   togglePhotoMode() {
     this.photoMode = !this.photoMode;
     document.body.classList.toggle('photo', this.photoMode);
@@ -4429,6 +4472,7 @@ if (location.protocol.startsWith('http') && ['localhost', '127.0.0.1', '[::1]'].
   g.saveStore = await createSaveStore();
   g.buildStore = createBuildStore(g.saveStore);
   if (g.saveStore.kind === 'server') for (const k of await Settings.loadRemote()) g.applySetting(k);
+  if (new URLSearchParams(location.search).has('captura')) { $('loading').classList.add('hidden'); window.__capturaLista = true; return; }
   if (location.protocol.startsWith('http') && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
     // Invitado: el horizonte lejano, apagado de entrada (pesa, y el PC del invitado no tiene por qué ser como el del
     // anfitrión). Para él es lo de por defecto: si lo enciende, se le guarda en su navegador y la próxima vez sigue así.

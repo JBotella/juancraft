@@ -1555,17 +1555,107 @@ const PARK11 = { benches: [], bins: [], fountains: [], planters: [] };
     .concat([[2.5, 6, 3, 13.5, 7, 5.5], [2.5, 6, 6, 13.5, 7, 8.5], [2.5, 6, 9, 13.5, 7, 11.5]].map(wood))   // entre los laterales
     .concat([[2.5, 8, 11.5, 13.5, 9.5, 12.5], [2.5, 10.5, 11.5, 13.5, 12, 12.5], [2.5, 13, 11.5, 13.5, 14, 12.5]].map(wood));
   const benchAt = (d) => benchRef.map((bx) => Object.assign(box(rot16(bx.b.map((v) => v * 16), (d + 2) % 4)), bx.t !== undefined ? { t: bx.t } : {}));
+  // Bancos seguidos (mirando al mismo lado, a la misma altura) se unen en uno largo: por el lado de la unión, sin lateral
+  // (ni brazo); las tablas llegan al borde del bloque y siguen en el de al lado; y bajo el asiento, media pata de apoyo
+  // (la otra media la pone el de al lado: juntas, una pata centrada en la unión). jl / jr: unido por el lado x- / x+ de
+  // la referencia.
+  const half = (a, b) => [[a, 0, 3, b, 6, 4.5], [a, 0, 11, b, 6, 12.5], [a, 5, 4.5, b, 6, 11]];
+  const benchJoined = new Map();
+  const benchFor = (d, jl, jr) => {
+    const key = d * 4 + jl * 2 + jr;
+    if (!benchJoined.has(key)) {
+      const x0 = jl ? 0 : 2.5, x1 = jr ? 16 : 13.5;
+      const metal = [...(jl ? half(0, 0.75) : side(1, 2.5)), ...(jr ? half(15.25, 16) : side(13.5, 15))].map((b) => box(b));
+      const planks = [[x0, 6, 3, x1, 7, 5.5], [x0, 6, 6, x1, 7, 8.5], [x0, 6, 9, x1, 7, 11.5],
+        [x0, 8, 11.5, x1, 9.5, 12.5], [x0, 10.5, 11.5, x1, 12, 12.5], [x0, 13, 11.5, x1, 14, 12.5]].map(wood);
+      benchJoined.set(key, metal.concat(planks).map((bx) => Object.assign(box(rot16(bx.b.map((v) => v * 16), (d + 2) % 4)), bx.t !== undefined ? { t: bx.t } : {})));
+    }
+    return benchJoined.get(key);
+  };
+  // Lo que baja un mueble sobre una losa: lo mide el apartado de lo que se apoya en el suelo (SETTLE, al final).
+  const dropOf = (get, x, y, z) => (PARK11.dropAt ? PARK11.dropAt(get, x, y, z) : 0);
+  // Banco en esquina (L): si justo delante de un banco hay otro puesto en perpendicular, el primero hace de esquina: su
+  // respaldo sigue por el lado al que mira el respaldo del de delante, las tablas del asiento tuercen hacia él, y se une
+  // con los dos (con el de su fila por el otro lado, si lo hay). Referencia de la esquina: respaldo en z+ y en x+, el de
+  // delante en z- (con respaldo en x+) y el de la fila en x-. joinA: unido con el de su fila.
+  const benchCornerRef = (joinA) => {
+    const x0 = joinA ? 0 : 2.5;
+    const metal = [...(joinA ? half(0, 0.75) : side(1, 2.5)),
+      [12.5, 0, 11, 14, 14, 12.5],                                            // pata de la esquina, por fuera del respaldo
+      [3, 0, 0, 4.5, 6, 0.75], [11, 0, 0, 12.5, 6, 0.75], [4.5, 5, 0, 11, 6, 0.75]]   // media pata de la unión con el de delante
+      .map((b) => box(b));
+    const planks = [[x0, 6, 3, 11.5, 7, 5.5], [x0, 6, 6, 11.5, 7, 8.5], [x0, 6, 9, 11.5, 7, 11.5],   // asiento, a lo largo de x
+      [3, 6, 0, 5.5, 7, 3], [6, 6, 0, 8.5, 7, 3], [9, 6, 0, 11.5, 7, 3],                              // y, hacia el de delante, a lo largo de z
+      [x0, 8, 11.5, 12.5, 9.5, 12.5], [x0, 10.5, 11.5, 12.5, 12, 12.5], [x0, 13, 11.5, 12.5, 14, 12.5],   // respaldo de atrás
+      [11.5, 8, 0, 12.5, 9.5, 11.5], [11.5, 10.5, 0, 12.5, 12, 11.5], [11.5, 13, 0, 12.5, 14, 11.5]]      // y el del lado
+      .map(wood);
+    return metal.concat(planks);
+  };
+  const benchCorner = new Map();
+  // mirror: el de delante tiene el respaldo hacia el otro lado (la esquina, al revés: en x-, y la fila en x+).
+  const benchCornerFor = (d, mirror, joinA) => {
+    const key = d * 4 + mirror * 2 + joinA;
+    if (!benchCorner.has(key)) {
+      const flip = (b) => (mirror ? [16 - b[3], b[1], b[2], 16 - b[0], b[4], b[5]] : b);
+      benchCorner.set(key, benchCornerRef(joinA).map((bx) => Object.assign(box(rot16(flip(bx.b.map((v) => v * 16)), (d + 2) % 4)), bx.t !== undefined ? { t: bx.t } : {})));
+    }
+    return benchCorner.get(key);
+  };
+  // ¿Es una esquina? Devuelve hacia dónde mira el respaldo del banco de delante (o -1). Los lados del mundo: la
+  // referencia girada d + 2 (delante, lado d + 2; x+ de la referencia, d + 3; x-, d + 1).
+  const cornerSide = (get, x, y, z, d, drop) => {
+    const [fx, fz] = DIR_XZ[(d + 2) % 4], n = get(x + fx, y, z + fz), e = BLOCKS[n].benchDir;
+    if (!BLOCKS[n].benchJoin || dropOf(get, x + fx, y, z + fz) !== drop) return -1;
+    return e === (d + 3) % 4 || e === (d + 1) % 4 ? e : -1;
+  };
+  // La forma del banco que se une: mira los dos de los lados (en la referencia, x- y x+; girado, los lados d + 2 + 3 y
+  // d + 2 + 1); y si es una esquina, el de delante.
+  const benchShape = (get, x, y, z, id) => {
+    const d = BLOCKS[id].benchDir, r = (d + 2) % 4, drop = dropOf(get, x, y, z);
+    // Se une con el de al lado si mira igual, o si ese es una esquina cuyo banco de delante es este.
+    const joins = (side) => {
+      const [dx, dz] = DIR_XZ[side % 4], nx = x + dx, nz = z + dz, n = get(nx, y, nz);
+      if (!BLOCKS[n].benchJoin || dropOf(get, nx, y, nz) !== drop) return false;
+      if (BLOCKS[n].benchDir === d) return true;
+      const nd = BLOCKS[n].benchDir, [bx, bz] = DIR_XZ[(nd + 2) % 4];
+      return nx + bx === x && nz + bz === z && cornerSide(get, nx, y, nz, nd, drop) === d;
+    };
+    const c = cornerSide(get, x, y, z, d, drop);
+    if (c === (d + 3) % 4) return benchCornerFor(d, false, joins(r + 3));
+    if (c === (d + 1) % 4) return benchCornerFor(d, true, joins(r + 1));
+    return benchFor(d, joins(r + 3), joins(r + 1));
+  };
+  PARK11.benchAt = benchAt;
   // Papelera: base, cuatro paredes y un borde.
   const binRef = [[4.5, 0, 4.5, 11.5, 1, 11.5], [4.5, 1, 4.5, 11.5, 11, 5.5], [4.5, 1, 10.5, 11.5, 11, 11.5], [4.5, 1, 5.5, 5.5, 11, 10.5], [10.5, 1, 5.5, 11.5, 11, 10.5],
     [4, 11, 4, 12, 12, 5], [4, 11, 11, 12, 12, 12], [4, 11, 5, 5, 12, 11], [11, 11, 5, 12, 12, 11], [5.5, 1, 5.5, 10.5, 1.5, 10.5]];
   // Fuente de parque: basa, columna, pila con agua y caño.
   // El chorro de la fuente: un hilo que sube del caño (de 13,5 a 15,5) y cuatro chorritos que salen de arriba y caen al agua
   // (a 11,25), uno por lado. Agua algo más clara que la de la pila.
-  const tJet = newTile((a, t) => { a.fill(t, [150, 196, 236], 0.05); a.specks(t, 12, [[200, 228, 250], [120, 170, 220]]); });
+  // Agua que corre: franjas de brillo cada 8 píxeles que avanzan 1 en cada uno de los 8 fotogramas (el chorro va deprisa:
+  // anim 'fast', 12 por segundo): hacia arriba en el chorro que sube, hacia abajo en los que caen. Los bordes, algo más
+  // oscuros (redondea el chorro).
+  const jetTile = (up) => newTile((a, t, k) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const band = (((y + (up ? 1 : -1) * k) % 8) + 8) % 8;
+      let c = band < 2 ? [214, 236, 252] : band < 3 ? [182, 214, 242] : [140, 188, 232];
+      if (x < 3 || x > 12) c = c.map((v) => v * 0.88);
+      a.px(t, x, y, c);
+    }
+  }, 8);
+  const tJetUp = jetTile(true), tJetDown = jetTile(false);
+  PARK11.tex = { water: tWater, jetUp: tJetUp, jetDown: tJetDown };   // (las usan también las fuentes adosadas)
   const jetBoxes = [[7.6, 13.5, 7.6, 8.4, 15.5, 8.4],
     [8.4, 15, 7.6, 9.6, 15.5, 8.4], [9.6, 11.25, 7.6, 10.2, 15.5, 8.4], [6.4, 15, 7.6, 7.6, 15.5, 8.4], [5.8, 11.25, 7.6, 6.4, 15.5, 8.4],
     [7.6, 15, 8.4, 8.4, 15.5, 9.6], [7.6, 11.25, 9.6, 8.4, 15.5, 10.2], [7.6, 15, 6.4, 8.4, 15.5, 7.6], [7.6, 11.25, 5.8, 8.4, 15.5, 6.4]]
-    .map((b) => Object.assign(box(b), { t: tJet, jet: true }));
+    // Cada pieza, con su casilla estirada sobre ella (desde su esquina: s multiplica lo que avanza), para que se vean las
+    // franjas (sin estirar, una pieza tan fina enseñaría dos o tres píxeles); y animada (anim: solo estas piezas).
+    .map((b, i) => {
+      const s = Math.min(4, 0.95 / (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 16));
+      return Object.assign(box(b, [b[0], b[1], b[2]]), { t: i === 0 ? tJetUp : tJetDown, jet: true, anim: 'fast', s: [s, s, s] });
+    });
+  // Dónde caen los cuatro chorritos (en dieciseisavos): ahí salpica.
+  const splash = [[9.9, 8], [6.1, 8], [8, 9.9], [8, 6.1]].map(([x, z]) => [x / 16, z / 16]);
   const fountainRef = [[4, 0, 4, 12, 1.5, 12], [6.5, 1.5, 6.5, 9.5, 9, 9.5], [3.5, 9, 3.5, 12.5, 10, 12.5],
     [3.5, 10, 3.5, 12.5, 12, 4.5], [3.5, 10, 11.5, 12.5, 12, 12.5], [3.5, 10, 4.5, 4.5, 12, 11.5], [11.5, 10, 4.5, 12.5, 12, 11.5], [7.5, 11.25, 7.5, 8.5, 13.5, 8.5]];
   // Jardinera: cuatro patas, cajón, borde, tierra y arbusto.
@@ -1582,6 +1672,8 @@ const PARK11 = { benches: [], bins: [], fountains: [], planters: [] };
     for (let st = 0; st < 4; st++) {
       defBlock(bench + st, 'Banco de parque ' + m, t, {
         shape: 'boxes', boxes: benchAt(st), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', item: bench,
+        // Se une con los de los lados (ver benchShape).
+        benchJoin: true, benchDir: st, shapeFn: (get, x, y, z, id) => benchShape(get, x, y, z, id),
         // El respaldo, al otro lado de quien lo pone (se sienta mirando hacia él).
         place: (c) => bench + dirFromLook(c.look.x, c.look.z),
         rotate: (id) => bench + ((id - bench + 1) % 4),
@@ -1592,10 +1684,10 @@ const PARK11 = { benches: [], bins: [], fountains: [], planters: [] };
     PARK11.bins.push(one('Papelera ' + f, t, binRef.map((b) => box(b))));
     // El chorrito: sale del caño (a 13,5 de 16), sube poco y cae en la pila.
     // El chorro, dibujado (siempre a la vista; con gotas sueltas iba a saltos y parecían burbujas): sube del caño y se
-    // abre en cuatro chorritos que caen a la pila. Sus cajas llevan «jet»: la fuente apagada no las tiene. El emisor solo
-    // pone el ruido del agua (jetDrops: 0, sin gotas).
+    // abre en cuatro chorritos que caen a la pila, con el agua corriendo (textura animada). Sus cajas llevan «jet»: la
+    // fuente apagada no las tiene. El emisor no echa gotas (jetDrops: 0): salpica un poco donde caen los chorritos.
     PARK11.fountains.push(one('Fuente de parque ' + f, t, fountainRef.map((b) => box(b)).concat([Object.assign(box([4.5, 10, 4.5, 11.5, 11.25, 11.5]), { t: tWater })], jetBoxes),
-      { emitter: 'fountain', jetDrops: 0 }));
+      { emitter: 'fountain', jetDrops: 0, splash, splashY: 11.25 / 16 }));
     PARK11.planters.push(one('Jardinera ' + f, t, planterRef.map((b) => box(b)).concat([Object.assign(box([3.5, 9, 3.5, 12.5, 9.5, 12.5]), { t: tDirt }), Object.assign(box([4, 9.5, 4, 12, 14.5, 12]), { t: tBush })])));
     const n = PARK11.benches.length - 1;
     return { bench, bin: PARK11.bins[n], fountain: PARK11.fountains[n], planter: PARK11.planters[n] };
@@ -1604,7 +1696,7 @@ const PARK11 = { benches: [], bins: [], fountains: [], planters: [] };
   const all = [...PARK11.benches, ...PARK11.bins, ...PARK11.fountains, ...PARK11.planters];
   const city = INVENTORY_TABS.find((x) => x.name === 'Ciudad');
   if (city && city.groups) { city.groups.push({ name: 'Mobiliario de parque', items: all }); city.items.push(...all); }
-  TOUGHNESS.splice(1, 0, [6, 'metal', /^banco de parque|^papelera |^fuente de parque|^jardinera (de fundicion|blanca|dorada|verde|negra)/]);
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^banco de parque|^banco individual de parque|^papelera |^fuente de parque|^jardinera (de fundicion|blanca|dorada|verde|negra)/]);
 }
 
 // ---------- Fuentes que se encienden y se apagan ----------
@@ -1841,21 +1933,28 @@ const FOUNTAINS11 = [];
   };
   // Qué hace el extremo del borde e que da al lado s (s = e + 1 o e + 3) cuando no hay otro borde del bloque ahí (ver
   // refMask): mira el bloque de ese lado (N1), el de al otro lado del borde (N2) y el de en diagonal (N3).
-  // mine: esta está en el diseño de pilar. La unión con otra lleva pilar si cualquiera de las dos lo está.
+  // Lo que baja una barandilla recta (sobre una losa de abajo, 8): lo mide el apartado de lo que se apoya en el suelo
+  // (SETTLE, al final), que es quien la baja.
+  const dropAt = (get, x, y, z) => (SPEAR10.dropAt ? SPEAR10.dropAt(get, x, y, z) : 0);
+  // mine: esta está en el diseño de pilar. La unión con otra lleva pilar si cualquiera de las dos lo está. Solo se une
+  // con las que van a su misma altura (una sobre losa y otra sobre bloque entero: cada una, su pilar en el escalón).
   const endMode = (get, x, y, z, e, s, mine) => {
-    const [sx, sz] = DIR_XZ[s], [ex, ez] = DIR_XZ[e];
+    const [sx, sz] = DIR_XZ[s], [ex, ez] = DIR_XZ[e], drop = dropAt(get, x, y, z);
     const P = (n) => (mine || BLOCKS[n].railStyle === 'post' ? 'P' : '');
+    const level = (ax, az) => dropAt(get, ax, y, az) === drop;
     const n1 = get(x + sx, y, z + sz), d1 = BLOCKS[n1];
     if (d1.railKind === 'flat') {
-      const f1 = facesOf(get, x + sx, y, z + sz);
-      if (f1.includes(e)) return 'go';                        // sigue por el mismo borde
-      if (f1.includes((s + 2) % 4)) return 'out' + P(n1);     // la de al lado va por el borde que compartimos: codo
-    } else if (d1.railKind === 'stair' || BLOCKS[get(x + sx, y + 1, z + sz)].railKind === 'stair') return 'go';
+      if (level(x + sx, z + sz)) {
+        const f1 = facesOf(get, x + sx, y, z + sz);
+        if (f1.includes(e)) return 'go';                        // sigue por el mismo borde
+        if (f1.includes((s + 2) % 4)) return 'out' + P(n1);     // la de al lado va por el borde que compartimos: codo
+      }
+    } else if (!drop && (d1.railKind === 'stair' || BLOCKS[get(x + sx, y + 1, z + sz)].railKind === 'stair')) return 'go';
     const n2 = get(x + ex, y, z + ez);
-    if (facesOf(get, x + ex, y, z + ez).includes(s)) return 'in' + P(n2);   // la de al otro lado de este borde hace el codo
+    if (BLOCKS[n2].railKind === 'flat' && level(x + ex, z + ez) && facesOf(get, x + ex, y, z + ez).includes(s)) return 'in' + P(n2);   // la de al otro lado de este borde hace el codo
     // Esquina hacia dentro: la dibuja la que la tiene en su extremo x+ (lado e + 1); la otra solo sigue, sin pilar.
     const n3 = get(x + sx + ex, y, z + sz + ez);
-    if (facesOf(get, x + sx + ex, y, z + sz + ez).includes((s + 2) % 4)) return s === (e + 1) % 4 ? 'knuckle' + P(n3) : 'go';
+    if (BLOCKS[n3].railKind === 'flat' && level(x + sx + ex, z + sz + ez) && facesOf(get, x + sx + ex, y, z + sz + ez).includes((s + 2) % 4)) return s === (e + 1) % 4 ? 'knuckle' + P(n3) : 'go';
     return 'post';
   };
   // Forma de una barandilla recta (de uno o varios bordes: mask) con su diseño de esquinas (curved).
@@ -2046,18 +2145,305 @@ const FOUNTAINS11 = [];
   });
 }
 
+// ---------- Banco individual de parque ----------
+// El banco de parque de siempre, que no se une con los de al lado aunque se pongan seguidos, en los seis colores. Van
+// al final: sus números son los últimos.
+{
+  PARK11.singleBenches = [];
+  for (const bench of PARK11.benches) {
+    const d0 = BLOCKS[bench], color = d0.name.replace(/^Banco de parque /, ''), base = newIds(4);
+    for (let st = 0; st < 4; st++) {
+      defBlock(base + st, 'Banco individual de parque ' + color, d0.tex[0], {
+        shape: 'boxes', boxes: PARK11.benchAt(st), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', item: base,
+        benchDir: st, place: (c) => base + dirFromLook(c.look.x, c.look.z), rotate: (id) => base + ((id - base + 1) % 4),
+      });
+    }
+    BLOCKS[base].itemBoxes = PARK11.benchAt(0);
+    PARK11.singleBenches.push(base);
+  }
+  const city = INVENTORY_TABS.find((x) => x.name === 'Ciudad'), g = city && city.groups && city.groups.find((x) => x.name === 'Mobiliario de parque');
+  if (g) { g.items.push(...PARK11.singleBenches); city.items.push(...PARK11.singleBenches); }
+}
+
+// ---------- Fuentes adosadas ----------
+// La fuente pegada a una pared: placa con remate en arco, un mascarón con caño dorado que echa un chorro (con el agua
+// corriendo, como el de la fuente de parque) a una pila con borde, sobre un pie; salpica donde cae. Clic en una pared:
+// se adosa a ella, baja (la pila a la rodilla) si se hace clic en la mitad de abajo de la pared y alta en la de arriba;
+// en el suelo, baja, con la placa hacia donde miras. Con aire debajo (clic en la pared a la altura de los ojos), colgada:
+// sin pie y un cuarto de bloque más abajo. Clic derecho: se apaga y se enciende. En piedra,
+// mármol, fundición, roja, verde y negra. Van al final: sus números son los últimos.
+PARK11.wallFountains = [];
+{
+  const T = PARK11.tex, gold = SPEAR10.tex.gold, C = SPEAR10.colors;
+  const byName = (n) => BLOCKS.findIndex((b) => b && b.name === n);
+  const mats = [['de piedra', BLOCKS[byName('Piedra lisa')].tex[0], 'stone'], ['de mármol', BLOCKS[byName('Mármol blanco')].tex[0], 'stone'],
+    ['de fundición', SPEAR10.tex.cast, 'metal'], ['roja', SPEAR10.tex.red, 'metal'], ['verde', C.green.tex, 'metal'], ['negra', C.black.tex, 'metal']];
+  // Referencia: la pared, en z- (lado 0); la fuente mira a z+. En dieciseisavos. Ninguna caja se mete en otra con una cara
+  // en el mismo plano (parpadearían): se tocan, sin montarse. A la altura de las de verdad: el borde de la pila, a 6,5
+  // (a la rodilla); la placa, hasta 13.
+  const stone = [
+    [3, 0, 0, 13, 10.5, 1.5], [4, 10.5, 0, 12, 11.5, 1.5], [5.5, 11.5, 0, 10.5, 12.5, 1.5], [7, 12.5, 0, 9, 13, 1.5],   // placa, remate en arco
+    [6.5, 7, 1.5, 9.5, 10, 3],                                                                        // mascarón
+    [5.5, 0, 1.5, 10.5, 2, 5.5],                                                                      // pie
+    [3, 2, 1.5, 13, 3, 8], [3, 3, 7, 13, 6, 8], [3, 3, 1.5, 4, 6, 7], [12, 3, 1.5, 13, 6, 7],         // pila: fondo y paredes
+    [2.5, 6, 7, 13.5, 6.5, 8.5], [2.5, 6, 1.5, 4, 6.5, 7], [12, 6, 1.5, 13.5, 6.5, 7],                // su borde
+  ];
+  const spout = [7.5, 7.75, 3, 8.5, 8.5, 5], water = [4, 3, 1.5, 12, 5.5, 7];
+  // El chorro: sale del caño y cae en curva al agua (a 5,5).
+  const jet = [[7.6, 6.75, 4.6, 8.4, 8.1, 5.6], [7.65, 5.5, 5.1, 8.35, 6.75, 5.9]];
+  const fall = [8, 5.5];   // dónde cae
+  // La alta (clic en la mitad de arriba de la pared): la pila a 7,5 y la placa hasta 15,5.
+  const HIGH = {
+    stone: [[3, 0, 0, 13, 13, 1.5], [4, 13, 0, 12, 14, 1.5], [5.5, 14, 0, 10.5, 15, 1.5], [7, 15, 0, 9, 15.5, 1.5], [6.5, 9.5, 1.5, 9.5, 12.5, 3],
+      [5.5, 0, 1.5, 10.5, 3, 5.5], [3, 3, 1.5, 13, 4, 8], [3, 4, 7, 13, 7, 8], [3, 4, 1.5, 4, 7, 7], [12, 4, 1.5, 13, 7, 7],
+      [2.5, 7, 7, 13.5, 7.5, 8.5], [2.5, 7, 1.5, 4, 7.5, 7], [12, 7, 1.5, 13.5, 7.5, 7]],
+    spout: [7.5, 10.25, 3, 8.5, 11, 5], water: [4, 4, 1.5, 12, 6.5, 7], jet: [[7.6, 9.25, 4.6, 8.4, 10.6, 5.6], [7.65, 6.5, 5.1, 8.35, 9.25, 5.9]], splashY: 6.5,
+  };
+  const LOW = { stone, spout, water, jet, splashY: 5.5 };
+  const shapeOf = (G) => (d) => G.stone.map((b, i) => Object.assign(box(rot16(b, d)), i === 5 ? { pedestal: true } : {}))
+    .concat([Object.assign(box(rot16(G.spout, d)), { t: gold }), Object.assign(box(rot16(G.water, d)), { t: T.water })])
+    .concat(G.jet.map((b) => {
+      const r = rot16(b, d), sc = Math.min(4, 0.95 / (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 16));
+      return Object.assign(box(r, [r[0], r[1], r[2]]), { t: T.jetDown, jet: true, anim: 'fast', s: [sc, sc, sc] });
+    }));
+  const shape = shapeOf(LOW);
+  // Colgada en la pared (con aire debajo: clic en la pared a la altura de los ojos): sin pie y un cuarto de bloque más
+  // abajo, asomando al hueco de abajo (HUNG: cuánto baja, en bloques). Lo que baja del bloque se parte en su borde, cada
+  // trozo con su textura corrida a su sitio (el chorro no: lleva su propia esquina de textura).
+  const HUNG = 0.25, hungCache = new WeakMap();
+  const hung = (boxes) => {
+    if (hungCache.has(boxes)) return hungCache.get(boxes);
+    const out = [];
+    for (const bx of boxes) {
+      if (bx.pedestal) continue;
+      const b = bx.b.map((v, i) => (i % 3 === 1 ? v - HUNG : v)), o = bx.o || [0, 0, 0];
+      if (bx.jet) { out.push(Object.assign({}, bx, { b, o: [o[0], o[1] - HUNG, o[2]] })); continue; }
+      if (b[1] < 0) out.push(Object.assign({}, bx, { b: [b[0], b[1], b[2], b[3], Math.min(0, b[4]), b[5]], o: [o[0], o[1] - 1, o[2]] }));
+      if (b[4] > 0) out.push(Object.assign({}, bx, { b: [b[0], Math.max(0, b[1]), b[2], b[3], b[4], b[5]], o: [o[0], o[1], o[2]] }));
+    }
+    hungCache.set(boxes, out);
+    return out;
+  };
+  const hangFn = (get, x, y, z, id) => (BLOCKS[get(x, y - 1, z)].solid ? BLOCKS[id].boxes : hung(BLOCKS[id].boxes));
+  // Las cuatro orientaciones de una altura (G), encendidas y apagadas (clic derecho, como las demás fuentes; al romperlas
+  // dan la del inventario: item).
+  const make = (base, item, name, t, sound, G) => {
+    const sh = shapeOf(G);
+    for (let st = 0; st < 4; st++) {
+      const fp = rot16([fall[0], 0, fall[1], fall[0], 0, fall[1]], st);
+      defBlock(base + st, name, t, {
+        shape: 'boxes', boxes: sh(st), opaque: false, blocksLight: false, cullSelf: false, sound, item,
+        emitter: 'fountain', jetDrops: 0, splash: [[fp[0] / 16, fp[2] / 16]], splashY: G.splashY / 16, wallFountainHigh: G === HIGH,
+        rotate: (id) => base + ((id - base + 1) % 4), shapeFn: hangFn,
+      });
+    }
+    for (let st = 0; st < 4; st++) { const off = FOUNTAINS11.makeOff(base + st); Object.assign(BLOCKS[off], { item, shapeFn: hangFn }); }
+  };
+  const lows = [];
+  for (const [f, t, sound] of mats) {
+    const base = newIds(4);
+    make(base, base, 'Fuente adosada ' + f, t, sound, LOW);
+    BLOCKS[base].itemBoxes = shape(2);
+    lows.push(base);
+    PARK11.wallFountains.push(base);
+  }
+  // Las altas, después (sus números, los últimos): la misma del inventario, puesta con clic en la mitad de arriba de la pared.
+  PARK11.wallFountainsHigh = [];
+  mats.forEach(([f, t, sound], i) => {
+    const base = newIds(4), low = lows[i];
+    make(base, low, 'Fuente adosada ' + f, t, sound, HIGH);
+    PARK11.wallFountainsHigh.push(base);
+    // Dónde se pone: la placa contra la pared en la que se hace clic (en su mitad de arriba, la alta; en la de abajo, la
+    // baja); en el suelo, la baja, con la placa hacia donde se mira.
+    BLOCKS[low].place = (c) => (c.n && c.n[1] === 0 ? (c.upper ? base : low) + dirIndex(-c.n[0], -c.n[2]) : low + dirFromLook(c.look.x, c.look.z));
+  });
+  const city = INVENTORY_TABS.find((x) => x.name === 'Ciudad'), g = city && city.groups && city.groups.find((x) => x.name === 'Mobiliario de parque');
+  if (g) { g.items.push(...PARK11.wallFountains); city.items.push(...PARK11.wallFountains); }
+  TOUGHNESS.splice(1, 0, [6, 'metal', /^fuente adosada (de fundicion|roja|verde|negra)/]);
+}
+
+// ---------- Surtidores: regulable, cerrado y vertical; tubo de surtidor ----------
+// Boquillas de bronce para estanques y fuentes hechas a mano (se pueden poner dentro del agua: no la quitan), con el
+// chorro dibujado y el agua corriendo (como el de la fuente de parque). Clic derecho: la potencia, de apagado a bajo,
+// medio y alto, y otra vez apagado.
+// - Regulable: un arco hacia donde estaba quien lo puso.
+// - Regulable cerrado: el mismo arco, igual de alto, pero cae a la mitad de distancia (más empinado).
+// - Vertical: un chorro recto hacia arriba que se abre en una corona de cuatro chorritos que caen alrededor.
+// - Tubo de surtidor: un tubo vertical que se apila, para subir la boquilla desde el fondo del agua.
+// El chorro sigue su parábola hasta dar con el agua (su superficie), el suelo o un bloque, aunque estén más abajo que la
+// boquilla (subida en tubos; hasta 16 bloques): cuanto más alto, más lejos cae. Y salpica ahí. Estado del regulable y del cerrado: dirección (0-3) x 4 + potencia (0:
+// apagado); del vertical, la potencia. Van al final: sus números son los últimos.
+const JET11 = {};
+{
+  const T = PARK11.tex, gold = SPEAR10.tex.gold;
+  const WATER_TOP = 0.9 * 16;   // la superficie del agua (la dibuja así el mesher)
+  const nozzle = [[6, 0, 6, 10, 1.5, 10], [7, 1.5, 7, 9, 3, 9]].map((b) => Object.assign(box(b), { t: gold }));
+  // Dónde está el agua (su superficie) o el suelo en la columna (x, z), en dieciseisavos desde el suelo del bloque de la
+  // boquilla (y): si a esa altura hay agua, la superficie de la de más arriba; si hay un bloque, encima de él; si hay aire,
+  // lo primero que haya debajo, hasta DEPTH bloques más abajo (y si no hay nada, ahí).
+  const DEPTH = 16;
+  const topOf = (d) => (d.opaque || !d.boxes ? 16 : Math.max(...d.boxes.map((bx) => bx.b[4])) * 16);
+  const landY = (get, x, y, z) => {
+    const d0 = BLOCKS[get(x, y, z)];
+    if (d0.liquid) { let k = 0; while (k < DEPTH && BLOCKS[get(x, y + k + 1, z)].liquid) k++; return k * 16 + WATER_TOP; }
+    if (d0.solid) return topOf(d0);
+    for (let k = 1; k <= DEPTH; k++) {
+      const d = BLOCKS[get(x, y - k, z)];
+      if (d.liquid) return -16 * k + WATER_TOP;
+      if (d.solid) return -16 * k + topOf(d);
+    }
+    return -16 * DEPTH;
+  };
+  // El chorro sigue su parábola, en la referencia hacia x+: sale de (x0, y0) con pendiente tanT y curva k
+  // (y = y0 + tanT·s − k·s², s lo que avanza). Cuanto más alto sale, más lejos cae, como el de verdad.
+  // Dónde cae: avanza de medio en medio dieciseisavo hasta dar, ya bajando, con el agua, el suelo o un bloque de la
+  // columna por la que pasa (en la dirección d; la de la boquilla no cuenta: hasta la de al lado, vale la de al lado).
+  // Devuelve [s, y].
+  const landing = (get, x, y, z, d, x0, y0, tanT, k) => {
+    const [dx, dz] = DIR_XZ[d], lv = new Map();
+    const level = (c) => { if (!lv.has(c)) lv.set(c, landY(get, x + dx * c, y, z + dz * c)); return lv.get(c); };
+    for (let t = 0.5; t <= 16 * (DEPTH + 4); t += 0.5) {
+      if (tanT - 2 * k * t >= 0) continue;   // aún subiendo
+      const yv = y0 + tanT * t - k * t * t, c = Math.max(1, Math.floor((x0 + t) / 16));
+      if (yv <= level(c)) {
+        // Afinado: el punto justo entre el paso de antes (aún por encima) y este (ya por debajo): la superficie, o la cara
+        // del bloque con el que choca.
+        let a = t - 0.5, b = t;
+        const under = (u) => y0 + tanT * u - k * u * u <= level(Math.max(1, Math.floor((x0 + u) / 16)));
+        for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }
+        return [b, y0 + tanT * b - k * b * b];
+      }
+    }
+    return [16 * (DEPTH + 4), y0];
+  };
+  // Dónde cae en llano (a la altura y0 + dy): para la forma de entrada (el inventario, comprobar...).
+  const flatLanding = (tanT, k, y0, yL) => (tanT + Math.sqrt(tanT * tanT + 4 * k * Math.max(0, y0 - yL))) / (2 * k);
+  // La parábola de 0 a sL, en tramos (más cuanto más sube y baja), cada uno con su casilla (sube o baja) estirada sobre él.
+  const para = (x0, y0, tanT, k, sL) => {
+    const yAt = (t) => y0 + tanT * t - k * t * t, ta = tanT / (2 * k), yEnd = yAt(sL);
+    const yMax = ta > 0 && ta < sL ? yAt(ta) : Math.max(y0, yEnd);
+    const n = Math.max(2, Math.ceil((sL + (yMax - y0) + (yMax - yEnd)) / 1.25)), r = [];
+    for (let i = 0; i < n; i++) {
+      const t0 = (sL * i) / n, t1 = (sL * (i + 1)) / n, ya = yAt(t0), yb = yAt(t1);
+      r.push([[x0 + t0, Math.min(ya, yb) - 0.6, 7.4, x0 + t1, Math.max(ya, yb) + 0.6, 8.6], yb >= ya ? T.jetUp : T.jetDown]);
+    }
+    return r;
+  };
+  const jetBox = (q, t) => {
+    const sc = Math.min(4, 0.95 / (Math.max(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / 16));
+    return Object.assign(box(q, [q[0], q[1], q[2]]), { t, jet: true, anim: 'fast', s: [sc, sc, sc] });
+  };
+  const nozzleAt = (rr) => nozzle.map((bx) => Object.assign(box(rot16(bx.b.map((v) => v * 16), rr)), { t: gold }));
+  const cache = new Map();
+  const menu = [];
+
+  // --- Regulable y cerrado: un arco hacia la dirección d. POWER: [alto del arco por encima de la recta, dónde cae].
+  const makeArc = (name, POWER, base) => {
+    // Su parábola: en llano (cayendo a la altura a la que sale), sube H y cae a D.
+    const tanK = (p) => { const H16 = POWER[p][0] * 16, D16 = POWER[p][1] * 16; return [(4 * H16) / D16, (4 * H16) / (D16 * D16)]; };
+    const flatS = (p) => (p ? POWER[p][1] * 16 : 0);
+    const shapeOf = (d, p, sL, collide) => {
+      const key = [name, d, p, Math.round(sL * 2) / 2, +!!collide].join();
+      if (!cache.has(key)) {
+        const rr = (d + 3) % 4, out = nozzleAt(rr);   // de «hacia el lado 1» a «hacia el lado d»
+        if (p && !collide) for (const [q, t] of para(8, 3, ...tanK(p), sL)) out.push(jetBox(rot16(q, rr), t));
+        cache.set(key, out);
+      }
+      return cache.get(key);
+    };
+    const land = (get, x, y, z, d, p) => landing(get, x, y, z, d, 8, 3, ...tanK(p));
+    const item = base + 2;   // en el inventario: hacia el lado 0, potencia media
+    for (let d = 0; d < 4; d++) for (let p = 0; p < 4; p++) {
+      defBlock(base + d * 4 + p, name, gold, Object.assign({
+        shape: 'boxes', boxes: shapeOf(d, p, flatS(p)), itemBoxes: shapeOf(1, 2, flatS(2)), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item, jetDir: d, jetPower: p, interact: 'switch', switchTo: base + d * 4 + (p + 1) % 4,
+        // El chorro, hacia donde está quien lo pone (al revés de hacia donde mira), con potencia media.
+        place: (c) => base + ((dirFromLook(c.look.x, c.look.z) + 2) % 4) * 4 + 2,
+        rotate: (i) => base + (((i - base) >> 2) + 1) % 4 * 4 + ((i - base) & 3),
+        shapeFn: (get, x, y, z, i, collide) => shapeOf(d, p, p && !collide ? land(get, x, y, z, d, p)[0] : flatS(p), collide),
+      }, p ? {
+        // Con agua: el ruido de la fuente, sin gotas; las salpicaduras, donde cae.
+        emitter: 'fountain', jetDrops: 0,
+        splashFn: (get, x, y, z) => {
+          const [t, yv] = land(get, x, y, z, d, p), D = t / 16, [dx, dz] = DIR_XZ[d], yL = yv / 16;
+          return [[0.5 + dx * D, yL, 0.5 + dz * D], [0.5 + dx * (D - 0.08) + dz * 0.06, yL, 0.5 + dz * (D - 0.08) + dx * 0.06]];
+        },
+      } : {}));
+    }
+    menu.push(item);
+    return { base, item, POWER };
+  };
+
+  // El regulable (sus números, los de siempre: los primeros de esta sección).
+  Object.assign(JET11, makeArc('Surtidor regulable', [null, [0.9, 1.5], [1.6, 2.5], [2.6, 3.5]], newIds(16)));
+
+  // --- Tubo de surtidor: tubo fino con un anillo arriba (donde se apoya la boquilla o el tubo de encima).
+  JET11.pipe = newIds(1);
+  defBlock(JET11.pipe, 'Tubo de surtidor', gold, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 15, 9]), box([6.5, 15, 6.5, 9.5, 16, 9.5])], opaque: false, blocksLight: false, cullSelf: false, sound: 'metal' });
+
+  // --- Regulable cerrado: igual de alto, cae a la mitad.
+  JET11.closed = makeArc('Surtidor regulable cerrado', [null, [0.9, 0.75], [1.6, 1.25], [2.6, 1.75]], newIds(16));
+
+  // --- Vertical: chorro recto (de la boquilla a 1, 2 o 3 bloques) y una corona de cuatro chorritos que caen alrededor,
+  // más abiertos cuanto más alto (a 10, 13 o 16 de la boquilla, en cada lado, donde haya agua o suelo).
+  {
+    // Cada chorrito de la corona sale de lo alto subiendo y hacia fuera: su cresta, RISE por encima, a XA de donde sale;
+    // y cae siguiendo su parábola hasta el agua o el suelo (más lejos cuanto más alto está el surtidor).
+    const base = newIds(4), HEIGHT = [0, 1, 2, 3], RISE = [0, 2.5, 3.5, 4.5], XA = [0, 2.5, 3, 3.5];
+    const tanK = (p) => [(2 * RISE[p]) / XA[p], RISE[p] / (XA[p] * XA[p])];
+    const topOf = (p) => 3 + HEIGHT[p] * 16;
+    const flatS = (p) => (p ? flatLanding(...tanK(p), topOf(p) - 0.6, 0) : 0);
+    const shapeOf = (p, sLs, collide) => {
+      const key = ['v', p, sLs.map((v) => Math.round(v * 2) / 2).join('/'), +!!collide].join();
+      if (!cache.has(key)) {
+        const out = nozzleAt(0);
+        if (p && !collide) {
+          out.push(jetBox([7.4, 3, 7.4, 8.6, topOf(p), 8.6], T.jetUp));
+          // Cada chorrito: en la referencia hacia x+ y girado a su lado (empieza al borde del chorro).
+          for (let k = 0; k < 4; k++) for (const [q, t] of para(8.6, topOf(p) - 0.6, ...tanK(p), sLs[k])) out.push(jetBox(rot16(q, (k + 3) % 4), t));
+        }
+        cache.set(key, out);
+      }
+      return cache.get(key);
+    };
+    const lands = (get, x, y, z, p) => [0, 1, 2, 3].map((k) => landing(get, x, y, z, k, 8.6, topOf(p) - 0.6, ...tanK(p)));
+    const flat4 = (p) => [0, 1, 2, 3].map(() => flatS(p));
+    for (let p = 0; p < 4; p++) {
+      defBlock(base + p, 'Surtidor vertical', gold, Object.assign({
+        shape: 'boxes', boxes: shapeOf(p, flat4(p)), itemBoxes: shapeOf(1, flat4(1)), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+        item: base + 2, jetPower: p, interact: 'switch', switchTo: base + (p + 1) % 4,
+        place: () => base + 2,
+        shapeFn: (get, x, y, z, i, collide) => shapeOf(p, p && !collide ? lands(get, x, y, z, p).map((l) => l[0]) : flat4(p), collide),
+      }, p ? {
+        emitter: 'fountain', jetDrops: 0,
+        splashFn: (get, x, y, z) => lands(get, x, y, z, p).map(([t, yv], k) => [0.5 + DIR_XZ[k][0] * ((0.6 + t) / 16), yv / 16, 0.5 + DIR_XZ[k][1] * ((0.6 + t) / 16)]),
+      } : {}));
+    }
+    JET11.vertical = { base, item: base + 2, HEIGHT };
+    menu.push(base + 2);
+  }
+
+  // En el menú, junto a los otros surtidores: los tres y el tubo.
+  for (const t of INVENTORY_TABS) {
+    const put = (list) => { const k = list.indexOf(FOUNT8.jetTall); if (k >= 0) list.splice(k + 1, 0, ...[...menu, JET11.pipe].filter((i) => !list.includes(i))); };
+    put(t.items);
+    for (const g of t.groups || []) put(g.items);
+  }
+  JET11.landY = landY;
+}
+
 // ---------- Orden del menú de farolas y verjas ----------
 // Cada color se fue añadiendo al final, y las piezas blancas y doradas salían sueltas. Aquí se juntan: cada pieza
 // (farol, brazo, curva, barra, poste, verja, puerta...) con todos sus colores seguidos, en el sitio donde aparecía la
 // primera. Solo cambia el orden del menú, no los números de los bloques.
 {
-  const COLORS = [/ de hierro$/, / oxidad[oa]$/, / de fundición$/, / blanc[oa]$/, / dorad[oa]$/, / roj[oa]$/, / verde$/, / negr[oa]$/];
+  const COLORS = [/ de piedra$/, / de mármol$/, / de hierro$/, / oxidad[oa]$/, / de fundición$/, / blanc[oa]$/, / dorad[oa]$/, / roj[oa]$/, / verde$/, / negr[oa]$/];
   const colorRank = (n) => { const k = COLORS.findIndex((r) => r.test(n)); return k < 0 ? 99 : k; };
   const families = {
     'Lámparas y faroles': [/^Farol (de hierro|oxidado|de fundición|blanco|rojo|verde|negro)$/, /^Brazo de farola /, /^Curva de farola /, /^Barra vertical de farola /],
     'Vallas y barrotes': [/^Poste de verja /, /^Verja de lanzas /, /^Verja de escalera /, /^Barandilla recta /, /^Barandilla de escalera /],
     'Puertas': [/^Puerta de verja /, /^Puerta baja de verja /],
-    'Mobiliario de parque': [/^Banco de parque /, /^Papelera /, /^Fuente de parque /, /^Jardinera /],
+    'Mobiliario de parque': [/^Banco de parque /, /^Banco individual de parque /, /^Papelera /, /^Fuente de parque /, /^Fuente adosada /, /^Jardinera /],
   };
   // Pone seguidas las piezas de cada familia (ordenadas por color) donde estaba la primera.
   const regroup = (items, fams) => {
@@ -2276,6 +2662,9 @@ const SETTLE = new Set();
     const g = Math.round((1 - top) * 16 * 4) / 4;
     return g > 0 && g <= 15 ? g : 0;
   };
+  // Lo que baja una barandilla recta (para que solo se una con las de su misma altura): lo que tiene debajo, en todo el bloque.
+  PARK11.dropAt = (get, x, y, z) => (SETTLE.has(get(x, y, z)) ? gapBelow(get, x, y, z, [{ b: [0, 0, 0, 1, 1, 1] }]) : 0);
+  SPEAR10.dropAt = (get, x, y, z) => (BLOCKS[get(x, y, z)].railKind === 'flat' ? gapBelow(get, x, y, z, [{ b: [0, 0, 0, 1, 1, 1] }]) : 0);
   const shifted = new WeakMap();
   const lower = (bs, g) => {
     let m = shifted.get(bs);
@@ -2290,13 +2679,14 @@ const SETTLE = new Set();
     return out;
   };
   const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege',
-    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'railKind'];
+    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
   for (let id = 1; id < BLOCKS.length; id++) {
     const def = BLOCKS[id];
     if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
     if (SKIP.some((k) => def[k]) || WALL_SIDE.has(id) || HANGING.has(id) || /^(Losa|Escaleras|Rampa|Alero)/.test(def.name || '')) continue;
-    // Solo lo que se apoya en el suelo: alguna de sus cajas empieza abajo del todo.
-    if (!def.boxes.some(({ b }) => b[1] < 0.01)) continue;
+    // Solo lo que se apoya en el suelo: alguna de sus cajas empieza abajo del todo (o es una barandilla recta: una cerrada,
+    // sin pilares, no tiene nada abajo del todo, pero se apoya igual).
+    if (!def.boxes.some(({ b }) => b[1] < 0.01) && def.railKind !== 'flat') continue;
     SETTLE.add(id);
     const orig = def.shapeFn;
     def.shapeFn = (get, x, y, z, i, collide) => {

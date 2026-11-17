@@ -4,6 +4,7 @@
   "flySprintSpeed": 25,
   "instantBreak": true,
   "tntPower": 5,
+  "weaponReload": false,
   "collapse": "asedio",
   "treeInstant": true,
   "sound": 0.35,

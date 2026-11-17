@@ -590,6 +590,44 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
       comp('curva hacia dentro y codo: con pilar si cualquiera de las dos está en ese diseño', uni === 8, uni);
       comp('curva hacia dentro junto a una esquina a mano', asoma(forma(IDS.curve[3], w2, 0, 1, 0)) && nPost(forma(r0, w2, 1, 1, 1)) === 1);
     }
+    // Sobre losas: la recta baja hasta la losa (también las de varios bordes y con pilar); solo se une con las de su misma
+    // altura (donde cambia, cada una acaba en su pilar); la de escalera no baja.
+    {
+      const LOSA = id('Losa de piedra'), IDS = BLOCKS[r0].railMaskIds;
+      const nP = (bs) => new Set(bs.filter(({ b }) => f16(b[3] - b[0]) === 2.5 && f16(b[5] - b[2]) === 2.5 && f16(b[4] - b[1]) >= 15).map(({ b }) => f16(b[0]) + ',' + f16(b[2]))).size;
+      const bajo = (b0, w) => Math.min(...forma(b0, w, 0, 1, 0).map(({ b }) => f16(b[1])));
+      comp('barandilla recta sobre una losa: baja hasta ella (8), también las de varios bordes',
+        [r0, BLOCKS[r0].railPostBase, IDS.curve[3], IDS.post[7], IDS.curve[15], IDS.curve[5]].every((b0) => bajo(b0, mundo({ '0,0,0': LOSA, '0,1,0': b0 })) === bajo(b0, mundo({ '0,0,0': B.STONE, '0,1,0': b0 })) - 8));
+      const fila = mundo({ '0,0,0': LOSA, '1,0,0': LOSA, '2,0,0': B.STONE, '0,1,0': r0, '1,1,0': r0, '2,1,0': r0 });
+      comp('sobre losas se unen entre ellas; donde cambia la altura, cada una con su pilar',
+        nP(forma(r0, fila, 0, 1, 0)) === 1 && nP(forma(r0, fila, 1, 1, 0)) === 1 && nP(forma(r0, fila, 2, 1, 0)) === 2,
+        [0, 1, 2].map((x) => nP(forma(r0, fila, x, 1, 0))).join());
+      const esc = ejec('SPEAR10.stairRailings')[0];
+      comp('la barandilla de escalera no baja', !ejec('SETTLE').has(esc) && ejec('SETTLE').has(r0) && ejec('SETTLE').has(IDS.curve[15]));
+    }
+    // Escaleras con giro (en L y en U): la barandilla recta del rellano, en esquina, enlaza los dos tramos sin pilares;
+    // en cada unión, un solo pilar (el de la de escalera).
+    {
+      const IDS = BLOCKS[r0].railMaskIds, E0 = ejec('SPEAR10.stairRailings')[0];
+      // (Un pilar que pasa del borde del bloque va en trozos, cada uno con su textura: se suman los de la misma planta.)
+      const pilares = (bs) => { const alto = new Map(); for (const { b } of bs) if (Math.abs(f16(b[3] - b[0]) - 2.5) < 0.01 && Math.abs(f16(b[5] - b[2]) - 2.5) < 0.01) { const k = f16(b[0]) + ',' + f16(b[2]); alto.set(k, (alto.get(k) || 0) + f16(b[4] - b[1])); } return [...alto.values()].filter((h) => h >= 8).length; };
+      const escalera = (u) => {
+        const c = {};
+        for (let i = 0; i < 3; i++) { c[i + ',' + i + ',0'] = ESC + 1; for (let y = 0; y < i; y++) c[i + ',' + y + ',0'] = B.STONE; c[i + ',' + (i + 1) + ',0'] = E0 + 1; }
+        for (let y = 0; y < 3; y++) { c['3,' + y + ',0'] = B.STONE; if (u) c['3,' + y + ',1'] = B.STONE; }
+        if (u) { c['3,3,0'] = IDS.curve[3]; c['3,3,1'] = IDS.curve[6]; } else c['3,3,0'] = IDS.curve[3];
+        for (let i = 0; i < 3; i++) {
+          const [x, z, e] = u ? [2 - i, 1, 3] : [3, i + 1, 2], y = 3 + i;
+          c[x + ',' + y + ',' + z] = ESC + e; for (let k = 0; k < y; k++) c[x + ',' + k + ',' + z] = B.STONE; c[x + ',' + (y + 1) + ',' + z] = E0 + e;
+        }
+        return c;
+      };
+      for (const [nom, u, rellano, tramos] of [['en L', false, ['3,3,0'], ['2,3,0', '3,4,1']], ['en U', true, ['3,3,0', '3,3,1'], ['2,3,0', '2,4,1']]]) {
+        const c = escalera(u), w = mundo(c), f = (k) => forma(c[k], w, ...k.split(',').map(Number));
+        comp('escalera ' + nom + ': el rellano, sin pilares; en cada unión con un tramo, un pilar (el de la de escalera)',
+          rellano.every((k) => pilares(f(k)) === 0) && tramos.every((k) => pilares(f(k)) === 1), rellano.map((k) => pilares(f(k))).join() + ' / ' + tramos.map((k) => pilares(f(k))).join());
+      }
+    }
     comp('barandillas en Formas > Vallas y barandillas', [r0, b0].every((b) => enGrupo('Formas', 'Vallas y barandillas', b)));
   }
   // Uniones: la verja del rellano de arriba (al lado, a la misma altura) y la del de abajo (junto al peldaño).
@@ -602,6 +640,41 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
 // ---------- 9d. Mobiliario de parque ----------
 {
   const P11 = ejec('PARK11');
+  // Bancos que se unen: seguidos, mirando al mismo lado y a la misma altura, uno largo (sin lateral entre ellos; las
+  // tablas llegan al borde); girado o a otra altura, no; el individual, nunca.
+  {
+    const P = ejec('PARK11'), b0 = P.benches[0], s0 = P.singleBenches[0], LOSA = id('Losa de piedra');
+    const ancho = (bs) => { let x0 = 99, x1 = -99; for (const bx of bs) if (bx.t !== undefined) { x0 = Math.min(x0, f16(bx.b[0])); x1 = Math.max(x1, f16(bx.b[3])); } return x0 + '-' + x1; };
+    // Estado 2: la referencia sin girar (fila a lo largo de x).
+    const fila = (a, b, extra = {}) => mundo(Object.assign({ '0,1,0': a, '1,1,0': b }, extra));
+    comp('bancos de parque seguidos: se unen (las tablas llegan al borde, sin lateral entre ellos)',
+      ancho(forma(b0 + 2, fila(b0 + 2, b0 + 2), 0, 1, 0)) === '2.5-16' && ancho(forma(b0 + 2, fila(b0 + 2, b0 + 2), 1, 1, 0)) === '0-13.5');
+    comp('bancos: girado uno, o el individual, o a otra altura (sobre una losa), no se unen',
+      ancho(forma(b0 + 2, fila(b0 + 2, b0 + 3), 0, 1, 0)) === '2.5-13.5' && ancho(forma(b0 + 2, fila(b0 + 2, s0 + 2), 0, 1, 0)) === '2.5-13.5' &&
+      ancho(forma(s0 + 2, fila(s0 + 2, s0 + 2), 0, 1, 0)) === '2.5-13.5' && ancho(forma(b0 + 2, fila(b0 + 2, b0 + 2, { '1,0,0': LOSA }), 0, 1, 0)) === '2.5-13.5');
+    // En L: un banco con otro justo delante puesto en perpendicular hace de esquina (respaldo por dos lados, unido con los
+    // dos); en las cuatro orientaciones y en las dos manos. Sin brazos en la unión; el individual, nunca.
+    {
+      const rotP = (x, z, r) => { for (let i = 0; i < r; i++) [x, z] = [-z, x]; return [x, z]; };
+      const madera = (bs) => bs.filter((bx) => bx.t !== undefined);
+      // Respaldo (tablas altas: de 8 a 14) en el lado sd del bloque: a 3,5 de ese borde, como en el banco de siempre.
+      const respaldo = (bs, sd) => madera(bs).some(({ b }) => f16(b[1]) >= 8 && [f16(b[2]) >= 3.4 && f16(b[5]) <= 4.6, f16(b[0]) >= 11.4 && f16(b[3]) <= 12.6, f16(b[2]) >= 11.4 && f16(b[5]) <= 12.6, f16(b[0]) >= 3.4 && f16(b[3]) <= 4.6][sd] && (sd % 2 ? f16(b[5] - b[2]) >= 8 : f16(b[3] - b[0]) >= 8));
+      let bien = 0;
+      for (let d = 0; d < 4; d++) for (const e of [(d + 1) % 4, (d + 3) % 4]) {
+        // La esquina en (0, 0) con el respaldo en d; delante (lado d + 2), uno con el respaldo en e.
+        const [fx, fz] = DIR_XZ[(d + 2) % 4], w = mundo({ '0,1,0': b0 + d, [fx + ',1,' + fz]: b0 + e });
+        const esq = forma(b0 + d, w, 0, 1, 0), del = forma(b0 + e, w, fx, 1, fz);
+        // El de delante se une hacia la esquina: sus tablas llegan a su borde de ese lado.
+        const haciaEsq = madera(del).some(({ b }) => [f16(b[2]) <= 0.01, f16(b[3]) >= 15.99, f16(b[5]) >= 15.99, f16(b[0]) <= 0.01][d]);
+        if (respaldo(esq, d) && respaldo(esq, e) && haciaEsq) bien++;
+      }
+      comp('banco en esquina (L): respaldo por los dos lados y unido con el de delante, en todas las orientaciones', bien === 8, bien);
+      const wi = mundo({ '0,1,0': s0, '0,1,1': s0 + 1 }), wj = mundo({ '0,1,0': b0, '0,1,1': s0 + 1 });
+      comp('el banco individual no hace esquina (ni se une a una)', !respaldo(forma(s0, wi, 0, 1, 0), 1) && !respaldo(forma(b0, wj, 0, 1, 0), 1) && !respaldo(forma(b0, wj, 0, 1, 0), 3));
+    }
+    comp('banco individual: seis colores, en el menú junto al banco de parque',
+      P.singleBenches.length === 6 && P.singleBenches.every((b) => /^Banco individual de parque /.test(BLOCKS[b].name) && enGrupo('Ciudad', 'Mobiliario de parque', b)));
+  }
   comp('mobiliario de parque: banco, papelera, fuente y jardinera en seis colores, en Ciudad > Mobiliario de parque',
     ['benches', 'bins', 'fountains', 'planters'].every((k) => P11[k].length === 6 && P11[k].every((b) => enGrupo('Ciudad', 'Mobiliario de parque', b))));
   // El respaldo (las tablas altas), al otro lado de quien pone el banco: mirando hacia el lado d, el respaldo queda en d.
@@ -620,9 +693,9 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
 // ---------- 9e. Fuentes: chorrito, y encender y apagar con clic derecho ----------
 {
   const F11 = ejec('FOUNTAINS11');
-  comp('fuentes que se encienden y apagan: los dos surtidores y las seis fuentes de parque', F11.length === 8);
+  comp('fuentes que se encienden y apagan: los dos surtidores, las seis fuentes de parque y las adosadas (6 x 4 orientaciones, bajas y altas)', F11.length === 8 + 48);
   comp('clic derecho: la encendida pasa a la apagada y al revés; la apagada no echa agua y al romperla da la encendida',
-    F11.every(([on, off]) => BLOCKS[on].interact === 'switch' && BLOCKS[on].switchTo === off && BLOCKS[off].switchTo === on && BLOCKS[on].emitter === 'fountain' && !BLOCKS[off].emitter && BLOCKS[off].item === on));
+    F11.every(([on, off]) => BLOCKS[on].interact === 'switch' && BLOCKS[on].switchTo === off && BLOCKS[off].switchTo === on && BLOCKS[on].emitter === 'fountain' && !BLOCKS[off].emitter && (BLOCKS[off].item === on || BLOCKS[off].item === BLOCKS[on].item)));
   const fp = ejec('PARK11').fountains[0];
   // El chorro va dibujado (continuo; con gotas sueltas iba a saltos y parecían burbujas): sale del caño (13,5), cae dentro
   // de la pila (a 11,25, entre 4,5 y 11,5), y la apagada no lo tiene.
@@ -632,6 +705,104 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
     BLOCKS[fp].jetDrops === 0 && jb.length >= 5 && jb.some((b) => f16b(b[1]) === 13.5) &&
     jb.every((b) => f16b(b[1]) >= 11.25 && f16b(b[0]) >= 4.5 && f16b(b[3]) <= 11.5 && f16b(b[2]) >= 4.5 && f16b(b[5]) <= 11.5) &&
     !BLOCKS[off].boxes.some((b) => b.jet), jb.length);
+  // Fuentes adosadas: la placa contra la pared en la que se hace clic (en el suelo, hacia donde se mira); salpica donde
+  // cae su chorro (dentro de su pila, en cada orientación); su chorro, animado; sin cajas que salgan del bloque.
+  {
+    const WF = ejec('PARK11.wallFountains'), w0 = WF[0], d0 = BLOCKS[w0];
+    comp('fuentes adosadas: seis acabados, en Ciudad > Mobiliario de parque', WF.length === 6 && WF.every((b) => /^Fuente adosada /.test(BLOCKS[b].name) && enGrupo('Ciudad', 'Mobiliario de parque', b)));
+    comp('fuente adosada: clic en una pared (cara que mira a z+: la pared en z-), la placa contra ella; en el suelo, hacia donde se mira',
+      d0.place({ n: [0, 0, 1], look: { x: 0, z: -1 } }) === w0 && d0.place({ n: [1, 0, 0], look: { x: 0, z: 1 } }) === w0 + 3 && d0.place({ n: [0, 1, 0], look: { x: 1, z: 0 } }) === w0 + 1);
+    let ok = 0;
+    for (let st = 0; st < 4; st++) {
+      const d = BLOCKS[w0 + st], alto = Math.max(...d.boxes.map((x) => x.b[4])), placa = caja(d.boxes.filter((x) => x.b[4] > alto - 1e-6)), [sx, sz] = d.splash[0];
+      const pila = caja(d.boxes.filter((x) => x.t === ejec('PARK11.tex.water')));
+      const pegada = [placa[2] < 0.01, placa[3] > 15.99, placa[5] > 15.99, placa[0] < 0.01][st];
+      const cae = sx * 16 > pila[0] && sx * 16 < pila[3] && sz * 16 > pila[2] && sz * 16 < pila[5];
+      const dentro = d.boxes.every((x) => x.b.every((v) => v > -1e-6 && v < 1 + 1e-6));
+      if (pegada && cae && dentro && d.boxes.some((x) => x.jet && x.anim)) ok++;
+    }
+    comp('fuente adosada, en las cuatro orientaciones: pegada a su lado, cae en su pila, con chorro animado', ok === 4, ok);
+    const alto = Math.max(...d0.boxes.map((x) => f16(x.b[4]))), borde = Math.max(...d0.boxes.filter((x) => x.t === ejec('PARK11.tex.water')).map((x) => f16(x.b[4])));
+    // Alta o baja según dónde se haga clic en la pared (mitad de arriba: alta); en el suelo, baja. La alta, más alta, con
+    // su chorro que cae en su pila; las dos, al romperlas, dan la del inventario.
+    const WH = ejec('PARK11.wallFountainsHigh'), h0 = WH[0];
+    comp('fuente adosada: clic en la mitad de arriba de la pared, la alta; en la de abajo o en el suelo, la baja',
+      d0.place({ n: [0, 0, 1], look: { x: 0, z: -1 }, upper: true }) === h0 && d0.place({ n: [0, 0, 1], look: { x: 0, z: -1 }, upper: false }) === w0 &&
+      d0.place({ n: [-1, 0, 0], look: { x: 1, z: 0 }, upper: true }) === h0 + 1 && d0.place({ n: [0, 1, 0], look: { x: 0, z: 1 }, upper: true }) === w0 + 2);
+    const altoH = Math.max(...BLOCKS[h0].boxes.map((x) => f16(x.b[4]))), aguaH = Math.max(...BLOCKS[h0].boxes.filter((x) => x.t === ejec('PARK11.tex.water')).map((x) => f16(x.b[4])));
+    comp('fuente adosada alta: placa hasta 15,5, agua a 6,5; las dos dan la del inventario al romperlas',
+      WH.length === 6 && altoH === 15.5 && aguaH === 6.5 && Math.abs(BLOCKS[h0].splashY * 16 - 6.5) < 1e-9 && WH.every((b, i) => [0, 1, 2, 3].every((k) => BLOCKS[b + k].item === WF[i])) && !WH.some((b) => enGrupo('Ciudad', 'Mobiliario de parque', b)), altoH + ' / ' + aguaH);
+    // Colgada: con aire debajo, sin pie y medio bloque más abajo (también apagada); sobre el suelo, la de siempre. Lo que
+    // baja del bloque, con su textura corrida a su sitio (nada que cruce el borde del bloque sin partirse, salvo el chorro).
+    {
+      const off = ejec('FOUNTAINS11').find(([on]) => on === w0)[1];
+      const colg = (id) => forma(id, solo(0, 0, 0, 0), 0, 1, 0), suelo = (id) => forma(id, solo(0, 0, 0, B.STONE), 0, 1, 0);
+      const bajo = (bs) => Math.min(...bs.map(({ b }) => f16(b[1]))), pie = (bs) => bs.some((x) => x.pedestal);
+      const partido = (bs) => bs.every((x) => x.jet || !(x.b[1] < -1e-6 && x.b[4] > 1e-6)) && bs.filter((x) => !x.jet && x.b[4] <= 1e-6).every((x) => Math.abs(x.o[1] + 1) < 1e-9);
+      comp('fuente adosada colgada (aire debajo): sin pie, un cuarto de bloque más abajo; sobre el suelo, con pie; apagada, igual',
+        !pie(colg(w0)) && bajo(colg(w0)) === -4 && pie(suelo(w0)) && bajo(suelo(w0)) === 0 && !pie(colg(off)) && bajo(colg(off)) === -4 && partido(colg(w0)) && partido(colg(h0)),
+        bajo(colg(w0)) + ' / ' + bajo(suelo(w0)));
+    }
+    comp('fuente adosada baja: la placa hasta 13 y el agua de la pila a 5,5 (a la rodilla)', alto === 13 && borde === 5.5 && Math.abs(d0.splashY * 16 - 5.5) < 1e-9, alto + ' / ' + borde);
+  }
+  // Surtidor regulable: el chorro hacia quien lo pone; clic derecho: apagado, bajo, medio, alto; cae más lejos cuanto
+  // más fuerte; si cae en agua, a su superficie; salpica donde cae; apagado, sin chorro ni agua.
+  {
+    const J = ejec('JET11'), AGUA = id('Agua');
+    const d0 = BLOCKS[J.item];
+    comp('surtidor regulable: el chorro hacia quien lo pone (mirando a z-, hacia z+), a potencia media',
+      d0.place({ look: { x: 0, z: -1 } }) === J.base + 2 * 4 + 2 && d0.place({ look: { x: 1, z: 0 } }) === J.base + 3 * 4 + 2);
+    comp('clic derecho: apagado, bajo, medio, alto y otra vez apagado (sin cambiar de dirección)',
+      [0, 1, 2, 3].every((d) => [0, 1, 2, 3].every((p) => BLOCKS[J.base + d * 4 + p].switchTo === J.base + d * 4 + (p + 1) % 4)));
+    // Hacia x+ (dirección 1): dónde acaba el chorro y a qué altura.
+    const fin = (p, w) => { const bs = forma(J.base + 4 + p, w, 0, 0, 0).filter((x) => x.jet); return bs.length ? [Math.max(...bs.map(({ b }) => f16(b[3]))), Math.min(...bs.filter(({ b }) => f16(b[3]) > Math.max(...bs.map(({ b: c }) => f16(c[3]))) - 1.5).map(({ b }) => f16(b[1])))] : null; };
+    // En llano (suelo de piedra a la altura de la boquilla): cae a 1,5, 2,5 y 3,5 bloques (algo más: sale de 3 por encima).
+    const suelo = {}; for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) suelo[x + ',-1,' + z] = B.STONE;
+    const seco = mundo(suelo), largos = [1, 2, 3].map((p) => fin(p, seco)[0]);
+    comp('cuanto más fuerte, más lejos cae (bajo, medio y alto)', largos[0] < largos[1] && largos[1] < largos[2] && Math.abs(largos[2] - (8 + 3.5 * 16)) < 3, largos.join(' / '));
+    const mojado = mundo(Object.assign({ '1,0,0': AGUA, '3,0,0': AGUA, '2,0,0': AGUA, '4,0,0': AGUA }, suelo));
+    comp('si cae en agua, a su superficie; si no, al suelo', Math.abs(fin(2, mojado)[1] - (0.9 * 16 - 0.6)) < 0.3 && fin(2, seco)[1] < 1, fin(2, mojado)[1] + ' / ' + fin(2, seco)[1]);
+    const sp = BLOCKS[J.base + 4 + 2].splashFn(mojado, 0, 0, 0);
+    comp('salpica donde cae (en la superficie del agua; antes que en llano: el agua está más alta que la boquilla)', sp[0][0] > 0.5 + 1.5 && sp[0][0] < 0.5 + 2.5 && Math.abs(sp[0][1] - 0.9) < 0.01, JSON.stringify(sp[0]));
+    comp('apagado: sin chorro, sin agua ni ruido', !forma(J.base + 4, seco, 0, 0, 0).some((x) => x.jet) && !BLOCKS[J.base + 4].emitter && BLOCKS[J.base + 5].emitter === 'fountain');
+    // Subido en tubos: el chorro cae a la superficie del agua aunque esté más abajo que la boquilla (y salpica ahí).
+    const alto = mundo({ '0,-1,0': J.pipe, '2,-1,0': AGUA, '3,-1,0': AGUA, '2,-2,0': B.STONE, '3,-2,0': B.STONE });
+    comp('subido en un tubo por encima del agua: el chorro baja hasta la superficie, un bloque más abajo',
+      Math.abs(fin(2, alto)[1] - (-16 + 0.9 * 16 - 0.6)) < 0.3 && Math.abs(BLOCKS[J.base + 4 + 2].splashFn(alto, 0, 0, 0)[0][1] - (-1 + 0.9)) < 0.01, fin(2, alto)[1]);
+    // Muy subido (seis bloques por encima del agua): el chorro sigue cayendo hasta ella, y más lejos que a ras.
+    {
+      const c = {}; for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) { c[x + ',-7,' + z] = AGUA; c[x + ',-8,' + z] = B.STONE; }
+      for (let y = -7; y < 0; y++) c['0,' + y + ',0'] = J.pipe;
+      const w = mundo(c), sp = BLOCKS[J.base + 4 + 2].splashFn(w, 0, 0, 0)[0], spV = BLOCKS[J.vertical.base + 3].splashFn(w, 0, 0, 0);
+      comp('subido seis bloques: el chorro (y la corona del vertical) cae al agua, y más lejos que a ras',
+        Math.abs(sp[1] - (-7 + 0.9)) < 0.01 && sp[0] - 0.5 > 2.5 && spV.every((q) => Math.abs(q[1] - (-7 + 0.9)) < 0.01), JSON.stringify(sp));
+    }
+    comp('tubo de surtidor: se apila (anillo arriba, sin montarse en el tubo) y se puede meter en el agua',
+      BLOCKS[J.pipe].boxes.every(({ b }) => b[1] >= 0 && b[4] <= 1) && Math.max(...BLOCKS[J.pipe].boxes.map(({ b }) => b[4])) === 1 && !BLOCKS[J.pipe].opaque && !BLOCKS[J.pipe].liquid);
+    // Cerrado: igual de alto, cae a la mitad. Vertical: recto, a 1, 2 o 3 bloques, con la corona alrededor.
+    const C = J.closed, cima = (id, w) => Math.max(...forma(id, w, 0, 0, 0).filter((x) => x.jet).map(({ b }) => f16(b[4])));
+    const lejos = (id, w) => Math.max(...forma(id, w, 0, 0, 0).filter((x) => x.jet).map(({ b }) => f16(b[3])));
+    comp('surtidor regulable cerrado: igual de alto que el regulable, cae a la mitad de distancia',
+      [1, 2, 3].every((p) => Math.abs(cima(C.base + 4 + p, seco) - cima(J.base + 4 + p, seco)) < 1.5 && Math.abs((lejos(C.base + 4 + p, seco) - 8) * 2 - (lejos(J.base + 4 + p, seco) - 8)) < 1), [1, 2, 3].map((p) => lejos(C.base + 4 + p, seco)).join());
+    const V = J.vertical;
+    comp('surtidor vertical: chorro recto de 1, 2 y 3 bloques, con la corona que sale subiendo por encima; clic derecho: apagado, bajo, medio, alto',
+      [1, 2, 3].every((p) => cima(V.base + p, seco) > 3 + 16 * p + 1 && cima(V.base + p, seco) <= 3 + 16 * p + 5) && [0, 1, 2, 3].every((p) => BLOCKS[V.base + p].switchTo === V.base + (p + 1) % 4) && !forma(V.base, seco, 0, 0, 0).some((x) => x.jet),
+      [1, 2, 3].map((p) => cima(V.base + p, seco)).join());
+    comp('surtidor vertical: la corona cae al agua de alrededor, en los cuatro lados',
+      BLOCKS[V.base + 2].splashFn(mundo({ '1,0,0': AGUA, '-1,0,0': AGUA, '0,0,1': AGUA, '0,0,-1': AGUA }), 0, 0, 0).every((q) => Math.abs(q[1] - 0.9) < 0.01));
+    comp('surtidor regulable: en Naturaleza > Agua y líquidos, junto a los otros surtidores', enGrupo('Naturaleza', 'Agua y líquidos', J.item) && [J.base, J.base + 15].every((b) => BLOCKS[b].item === J.item) &&
+      [J.closed.item, J.vertical.item, J.pipe].every((b) => enGrupo('Naturaleza', 'Agua y líquidos', b)));
+  }
+  // Animado: las piezas del chorro (solo ellas) llevan textura animada, estirada sin salirse de su casilla; y salpica donde
+  // caen los chorritos (dentro de la pila), con gotitas pequeñas y seguidas.
+  {
+    const jb = BLOCKS[fp].boxes.filter((x) => x.jet), all = BLOCKS[fp].boxes;
+    const dentro = jb.every((x) => [0, 1, 2].every((k) => (x.b[k] - x.o[k]) * x.s[k] > -1e-9 && (x.b[k + 3] - x.o[k]) * x.s[k] < 1 + 1e-9));
+    comp('chorro animado: solo sus piezas, con la textura estirada dentro de su casilla', jb.every((x) => x.anim) && all.filter((x) => x.anim).length === jb.length && dentro && !BLOCKS[fp].animated);
+    comp('salpica donde caen los chorritos, dentro de la pila', BLOCKS[fp].splash.length === 4 && BLOCKS[fp].splash.every(([x, z]) => x > 4.5 / 16 && x < 11.5 / 16 && z > 4.5 / 16 && z < 11.5 / 16));
+    const mesher = fs.readFileSync(path.join(__dirname, '..', 'js', 'mesher.js'), 'utf8'), game = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+    comp('mesher: animación por pieza (box.anim); game.js: las salpicaduras', mesher.includes('mb.anim = def.animated ? true : box.anim || false;') && mesher.includes("this.anim === 'fast' ? 2.25") && BLOCKS[fp].boxes.filter((x) => x.jet).every((x) => x.anim === 'fast') && game.includes('d.splashFn ? d.splashFn('));
+  }
 }
 
 // ---------- 9a. Colgar de una cadena ----------

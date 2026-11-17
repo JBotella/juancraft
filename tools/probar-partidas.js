@@ -55,16 +55,21 @@ function partidaV10(meta, data) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcrf-partidas-'));
   try {
     fs.writeFileSync(path.join(dir, 'prueba.mcrf'), partidaV10(meta10, old));
-    const port = 18000 + Math.floor(Math.random() * 1000);
-    const srv = spawn(process.execPath, [path.join(RAIZ, 'server.js')], { env: Object.assign({}, process.env, { SAVES_DIR: dir, PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
-    let log = '';
-    srv.stdout.on('data', (b) => { log += b; }); srv.stderr.on('data', (b) => { log += b; });
+    // En un puerto al azar; si no arranca (ese puerto estaba ocupado), otra vez en otro, hasta tres.
+    let port, srv, log = '';
+
     const pedir = (method, url, body) => new Promise((resolve, reject) => {
       const req = http.request({ host: '127.0.0.1', port, path: url, method }, (res) => { const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(parts) })); });
       req.on('error', reject); if (body) req.write(Buffer.from(body)); req.end();
     });
     let listo = false;
-    for (let i = 0; i < 50 && !listo; i++) { try { listo = (await pedir('GET', '/api/saves')).status === 200; } catch (e) { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let intento = 0; intento < 3 && !listo; intento++) {
+      if (srv) srv.kill();
+      port = 18000 + Math.floor(Math.random() * 1000); log = '';
+      srv = spawn(process.execPath, [path.join(RAIZ, 'server.js')], { env: Object.assign({}, process.env, { SAVES_DIR: dir, PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
+      srv.stdout.on('data', (x) => { log += x; }); srv.stderr.on('data', (x) => { log += x; });
+      for (let i = 0; i < 50 && !listo; i++) { try { listo = (await pedir('GET', '/api/saves')).status === 200; } catch (e) { await new Promise((r) => setTimeout(r, 100)); } }
+    }
     comp('el servidor de prueba arranca', listo, listo ? undefined : log.slice(0, 200));
     if (listo) {
       // Se carga (convertida) y se guarda como haría el juego.

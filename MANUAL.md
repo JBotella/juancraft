@@ -1769,18 +1769,36 @@ donde acaba.
   sola) entre curvas y pilares: sus esquinas y sus uniones con las de al lado. Una unión entre dos (codo o curva hacia
   dentro) lleva pilar si cualquiera de las dos está con pilares. (Para poner un bloque pegado a una barandilla recta,
   agáchate con Mayús, como con las puertas.)
+- **Sobre losas:** la barandilla recta baja hasta apoyarse en la losa, como los demás objetos. Solo se une con las que van
+  a su misma altura: si una fila pasa de losas a bloques enteros, cada tramo acaba en su pilar en el escalón. La de
+  escalera no baja: va sobre la escalera.
 
 Seguidas (de escalera una tras otra, o rectas en el mismo borde) hacen un pasamanos continuo, sin pilares entre medias.
 Donde una de escalera se une a una recta del rellano de arriba o de abajo queda **un pilar entre las dos**.
+
+**Escaleras con giro** (en L o en U): pon la barandilla de escalera en el lado de fuera de cada tramo y, en el rellano,
+barandilla recta en esquina (con clic, mirando al otro borde; en una U, una esquina en cada bloque del rellano). Rodea
+el rellano y enlaza los dos tramos, con un pilar en cada unión.
 
 ### Mobiliario de parque
 
 En *Ciudad → Mobiliario de parque*, a juego con las farolas, en fundición, blanco, dorado, rojo, verde y negro:
 
 - **Banco de parque:** patas y brazos de hierro, asiento y respaldo de tablas. El respaldo queda al otro lado de donde
-  estás al ponerlo.
+  estás al ponerlo. Varios seguidos, mirando al mismo lado y a la misma altura, **se unen en un banco largo**: las tablas
+  siguen de uno a otro, los brazos quedan solo en los extremos y en cada unión hay una pata. Y **en esquina**: pon un
+  banco justo delante de otro, girado 90 grados, y el de detrás hace de esquina, con el respaldo por los dos lados (así
+  se rodea una fuente o una plaza).
+- **Banco individual de parque:** el mismo banco, pero no se une aunque lo pongas junto a otro.
 - **Papelera**, **fuente de parque** (columna, pila con agua y caño, con un **chorro** que sube y cae en
-  cuatro chorritos a la pila) y
+  cuatro chorritos a la pila: el agua corre por él y salpica un poco donde cae; con *Texturas animadas* desactivado en
+  las opciones, el chorro se queda quieto) y
+- **Fuente adosada:** la que va pegada a una pared: placa con remate en arco, mascarón con caño dorado y un chorro (con el
+  agua corriendo) que cae a una pila con borde, sobre un pie. Haz clic en una pared y se adosa a ella: en la **mitad de
+  abajo** de la pared sale **baja** (la pila a la altura de la rodilla); en la **mitad de arriba**, **alta**. Si debajo
+  queda aire (por ejemplo, al hacer clic en la pared a la altura de los ojos), se queda **colgada**: sin pie, y un
+  cuarto de bloque más abajo. Puesta en el suelo, baja, con la placa hacia donde miras. Clic
+  derecho la apaga y la enciende. En piedra, mármol, fundición, roja, verde y negra.
   **jardinera** (con tierra y un arbusto).
 
 Como los demás objetos, sobre una losa bajan hasta tocarla.
@@ -1803,6 +1821,24 @@ los cañones quedan listos casi al momento, en vez de esperar sus segundos de re
 
 Clic derecho en un **surtidor de fuente** (normal o alto) o en una **fuente de parque** la apaga: sin chorro, ni gotas,
 ni ruido de agua. Otro clic derecho la vuelve a encender. (Para poner un bloque encima de una fuente, agáchate con Mayús.)
+
+### Surtidores para estanques y fuentes hechas a mano
+
+En *Naturaleza → Agua y líquidos*, junto a los otros surtidores: boquillas de bronce que se pueden poner dentro del agua
+(no la quitan), con el chorro dibujado y el agua corriendo. **Clic derecho** cambia la potencia: apagado → bajo → medio →
+alto → apagado.
+
+- **Surtidor regulable:** un chorro en arco **hacia donde estás al ponerlo**, que cae a bloque y medio, dos y medio o
+  tres y medio.
+- **Surtidor regulable cerrado:** el mismo arco, igual de alto, pero cae a la mitad de distancia (más empinado).
+- **Surtidor vertical:** un chorro recto de uno, dos o tres bloques, que arriba se abre en una corona de cuatro
+  chorritos que caen alrededor.
+- **Tubo de surtidor:** un tubo vertical que se apila, para **subir la boquilla desde el fondo** del estanque (también
+  dentro del agua).
+
+El chorro sigue su parábola hasta el agua (su superficie), el suelo o un bloque, aunque estén muy por debajo de la
+boquilla (hasta 16 bloques): cuanto más alto la subes, más lejos cae, como el de verdad. Y salpica donde cae. La corona
+del vertical sale subiendo por encima del chorro antes de caer, como un paraguas.
 
 ### Sin parpadeos
 
