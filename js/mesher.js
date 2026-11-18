@@ -149,6 +149,9 @@ class MeshBuilder {
         case 4: LU[i] = px; LV[i] = py; break;
         default: LU[i] = 1 - px; LV[i] = py;
       }
+      // fu (opcional): caras con la textura volteada de izquierda a derecha (un bit por cara: las puertas, para que la
+      // empuñadura quede en el mismo sitio por delante y por detrás).
+      if (box.fu && (box.fu >> fi) & 1) LU[i] = 1 - LU[i];
     }
     // Las coordenadas se recogen un pelo hacia dentro: si el borde de la pieza cae justo entre dos filas
     // de píxeles, se tomaría a veces la vecina (líneas punteadas en banderas, gallardetes...).
@@ -396,6 +399,12 @@ function meshChunk(world, cx, cy, cz) {
             const up = def.door.upper, below = doorAt(up ? -2 : -1), above = doorAt(up ? 1 : 2);
             if (below || above) tex = up ? (above ? def.stackTex.middle : def.stackTex.top) : (below ? def.stackTex.middle : def.stackTex.bottom);
           }
+          // Puertas anchas (varias en fila, una hoja): con otro tramo igual al lado de la empuñadura, sin empuñadura ni el
+          // marco de ese lado (blocks-v10.js, DOOR_WIDE). Cerradas: abiertas, cada tramo se ve suelto.
+          if (def.wide && !def.door.open && world.get(x + def.wide.dx, y, z + def.wide.dz) === id) {
+            const w = def.wide;
+            tex = tex.map((t) => w.map.get(t * 2 + w.k) || t);
+          }
           solid.wave = def.wave || null;
           for (const box of world.shapeBoxes(x, y, z, id)) {
             for (let fi = 0; fi < 6; fi++) {
@@ -408,13 +417,18 @@ function meshChunk(world, cx, cy, cz) {
                 if (nd.opaque) continue;
                 // Paneles que encajan entre sí (piezas del rosetón): sin caras internas entre ellos.
                 if (def.panel && nd.panel === def.panel) continue;
+                // Paneles de cristal juntos (también uno encima de otro): sin las tapas de sus extremos entre ellos, que a
+                // través del cristal se veían como líneas finas en cada junta.
+                if (def.connect === 'pane' && nd.connect === 'pane' && def.transparent && nd.transparent) continue;
                 sky = skyAt(nx, ny, nz);
                 // Pieza maciza junto a otra igual (escalones, tejado...): la luz, la del lado donde está esa cara: si
                 // está en la mitad de arriba, la de encima (tejados: el exterior); si en la de abajo, la de debajo
                 // (techos de escalones del revés: la habitación). Tejados y rampas: siempre la de encima (miran fuera).
                 blk = LIGHT_STOP[id] && LIGHT_HALF[nd.id] ? halfFaceLight(x, y, z, nx, ny, nz, box.b[1] + box.b[4] >= 1 || def.roof || def.ridge) : blkAt(nx, ny, nz);
               } else {
-                sky = fi === 3 ? skyAt(x, y, z) : skyAt(x, y + 1, z);
+                // Las de los lados, también la del vecino hacia el que miran: un fuste de columna quedaba a oscuras bajo su propio
+                // capitel (encima tiene más columna, que hace sombra), aunque le diera el sol.
+                sky = fi === 3 ? skyAt(x, y, z) : fi === 2 ? skyAt(x, y + 1, z) : Math.max(skyAt(x, y + 1, z), skyAt(x + f.dir[0], y, z + f.dir[2]));
                 // Piezas que frenan la luz (escaleras, losas, tejados...): dentro no hay luz; cada cara la toma del
                 // lado hacia el que mira (la de arriba, de encima; las de los lados, del vecino de ese lado).
                 const fx = x + f.dir[0], fy = y + f.dir[1], fz = z + f.dir[2];

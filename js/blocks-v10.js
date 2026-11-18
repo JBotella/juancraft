@@ -1192,6 +1192,15 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
     }
     return downCache.get(ins);
   };
+  // Brazo de pared: la curva puesta contra un muro. Una placa de anclaje en el muro y un tirante que sube en diagonal
+  // hasta el arco; el arco y la argolla, los del cuarto de bajada (el farol se cuelga debajo). Referencia: el muro en x-.
+  const wallRef = [[0, 8.5, 6, 1, 16, 10]];
+  for (let k = 0; k < 4; k++) wallRef.push([1 + k * 1.15, 8.6 + k * 0.8, 7.25, 2.3 + k * 1.15, 9.9 + k * 0.8, 8.75]);
+  const wallCache = new Map();
+  const wallMask = (e) => {
+    if (!wallCache.has(e)) wallCache.set(e, downMask(1 << e).concat(rotBoxes(wallRef, (e + 1) % 4)));
+    return wallCache.get(e);
+  };
   // Curva con un tramo hacia cada lado de mask (bit d = lado d de DIR_XZ): el collarín y el tramo recto del centro, una
   // vez; el cuarto de círculo, girado hacia cada lado. Así de un poste salen hasta cuatro brazos curvos.
   const curveCache = new Map();
@@ -1265,7 +1274,8 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
     // Estado = qué tramos tiene (bit d = lado d de DIR_XZ, de 1 a 15; el 0 es el del menú, con un tramo hacia x+). Al
     // ponerla sale un tramo hacia quien la pone; con otra curva en la mano, clic en un lado de ella le añade un tramo
     // hacia ese lado (hacia quien hace clic), y si ya lo tenía, pone otra curva al lado (game.js: placeBlock). Así en la
-    // punta de un poste caben cuatro. Además se dobla hacia los brazos que tenga al lado.
+    // punta de un poste caben cuatro. Además se dobla hacia los brazos que tenga al lado. Puesta contra un muro (clic en
+    // la pared), es un brazo de pared del que colgar un farol.
     const curve = newIds(16);
     for (let mm = 0; mm < 16; mm++) {
       const bits = mm || 2;
@@ -1288,6 +1298,13 @@ const IRONWORK10 = { posts: [], grilles: [], lamps: [], stairRails: [] };
               if ((n.lampCurve && (n.curveBits & (1 << ((e + 2) % 4))) && onPost(nx, nz)) || n.lampArm) ins |= 1 << e;
             }
             if (ins) return downMask(ins);
+            // Contra un muro (un solo tramo, hacia quien la puso, y un bloque macizo detrás): brazo de pared, para colgar
+            // un farol debajo.
+            const k = [1, 2, 4, 8].indexOf(bits);
+            if (k >= 0) {
+              const e = (k + 2) % 4, w = BLOCKS[get(x + DIR_XZ[e][0], y, z + DIR_XZ[e][1])];
+              if (w.shape === 'cube' && w.opaque && w.solid) return wallMask(e);
+            }
           }
           let mask = bits;
           for (let d = 0; d < 4; d++) if (BLOCKS[get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1])].lampArm) mask |= 1 << d;
@@ -2496,6 +2513,344 @@ const FIRE11 = { braziers: [], pyre: 0 };
     for (const g of tab.groups || []) put(g.items);
   }
   TOUGHNESS.splice(1, 0, [6, 'metal', /^brasero /]);
+}
+
+// ---------- Puertas de palacio, empuñaduras, puertas anchas y puertas de tres de alto ----------
+// - Puertas de palacio, blancas con herrajes dorados (a juego con la piedra de catedral, el mármol y las balaustradas
+//   blancas): con vidriera (paneles abajo y cristal emplomado arriba, azul y dorado), acristalada (cuarterones de cristal
+//   con junquillos blancos y un zócalo; se ve a través) y de cuarterones (maciza, con molduras doradas). Cada una con su
+//   versión espejo (puertas dobles). Dos de alto, medianas; apiladas a tres o a cuatro, grandes.
+// - Empuñaduras: cada cara de la hoja se dibuja (volteada si hace falta) con la bisagra de la textura junto a la bisagra
+//   de verdad: la empuñadura queda en el mismo sitio se mire por donde se mire (ver más abajo).
+// - Puertas anchas: varias seguidas en fila son dos hojas (ver game.js, placeDoor); sus tramos se unen sin marcos de más.
+// - Tres de alto: una mitad de arriba puede ir encima de otra (sobre una puerta de dos de alto, cuando no hay sitio para
+//   otra entera: ver game.js, placeDoor).
+// Van al final: sus números son los últimos.
+const DOOR11 = { palace: [] };
+{
+  const WHITE = [238, 235, 226], SHADE = [205, 200, 188], LIGHT = [250, 249, 244], GOLD = [224, 182, 70], GOLD_D = [168, 126, 40], LEAD = [58, 60, 70];
+  const knob = (a, t) => { a.px(t, 12, 2, GOLD); a.px(t, 12, 3, GOLD_D); };   // empuñadura dorada (donde la de las demás puertas)
+  // Marco blanco: largueros (x 0-1 y 14-15) y, si toca, travesaños arriba (filas 0-1) y abajo (14-15). Con el canto de
+  // dentro algo más oscuro (da relieve).
+  const frame = (a, t, top, bottom) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const f = x < 2 || x > 13 || (top && y < 2) || (bottom && y > 13);
+      if (!f) continue;
+      const inner = x === 1 || x === 14 || (top && y === 1) || (bottom && y === 14);
+      a.px(t, x, y, a.vary(inner ? SHADE : (x === 0 || y === 0 ? LIGHT : WHITE), 0.02));
+    }
+  };
+  // Cuarterón en relieve de (x0, y0) a (x1, y1): borde claro arriba e izquierda, oscuro abajo y derecha; con moldura dorada.
+  const panel = (a, t, x0, y0, x1, y1, gold) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      let c = WHITE;
+      if (y === y0 || x === x0) c = LIGHT; else if (y === y1 || x === x1) c = SHADE;
+      if (gold && (y === y0 + 1 || y === y1 - 1 || x === x0 + 1 || x === x1 - 1) && y > y0 && y < y1 && x > x0 && x < x1) c = GOLD;
+      a.px(t, x, y, a.vary(c, 0.02));
+    }
+  };
+  // Vidriera emplomada: rombos de plomo; azules (oscuro y claro), dorados en medio, un rubí en el centro. Con alfa (deja
+  // pasar algo de luz: la puerta va con el cristal).
+  const stained = (a, t, x0, y0, x1, y1) => {
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const u = x + y, v = x - y + 32;
+      if (u % 4 === 0 || v % 4 === 0) { a.px(t, x, y, LEAD); continue; }
+      const cell = Math.floor(u / 4) + Math.floor(v / 4), d = Math.abs(x - cx) + Math.abs(y - cy);
+      const c = d < 2.5 ? [176, 36, 52] : d < 5 ? [232, 192, 76] : cell % 2 ? [44, 76, 176] : [96, 150, 226];
+      a.px(t, x, y, a.vary(c, 0.04), 215);
+    }
+  };
+  // Cristal claro, algo azulado, con un brillo en diagonal (casi transparente).
+  const glass = (a, t, x0, y0, x1, y1) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const shine = (x - y + 32) % 9 === 0;
+      a.px(t, x, y, shine ? [240, 248, 255] : [196, 222, 240], shine ? 140 : 70);
+    }
+  };
+  const D = {
+    // Con vidriera: abajo, dos cuarterones; arriba, la vidriera con moldura dorada.
+    vidrieraL: (a, t) => { a.blank(t); frame(a, t, false, true); for (let x = 2; x < 14; x++) for (const y of [0, 1, 7, 8]) a.px(t, x, y, a.vary(WHITE, 0.02)); panel(a, t, 2, 2, 13, 6, false); panel(a, t, 2, 9, 13, 13, false); knob(a, t); },
+    vidrieraU: (a, t) => { a.blank(t); frame(a, t, true, true); for (let i = 2; i < 14; i++) { a.px(t, i, 2, GOLD); a.px(t, i, 13, GOLD); a.px(t, 2, i, GOLD); a.px(t, 13, i, GOLD); } stained(a, t, 3, 3, 12, 12); },
+    // Acristalada: cuatro cristales por tramo (junquillos en cruz); abajo, un zócalo macizo.
+    cristalL: (a, t) => { a.blank(t); frame(a, t, false, true); glass(a, t, 2, 0, 13, 9); for (let x = 2; x < 14; x++) a.px(t, x, 4, a.vary(WHITE, 0.02)); for (let y = 0; y < 10; y++) { a.px(t, 7, y, WHITE); a.px(t, 8, y, SHADE); } panel(a, t, 2, 10, 13, 13, true); knob(a, t); },
+    cristalU: (a, t) => { a.blank(t); frame(a, t, true, true); glass(a, t, 2, 2, 13, 13); for (let x = 2; x < 14; x++) { a.px(t, x, 7, WHITE); a.px(t, x, 8, SHADE); } for (let y = 2; y < 14; y++) { a.px(t, 7, y, WHITE); a.px(t, 8, y, SHADE); } },
+    // De cuarterones: maciza, cuarterones con moldura dorada.
+    cuarteronesL: (a, t) => { a.blank(t); frame(a, t, false, true); for (let x = 2; x < 14; x++) for (const y of [0, 1, 7, 8]) a.px(t, x, y, a.vary(WHITE, 0.02)); panel(a, t, 2, 2, 13, 6, true); panel(a, t, 2, 9, 13, 13, true); knob(a, t); },
+    cuarteronesU: (a, t) => { a.blank(t); frame(a, t, true, true); for (let x = 2; x < 14; x++) for (const y of [7, 8]) a.px(t, x, y, a.vary(WHITE, 0.02)); panel(a, t, 2, 2, 13, 6, true); panel(a, t, 2, 9, 13, 13, true); },
+  };
+  // Tramos para apilar (como los de las demás puertas, §18 de blocks-v7): abajo, sin marco arriba; en medio, sin marcos ni
+  // empuñadura; arriba, sin marco abajo.
+  const stackVariant = (src, open, hideKnob) => newTile((a, t) => {
+    a.copyTile(t, src);
+    if (hideKnob) for (const y of [2, 3]) { const c = a.getPx(src, 11, y); a.px(t, 12, y, c, c[3]); }
+    const row = (dy, sy) => { for (let x = 0; x < 16; x++) { const c = a.getPx(t, x, sy); a.px(t, x, dy, c, c[3]); } };
+    if (open & 1) { row(0, 2); row(1, 3); if (!hideKnob) for (const y of [0, 1]) { const c = a.getPx(t, 11, y); a.px(t, 12, y, c, c[3]); } }
+    if (open & 2) { row(14, 13); row(15, 13); }
+  });
+  // La versión espejo de una puerta (bisagras al otro lado: la segunda hoja de una puerta doble), como las de
+  // blocks-modern.js. Con la misma textura: la cara se voltea al dibujarla (más abajo).
+  const mirrorOf = (base) => {
+    const m = newIds(16);
+    DOOR_MIRROR.set(base, m);
+    for (let s = 0; s < 16; s++) {
+      const src = BLOCKS[base + s], facing = s & 3, open = (s >> 2) & 1, upper = (s >> 3) & 1;
+      const edge = open ? (facing + 1) % 4 : (facing + 2) % 4;
+      defBlock(m + s, src.name, 0, {
+        shape: 'boxes', boxes: [{ b: edgeBox(edge, DOOR_T), skip: -1 }], opaque: false, blocksLight: false, transparent: !!src.transparent,
+        cullSelf: false, item: base, door: { facing, open: !!open, upper: !!upper, base: m, mirror: true },
+        interact: 'door', flatIcon: true, sound: src.sound,
+        canStay: (get, x, y, z, id) => ((id - m) & 8 ? get(x, y - 1, z) === id - 8 : solidBelow(get, x, y, z) && get(x, y + 1, z) === id + 8),
+        rotate: (id) => { const t = id - m; return m + (t & 12) + ((t & 3) + 1) % 4; },
+      });
+      BLOCKS[m + s].tex = src.tex.slice();
+      BLOCKS[m + s].stackTex = src.stackTex;
+    }
+    return m;
+  };
+  // midGlass: el tramo de en medio (al apilarla), de cristal como el de arriba (la acristalada); si no, como el de abajo.
+  for (const [name, L, U, isGlass, midGlass] of [['Puerta blanca con vidriera', D.vidrieraL, D.vidrieraU, true, false], ['Puerta blanca acristalada', D.cristalL, D.cristalU, true, true],
+    ['Puerta blanca de cuarterones', D.cuarteronesL, D.cuarteronesU, false, false]]) {
+    const low = newTile(L), up = newTile(U), base = defineDoor(name, low, up);
+    const st = { bottom: Array(6).fill(stackVariant(low, 1, false)), middle: Array(6).fill(midGlass ? stackVariant(up, 3, false) : stackVariant(low, 3, true)), top: Array(6).fill(stackVariant(up, 2, false)) };
+    for (let s = 0; s < 16; s++) Object.assign(BLOCKS[base + s], { stackTex: st }, isGlass ? { transparent: true, sound: 'glass' } : {});
+    mirrorOf(base);
+    DOOR11.palace.push(base);
+  }
+  // Empuñaduras: el juego pinta cada cara vista desde fuera, así que la de detrás de una hoja sale volteada respecto a la
+  // de delante, y la empuñadura caía junto a la bisagra por uno de los dos lados. Las texturas de puerta llevan la bisagra a
+  // la izquierda (px 0) y la empuñadura a la derecha: cada cara se voltea (fu, ver mesher.js) si hace falta para que su px 0
+  // quede del lado de la esquina de la bisagra. Vale abierta y cerrada, y para las hojas espejo (bisagra al otro lado).
+  // Puertas anchas: un tramo con otro igual al lado de la empuñadura (la misma hoja) va sin empuñadura y sin el marco de ese
+  // lado: entre los dos queda un solo larguero, el de la bisagra del siguiente. DOOR_WIDE: casilla * 2 + (1 si es de abajo,
+  // la que lleva la empuñadura) -> la casilla así; la elige mesher.js. Por tipo de puerta (según su dibujo): knob, columnas
+  // de la empuñadura (filas 0-3) y de dónde se tapa ('left': el píxel de su izquierda; 'below': el de 4 filas más abajo,
+  // para las de tablas verticales); fill: [columna, de cuál se copia], para quitar el marco del lado de la empuñadura.
+  const DOOR_WIDE = new Map();
+  const wideSpec = (name) => {
+    if (name === 'Puerta de cristal') return { knob: [11], from: 'left', fill: [[14, 10], [15, 10]] };
+    if (name === 'Puerta de hierro') return { knob: [12], from: 'left', fill: [[14, 2], [15, 3]] };
+    if (/^Puerta blanca (con vidriera|acristalada|de cuarterones)$/.test(name)) return { knob: [12], from: 'left', fill: [[14, 15]] };
+    if (name === 'Puerta de taberna') return { knob: [12], from: 'below', fill: [[14, 2], [15, 3]] };
+    if (/^Puerta medieval|^Puerta con herrajes dorados$/.test(name)) return { knob: [12, 13], from: 'below', fill: [] };
+    if (/^Puerta (claveteada|verde|roja|azul|blanca|negra|con vidriera)$/.test(name)) return { knob: [13], from: 'below', fill: [] };
+    if (/^Puerta de (mazmorra|establo)$/.test(name)) return null;   // sin empuñadura; la de establo, con su cruz entera
+    return { knob: [12], from: 'left', fill: [[14, 7], [15, 8]] };   // las de madera (marco de 2 y vetas: la 7 y la 8, lisas)
+  };
+  const wideTile = (src, spec, low) => {
+    const key = src * 2 + (low ? 1 : 0);
+    if (!DOOR_WIDE.has(key)) DOOR_WIDE.set(key, newTile((a, t) => {
+      a.copyTile(t, src);
+      if (low) for (const x of spec.knob) for (let y = 0; y < 4; y++) { const c = spec.from === 'below' ? a.getPx(t, x, y + 4) : a.getPx(t, x - 1, y); a.px(t, x, y, c, c[3]); }
+      for (const [x, sx] of spec.fill) for (let y = 0; y < 16; y++) { const c = a.getPx(t, sx, y); a.px(t, x, y, c, c[3]); }
+    }));
+  };
+  for (let id = 1; id < BLOCKS.length; id++) {
+    const d = BLOCKS[id];
+    if (!d || !d.door || d.spearDoor || d.shapeFn || !d.boxes || d.boxes.length !== 1) continue;
+    // Esquina de la bisagra: entre el lado de la hoja cerrada y el de la abierta (izquierdo; en las espejo, derecho).
+    const f = d.door.facing, [ex, ez] = DIR_XZ[(f + 2) % 4], [sx, sz] = DIR_XZ[d.door.mirror ? (f + 1) % 4 : (f + 3) % 4];
+    const hx = ex + sx > 0 ? 1 : 0, hz = ez + sz > 0 ? 1 : 0;
+    // Caras +x, -x, +z y -z (bits 0, 1, 4 y 5): su px 0 cae en z = 1, z = 0, x = 0 y x = 1 (mesher.js, boxFace).
+    const fu = (hz !== 1 ? 1 : 0) | (hz !== 0 ? 2 : 0) | (hx !== 0 ? 16 : 0) | (hx !== 1 ? 32 : 0);
+    d.boxes = [Object.assign({}, d.boxes[0], { fu })];
+    const spec = wideSpec(d.name);
+    if (!spec) continue;
+    const low = !d.door.upper, st = d.stackTex, [lx, lz] = DIR_XZ[d.door.mirror ? (f + 3) % 4 : (f + 1) % 4];
+    for (const t of [...d.tex, ...(st ? [...(low ? st.bottom : st.top), ...st.middle] : [])]) wideTile(t, spec, low);
+    d.wide = { dx: lx, dz: lz, k: low ? 1 : 0, map: DOOR_WIDE };
+  }
+  // Tres de alto: una mitad de arriba también se sostiene sobre otra igual que esté sobre su mitad de abajo.
+  for (let id = 1; id < BLOCKS.length; id++) {
+    const d = BLOCKS[id];
+    if (!d || !d.door || d.spearDoor || !d.door.upper || !d.canStay) continue;
+    const orig = d.canStay;
+    d.canStay = (get, x, y, z, i) => orig(get, x, y, z, i) || (get(x, y - 1, z) === i && get(x, y - 2, z) === i - 8);
+  }
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Puertas y ventanas'), g = tab && tab.groups && tab.groups.find((x) => x.name === 'Puertas');
+  if (g) { g.items.push(...DOOR11.palace); tab.items.push(...DOOR11.palace); }
+}
+
+// ---------- Vidrieras de palacio y portones blancos en arco ----------
+// - Vidrieras (bloque entero y panel, que se une como los de cristal): de palacio (rombo dorado sobre azul, centro rubí),
+//   verde y morada (el mismo rombo), de cuadrilóbulo, de rosetón, ámbar y cristal emplomado (claro, con rombos de plomo).
+// - Portones blancos en arco, como los de madera (blocks-v9.js, defineBig): dos hojas blancas con cuarterones de moldura
+//   dorada, tiradores dorados en el centro y, en el arco, una vidriera en abanico (rayos azules y un sol dorado).
+//   Grande (4 x 4) y mediano (2 x 3), de medio punto y apuntado.
+const PALACE11 = { windows: [], panes: [], gates: [] };
+{
+  const LEAD = [[40, 40, 46], 255], A = 205;
+  const g = (c, a = A) => [c, a];
+  // Rombo: marco de plomo, rombo grande dorado con el centro rubí, alrededor el color oscuro y en las esquinas el claro.
+  const rombo = (dark, light) => (x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) return LEAD;
+    const d = Math.abs(x - 7.5) + Math.abs(y - 7.5);   // 1, 2, 3...
+    if (d === 3 || d === 7 || d === 11) return LEAD;
+    if (d < 3) return g([176, 36, 52]);
+    if (d < 7) return g(d === 4 ? [246, 214, 120] : [232, 192, 76]);
+    return g(d < 11 ? dark : light);
+  };
+  // Círculos: rr = distancia al centro.
+  const rr = (x, y) => Math.hypot(x - 7.5, y - 7.5);
+  const cuadrilobulo = (x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) return LEAD;
+    const inL = (px, py) => [[4.3, 7.5], [10.7, 7.5], [7.5, 4.3], [7.5, 10.7]].some(([cx, cy]) => Math.hypot(px - cx, py - cy) < 3.4);
+    const r = rr(x, y);
+    if (Math.abs(r - 1.9) < 0.6) return LEAD;
+    if (r < 1.9) return g([176, 36, 52]);
+    if (inL(x, y)) {
+      if (!inL(x - 1, y) || !inL(x + 1, y) || !inL(x, y - 1) || !inL(x, y + 1)) return LEAD;
+      return g([232, 192, 76]);
+    }
+    // Fuera: azul, con un punto dorado en cada esquina.
+    if ((x === 2 || x === 13) && (y === 2 || y === 13)) return g([232, 192, 76]);
+    return g([44, 76, 176]);
+  };
+  // Rosetón: centro, ocho pétalos (rayos de plomo) y un anillo; las esquinas, de otro color.
+  const roseton = (petals, center, corner) => (x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) return LEAD;
+    const r = rr(x, y), ang = Math.atan2(y - 7.5, x - 7.5) + Math.PI, s = ang / (Math.PI / 4), k = Math.floor(s) % 8;
+    if (Math.abs(r - 2.2) < 0.55 || Math.abs(r - 6.6) < 0.55) return LEAD;
+    if (r < 2.2) return g(center);
+    if (r < 6.6) return Math.abs(s - Math.round(s)) * r < 0.5 ? LEAD : g(petals[k % petals.length]);
+    return g(corner);
+  };
+  // Cristal emplomado: casi transparente, con rombos de plomo, sin marco: los rombos siguen de un bloque al siguiente.
+  const emplomado = (x, y) => {
+    // Los cruces, en un solo píxel (con las dos líneas cortándose entre píxeles salía una mancha de 2 x 2).
+    if ((x + y) % 8 === 7 || (x - y + 16) % 8 === 1) return [[112, 116, 124], 255];
+    return (x - y + 16) % 8 === 4 && (x + y) % 8 === 3 ? [[240, 248, 255], 150] : [[200, 224, 242], 95];
+  };
+  for (const [name, paint] of [
+    ['Vidriera de palacio', rombo([44, 76, 176], [96, 150, 226])],
+    ['Vidriera de cuadrilóbulo', cuadrilobulo],
+    ['Vidriera de rosetón', roseton([[190, 40, 48], [44, 76, 176], [232, 192, 76], [44, 76, 176]], [232, 192, 76], [56, 120, 72])],
+    ['Vidriera ámbar', roseton([[222, 150, 50], [244, 196, 96]], [252, 232, 170], [176, 104, 36])],
+    ['Vidriera verde', rombo([36, 110, 64], [96, 172, 104])],
+    ['Vidriera morada', rombo([92, 48, 142], [150, 104, 200])],
+    ['Cristal emplomado', emplomado],
+  ]) {
+    const t = newTile((a, tt) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const [c, al] = paint(x, y); a.px(tt, x, y, al === 255 ? c : a.vary(c, 0.03), al); } });
+    PALACE11.windows.push(cube(name, t, { opaque: false, blocksLight: false, transparent: true, sound: 'glass' }));
+    const p = newIds(1);
+    defConnected(p, 'Panel de ' + name.charAt(0).toLowerCase() + name.slice(1), t, 'pane', 'pane');
+    Object.assign(BLOCKS[p], { transparent: true, sound: 'glass' });
+    PALACE11.panes.push(p);
+  }
+
+  // Portones blancos en arco.
+  const WHITE = [238, 235, 226], SHADE = [204, 199, 186], LIGHT = [250, 249, 244], GOLD = [224, 182, 70], GOLD_D = [168, 126, 40], SEAM = [150, 146, 136];
+  const gateImg = (W, h, arch) => {
+    const Wp = W * 16, Hp = h * 16, half = Wp / 2, large = W > 2;
+    // Primera fila de la hoja en cada columna (la misma cuenta que defineBig): debajo del arco.
+    const a0 = (px) => { const t = Math.abs((px + 0.5) / Wp * 2 - 1); return Hp - Math.round(Hp - 16 * (arch === 'pointed' ? t * t * 0.3 + t * 0.7 : 1 - Math.sqrt(Math.max(0, 1 - t * t)))); };
+    // Filas de los cuarterones: [arriba, travesaño de los tiradores, abajo, zócalo].
+    const R = large ? { up: [20, 37], lock: [38, 41], low: [42, 58], base: 59 } : { up: [20, 29], lock: [30, 32], low: [33, 42], base: 43 };
+    // Columnas de los cuarterones en cada hoja, contando desde el centro (u = 0, la junta).
+    const C = large ? [[3, 14], [17, 28]] : [[3, 12]];
+    return (a, px, py) => {
+      const d = py - a0(px), u = px < half ? half - 1 - px : px - half;
+      const v = (c) => a.vary(c, 0.02);
+      // Moldura del arco: blanca, con un filete dorado.
+      if (d < 2) return v(d === 0 ? LIGHT : WHITE);
+      if (d === 2) return GOLD;
+      // El abanico de vidriera, encima del travesaño.
+      if (py < 15) {
+        const dx = (px + 0.5 - half) / half, dy = (15 - py) / 15, ang = Math.atan2(dy, dx), r = Math.hypot(px + 0.5 - half, 15 - py);
+        if (Math.abs(r - 4.2) < 0.6) return [52, 54, 62];
+        if (r < 4.2) return v(r < 2.2 ? [250, 226, 140] : GOLD);
+        if (d < 5) return v([232, 192, 76]);
+        if (d === 5) return [52, 54, 62];
+        const s = ang / (Math.PI / 7);
+        if (Math.abs(s - Math.round(s)) * r * (Math.PI / 7) < 0.55) return [52, 54, 62];
+        return v(Math.floor(s) % 2 ? [96, 150, 226] : [44, 76, 176]);
+      }
+      // Travesaño bajo el abanico.
+      if (py < 18) return py === 16 ? GOLD : v(py === 15 ? WHITE : SHADE);
+      // Las hojas: junta en el centro, largueros, zócalo, cuarterones y tiradores.
+      if (u === 0) return SEAM;
+      if (u >= half - 1) return v(LIGHT);
+      if (py >= R.base) return v(py === Hp - 1 ? SHADE : py === R.base ? LIGHT : WHITE);
+      // Tirador dorado en el larguero del centro, a la altura del travesaño de en medio.
+      if (u >= 1 && u <= 2 && py >= R.lock[0] - 3 && py <= R.lock[1] + 2) return u === 2 ? GOLD : GOLD_D;
+      for (const [y0, y1] of [R.up, R.low]) {
+        if (py < y0 || py > y1) continue;
+        for (const [u0, u1] of C) {
+          if (u < u0 || u > u1) continue;
+          // Bordes en coordenadas de la pantalla: luz arriba y a la izquierda.
+          const xa = px < half ? half - 1 - u1 : half + u0, xb = px < half ? half - 1 - u0 : half + u1;
+          if (py === y0 || px === xa) return v(LIGHT);
+          if (py === y1 || px === xb) return v(SHADE);
+          if ((py === y0 + 2 || py === y1 - 2) && px >= xa + 2 && px <= xb - 2) return GOLD;
+          if ((px === xa + 2 || px === xb - 2) && py >= y0 + 2 && py <= y1 - 2) return GOLD;
+          return v(WHITE);
+        }
+      }
+      return v(WHITE);
+    };
+  };
+  // Por detrás: cuarterón blanco con moldura dorada en cada bloque.
+  const back = newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = WHITE;
+      if (x === 2 || y === 2) c = LIGHT; else if (x === 13 || y === 13) c = SHADE;
+      if (x < 2 || x > 13 || y < 2 || y > 13) c = WHITE;
+      if ((x === 4 || x === 11) && y >= 4 && y <= 11 || (y === 4 || y === 11) && x >= 4 && x <= 11) c = GOLD;
+      a.px(t, x, y, a.vary(c, 0.02));
+    }
+  });
+  for (const [name, W, h, arch] of [['Portón blanco en arco', 4, 4, 'round'], ['Portón blanco en arco apuntado', 4, 4, 'pointed'],
+    ['Portón blanco mediano en arco', 2, 3, 'round'], ['Portón blanco mediano en arco apuntado', 2, 3, 'pointed']]) {
+    PALACE11.gates.push(defineBig({ name, W, w: W / 2, h, sides: 2, img: gateImg(W, h, arch), back, arch }));
+  }
+  // Enjutas (el trozo de muro sobre el arco que se queda en su sitio al abrir la hoja), como las de blocks-v9.js.
+  for (const icon of PALACE11.gates) {
+    const spec = BLOCKS[icon].bigItem;
+    if (!spec.spandrels) continue;
+    const base = newIds(spec.spandrels.length * 4);
+    spec.spandrelId = (f, side, i) => base + spec.spandrels.findIndex((q) => q.side === side && q.i === i) * 4 + f;
+    spec.spandrels.forEach(({ side, i, wall }, n) => {
+      for (let f = 0; f < 4; f++) defBlock(base + n * 4 + f, spec.name, BLOCKS[bigId(spec, 0, false, side, i, spec.h - 1)].tex[0], {
+        shape: 'boxes', boxes: wall.map((b) => wallPiece(b, f)), opaque: false, blocksLight: false, cullSelf: false,
+        item: icon, interact: 'big', flatIcon: true, sound: 'stone', noWet: true, panel: 'big' + spec.base,
+        big: { spec, f, open: true, side, i, j: spec.h - 1, spandrel: true },
+        rotate: (x) => x - f + (f + 1) % 4,
+        canStay: (get, x, y, z, me) => {
+          const d = BLOCKS[me].big, [hx, hy, hz] = bigHinge(d, x, y, z);
+          return !!BLOCKS[get(hx, hy, hz)].big;
+        },
+      });
+    });
+  }
+  // Al menú: las vidrieras detrás de las de antes; los portones detrás de los demás.
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Puertas y ventanas'), grp = (n) => tab && tab.groups && tab.groups.find((x) => x.name === n);
+  const win = grp('Ventanas y contraventanas'), gates = grp('Portones y puentes');
+  if (win) { const i = win.items.reduce((m, it, k) => (/^Vidriera /.test(BLOCKS[it].name) ? k : m), win.items.length - 1); win.items.splice(i + 1, 0, ...PALACE11.windows, ...PALACE11.panes); }
+  if (gates) { const i = gates.items.reduce((m, it, k) => (/^Portón/.test(BLOCKS[it].name) ? k : m), gates.items.length - 1); gates.items.splice(i + 1, 0, ...PALACE11.gates); }
+  if (tab) tab.items.push(...PALACE11.windows, ...PALACE11.panes, ...PALACE11.gates);
+}
+
+// ---------- Columnas de piedra de catedral ----------
+// Basa, fuste y capitel con la forma de las blancas (que son de piedra de catedral lisa), en la piedra de catedral de los
+// muros: su color y sus juntas, pero en tambores (solo juntas horizontales, cada 8 píxeles como las hiladas del muro): con
+// el aparejo de ladrillo, el fuste salía con juntas verticales sueltas.
+const COLUMN11 = [];
+{
+  const lime = [212, 205, 188], mortar = [170, 162, 146];
+  const t = newTile((a, tt) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+      a.px(tt, x, y, y % 8 === 7 ? a.vary(mortar, 0.08) : a.vary(a.sh(lime, y % 8 === 0 ? 1.1 : 1), 0.1));
+  });
+  const o = { opaque: false, cullSelf: false, sound: BLOCKS[GOTH7.lime].sound };
+  for (const [n, src] of [['Basa', GOTH7.colBase], ['Fuste', GOTH7.colShaft], ['Capitel', GOTH7.colCapital]]) {
+    const id = cube(n + ' de columna de piedra de catedral', t, Object.assign({ shape: 'boxes', boxes: BLOCKS[src].boxes }, o));
+    BLOCKS[id].support = true;   // como las demás columnas: sostienen lo que se cuelga de ellas
+    COLUMN11.push(id);
+  }
+  // Al menú, justo detrás de las blancas: en su grupo y en «Todo» (la lista entera de la pestaña, que va aparte).
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Medieval'), g = tab && tab.groups && tab.groups.find((x) => x.name === 'Arcos y columnas');
+  if (g) g.items.splice(g.items.indexOf(GOTH7.colCapital) + 1, 0, ...COLUMN11);
+  if (tab) tab.items.splice(tab.items.indexOf(GOTH7.colCapital) + 1, 0, ...COLUMN11);
 }
 
 // ---------- Orden del menú de farolas y verjas ----------

@@ -1466,6 +1466,10 @@ Puertas de verja*; las piezas de farola, en *Luces → Farolas*):
   (la de abajo sube recta hasta engancharse con ella). También se dobla sola hacia cada lado donde tenga un brazo.
   **Cuarto de bajada:** una curva puesta justo donde acaba otra (al lado, sin nada debajo), o al final de un brazo,
   sigue la curva **hacia abajo** hasta el centro y acaba en una argolla, para colgar el farol debajo.
+  **Brazo de pared:** con la curva en la mano, haz clic en la cara de un **muro** (un bloque macizo): sale del muro con
+  una placa de anclaje y un tirante, y baja en cuello de cisne hasta una argolla. Con el farol en la mano, clic en la
+  cara de abajo del brazo y queda colgado (también con barras verticales en medio, para bajarlo más). Vale para todas
+  las curvas: de hierro, oxidada, de fundición, blanca, verde, negra y roja.
 - **Barra vertical de farola** (hierro, oxidado y fundición, en *Luces*): tramo vertical fino, del grueso de las curvas
   y los brazos, para alargar las farolas. **Hacia abajo:** debajo de un cuarto de bajada o de un brazo (bajo el brazo
   sube hasta tocarlo), para colgar el farol más bajo; se apilan, y la de abajo del todo lleva la argolla. **Hacia
@@ -1821,6 +1825,67 @@ los cañones quedan listos casi al momento, en vez de esperar sus segundos de re
 
 Clic derecho en un **surtidor de fuente** (normal o alto) o en una **fuente de parque** la apaga: sin chorro, ni gotas,
 ni ruido de agua. Otro clic derecho la vuelve a encender. (Para poner un bloque encima de una fuente, agáchate con Mayús.)
+
+### Puertas de palacio
+
+En *Puertas y ventanas → Puertas*, blancas con herrajes dorados (a juego con la piedra de catedral, el mármol y las
+balaustradas blancas y doradas):
+
+- **Puerta blanca con vidriera:** cuarterones abajo y una vidriera emplomada arriba, azul y dorada con el centro rubí.
+- **Puerta blanca acristalada:** cristales con junquillos blancos y un zócalo abajo; se ve a través.
+- **Puerta blanca de cuarterones:** maciza, con molduras doradas.
+
+Como todas, hacen **puerta doble** (dos juntas) y **se apilan**: dos de alto, medianas; tres o cuatro, grandes.
+
+**Puertas de tres de alto:** pon una puerta encima de otra de dos de alto; si no cabe otra entera (el techo está a tres
+de alto), se pone solo un tramo más, y queda una puerta de tres de alto que se abre y se cierra entera.
+
+**Empuñaduras:** cada puerta lleva la empuñadura en el lado contrario a la bisagra **por las dos caras** (antes, mirada
+por un lado salía junto a la bisagra). En una puerta doble, las dos quedan junto al centro, se mire desde fuera o desde
+dentro. En todas las puertas, también en las que ya tengas puestas.
+
+**Puertas más anchas:** pon varias puertas iguales seguidas en fila, mirando al mismo lado, y se reparten en **dos
+hojas** que se abren por el centro: dos puertas son una puerta doble; cuatro, dos hojas de dos; tres, una hoja de dos y
+otra de una (*hoja y media*). Cada hoja se ve como una sola: una empuñadura y sin marcos de más entre sus tramos. Con
+clic derecho (o con energía) se abre la hoja entera; abierta, cada tramo gira en su sitio, como una puerta plegable.
+Al añadir una puerta a la fila, la fila se cierra. Se combinan con las apiladas: una fila de puertas de tres o cuatro de
+alto es un portal grande.
+
+### Portones blancos en arco
+
+En *Puertas y ventanas → Portones y puentes*, como los portones de madera: dos hojas blancas con cuarterones de moldura
+dorada, tiradores dorados en el centro y, en el arco, una **vidriera en abanico** (rayos azules y un sol dorado).
+
+- **Portón blanco en arco** y **Portón blanco en arco apuntado:** grandes, de 4 de ancho y 4 de alto.
+- **Portón blanco mediano en arco** y **Portón blanco mediano en arco apuntado:** de 2 de ancho y 3 de alto.
+
+Se ponen centrados donde apuntas, de frente; con clic derecho se abren las dos hojas (necesitan sitio delante para
+girar). El muro de encima del arco se queda en su sitio.
+
+### Vidrieras nuevas
+
+En *Puertas y ventanas → Ventanas y contraventanas*, cada una como **bloque entero** y como **panel** (se une como
+los paneles de cristal):
+
+- **Vidriera de palacio:** rombo dorado sobre azul, con el centro rubí. También **verde** y **morada**.
+- **Vidriera de cuadrilóbulo:** cuatro lóbulos dorados sobre azul.
+- **Vidriera de rosetón:** ocho pétalos rojos, azules y dorados.
+- **Vidriera ámbar:** una rosa en tonos miel.
+- **Cristal emplomado:** cristal claro con rombos de plomo; varios juntos forman una sola celosía.
+
+**Paneles de cristal sin líneas:** los paneles juntos (de cristal, de ventana o de vidriera, también uno encima de otro)
+ya no dejan ver líneas finas en las juntas ni en el centro de cada bloque.
+
+### Columnas de piedra de catedral
+
+En *Medieval → Arcos y columnas*, justo detrás de las blancas (que son de piedra de catedral lisa): **Basa**, **Fuste**
+y **Capitel de columna de piedra de catedral**, con la misma forma y el color y las juntas de los muros de piedra de
+catedral, en tambores (como una columna de piedra de verdad). Se apilan igual: basa abajo, uno o varios fustes y el
+capitel arriba; las verjas, barandillas y faroles se unen a ellas como a las demás columnas.
+
+**Columnas con luz:** el fuste de cualquier columna ya no se ve a oscuras bajo su propio capitel cuando le da el sol. Lo
+mismo con las puertas y paneles metidos en un hueco del muro y con el muro de encima de los portones en arco: ahora
+tienen la luz del muro que los rodea.
 
 ### Sentarse
 

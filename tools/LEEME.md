@@ -277,3 +277,19 @@ las nuevas como referencia. Tarda unos 20 segundos. Las referencias valen para e
 No se ejecuta: es lo que abre el juego en el navegador sin ventana (servidor con partidas temporales, protocolo de
 depuración del navegador, modo `?captura`) para `capturar.js`, `probar-juego.js` y `comparar-capturas.js`.
 `capturar.js --quieto` saca las capturas sin nada que se mueva.
+
+Escenas de puertas para las capturas: `puertas` (las de palacio, solas, dobles y de tres de alto, en una pared de piedra
+de catedral), `puertasDobles` (dobles de las de antes: las empuñaduras, junto al centro), `puertasAnchas` (varias en
+fila: dos hojas; conviene mirarla también por detrás, con `--desde=0,0.1,-1`: las empuñaduras deben quedar igual),
+`puertasAbiertas` (las mismas, abiertas), `portones` (los blancos en arco, uno abierto), `vidrieras` (bloques, paneles
+y paneles juntos), `columnas` (las de piedra de catedral junto a las blancas, delante de un muro: los fustes, con luz) y
+`brazosPared` (curvas de farola puestas contra un muro, con faroles colgados; de lado se ve la silueta:
+`--desde=1,0.05,0.25`).
+
+`probar-verjas` comprueba en todas las puertas, abiertas y cerradas, que la empuñadura cae en el mismo sitio por las dos
+caras y lejos de la bisagra; `probar-juego`, que las puertas en fila se reparten en dos hojas y cada una se abre entera,
+y que el portón blanco se pone, se abre y se cierra.
+
+`tools\navegador.js` también abre una **partida guardada** (una copia, en la carpeta temporal: la tuya no se toca), con
+`abrirJuego({ partida: 'saves/mundotest.mcrf' })` y `juego.abrirPartida()`, para fotografiar construcciones de verdad
+con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.

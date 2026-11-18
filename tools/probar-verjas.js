@@ -99,7 +99,8 @@ comp('a un poste de verja, hasta tocarlo', llegaX(POSTE) > 16, llegaX(POSTE));
 comp('a la puerta baja por el lado de la hoja', llegaX(L) === 16);
 comp('pero no por delante de la puerta baja', caja(forma(V, solo(0, 0, 1, L)))[5] < 16);
 comp('a la puerta alta por el lado de la hoja', llegaX(D) === 16);
-comp('el muro y los barrotes se unen a la verja', forma(B.WALL0, solo(1, 0, 0, V)).length > 1 && forma(B.IRON_BARS, solo(1, 0, 0, V)).length > 1);
+// (Los barrotes, como todos los paneles, son de una pieza por eje: se mira hasta dónde llegan.)
+comp('el muro y los barrotes se unen a la verja', forma(B.WALL0, solo(1, 0, 0, V)).length > 1 && caja(forma(B.IRON_BARS, solo(1, 0, 0, V)))[3] === 16 && caja(forma(B.IRON_BARS, mundo()))[3] === 9);
 comp('las vallas solo se unen a la puerta de valla por sus postes', forma(B.FENCE0, solo(1, 0, 0, id('Puerta de valla de roble'))).length > 1 && forma(B.FENCE0, solo(0, 0, 1, id('Puerta de valla de roble'))).length === 1);
 
 // ---------- 4. Verja alta: las puntas, solo arriba del todo ----------
@@ -213,6 +214,20 @@ comp('baja: dos juntas, cada bisagra en su extremo (puerta doble)', lado(solo(1,
     comp('báculo largo: la curva al final de un brazo también baja', da[0] === 0 && da[1] === 0 && da[3] < 10, da.join(','));
     comp('báculo largo: el brazo no lleva remate junto a la bajada', forma(BRA, fa, 1, 2, 0).length === 2);
     comp('una curva suelta sigue subiendo', caja(forma(CUR + 2, () => 0))[4] > 14 && caja(forma(CUR + 2, () => 0))[0] > 5);
+  }
+  // Brazo de pared: la curva puesta contra un muro (tramo hacia fuera, el muro detrás) sale del muro con una placa y baja
+  // hasta la argolla del centro; el farol se cuelga debajo. Con el muro del otro lado, o sobre un poste, sigue siendo curva.
+  {
+    const fw = mundo({ '-1,2,0': B.STONE, '0,2,0': CUR + 2, '0,1,0': HF });
+    const bw = forma(CUR + 2, fw, 0, 2, 0), cw = caja(bw);
+    comp('curva contra un muro: brazo de pared, de la placa en el muro hasta la argolla del centro', cw[0] === 0 && cw[1] === 0 && cw[3] < 10 && cw[4] === 16 && bw.some(({ b }) => f16(b[0]) === 0 && f16(b[3]) === 1 && f16(b[4]) === 16), cw.join(','));
+    comp('brazo de pared: el farol colgado debajo se sostiene y llega hasta la argolla', BLOCKS[HF].canStay(fw, 0, 1, 0, HF) && caja(forma(HF, fw, 0, 1, 0))[4] === 16);
+    comp('brazo de pared, en los cuatro lados (el muro, siempre detrás de su tramo)', [0, 1, 2, 3].every((e) => {
+      const [dx, dz] = DIR_XZ[e], st = CUR + (1 << ((e + 2) % 4)), c = caja(forma(st, mundo({ [dx + ',2,' + dz]: B.STONE }), 0, 2, 0));
+      return c[1] === 0 && (dx < 0 ? c[0] === 0 : dx > 0 ? c[3] === 16 : dz < 0 ? c[2] === 0 : c[5] === 16);
+    }));
+    comp('con el muro hacia donde va su tramo, sigue siendo una curva que sube', caja(forma(CUR + 2, mundo({ '1,2,0': B.STONE }), 0, 2, 0))[0] > 5);
+    comp('sobre un poste junto a un muro, sigue siendo la curva de la farola', caja(forma(CUR + 2, mundo({ '0,1,0': POSTE, '-1,2,0': B.STONE }), 0, 2, 0))[0] > 5);
   }
   // Barras verticales: colgadas del cuarto de bajada (dos y el farol), bajo un brazo, y entre el poste y la curva.
   {
@@ -875,6 +890,56 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
   parts.spawn({ x: start, y: 13.5, z: 32.5, vx, life: 5, size: 0.1, uv: [0, 0, 1, 1], r: 1, g: 1, b: 1, kind: 0 });
   parts.update(0.05, w);
   comp('una partícula pegada a la cara de un tronco no se mete dentro', start !== null && Math.floor(parts.p[0]) === 47, parts.p[0]);
+}
+
+// ---------- Puertas: la empuñadura por las dos caras; puertas anchas ----------
+{
+  // Cada puerta (no las de verja), cerrada y abierta: dónde cae la empuñadura (u = 12,5 de 16 en la textura) en las dos caras
+  // grandes de la hoja (mesher.js, boxFace, con su volteo fu). Las dos, en el mismo sitio y lejos de la bisagra: la esquina
+  // que comparten la hoja cerrada y la abierta.
+  const mal = []; let n = 0;
+  for (const d of BLOCKS) {
+    if (!d || !d.door || d.spearDoor) continue;
+    const s = d.id - d.door.base, cb = BLOCKS[d.door.base + (s & ~4)].boxes[0].b, ob = BLOCKS[d.door.base + (s | 4)].boxes[0].b;
+    const hx = (Math.max(cb[0], ob[0]) + Math.min(cb[3], ob[3])) / 2, hz = (Math.max(cb[2], ob[2]) + Math.min(cb[5], ob[5])) / 2;
+    const { b, fu = 0 } = d.boxes[0], u = 12.5 / 16, thinX = b[3] - b[0] < 0.5;
+    const at = (thinX ? [0, 1] : [4, 5]).map((fi) => {
+      const fl = (fu >> fi) & 1;
+      return fi === 0 ? (fl ? u : 1 - u) : fi === 1 ? (fl ? 1 - u : u) : fi === 4 ? (fl ? 1 - u : u) : (fl ? u : 1 - u);
+    });
+    n++;
+    if (Math.abs(at[0] - at[1]) > 1e-9 || Math.abs(at[0] - (thinX ? hz : hx)) < 0.5) mal.push(d.name + ' (' + s + ')');
+  }
+  comp('puertas: la empuñadura, en el mismo sitio por las dos caras y lejos de la bisagra (todas, abiertas y cerradas)', !mal.length && n > 900, n + ' ' + mal.slice(0, 4).join(', '));
+  // Puertas anchas: el lado de la empuñadura (donde sigue la hoja), a la derecha en las normales y a la izquierda en las
+  // espejo; casillas sin empuñadura para sus tramos de abajo (también apiladas) y de arriba.
+  const M = ejec('DOOR_MIRROR'), nb = id('Puerta de madera'), mb = M.get(nb), w = BLOCKS[nb].wide, wm = BLOCKS[mb].wide;
+  const der = DIR_XZ[1], izq = DIR_XZ[3];
+  comp('puertas anchas: la hoja sigue por el lado de la empuñadura (derecha; en la espejo, izquierda)', !!w && !!wm && w.dx === der[0] && w.dz === der[1] && wm.dx === izq[0] && wm.dz === izq[1]);
+  const st = BLOCKS[nb].stackTex, todas = [BLOCKS[nb].tex[0] * 2 + 1, BLOCKS[nb + 8].tex[0] * 2, st.bottom[0] * 2 + 1, st.middle[0] * 2 + 1, st.middle[0] * 2, st.top[0] * 2];
+  comp('puertas anchas: casillas sin empuñadura ni marco para la de abajo, la de arriba y los tramos apilados', todas.every((k) => w.map.has(k) && w.map.get(k) !== k >> 1));
+  const sin = BLOCKS.filter((d) => d && d.door && !d.spearDoor && !d.wide).map((d) => d.name);
+  comp('puertas anchas: todas las puertas se unen así menos la de mazmorra y la de establo (sin empuñadura; la de establo, con su cruz entera)', [...new Set(sin)].sort().join() === 'Puerta de establo,Puerta de mazmorra', [...new Set(sin)].join());
+}
+
+// ---------- Columnas de piedra de catedral ----------
+{
+  const piezas = ['Basa', 'Fuste', 'Capitel'], nuevas = piezas.map((n) => id(n + ' de columna de piedra de catedral')), blancas = piezas.map((n) => id(n + ' de columna'));
+  comp('columnas de piedra de catedral: basa, fuste y capitel con la forma de las blancas, y sostienen como ellas',
+    nuevas.every((b, i) => JSON.stringify(BLOCKS[b].boxes) === JSON.stringify(BLOCKS[blancas[i]].boxes) && BLOCKS[b].support && BLOCKS[b].sound === BLOCKS[id('Piedra de catedral')].sound));
+  comp('una verja se une al fuste de piedra de catedral hasta tocarlo, como al blanco', llegaX(nuevas[1]) === llegaX(FUSTE) && llegaX(FUSTE) > 16, llegaX(nuevas[1]));
+  const g = grupo('Medieval', 'Arcos y columnas'), k = g.items.indexOf(blancas[2]);
+  comp('en el menú, justo detrás de las blancas', nuevas.every((b, i) => g.items[k + 1 + i] === b));
+  const tm = TABS.find((x) => x.name === 'Medieval'), kt = tm.items.indexOf(blancas[2]);
+  comp('y en «Todo» de la pestaña Medieval, también detrás de las blancas (no al final)', nuevas.every((b, i) => tm.items[kt + 1 + i] === b), tm.items.indexOf(nuevas[0]) + ' de ' + tm.items.length);
+}
+
+// ---------- Menú: «Todo» en el mismo orden que los grupos ----------
+// «Todo» enseña la lista entera de la pestaña, que va aparte de los grupos: lo que se añade a un grupo hay que meterlo en
+// la lista en el mismo sitio (si se añade al final, sale desordenado).
+{
+  const mal = TABS.filter((t) => t.groups && t.groups.length && t.groups.flatMap((g) => g.items).join() !== t.items.join()).map((t) => t.name);
+  comp('en todas las pestañas, «Todo» sale en el mismo orden que los grupos', !mal.length, mal.join(', '));
 }
 
 console.log(fallos ? '\n' + fallos + ' FALLOS' : '\nTODO BIEN');

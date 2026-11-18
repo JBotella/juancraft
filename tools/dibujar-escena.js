@@ -263,6 +263,85 @@ const escenas = {
     c['-3,1,0'] = ejec('B.CAMPFIRE'); c['-1,1,0'] = F.braziers[2]; c['1,1,0'] = F.braziers[4]; c['3,1,0'] = PIEDRA; c['3,2,0'] = F.pyre;
     return [c, 'arriba'];
   },
+  // Puertas de palacio en una pared de piedra de catedral (con el techo a tres de alto): de izquierda a derecha, con vidriera
+  // sola, con vidriera doble, acristalada de tres de alto, de cuarterones doble de tres de alto y acristalada doble.
+  puertas: () => {
+    const c = {}, P = ejec('DOOR11.palace'), M = ejec('DOOR_MIRROR'), CAT = id('Piedra de catedral'), f = 0;
+    for (let x = -8; x < 9; x++) { for (let z = -2; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 5; y++) c[x + ',' + y + ',0'] = CAT; }
+    // (Las de dos de alto, con piedra encima, a 3.)
+    const puerta = (x, base, alto) => { c[x + ',1,0'] = base + f; c[x + ',2,0'] = base + f + 8; c[x + ',3,0'] = alto === 3 ? base + f + 8 : CAT; };
+    const doble = (x, base, alto) => { puerta(x, base, alto); puerta(x + 1, M.get(base), alto); };
+    puerta(-7, P[0], 2); doble(-5, P[0], 2); puerta(-2, P[1], 3); doble(0, P[2], 3); doble(3, P[1], 2); puerta(6, P[2], 2);
+    return [c, 'arriba'];
+  },
+  // Puertas dobles de las de antes (madera, con vidriera, con herrajes dorados, de mangle): las empuñaduras, junto al centro.
+  puertasDobles: () => {
+    const c = {}, M = ejec('DOOR_MIRROR'), CAT = id('Piedra de catedral'), f = 0;
+    const bases = ['Puerta de madera', 'Puerta con vidriera', 'Puerta con herrajes dorados', 'Puerta de mangle'].map(id);
+    for (let x = -6; x < 7; x++) { for (let z = -2; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 4; y++) c[x + ',' + y + ',0'] = CAT; }
+    bases.forEach((b, i) => { const x = -5 + i * 3; c[x + ',1,0'] = b + f; c[x + ',2,0'] = b + f + 8; c[(x + 1) + ',1,0'] = M.get(b) + f; c[(x + 1) + ',2,0'] = M.get(b) + f + 8; });
+    return [c, 'arriba'];
+  },
+  // Puertas anchas (varias en fila: dos hojas) en una pared de piedra de catedral, para verlas por delante y por detrás: de
+  // izquierda a derecha, de cuarterones de cuatro (dos y dos), de madera de tres (hoja y media), medieval de cuatro,
+  // acristalada doble de tres de alto y verde de tres.
+  puertasAnchas: (abiertas = false) => {
+    const c = {}, M = ejec('DOOR_MIRROR'), CAT = id('Piedra de catedral'), f = abiertas ? 4 : 0;
+    for (let x = -11; x < 13; x++) { for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 5; y++) c[x + ',' + y + ',0'] = CAT; }
+    const fila = (x0, nombre, n, alto) => {
+      const b = id(nombre), m = M.get(b), half = Math.ceil(n / 2);
+      for (let i = 0; i < n; i++) { const base = i < half ? b : m, x = x0 + i; c[x + ',1,0'] = base + f; for (let y = 2; y <= alto; y++) c[x + ',' + y + ',0'] = base + f + 8; }
+    };
+    fila(-10, 'Puerta blanca de cuarterones', 4, 2); fila(-5, 'Puerta de madera', 3, 2); fila(-1, 'Puerta medieval de roble', 4, 2);
+    fila(4, 'Puerta blanca acristalada', 2, 3); fila(7, 'Puerta verde', 3, 2); fila(11, 'Puerta de hierro', 1, 2);
+    return [c, 'arriba'];
+  },
+  // Las mismas, abiertas.
+  puertasAbiertas: () => escenas.puertasAnchas(true),
+  // Portones blancos en arco en una pared de piedra de catedral: grande de medio punto y apuntado, mediano de medio punto
+  // y apuntado, y el mediano de medio punto abierto.
+  portones: () => {
+    const c = {}, G = ejec('PALACE11.gates'), BL = ejec('BLOCKS'), bigCells = ejec('bigCells'), CAT = id('Piedra de catedral');
+    for (let x = -14; x < 12; x++) { for (let z = -4; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 7; y++) c[x + ',' + y + ',0'] = CAT; }
+    const porton = (x0, g, open) => {
+      const spec = BL[g].bigItem;
+      for (let j = 0; j < spec.h; j++) for (let i = 0; i < spec.W; i++) delete c[(x0 + i) + ',' + (1 + j) + ',0'];
+      for (const side of [0, 1]) for (const [x, y, z, k] of bigCells(spec, side ? x0 + spec.W - 1 : x0, 1, 0, 0, side, open)) c[x + ',' + y + ',' + z] = k;
+    };
+    porton(-13, G[0], false); porton(-8, G[1], false); porton(-3, G[2], false); porton(0, G[3], false); porton(5, G[2], true);
+    return [c, 'arriba'];
+  },
+  // Vidrieras nuevas en una pared: los bloques (fila de abajo), los paneles (en medio) y cuatro de palacio juntas.
+  vidrieras: () => {
+    const c = {}, Wn = ejec('PALACE11.windows'), Pn = ejec('PALACE11.panes'), CAT = id('Piedra de catedral');
+    for (let x = -9; x < 10; x++) { for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 7; y++) c[x + ',' + y + ',0'] = CAT; }
+    Wn.forEach((w, i) => { c[(-8 + i) + ',2,0'] = w; c[(-8 + i) + ',4,0'] = Pn[i]; });
+    for (const [x, y] of [[2, 2], [3, 2], [2, 3], [3, 3]]) c[x + ',' + y + ',0'] = Wn[0];
+    for (let x = 5; x < 9; x++) for (let y = 2; y < 5; y++) c[x + ',' + y + ',0'] = Pn[6];
+    for (let x = 5; x < 9; x++) c[x + ',5,0'] = id('Panel de cristal');
+    return [c, 'arriba'];
+  },
+  // Columnas de piedra de catedral (en medio y a la derecha) junto a las blancas (a la izquierda), delante de un muro de
+  // piedra de catedral.
+  columnas: () => {
+    const c = {}, K = ejec('COLUMN11'), CAT = id('Piedra de catedral'), blancas = [id('Basa de columna'), id('Fuste de columna'), id('Capitel de columna')];
+    for (let x = -6; x < 7; x++) { for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 7; y++) c[x + ',' + y + ',-2'] = CAT; }
+    const columna = (x, [ba, fu, ca]) => { c[x + ',1,0'] = ba; c[x + ',2,0'] = fu; c[x + ',3,0'] = fu; c[x + ',4,0'] = ca; };
+    columna(-4, blancas); columna(0, K); columna(4, K);
+    return [c, 'arriba'];
+  },
+  // Curvas de farola puestas contra un muro (brazos de pared), con un farol colgado debajo de cada una: de hierro, blanca
+  // y de fundición; y una sin farol.
+  brazosPared: () => {
+    const c = {}, CAT = id('Piedra de catedral'), H = ejec('IRONWORK10.hanging');
+    for (let x = -5; x < 6; x++) { for (let z = -3; z < 5; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 6; y++) c[x + ',' + y + ',0'] = CAT; }
+    // Tramo hacia z+ (hacia quien la pone, delante del muro): estado + 4.
+    [['Curva de farola de hierro', 'Farol de hierro'], ['Curva de farola blanca', 'Farol blanco'], ['Curva de farola de fundición', 'Farol de fundición'], ['Curva de farola negra', null]].forEach(([cu, fa], i) => {
+      const x = -4 + i * 3; c[x + ',3,1'] = id(cu) + 4;
+      if (fa) c[x + ',2,1'] = H.find((h) => BLOCKS[h].item === id(fa));
+    });
+    return [c, 'arriba'];
+  },
   anillo: () => {
     const c = {}, R = SP.railings[0];
     for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++) c[x + ',0,' + z] = PIEDRA;

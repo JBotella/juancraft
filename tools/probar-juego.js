@@ -93,6 +93,98 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('el agua (gotas y murmullo) y el fuego (chasquidos y su rumor) suenan sin errores', r > 20 && !juego.errores.length, r + ' llamadas');
     }
 
+    // ---------- 4. Puertas de tres de alto (con el techo a tres) ----------
+    {
+      const P = ejec('DOOR11.palace'), M = ejec('DOOR_MIRROR'), base = P[1], f = 0;
+      const c = {};
+      for (let x = -3; x < 4; x++) for (let z = -3; z < 4; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',4,' + z] = PIEDRA; }
+      c['0,1,0'] = base + f; c['0,2,0'] = base + f + 8;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const W = (x, y, z) => [x + o.ox, y + o.oy, z + o.oz];
+      // Clic derecho con la puerta en la mano, encima de la de dos de alto: no cabe otra entera (techo a tres): un tramo.
+      const puesto = await ev(`(() => { const g = __mcrf, [x, y, z] = ${JSON.stringify(W(0, 2, 0))};
+        g.hotbar[g.slot] = ${base}; g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, 1, 0], t: 1 }; g.player.pos.set(x + 3.5, y - 1, z + 3.5); g.placeBlock();
+        return [g.world.get(x, y - 1, z), g.world.get(x, y, z), g.world.get(x, y + 1, z)]; })()`);
+      comp('puerta encima de otra de dos de alto con el techo a tres: un tramo más (tres de alto)', puesto[2] === base + f + 8 && puesto[1] === base + f + 8 && puesto[0] === base + f, puesto.join());
+      // Abrirla (clic derecho en la de abajo, sin nada en la mano) y cerrarla (en el tramo de arriba): las tres partes a la vez.
+      const clic = (y) => ev(`(() => { const g = __mcrf, [x, yy, z] = ${JSON.stringify(W(0, 1, 0))}, ty = yy + ${y};
+        g.hotbar[g.slot] = 0; g.target = { x, y: ty, z, id: g.world.get(x, ty, z), n: [0, 0, 1], t: 1 }; g.placeBlock();
+        return [0, 1, 2].map((d) => BLOCKS[g.world.get(x, yy + d, z)].door.open); })()`);
+      const abierta = await clic(0), cerrada = await clic(2);
+      comp('la de tres de alto se abre entera (clic abajo) y se cierra entera (clic en el tramo de arriba)', abierta.every(Boolean) && cerrada.every((v) => !v), abierta.join() + ' / ' + cerrada.join());
+      // El tramo de arriba se sostiene sobre la puerta; sin ella, no.
+      const sost = await ev(`(() => { const g = __mcrf, [x, y, z] = ${JSON.stringify(W(0, 3, 0))}, id = g.world.get(x, y, z), d = BLOCKS[id];
+        return [d.canStay(g.world.getFn, x, y, z, id), d.canStay((a, b, cc) => (b === y - 1 ? 0 : g.world.get(a, b, cc)), x, y, z, id)]; })()`);
+      comp('el tramo de arriba se sostiene sobre la puerta, y sin ella se cae', sost[0] && !sost[1]);
+    }
+
+    // ---------- 5. Puertas anchas: varias en fila son dos hojas, y cada hoja se abre entera ----------
+    {
+      const M = ejec('DOOR_MIRROR'), N = ejec("BLOCKS.findIndex((d) => d && d.name === 'Puerta blanca de cuarterones')"), E = M.get(N);
+      const c = {};
+      for (let x = -4; x < 7; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const [x0, y0, z0] = [o.ox - 2, o.oy, o.oz];
+      // Con la puerta en la mano, mirando al norte (la izquierda, al oeste), clic derecho en el suelo de cada sitio.
+      const poner = (xs) => ev(`(() => { const g = __mcrf;
+        g.player.pos.set(${x0} + 1.5, ${y0} + 1, ${z0} + 4.5);
+        for (const x of ${JSON.stringify(xs)}) { g.hotbar[g.slot] = ${N}; g.lastDir = new THREE.Vector3(0, 0, -1); g.target = { x: ${x0} + x, y: ${y0}, z: ${z0}, id: g.world.get(${x0} + x, ${y0}, ${z0}), n: [0, 1, 0], t: 1 }; g.placeBlock(); }
+        return [0, 1, 2, 3, 4].map((i) => g.world.get(${x0} + i, ${y0} + 1, ${z0})); })()`);
+      const cuatro = await poner([0, 1, 2, 3]);
+      comp('cuatro puertas en fila: dos hojas de dos (bisagras a los lados, empuñaduras en el centro)', cuatro.slice(0, 4).join() === [N, N, E, E].join(), cuatro.join());
+      const clic = (x) => ev(`(() => { const g = __mcrf;
+        g.hotbar[g.slot] = 0; g.target = { x: ${x0} + ${x}, y: ${y0} + 1, z: ${z0}, id: g.world.get(${x0} + ${x}, ${y0} + 1, ${z0}), n: [0, 0, 1], t: 1 }; g.placeBlock();
+        return [0, 1, 2, 3].map((i) => [1, 2].map((d) => (BLOCKS[g.world.get(${x0} + i, ${y0} + d, ${z0})].door.open ? 1 : 0)).join('')); })()`);
+      const a = await clic(0), b = await clic(3), cc = await clic(1);
+      comp('clic en una hoja: se abre entera (las dos columnas, arriba y abajo) y la otra no', a.join() === '11,11,00,00' && b.join() === '11,11,11,11' && cc.join() === '00,00,11,11', a.join(' ') + ' / ' + b.join(' ') + ' / ' + cc.join(' '));
+      // Una más a la derecha: cinco, hoja y media (tres y dos), y la fila queda cerrada.
+      const cinco = await poner([4]);
+      const abiertas = await ev(`[0, 1, 2, 3, 4].some((i) => BLOCKS[__mcrf.world.get(${x0} + i, ${y0} + 1, ${z0})].door.open)`);
+      comp('una quinta: tres y dos, y la fila se cierra', cinco.join() === [N, N, N, E, E].join() && !abiertas, cinco.join());
+    }
+
+    // ---------- 6. Portón blanco en arco (el grande, de 4 x 4): se pone, se abre (las enjutas, el muro sobre el arco, se quedan) y se cierra ----------
+    {
+      const G = ejec('PALACE11.gates'), c = {};
+      for (let x = -4; x < 5; x++) for (let z = -4; z < 5; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, x = ${o.ox}, y = ${o.oy}, z = ${o.oz}, out = {};
+        g.player.pos.set(x + 0.5, y + 1, z + 4.5);
+        const cuenta = () => { let n = 0, ab = 0, enj = 0; for (let dx = -3; dx <= 3; dx++) for (let dy = 1; dy <= 4; dy++) for (let dz = -3; dz <= 3; dz++) { const d = BLOCKS[g.world.get(x + dx, y + dy, z + dz)].big; if (d) { n++; if (d.open) ab++; if (d.spandrel) enj++; } } return [n, ab, enj]; };
+        g.hotbar[g.slot] = ${G[0]}; g.lastDir = new THREE.Vector3(0, 0, -1); g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, 1, 0], t: 1 }; g.placeBlock();
+        out.puesto = cuenta();
+        g.hotbar[g.slot] = 0; g.target = { x: x - 1, y: y + 1, z, id: g.world.get(x - 1, y + 1, z), n: [0, 0, 1], t: 1 }; g.placeBlock();
+        out.abierto = cuenta();
+        const t = g.world.get(x - 1, y + 1, z); g.target = { x: x - 1, y: y + 1, z, id: t, n: [0, 0, 1], t: 1 };
+        // El de la bisagra sigue en su sitio: se cierra haciendo clic en él.
+        g.placeBlock(); out.cerrado = cuenta();
+        return out; })()`);
+      comp('portón blanco en arco: se pone (4 x 4), se abren las dos hojas con las enjutas en el arco y se cierra', r.puesto.join() === '16,0,0' && r.abierto.join() === '18,18,2' && r.cerrado.join() === '16,0,0', JSON.stringify(r));
+    }
+
+    // ---------- 7. Brazo de pared: la curva de farola, con clic en un muro; y el farol, con clic debajo de ella ----------
+    {
+      const CUR = ejec("BLOCKS.findIndex((d) => d && d.name === 'Curva de farola blanca')"), FA = ejec("BLOCKS.findIndex((d) => d && d.name === 'Farol blanco')");
+      const c = {};
+      for (let x = -3; x < 4; x++) { for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 5; y++) c[x + ',' + y + ',-1'] = PIEDRA; }
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, x = ${o.ox}, y = ${o.oy} + 3, z = ${o.oz} - 1;
+        g.player.pos.set(x + 0.5, y - 2, z + 3.5);
+        // Mirando al muro (hacia z-), clic en su cara de delante (z+).
+        g.hotbar[g.slot] = ${CUR}; g.lastDir = new THREE.Vector3(0, 0, -1); g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, 0, 1], t: 1 }; g.placeBlock();
+        const brazo = g.world.get(x, y, z + 1), cajas = g.world.shapeBoxes(x, y, z + 1, brazo);
+        const toca = cajas.some((b) => Math.abs(b.b[2]) < 1e-6 && b.b[4] === 1);
+        // Con el farol, clic en la cara de abajo del brazo.
+        g.hotbar[g.slot] = ${FA}; g.target = { x, y, z: z + 1, id: brazo, n: [0, -1, 0], t: 1 }; g.placeBlock();
+        const farol = g.world.get(x, y - 1, z + 1);
+        return { brazo: BLOCKS[brazo].name, toca, farol: BLOCKS[farol].name, colgado: farol !== ${FA} && BLOCKS[farol].item === ${FA} }; })()`);
+      comp('curva de farola con clic en un muro: brazo de pared pegado al muro, y el farol con clic debajo queda colgado', r.brazo === 'Curva de farola blanca' && r.toca && r.colgado, JSON.stringify(r));
+    }
+
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));
     comp('el juego no da errores', !juego.errores.length);
   } catch (e) {

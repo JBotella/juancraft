@@ -1399,7 +1399,8 @@ class Game {
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
-    if (BLOCKS[old].door || BLOCKS[id].door) { this.chunks.markBlock(x, y - 2, z); this.chunks.markBlock(x, y + 2, z); }
+    // Y en fila (puertas anchas): el de los lados depende de esta.
+    if (BLOCKS[old].door || BLOCKS[id].door) { this.chunks.markBlock(x, y - 2, z); this.chunks.markBlock(x, y + 2, z); for (const [dx, dz] of DIR_XZ) this.chunks.markBlock(x + dx, y, z + dz); }
     this.refreshFar(x, y, z, x, z);
     if (oldH !== newH) this.chunks.markLight(x, z, Math.min(oldH, newH), Math.max(oldH, newH));
     if (LIGHT_EMIT[old] !== LIGHT_EMIT[id] || LIGHT_STOP[old] !== LIGHT_STOP[id]) this.relight(x, y, z);
@@ -2862,12 +2863,39 @@ class Game {
 
   placeDoor(x, y, z, base) {
     const w = this.world;
+    // Encima de una puerta de dos de alto sin sitio para otra entera (el techo a tres): un tramo más, de la misma puerta
+    // (misma orientación, abierta o cerrada igual), para una de tres de alto.
+    const under = BLOCKS[w.get(x, y - 1, z)];
+    if (under.door && under.door.upper && !under.spearDoor && BLOCKS[w.get(x, y - 2, z)].door && !BLOCKS[w.get(x, y - 2, z)].door.upper &&
+      (!w.inBounds(x, y + 1, z) || !isReplaceable(w.get(x, y + 1, z)))) {
+      const id = w.get(x, y - 1, z);
+      if (this.intersectsPlayer(x, y, z, id)) return;
+      this.setBlock(x, y, z, id);
+      Sound.block('place', 'wood');
+      this.swingT = 1;
+      return;
+    }
     if (!w.inBounds(x, y + 1, z) || !isReplaceable(w.get(x, y + 1, z)) || !BLOCKS[w.get(x, y - 1, z)].solid) return;
     // Encima de otra puerta: misma orientación, mismas bisagras y abierta o cerrada igual, para formar una más alta.
     const below = BLOCKS[w.get(x, y - 1, z)].door, onDoor = !!(below && below.upper);
     const f = onDoor ? below.facing : dirFromLook(this.lastDir.x, this.lastDir.z);
+    let row = null;
     if (onDoor) {
       if (below.mirror && DOOR_MIRROR.has(base)) base = DOOR_MIRROR.get(base);
+    } else if (DOOR_MIRROR.has(base) && !BLOCKS[base].spearDoor) {
+      // Puertas en fila (más anchas): todas las seguidas de la misma puerta mirando al mismo lado se reparten en dos hojas,
+      // la de la izquierda con la bisagra a la izquierda y la de la derecha, a la derecha (con una impar, la izquierda es
+      // la grande: hoja y media). Dos: la puerta doble de siempre. Quedan cerradas.
+      const nb = base, mb = DOOR_MIRROR.get(base), [rx, rz] = DIR_XZ[(f + 1) % 4];
+      const inRow = (k) => { const d = BLOCKS[w.get(x + rx * k, y, z + rz * k)].door; return !!(d && !d.upper && d.facing === f && (d.base === nb || d.base === mb)); };
+      let l = 0, r = 0;
+      while (l < 8 && inRow(-l - 1)) l++;
+      while (r < 8 && inRow(r + 1)) r++;
+      const half = Math.ceil((l + r + 1) / 2);
+      if (l + r) {
+        base = l < half ? nb : mb;
+        row = () => { for (let k = -l; k <= r; k++) if (k) this.setDoorColumn(x + rx * k, y, z + rz * k, l + k < half ? nb : mb, [nb, mb]); };
+      }
     } else {
       // Puerta doble: si a la izquierda hay una puerta normal mirando al mismo lado, esta lleva las
       // bisagras al otro lado (cada hoja se abre hacia su lado).
@@ -2879,8 +2907,36 @@ class Game {
     if (this.intersectsPlayer(x, y, z, lower) || this.intersectsPlayer(x, y + 1, z, lower + 8)) return;
     this.setBlock(x, y, z, lower);
     this.setBlock(x, y + 1, z, lower + 8);
+    if (row) row();
     Sound.block('place', 'wood');
     this.swingT = 1;
+  }
+
+  // Una columna de puerta (la de abajo en y0 y lo apilado encima, de las bases de bases), a la puerta newBase, cerrada.
+  setDoorColumn(x, y0, z, newBase, bases) {
+    const w = this.world;
+    for (let y = y0; ; y++) {
+      const id = w.get(x, y, z), d = BLOCKS[id].door;
+      if (!d || !bases.includes(d.base)) break;
+      const next = newBase + ((id - d.base) & 11);
+      if (next !== id) this.setBlock(x, y, z, next);
+    }
+  }
+
+  // Hoja de una puerta ancha: las columnas seguidas de la misma puerta (misma bisagra y orientación) en fila con la de
+  // (x, y, z), cada una con las alturas de su pila: [{ x, z, ys }].
+  doorLeaf(x, y, z) {
+    const w = this.world, ys = this.doorStack(x, y, z);
+    if (!ys.length) return [];
+    const out = [{ x, z, ys }], def = BLOCKS[w.get(x, ys[0], z)], d = def.door;
+    if (def.spearDoor) return out;
+    const [rx, rz] = DIR_XZ[(d.facing + 1) % 4];
+    for (const s of [-1, 1]) for (let k = 1; k <= 8; k++) {
+      const cx = x + rx * s * k, cz = z + rz * s * k, n = BLOCKS[w.get(cx, ys[0], cz)].door;
+      if (!n || n.upper || n.base !== d.base || n.facing !== d.facing) break;
+      out.push({ x: cx, z: cz, ys: this.doorStack(cx, ys[0], cz) });
+    }
+    return out;
   }
 
   // Cama: los pies donde apuntas y la cabecera en la dirección en que miras.
@@ -2907,10 +2963,11 @@ class Game {
       return;
     }
     if (def.interact === 'door') {
-      const ys = this.doorStack(h.x, h.y, h.z);
-      if (!ys.length) return;
-      if (ys.some((y) => BLOCKS[this.world.get(h.x, y, h.z)].door.iron)) { this.toast('La puerta de hierro se abre con energía: botón, palanca, placa o cable'); return; }
-      this.setDoorStack(h.x, ys, h.z, !def.door.open);
+      // Toda la hoja (puertas anchas: varias en fila) y toda la pila de cada columna.
+      const leaf = this.doorLeaf(h.x, h.y, h.z);
+      if (!leaf.length) return;
+      if (leaf.some((c) => c.ys.some((y) => BLOCKS[this.world.get(c.x, y, c.z)].door.iron))) { this.toast('La puerta de hierro se abre con energía: botón, palanca, placa o cable'); return; }
+      for (const c of leaf) this.setDoorStack(c.x, c.ys, c.z, !def.door.open);
       Sound.door(!def.door.open);
     } else if (def.interact === 'painting') {
       const st = h.id - DECOR2.painting;
@@ -3054,12 +3111,12 @@ class Game {
         const want = on(a, b, c) ? d.lampOn : d.lampOff;
         if (want !== undefined && want !== id) this.setBlock(a, b, c, want);
       } else if (d.door && !d.door.upper) {
-        // Puertas apiladas: basta con que un tramo esté conectado o encendido para mover toda la pila.
-        const ys = this.doorStack(a, b, c);
-        if (!ys.some((y) => wired(a, y, c) || wired(a, y + 1, c))) continue;
-        const open = ys.some((y) => on(a, y, c) || on(a, y + 1, c));
-        if (ys.every((y) => BLOCKS[w.get(a, y, c)].door.open === open)) continue;
-        this.setDoorStack(a, ys, c, open);
+        // Puertas apiladas y anchas: basta con que un tramo esté conectado o encendido para mover toda la hoja.
+        const leaf = this.doorLeaf(a, b, c);
+        if (!leaf.some((k) => k.ys.some((y) => wired(k.x, y, k.z) || wired(k.x, y + 1, k.z)))) continue;
+        const open = leaf.some((k) => k.ys.some((y) => on(k.x, y, k.z) || on(k.x, y + 1, k.z)));
+        if (leaf.every((k) => k.ys.every((y) => BLOCKS[w.get(k.x, y, k.z)].door.open === open))) continue;
+        for (const k of leaf) this.setDoorStack(k.x, k.ys, k.z, open);
         Sound.door(open);
       } else if (d.trapdoor) {
         if (!wired(a, b, c)) continue;
@@ -3143,6 +3200,8 @@ class Game {
     const d = door(y);
     if (!d) return [];
     let y0 = d.upper ? y - 1 : y;
+    // El tramo de arriba de una puerta de tres de alto: una mitad de arriba encima de otra.
+    if (d.upper && door(y - 1) && door(y - 1).upper) y0 = y - 2;
     while (door(y0 - 1) && door(y0 - 1).upper && door(y0 - 2) && !door(y0 - 2).upper) y0 -= 2;
     const ys = [];
     for (let yy = y0; door(yy) && !door(yy).upper && door(yy + 1) && door(yy + 1).upper; yy += 2) ys.push(yy);
@@ -3172,6 +3231,11 @@ class Game {
     for (const y of ys) {
       const id = w.get(x, y, z), base = BLOCKS[id].door.base, next = base + ((id - base) & ~4) + (open ? 4 : 0);
       if (next !== id) { this.setBlock(x, y, z, next); this.setBlock(x, y + 1, z, next + 8); }
+    }
+    // Y el tramo de más arriba de una puerta de tres de alto (otra mitad de arriba encima de la última).
+    if (ys.length) {
+      const last = ys[ys.length - 1], top = BLOCKS[w.get(x, last + 2, z)].door, up = w.get(x, last + 1, z);
+      if (top && top.upper && w.get(x, last + 2, z) !== up) this.setBlock(x, last + 2, z, up);
     }
   }
 

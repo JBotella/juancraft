@@ -26,7 +26,9 @@ const navegador = () => {
   return f;
 };
 
-async function abrirJuego({ ancho = 1280, alto = 800 } = {}) {
+// partida: una partida guardada (.mcrf) que se copia a la carpeta temporal (la tuya no se toca), para abrirla con
+// juego.abrirPartida(): para ver construcciones de verdad.
+async function abrirJuego({ ancho = 1280, alto = 800, partida } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'juancraft-captura-'));
   // (Puertos de otro rango que los de las pruebas: si se lanzan a la vez, no se pisan.)
   const port = 16000 + Math.floor(Math.random() * 1000), dport = 17000 + Math.floor(Math.random() * 1000);
@@ -39,7 +41,8 @@ async function abrirJuego({ ancho = 1280, alto = 800 } = {}) {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* el navegador aún lo suelta: se queda en la carpeta temporal */ }
   };
   try {
-    // 1) El servidor del juego, con partidas en una carpeta temporal.
+    // 1) El servidor del juego, con partidas en una carpeta temporal (con una copia de la pedida, si la hay).
+    if (partida) { fs.mkdirSync(path.join(tmp, 'partidas'), { recursive: true }); fs.copyFileSync(partida, path.join(tmp, 'partidas', path.basename(partida))); }
     srv = spawn(process.execPath, [path.join(RAIZ, 'server.js')], { env: Object.assign({}, process.env, { SAVES_DIR: path.join(tmp, 'partidas'), PORT: String(port) }), stdio: 'ignore' });
     for (let i = 0; i < 50; i++) { try { if ((await pedir(port, '/api/saves')).status === 200) break; } catch (e) { /* aún no */ } await esperar(100); }
     // 2) El navegador, sin ventana; WebGL por software (SwiftShader): va en cualquier equipo, aunque más despacio.
@@ -76,6 +79,15 @@ async function abrirJuego({ ancho = 1280, alto = 800 } = {}) {
     return {
       ev, send, errores, fotogramas, cerrar,
       escena: (cells, opts = {}) => ev('__mcrf.captureScene(' + JSON.stringify(Object.assign({ cells }, opts)) + ')'),
+      // Abre la partida copiada (sin interfaz, de día), para mirarla con juego.ev("__mcrf.captureView(...)").
+      abrirPartida: async () => {
+        const id = path.basename(partida, '.mcrf');
+        await ev(`(async () => {
+          const g = __mcrf; await g.loadSave(${JSON.stringify(id)}); g.captureMode = true;
+          g.time = { mode: 'dia', t: FIXED_HOURS.dia }; g.weather.mode = 'despejado'; g.weather.reset();
+          g.hotbar = g.hotbar.map(() => 0); g.updateHotbar(); if (!g.photoMode) g.togglePhotoMode();
+        })()`);
+      },
       captura: async (file) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(s.result.data, 'base64')); return file; },
     };
   } catch (e) {

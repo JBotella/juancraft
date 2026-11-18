@@ -431,6 +431,18 @@ function connectedShape(kind, mask, collide, ext) {
     wall: { post: [4, 12], postH: 16, arms: [[5, 11, 0, 14]] },
     pane: { post: [7, 9], postH: 16, arms: [[7, 9, 0, 16]] },
   }[kind];
+  // Paneles (de cristal, vidrieras, barrotes): de una pieza por eje, sin poste aparte. Con el poste y cada brazo por
+  // separado, las caras de dentro (entre el poste y los brazos) se veían a través del cristal como líneas finas en medio
+  // de cada bloque. Si se une a una columna (ext: el brazo sale del bloque), como los demás.
+  if (kind === 'pane' && !(ext && ext.some(Boolean))) {
+    const has = (d) => !!(mask & (1 << d)), xOn = has(1) || has(3), zOn = has(0) || has(2);
+    boxes = [];
+    if (xOn || !zOn) boxes.push(box([has(3) ? 0 : 7, 0, 7, has(1) ? 16 : 9, 16, 9]));
+    if (zOn && !xOn) boxes.push(box([7, 0, has(0) ? 0 : 7, 9, 16, has(2) ? 16 : 9]));
+    if (zOn && xOn) { if (has(0)) boxes.push(box([7, 0, 0, 9, 16, 7])); if (has(2)) boxes.push(box([7, 0, 9, 9, 16, 16])); }
+    connectCache.set(key, boxes);
+    return boxes;
+  }
   const top = collide && kind !== 'pane' ? 24 : null; // vallas y muros no se pueden saltar
   const [p0, p1] = S.post;
   boxes = [box([p0, 0, p0, p1, top || S.postH, p1])];

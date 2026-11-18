@@ -14,7 +14,7 @@ const { capturarEscena } = require('./capturar.js');
 
 const REF = path.join(__dirname, 'referencias'), TMP = path.join(os.tmpdir(), 'juancraft-comparar');
 // Las escenas y desde dónde: la vista 1 (en diagonal, desde arriba) y la de cerca.
-const ESCENAS = ['barandilla', 'escaleraU', 'formas', 'sierra', 'bancosL', 'fuentes', 'surtidores', 'fuegos', 'adosada', 'verja'];
+const ESCENAS = ['barandilla', 'escaleraU', 'formas', 'sierra', 'bancosL', 'fuentes', 'surtidores', 'fuegos', 'adosada', 'verja', 'puertas', 'puertasDobles', 'puertasAnchas', 'portones', 'vidrieras', 'columnas', 'brazosPared'];
 const UMBRAL = 32, MAX = 0.001;   // diferencia por canal que cuenta; parte de los píxeles que puede cambiar (las capturas quietas salen idénticas)
 
 // ---------- PNG: leer (8 bits, RGB o RGBA, sin entrelazar: los del navegador) y escribir ----------
