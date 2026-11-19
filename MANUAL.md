@@ -727,6 +727,52 @@ Otro grupo nuevo en la pestaña **Ciudad**, con mobiliario urbano que no es de a
 
 Todo esto necesita **suelo debajo** (menos lo de pared): si se lo quitas, se cae.
 
+### Plantas de maceta y enredaderas (versión 11, pestaña *Naturaleza*)
+
+En el grupo **Plantas de maceta** están las macetas y 40 plantas nuevas. Pon la maceta, coge una planta y haz
+**clic derecho** en la maceta para plantarla; con la mano vacía (o con otra cosa), clic derecho la quita.
+
+- **Macetas:** la de siempre, **maceta grande de barro**, **maceta de piedra**, **macetero blanco**, **jardinera
+  de madera** (ocupa casi todo el bloque) y **maceta colgante** (un cesto de mimbre que cuelga de un bloque o de
+  una cadena). Las de suelo bajan solas hasta tocar una losa o lo que tengan debajo, con la planta.
+- **Plantas bajas** (caben en un bloque): geranio rojo y rosa, begonia, petunia, pensamiento, violeta africana,
+  crisantemo amarillo, hortensia azul y rosa, albahaca, hierbabuena, romero, suculenta, aloe vera, agave, cactus
+  de bola y bonsái.
+- **Colgantes:** hiedra colgante, potos, cinta y helecho de Boston. En la maceta colgante caen por fuera del cesto.
+  La maceta colgante solo admite plantas bajas y colgantes.
+- **Altas** (unos dos bloques): monstera, sansevieria, aspidistra, ave del paraíso, rosal, bambú de la suerte,
+  papiro y laurel en bola.
+- **Muy altas** (unos tres bloques): ficus, palmera kentia, olivo, limonero, naranjo, ciprés, boj en espiral,
+  yuca, drácena, cactus columnar y bambú.
+- Las plantas de antes (flores, helechos, brotes, cactus...) también van en todas las macetas nuevas.
+- En la maceta cada planta se ve a su tamaño. Plantada **en el suelo** (tierra o hierba) es un plantón de un
+  bloque: las altas solo crecen en maceta.
+
+En el grupo **Enredaderas**, junto a la hiedra de siempre: **hiedra roja**, **hiedra variegada**, **enredadera**,
+**glicinia**, **buganvilla**, **jazmín**, **rosal trepador**, **parra** (con uvas) y **madreselva**. Se pegan a la
+pared como la escalera de mano (también a muros, vallas y columnas) y **se puede trepar** por ellas. Una enredadera
+se sostiene también colgando de otra igual que tenga encima, así que puede bajar por delante de una ventana.
+
+### Tejados de pizarra azul y de metal, y remates (versión 11, pestaña *Tejados*)
+
+Siete materiales nuevos, cada uno con todas las piezas de los tejados de antes (bloque, tejado y alero, tejado liso,
+tejado suave bajo y alto, cumbrera, aguja empinada baja y alta y aguja estrecha) y en el **tejado automático**:
+
+- **Pizarra azul imperial:** pizarra azul oscura, como la de los tejados de Versalles.
+- **Escamas de pizarra azul:** la misma pizarra en escamas redondeadas, para cúpulas y agujas.
+- **Bronce**, **oro**, **cobre**, **cobre con verdín** y **zinc:** chapa con junta alzada.
+
+En el grupo **Remates**, en bronce, oro, cobre, cobre con verdín y hierro forjado: **bola de remate**, **punta de
+remate** (como un pararrayos), **florón**, **piña de remate**, **cruz de remate** y **crestería** (la verja de adorno
+que corre por la cumbrera; se orienta según hacia dónde mires). En oro no hay bola ni cruz nuevas porque ya estaban
+la bola de remate dorada y la cruz de remate. Los remates se apoyan en lo que tienen debajo y **bajan solos hasta
+tocarlo**: puestos encima de una cumbrera, quedan sobre su pico. Para un tejado como los de Versalles: pizarra azul
+imperial con crestería y remates de oro.
+
+En el grupo **Chimeneas**, dos materiales más: **ladrillo de toba** y **piedra de catedral**, cada uno con su
+conducto, su remate abierto y su remate con tapa. Funcionan como las de ladrillo y piedra: apilados sobre una
+hoguera, llevan el humo hasta arriba.
+
 ### Herramientas de construcción (tecla G)
 
 Al pulsar **G** aparece un panel a la derecha con las teclas y el tamaño de la selección.

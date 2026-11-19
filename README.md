@@ -138,11 +138,22 @@ js/net.js         multijugador: conexión, muñecos de los jugadores y sincroniz
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
 js/blocks-v9.js   paquete v9: asedio, portones, muebles, comida y categorías del inventario (añadir al final)
 js/blocks-v10.js  paquete v10: alcantarillado y hierros de calle (añadir al final)
+js/blocks-v11.js  paquete v11: plantas de maceta, macetas, enredaderas, tejados de pizarra azul y metal, remates;
+                  al final, las pasadas que repasan todos los bloques (cosas de pared, lo que cuelga, lo que se apoya)
 js/nature.js      luciérnagas, sonidos de la naturaleza, hojas que caen, viento y arcoíris
 js/collapse.js    derrumbes realistas (lo que se queda en el aire se cae)
 js/game.js        bucle principal, entrada, ticks y ventanas de partidas
 tools/            comprobaciones fuera del navegador (no son parte del juego; ver tools/LEEME.md)
 ```
+
+## Versión 11
+
+Plantas de maceta: 40 plantas nuevas, bajas, colgantes, altas (unos dos bloques) y muy altas (unos tres: ficus,
+palmera, olivo, limonero, ciprés...), y macetas nuevas (grande de barro, de piedra, blanca, jardinera y colgante), en
+*Naturaleza > Plantas de maceta*. Enredaderas de pared por las que se trepa (hiedra roja, glicinia, buganvilla,
+jazmín, rosal trepador, parra...). Tejados de pizarra azul imperial (como los de Versalles), en escamas, de bronce,
+oro, cobre, cobre con verdín y zinc, y remates de metal (bola, punta, florón, piña, cruz y crestería) que bajan solos
+hasta la cumbrera. Chimeneas de ladrillo de toba y de piedra de catedral. Detalles en MANUAL.md.
 
 ## Versión 10
 

@@ -2982,8 +2982,8 @@ class Game {
       this.sleep(h);
     } else if (def.interact === 'pot') {
       const held = itemOf(this.hotbar[this.slot]);
-      const potted = potFor(held); // las 7 de siempre y las que se añadieron en la versión 10
-      if (def.pot.plant) this.setBlock(h.x, h.y, h.z, DECOR2.pot);          // quitar la planta
+      const potted = def.pot.plant ? null : potFor(held, h.id); // en esta maceta vacía (blocks-v10.js y blocks-v11.js)
+      if (def.pot.plant) this.setBlock(h.x, h.y, h.z, def.pot.empty || DECOR2.pot); // quitar la planta
       else if (potted) this.setBlock(h.x, h.y, h.z, potted);                // plantar la de la mano
       else return false;
       Sound.block('place', 'grass');
@@ -3428,7 +3428,7 @@ class Game {
     const rot = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][def.sign.front];
     const face = (dir) => { const m = new THREE.Mesh(geo, mat); m.rotation.y = rot + (dir < 0 ? Math.PI : 0); return m; };
     // Si el cartel está en una columna o un muro, su caja se acerca a ellos; si está de pie sobre una losa, baja
-    // (blocks-v10.js: WALL_SIDE y SETTLE). El texto se mueve lo mismo.
+    // (WALL_SIDE y SETTLE, al final de blocks-v11.js). El texto se mueve lo mismo.
     const sb = w.shapeBoxes(x, y, z, w.get(x, y, z)), b0 = def.boxes && def.boxes[0];
     const ax = sb && sb[0] && b0 ? sb[0].b[0] - b0.b[0] : 0, ay = sb && sb[0] && b0 ? sb[0].b[1] - b0.b[1] : 0, az = sb && sb[0] && b0 ? sb[0].b[2] - b0.b[2] : 0;
     if (def.sign.wall) {

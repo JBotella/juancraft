@@ -597,13 +597,18 @@ const POTS10 = [];
   }
 }
 
-// Maceta en la que se convierte la vacía al plantarle "plant" (o null si esa planta no cabe en una maceta).
-function potFor(plant) {
+// Maceta en la que se convierte la vacía «container» al plantarle "plant" (o null si esa planta no cabe en ella).
+// container: la maceta vacía; la de siempre si no se dice. Las de la versión 11 (blocks-v11.js) llevan pot.empty.
+function potFor(plant, container = DECOR2.pot) {
   if (!potFor.map) {
     potFor.map = new Map();
-    for (const d of BLOCKS) if (d && BLOCKS[d.id] === d && d.interact === 'pot' && d.pot && d.pot.plant && !potFor.map.has(d.pot.plant)) potFor.map.set(d.pot.plant, d.id);
+    for (const d of BLOCKS) {
+      if (!d || BLOCKS[d.id] !== d || d.interact !== 'pot' || !d.pot || !d.pot.plant) continue;
+      const k = (d.pot.empty || DECOR2.pot) + ':' + d.pot.plant;
+      if (!potFor.map.has(k)) potFor.map.set(k, d.id);
+    }
   }
-  return potFor.map.get(plant) || null;
+  return potFor.map.get(container + ':' + plant) || null;
 }
 
 // ---------- Púas para los muros ----------
@@ -2928,194 +2933,5 @@ const COLUMN11 = [];
   split('Luces', 'Lámparas y faroles', [['Farolas', /^(Poste de farola|Farola\b|Farol (de hierro|oxidado|de fundición|blanco|rojo|verde|negro)|Brazo de farola|Curva de farola|Barra vertical de farola)/]]);
 }
 
-// ---------- Cosas de pared en columnas, muros y vallas ----------
-// Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
-// dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
-// también se cuelgan de un muro, una valla, unos barrotes o una columna, y se acercan hasta tocar su superficie.
-// No se toca cada familia: se averigua cuáles son de pared probando su canStay con un solo bloque de piedra al lado.
-// WALL_SIDE: bloque -> lado (índice de DIR_XZ) donde está su pared.
-const WALL_SIDE = new Map(), WIDE_WALL_THINGS = new Set();
-{
-  const STONE = B.STONE;
-  const only = (dx, dy, dz) => (x, y, z) => (x === dx && y === dy && z === dz ? STONE : B.AIR);
-  const edgeTouch = (bs, d) => {
-    const [dx, dz] = DIR_XZ[d];
-    let best = -1;
-    for (const { b } of bs) {
-      for (const v of b) if (v < -0.001 || v > 1.001) return false;           // las que ocupan más de un bloque, no
-      best = Math.max(best, dx > 0 ? b[3] : dx < 0 ? 1 - b[0] : dz > 0 ? b[5] : 1 - b[2]);
-    }
-    return best > 1 - 0.5 / 16;                                                 // tiene que tocar ese borde
-  };
-  const cache = new Map();
-  for (let id = 1; id < BLOCKS.length; id++) {
-    const def = BLOCKS[id];
-    if (!def || def.id !== id || !def.canStay || def.shapeFn || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
-    // Fuera: puertas, piezas grandes y las banderas que ondean (su vaivén cuenta desde una posición fija en el bloque).
-    if (def.door || def.trapdoor || def.gate || def.big || def.ghost || def.bigPainting || def.painting2 || def.siege || def.wave) continue;
-    let side = -1, n = 0;
-    try {
-      if (def.canStay(() => B.AIR, 0, 0, 0, id) || def.canStay(only(0, -1, 0), 0, 0, 0, id) || def.canStay(only(0, 1, 0), 0, 0, 0, id)) continue;
-      for (let d = 0; d < 4; d++) if (def.canStay(only(DIR_XZ[d][0], 0, DIR_XZ[d][1]), 0, 0, 0, id)) { side = d; n++; }
-    } catch (e) { continue; }
-    if (n !== 1 || !edgeTouch(def.boxes, side)) continue;
-    WALL_SIDE.set(id, side);
-    const orig = def.canStay, boxes = def.boxes;
-    let y0 = 16, y1 = 0;
-    for (const { b } of boxes) { y0 = Math.min(y0, b[1] * 16); y1 = Math.max(y1, b[4] * 16); }
-    const [dx, dz] = DIR_XZ[side];
-    // ¿Es ancha (un cuadro, una reja, un estante...)? Esas no van en columnas, postes ni vallas: las tocarían solo por
-    // el centro y sobresaldrían por los lados. Sí en paredes, muros, barrotes y verjas.
-    let lo = 1, hi = 0;
-    for (const { b } of boxes) { lo = Math.min(lo, dx ? b[2] : b[0]); hi = Math.max(hi, dx ? b[5] : b[3]); }
-    const wide = hi - lo > 10 / 16;
-    if (wide) WIDE_WALL_THINGS.add(id);
-    // Se sostiene donde antes, o en un muro, una valla... o una columna, si con piedra en su lugar también se sostendría.
-    def.canStay = (get, x, y, z, i) => {
-      if (wide) {
-        const n = BLOCKS[get(x + dx, y, z + dz)];
-        if (n.connect === 'fence' || POST_NAMES.test(n.name || '')) return false;
-      }
-      if (orig(get, x, y, z, i)) return true;
-      const nx = x + dx, nz = z + dz;
-      if (!wallLikeAt(get, nx, y, nz) && postInset(get(nx, y, nz), side) === null) return false;
-      return orig((a, b, c) => (a === nx && b === y && c === nz ? STONE : get(a, b, c)), x, y, z, i);
-    };
-    def.shapeFn = (get, x, y, z) => {
-      const e = faceGap(get, x + dx, y, z + dz, side, y0, y1);
-      if (!e) return boxes;
-      const k = id * 64 + e * 4;
-      let bs = cache.get(k);
-      if (!bs) {
-        const sh = [dx * e / 16, 0, dz * e / 16];
-        bs = boxes.map((bx) => {
-          const o = bx.o || [0, 0, 0];
-          return Object.assign({}, bx, { b: bx.b.map((v, i) => v + sh[i % 3]), o: o.map((v, i) => v + sh[i]) });
-        });
-        cache.set(k, bs);
-      }
-      return bs;
-    };
-  }
-}
-
-// ¿Está la caja b (de un vecino de arriba o de abajo) encima o debajo de alguna de las cajas "mine" (vistas desde arriba,
-// en x y en z)? Lo que cuelga y lo que se apoya miran solo lo que tienen justo encima o debajo de su propia base: antes se
-// miraba solo el centro del bloque, y una mesa encima de una silla bajaba hasta el asiento, metiéndose en el respaldo.
-const overXZ = (b, mine) => mine.some(({ b: m }) => b[3] > m[0] + 1e-6 && b[0] < m[3] - 1e-6 && b[5] > m[2] + 1e-6 && b[2] < m[5] - 1e-6);
-
-// ---------- Cosas que cuelgan, bajo vigas, vallas y muros ----------
-// El farol colgante, las lámparas de techo, la jaula colgante... se sostienen bajo cualquier bloque sólido, pero se
-// dibujaban siempre contra el techo del bloque: bajo una viga (que empieza 4/16 más arriba) o una losa de arriba se
-// quedaban flotando. Ahora suben hasta tocar lo que tienen encima. Se encuentran como las de pared: probando su
-// canStay con un solo bloque de piedra encima.
-const HANGING = new Set();
-{
-  const STONE = B.STONE;
-  const only = (dx, dy, dz) => (x, y, z) => (x === dx && y === dy && z === dz ? STONE : B.AIR);
-  // Hueco (en dieciseisavos, de 0 a 15) entre el techo de mi bloque y la parte de abajo de lo que hay encima, mirando el
-  // centro (de 6 a 10 en x y en z). 0 si es un bloque entero o no hay nada en el centro.
-  // mine: las cajas de lo que cuelga; solo cuenta lo que está justo encima de ellas.
-  const gapAbove = (get, x, y, z, mine) => {
-    const id = get(x, y, z), n = BLOCKS[id];
-    if (!n || n.shape !== 'boxes') return 0;
-    const bs = n.shapeFn ? n.shapeFn(get, x, y, z, id, false) : n.boxes;
-    let low = null;
-    for (const { b } of bs || []) {
-      if (!overXZ(b, mine)) continue;
-      low = low === null ? b[1] : Math.min(low, b[1]);
-    }
-    return low === null ? 0 : Math.max(0, Math.min(15, Math.round(low * 16 * 4) / 4));
-  };
-  const cache = new Map();
-  for (let id = 1; id < BLOCKS.length; id++) {
-    const def = BLOCKS[id];
-    if (!def || def.id !== id || !def.canStay || def.shapeFn || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
-    if (def.door || def.trapdoor || def.gate || def.big || def.ghost || def.siege || def.wave) continue;
-    if (def.censer) continue; // el incensario y su cuerda se dibujan aparte desde la polea (ambient.js): no se puede mover
-    try {
-      if (def.canStay(() => B.AIR, 0, 0, 0, id) || def.canStay(only(0, -1, 0), 0, 0, 0, id) || !def.canStay(only(0, 1, 0), 0, 0, 0, id)) continue;
-      if (DIR_XZ.some(([dx, dz]) => def.canStay(only(dx, 0, dz), 0, 0, 0, id))) continue;
-    } catch (e) { continue; }
-    const boxes = def.boxes;
-    let top = 0, out = false;
-    for (const { b } of boxes) { top = Math.max(top, b[4]); for (const v of b) if (v < -0.001 || v > 1.001) out = true; }
-    if (out || top < 1 - 1.5 / 16) continue;                                   // tiene que llegar al techo
-    HANGING.add(id);
-    def.shapeFn = (get, x, y, z) => {
-      const e = gapAbove(get, x, y + 1, z, boxes);
-      if (!e) return boxes;
-      const k = id * 64 + e * 4;
-      let bs = cache.get(k);
-      if (!bs) {
-        const sh = e / 16;
-        bs = boxes.map((bx) => { const o = bx.o || [0, 0, 0]; return Object.assign({}, bx, { b: bx.b.map((v, i) => (i % 3 === 1 ? v + sh : v)), o: [o[0], o[1] + sh, o[2]] }); });
-        cache.set(k, bs);
-      }
-      return bs;
-    };
-  }
-}
-
-// ---------- Lo que se apoya en el suelo, sobre losas y cosas bajas ----------
-// Una valla, un mueble, un farol... encima de una losa de abajo (o de una mesa, un cofre, una alfombra) se dibujaba
-// en el bloque de encima, a la altura de siempre, flotando sobre la losa. Ahora baja hasta tocar lo que tiene debajo
-// (como lo que cuelga sube hasta lo que tiene encima: HANGING). Si se apilan, bajan todas. Se quedan como están las
-// piezas de construcción, que tienen que cuadrar con los bloques enteros de alrededor (losas, escaleras, rampas,
-// tejados, columnas, puertas de casa, chimeneas...) y lo que va en paredes y techos.
-const SETTLE = new Set();
-{
-  // Hueco (en dieciseisavos, de 0 a 15) entre el suelo de este bloque y lo de arriba de lo que tiene debajo, mirando el
-  // centro (de 4 a 12 en x y en z). 0 si debajo hay un bloque entero, algo que no es sólido, algo que cuelga o nada en el centro.
-  // mine: las cajas de lo que se apoya; solo cuenta lo que está justo debajo de ellas (baja hasta el primer punto
-  // donde tocaría algo).
-  const gapBelow = (get, x, y, z, mine) => {
-    const id = get(x, y - 1, z), n = BLOCKS[id];
-    // Lo que cuelga (un farol colgado...) no sostiene nada; y como sube hasta lo de encima, se buscarían el uno al otro.
-    if (!n || !n.solid || n.shape !== 'boxes' || HANGING.has(id)) return 0;
-    const bs = n.shapeFn ? n.shapeFn(get, x, y - 1, z, id, false) : n.boxes;
-    let top = null;
-    for (const { b } of bs || []) {
-      if (!overXZ(b, mine)) continue;
-      top = top === null ? b[4] : Math.max(top, b[4]);
-    }
-    if (top === null) return 0;
-    const g = Math.round((1 - top) * 16 * 4) / 4;
-    return g > 0 && g <= 15 ? g : 0;
-  };
-  // Lo que baja una barandilla recta (para que solo se una con las de su misma altura): lo que tiene debajo, en todo el bloque.
-  PARK11.dropAt = (get, x, y, z) => (SETTLE.has(get(x, y, z)) ? gapBelow(get, x, y, z, [{ b: [0, 0, 0, 1, 1, 1] }]) : 0);
-  SPEAR10.dropAt = (get, x, y, z) => (BLOCKS[get(x, y, z)].railKind === 'flat' ? gapBelow(get, x, y, z, [{ b: [0, 0, 0, 1, 1, 1] }]) : 0);
-  const shifted = new WeakMap();
-  const lower = (bs, g) => {
-    let m = shifted.get(bs);
-    if (!m) shifted.set(bs, (m = new Map()));
-    let out = m.get(g);
-    if (!out) {
-      const sh = g / 16;
-      // Lo que baja por debajo del bloque lleva la textura corrida lo mismo (si no, se leería la casilla vecina del atlas).
-      out = bs.map((bx) => { const o = bx.o || [0, 0, 0]; return Object.assign({}, bx, { b: bx.b.map((v, i) => (i % 3 === 1 ? v - sh : v)), o: [o[0], o[1] - sh, o[2]] }); });
-      m.set(g, out);
-    }
-    return out;
-  };
-  const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege',
-    'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
-  for (let id = 1; id < BLOCKS.length; id++) {
-    const def = BLOCKS[id];
-    if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
-    if (SKIP.some((k) => def[k]) || WALL_SIDE.has(id) || HANGING.has(id) || /^(Losa|Escaleras|Rampa|Alero)/.test(def.name || '')) continue;
-    // Solo lo que se apoya en el suelo: alguna de sus cajas empieza abajo del todo (o es una barandilla recta: una cerrada,
-    // sin pilares, no tiene nada abajo del todo, pero se apoya igual).
-    if (!def.boxes.some(({ b }) => b[1] < 0.01) && def.railKind !== 'flat') continue;
-    SETTLE.add(id);
-    const orig = def.shapeFn;
-    def.shapeFn = (get, x, y, z, i, collide) => {
-      const bs = orig ? orig(get, x, y, z, i, collide) : def.boxes;
-      const g = gapBelow(get, x, y, z, bs);
-      return g ? lower(bs, g) : bs;
-    };
-  }
-}
-
-buildBlockTables();
+// Las pasadas finales (cosas de pared, lo que cuelga, lo que se apoya y buildBlockTables) están al final de
+// blocks-v11.js: así también valen para los bloques de la versión 11.

@@ -17,7 +17,7 @@ const JS = path.join(RAIZ, 'js');
 
 // Los mismos archivos que carga index.html, hasta donde hace falta (sin renderizado).
 const BLOQUES = ['config.js', 'noise.js', 'blocks.js', 'audio.js', 'blocks-modern.js',
-  'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-data.js', 'blocks-user.js', 'world.js'];
+  'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-v11.js', 'blocks-data.js', 'blocks-user.js', 'world.js'];
 
 function nuevoContexto(extra = []) {
   const sb = {

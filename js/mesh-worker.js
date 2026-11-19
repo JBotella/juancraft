@@ -8,7 +8,7 @@
 
 self.window = self;
 var Textures = { UVS: [] };
-importScripts('config.js', 'noise.js', 'blocks.js', 'audio.js', 'blocks-modern.js', 'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-data.js', 'blocks-user.js', 'world.js', 'mesher.js');
+importScripts('config.js', 'noise.js', 'blocks.js', 'audio.js', 'blocks-modern.js', 'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-v11.js', 'blocks-data.js', 'blocks-user.js', 'world.js', 'mesher.js');
 
 function makeView(v) {
   const w = Object.create(World.prototype);

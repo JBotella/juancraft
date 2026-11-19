@@ -406,7 +406,8 @@ function meshChunk(world, cx, cy, cz) {
             tex = tex.map((t) => w.map.get(t * 2 + w.k) || t);
           }
           solid.wave = def.wave || null;
-          for (const box of world.shapeBoxes(x, y, z, id)) {
+          const shaped = world.shapeBoxes(x, y, z, id);
+          for (const box of shaped) {
             for (let fi = 0; fi < 6; fi++) {
               if (fi === box.skip) continue;
               const f = FACES[fi];
@@ -443,12 +444,20 @@ function meshChunk(world, cx, cy, cz) {
             }
           }
           solid.wave = null;
-          // Llamas encima de la caja (hoguera encendida).
+          // Llamas encima de la caja (hoguera encendida) o la planta de una maceta. Puede ser una lista (las plantas de
+          // varios tramos de blocks-v11.js). Si la pieza se ha movido (baja hasta lo que tiene debajo, sube hasta el
+          // techo, se acerca a una columna: blocks-v11.js, al final), lo de dentro se mueve con ella.
           if (def.innerCross) {
-            const ic = def.innerCross;
-            solid.anim = !ic.still;
-            const l = ic.still ? skyAt(x, y, z) : 1, b = ic.still ? blkAt(x, y, z) : 1;
-            solid.cross(x + (ic.ox || 0), y, z + (ic.oz || 0), ic.tile, l, b, ic.y0, ic.h, ic.w || 1);
+            let mx = 0, my = 0, mz = 0;
+            if (shaped !== def.boxes && shaped.length && def.boxes && def.boxes.length === shaped.length) {
+              const a = def.boxes[0].b, c = shaped[0].b;
+              mx = c[0] - a[0]; my = c[1] - a[1]; mz = c[2] - a[2];
+            }
+            for (const ic of Array.isArray(def.innerCross) ? def.innerCross : [def.innerCross]) {
+              solid.anim = !ic.still;
+              const l = ic.still ? skyAt(x, y, z) : 1, b = ic.still ? blkAt(x, y, z) : 1;
+              solid.cross(x + (ic.ox || 0) + mx, y + my, z + (ic.oz || 0) + mz, ic.tile, l, b, ic.y0, ic.h, ic.w || 1);
+            }
             solid.anim = !!def.animated;
           }
           // Sumergido: el agua rellena el hueco que deja la pieza.

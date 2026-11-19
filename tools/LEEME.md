@@ -11,7 +11,7 @@ El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, 
 
 Revisa los bloques y las texturas. Comprueba:
 
-- que los 11 archivos de `js\` cargan sin reventar;
+- que los 12 archivos de `js\` cargan sin reventar;
 - **cuántos identificadores quedan libres** antes de 32.768 (8.192 hasta la versión 10), donde empiezan los bloques del editor
   (avisa si bajan de 64: pasado ese punto, un paquete nuevo pisaría los bloques propios);
 - cuántas casillas quedan en el atlas de texturas;
@@ -242,6 +242,10 @@ Escenas:
   solas o con clic, también hacia dentro); `formas` (esquina, U y cerrada, con curvas y con pilares); `paso` (paso de
   un bloque de ancho acabado en U); `sierra`, `sierraPilar`, `ese` y `esePilar` (bordillo en dientes de sierra y S con
   codos, con curvas y con pilares).
+- Versión 11, en 3D, para `capturar.js`: `macetas` (plantas bajas, altas y muy altas en las cinco macetas y cuatro
+  colgantes bajo una viga), `enredaderas` (las nueve en una pared; mejor con `--desde=0.2,0.25,1`, que miran a z+) y
+  `tejados11` (un tejado a dos aguas de cada material nuevo, con remates en la cumbrera); `chimeneas11` (las de
+  ladrillo de toba y piedra de catedral sobre hogueras, con remate abierto y con tapa).
 
 Están al final del archivo; añade las que necesites. Lo más cercano se
 pinta encima y algo más claro.

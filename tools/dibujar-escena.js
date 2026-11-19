@@ -349,6 +349,50 @@ const escenas = {
     c['0,1,0'] = R; c['3,1,0'] = R + 1; c['3,1,3'] = R + 1; c['0,1,3'] = R + 2;
     return [c, 'arriba'];
   },
+  // Versión 11: plantas en macetas. Fila de delante, bajas en las cinco macetas; detrás, altas y muy altas; y una
+  // maceta colgante bajo una viga de piedra.
+  macetas: () => {
+    const c = {}, V = ejec('V11'), pf = (p, k) => ejec(`potFor(${p}, ${k})`);
+    const P = (n) => id(n);
+    for (let x = -7; x < 8; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    const pots = [ejec('DECOR2.pot'), ...V.containers];
+    ['Geranio rojo', 'Hortensia azul', 'Suculenta', 'Petunia', 'Albahaca'].forEach((n, i) => { c[(-6 + i * 3) + ',1,2'] = pf(P(n), pots[i]); });
+    ['Monstera', 'Sansevieria', 'Ave del paraíso', 'Rosal', 'Laurel en bola', 'Bambú de la suerte', 'Papiro'].forEach((n, i) => { c[(-6 + i * 2) + ',1,0'] = pf(P(n), pots[i % 5]); });
+    ['Ficus', 'Palmera kentia', 'Olivo', 'Limonero', 'Ciprés', 'Boj en espiral', 'Yuca', 'Drácena', 'Cactus columnar', 'Bambú'].forEach((n, i) => { c[(-7 + i * 1.5 | 0) + ',1,-2'] = pf(P(n), pots[1 + (i % 4)]); });
+    for (let x = 4; x < 8; x++) c[x + ',4,3'] = PIEDRA;
+    ['Hiedra colgante', 'Potos', 'Helecho de Boston', 'Cinta'].forEach((n, i) => { c[(4 + i) + ',3,3'] = pf(P(n), V.hanging); });
+    return [c, 'arriba'];
+  },
+  // Versión 11: las enredaderas en una pared de piedra (tres de alto), una por columna.
+  enredaderas: () => {
+    const c = {}, V = ejec('V11');
+    for (let x = -5; x < 5; x++) { for (let z = -1; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 4; y++) c[x + ',' + y + ',0'] = PIEDRA; }
+    V.vines.forEach((v, i) => { for (let y = 1; y < 4; y++) c[(-5 + i) + ',' + y + ',1'] = v; });
+    return [c, 'arriba'];
+  },
+  // Versión 11: un tejado a dos aguas de cada material nuevo, con remates en la cumbrera.
+  tejados11: () => {
+    const c = {}, V = ejec('V11');
+    for (let x = -11; x < 12; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    V.roofs.forEach((r, i) => {
+      const x = -11 + i * 3;
+      for (let z = -2; z < 3; z++) { c[x + ',1,' + z] = r.steep + 1; c[(x + 2) + ',1,' + z] = r.steep + 3; c[(x + 1) + ',1,' + z] = r.mat; c[(x + 1) + ',2,' + z] = r.ridge + 1; }
+      c[(x + 1) + ',3,-2'] = V.finials[i % V.finials.length];
+      c[(x + 1) + ',3,0'] = V.finials[(i * 6 + 5) % V.finials.length];
+    });
+    return [c, 'arriba'];
+  },
+  // Versión 11: chimeneas de ladrillo de toba y de piedra de catedral, cada una con una hoguera debajo: dos tramos de
+  // conducto y un remate (abierto en una y con tapa en otra), de cada material.
+  chimeneas11: () => {
+    const c = {}, V = ejec('V11').chimneys, FUEGO = ejec('B.CAMPFIRE');
+    for (let x = -4; x < 5; x++) for (let z = -2; z < 3; z++) c[x + ',0,' + z] = PIEDRA;
+    [[V[0], V[1]], [V[0], V[2]], [V[3], V[4]], [V[3], V[5]]].forEach(([tubo, remate], i) => {
+      const x = -3 + i * 2;
+      c[x + ',1,0'] = FUEGO; c[x + ',2,0'] = tubo; c[x + ',3,0'] = tubo; c[x + ',4,0'] = remate;
+    });
+    return [c, 'arriba'];
+  },
 };
 if (require.main === module) {
   const e = process.argv[2] || 'barandilla', f = escenas[e];
