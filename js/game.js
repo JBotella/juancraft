@@ -901,7 +901,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), villages: w.villages || [], markers: w.markers || [], mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), villages: w.villages || [], markers: w.markers || [], mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -955,6 +955,12 @@ class Game {
     w.villages = meta.villages || [];
     w.markers = meta.markers || [];
     w.signs = new Map(meta.signs || []);
+    // Pintura de las caras: [cara (índice de la celda * 6 + cara), bloque de la pintura, ...] (desde la versión 11).
+    w.paint = new Map();
+    if (Array.isArray(meta.paint)) for (let i = 0; i + 1 < meta.paint.length; i += 2) {
+      const k = meta.paint[i], p = meta.paint[i + 1];
+      if (canPaint(w.data[Math.floor(k / 6)]) && BLOCKS[p] && BLOCKS[p].paint) w.paint.set(k, p);
+    }
     // Agua dentro de las piezas: [índice, nivel, índice, nivel...]. Las partidas anteriores la deducen.
     if (Array.isArray(meta.wet)) for (let i = 0; i + 1 < meta.wet.length; i += 2) { if (WETTABLE[w.data[meta.wet[i]]]) w.wet.set(meta.wet[i], meta.wet[i + 1]); }
     else w.inferWet();
@@ -1179,7 +1185,7 @@ class Game {
       try {
         const builds = await this.buildStore.list();
         if (builds.some((b) => b.id === slugify(nm)) && !(await this.confirmDialog(`Ya existe "${nm}". ¿Sustituirla?`, 'Sustituir'))) { this.openBuildsDialog(); return; }
-        await this.buildStore.write(slugify(nm), await encodeSave({ name: nm, sx: cb.sx, sy: cb.sy, sz: cb.sz, savedAt: Date.now(), build: true, signs: cb.signs || [], wet: cb.wet || [] }, cb.data));
+        await this.buildStore.write(slugify(nm), await encodeSave({ name: nm, sx: cb.sx, sy: cb.sy, sz: cb.sz, savedAt: Date.now(), build: true, signs: cb.signs || [], wet: cb.wet || [], paint: cb.paint || [] }, cb.data));
         this.toast(`Construcción "${nm}" guardada`);
       } catch (err) { this.toast('Error al guardar: ' + err.message); }
       this.openBuildsDialog();
@@ -1204,7 +1210,7 @@ class Game {
       bStamp.onclick = async () => {
         try {
           const { meta, data } = await decodeSave(await this.buildStore.read(b.id));
-          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [] };
+          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [] };
           this.stamp = { name: b.name };
           this.closeDialog(); this.lock();
           this.toast(`Plantilla "${b.name}": clic derecho para colocarla · O girar · Retroceso salir`);
@@ -1215,7 +1221,7 @@ class Game {
       bLoad.onclick = async () => {
         try {
           const { meta, data } = await decodeSave(await this.buildStore.read(b.id));
-          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [] };
+          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [] };
           if (!this.buildMode) this.toggleBuildMode();
           this.updateBuildPanel();
           this.closeDialog();
@@ -1387,6 +1393,7 @@ class Game {
     const oldH = w.heightMap[col];
     const old = w.get(x, y, z);
     if (this.handOp) { const i = this.cellKey(x, y, z); if (!this.handOp.has(i)) this.handOp.set(i, old); }
+    if (this.handPaint && w.paint.size && !canPaint(id)) this.notePaint(this.cellKey(x, y, z), this.handPaint);
     const oldWet = w.wetAt(x, y, z);
     if (id === B.AIR && oldWet) id = oldWet; // al quitar una losa mojada se queda su agua
     if (!w.set(x, y, z, id)) return false;
@@ -2392,6 +2399,94 @@ class Game {
   }
 
   // Pone o quita el agua de dentro de una pieza con forma, con sus consecuencias (mallas, agua de al lado, red).
+  // ---------- Pintura de las caras (blocks-v11.js; world.paint en world.js) ----------
+  // Cara (índice de FACES, mesher.js) hacia la que mira la normal n de lo apuntado.
+  faceOfNormal(n) { return n[0] > 0 ? 0 : n[0] < 0 ? 1 : n[1] > 0 ? 2 : n[1] < 0 ? 3 : n[2] > 0 ? 4 : 5; }
+
+  // Anota en list la pintura que tiene la celda i (para deshacer): [cara, bloque de la pintura, ...].
+  notePaint(i, list) {
+    const w = this.world;
+    for (let f = 0; f < 6; f++) { const p = w.paint.get(i * 6 + f); if (p) list.push(i * 6 + f, p); }
+  }
+
+  // Clic derecho con una pintura (pinta) o con la rasqueta o la palanqueta (quita lo suyo) en la cara apuntada.
+  // Agachado: toda la superficie seguida que tenga el mismo acabado que esa cara.
+  paintFace(h, id, def) {
+    const w = this.world, f = this.faceOfNormal(h.n);
+    if (!canPaint(h.id)) { this.toast('Solo se pintan bloques enteros, escaleras y losas'); return; }
+    const start = w.paintAt(h.x, h.y, h.z, f);
+    if (def.scraper) {
+      if (!start) { this.toast('Aquí no hay nada que quitar'); return; }
+      if (BLOCKS[start].paint.kind !== def.scraper) { this.toast(def.scraper === 'floor' ? 'Eso se quita con la rasqueta' : 'Los suelos se quitan con la palanqueta'); return; }
+    } else if (start === id) return;
+    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, start) : [[h.x, h.y, h.z]];
+    const n = this.applyPaint(cells.map(([x, y, z]) => [x, y, z, f, def.scraper ? 0 : id]));
+    if (!n) return;
+    Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    if (n > 1) this.toast((def.scraper ? 'Quitado de ' : 'Pintadas ') + n + ' caras');
+  }
+
+  // Caras seguidas, en el plano de la cara f, que se ven (delante no hay un bloque entero) y tienen el acabado match
+  // (0: sin pintar). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
+  // En las escaleras sigue los peldaños: de una escalera pasa también a otra que esté un bloque más adelante o más atrás
+  // (en la dirección de la cara), así se pintan todas las huellas, o todas las tabicas, de un tramo.
+  paintRegion(x0, y0, z0, f, match) {
+    const w = this.world, n = FACES[f].dir, axes = [0, 1, 2].filter((a) => !n[a]);
+    // Empezando en una escalera solo se pasa a escaleras, y empezando en otra cosa, no se entra en ellas (si no, se
+    // pintaría también la cara de arriba de la piedra que hay bajo cada peldaño, que no se ve).
+    const onStairs = isStairLike(w.get(x0, y0, z0));
+    const out = [], seen = new Set(), q = [[x0, y0, z0, false]];
+    while (q.length && out.length < PAINT_FILL_MAX) {
+      const [x, y, z, step] = q.pop();
+      if (!w.inBounds(x, y, z)) continue;
+      const k = (y * w.sz + z) * w.sx + x;
+      if (seen.has(k) || isStairLike(w.data[k]) !== onStairs || (step && !onStairs)) continue;
+      seen.add(k);
+      if (!canPaint(w.data[k]) || w.paintAt(x, y, z, f) !== match) continue;
+      const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
+      if (front.opaque && front.shape === 'cube') continue;
+      out.push([x, y, z]);
+      const stair = isStairLike(w.data[k]);
+      for (const a of axes) for (const s of [-1, 1]) for (const m of stair ? [0, -1, 1] : [0]) {
+        const d = [x, y, z];
+        d[a] += s;
+        if (m) { d[0] += n[0] * m; d[1] += n[1] * m; d[2] += n[2] * m; }
+        q.push([d[0], d[1], d[2], m !== 0]);
+      }
+    }
+    return out;
+  }
+
+  // Cambia la pintura de varias caras: list = [[x, y, z, cara, bloque de la pintura o 0], ...]. Se puede deshacer y se
+  // manda a los demás jugadores. Devuelve cuántas caras cambian.
+  applyPaint(list, undo = true) {
+    const w = this.world, old = [], sent = [];
+    for (const [x, y, z, f, p] of list) {
+      const before = w.paintAt(x, y, z, f);
+      if (!w.setPaint(x, y, z, f, p)) continue;
+      const k = ((y * w.sz + z) * w.sx + x) * 6 + f;
+      old.push(k, before); sent.push(k, p);
+      this.chunks.markBlock(x, y, z);
+    }
+    if (!old.length) return 0;
+    if (undo && CONFIG.building.undoSteps > 0) {
+      this.undoStack.push({ idx: new Int32Array(0), old: new Uint16Array(0), paint: old });
+      while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
+    }
+    if (this.net.active && !this.net.applying) this.net.queue({ t: 'pt', l: sent });
+    return old.length / 2;
+  }
+
+  // Lo mismo con [cara, bloque, cara, bloque...] (deshacer y lo que llega de los demás jugadores). Sin anotarlo para deshacer.
+  applyPaintKeys(l) {
+    const w = this.world, layer = w.sx * w.sz, list = [];
+    for (let j = 0; j + 1 < l.length; j += 2) {
+      const k = l[j], i = Math.floor(k / 6), x = i % w.sx, z = Math.floor(i / w.sx) % w.sz, y = Math.floor(i / layer);
+      if (w.inBounds(x, y, z)) list.push([x, y, z, k % 6, l[j + 1] || 0]);
+    }
+    return this.applyPaint(list, false);
+  }
+
   setWet(x, y, z, level) {
     const w = this.world;
     if (!w.setWet(x, y, z, level)) return false;
@@ -2692,6 +2787,9 @@ class Game {
         return;
       }
     }
+    // Pintura, papel pintado o suelo (blocks-v11.js): pinta la cara apuntada (agachado, toda la superficie seguida).
+    // La rasqueta y la palanqueta quitan lo suyo.
+    if (def.paint || def.scraper) { this.paintFace(h, id, def); this.swingT = 1; return; }
     if (SEAT[h.id] && !this.player.sneaking && !this.seat) { this.sitOn(h.x, h.y, h.z); return; }
     if (tdef.interact && !this.player.sneaking && !stackDoor && this.interact(h) !== false) { this.swingT = 1; return; }
     if (this.mixOn() && this.mix.radius) { if (!this.guestBlocked('tools')) this.paintMix(h); this.swingT = 1; return; }
@@ -3545,7 +3643,8 @@ class Game {
     if (!h) return;
     const main = BLOCKS[h.id].ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : null;
     if (BLOCKS[h.id].ghost && !main) return;
-    const item = itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
+    const painted = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
+    const item = painted || itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
     const i = this.hotbar.indexOf(item);
     if (i >= 0) this.selectSlot(i);
     else { this.hotbar[this.slot] = item; this.updateHotbar(); this.showBlockName(BLOCKS[item].name); }
@@ -4004,6 +4103,8 @@ class Game {
           return x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1 || z < s.z0 || z > s.z1 ? -1 : ((y - s.y0) * cb.sz + (z - s.z0)) * cb.sx + (x - s.x0); };
         for (const [k, text] of w.signs) { const i = local(k); if (i >= 0) cb.signs.push([i, text.slice()]); }
         for (const [k, l] of w.wet) { const i = local(k); if (i >= 0) cb.wet.push([i, l]); }
+        cb.paint = [];
+        for (const [k, p] of w.paint) { const i = local(Math.floor(k / 6)); if (i >= 0) cb.paint.push([i, k % 6, p]); }
         this.clipboard = cb;
         this.toast(`Copiado: ${cb.sx} x ${cb.sy} x ${cb.sz}`);
         break;
@@ -4027,6 +4128,8 @@ class Game {
         const turn = (i) => { const x = i % cb.sx, z = Math.floor(i / cb.sx) % cb.sz, y = Math.floor(i / (cb.sx * cb.sz)); return (y * r.sz + x) * r.sx + (cb.sz - 1 - z); };
         r.signs = (cb.signs || []).map(([i, t]) => [turn(i), t]);
         r.wet = (cb.wet || []).map(([i, l]) => [turn(i), l]);
+        // Las caras de los lados giran con la copia (+x -> +z -> -x -> -z); arriba y abajo se quedan.
+        r.paint = (cb.paint || []).map(([i, f, p]) => [turn(i), [4, 5, 2, 3, 1, 0][f], p]);
         this.clipboard = r;
         this.toast('Copia girada 90°');
         break;
@@ -4048,7 +4151,7 @@ class Game {
   // Aplica muchos cambios de golpe (sin físicas), guarda cómo deshacerlos y rehace luz y mallas.
   bulk(fill, isUndo) {
     const w = this.world, sx = w.sx, sz = w.sz;
-    const idx = [], old = [];
+    const idx = [], old = [], paintOld = [];
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     const mixed = this.bulkMix;
     this.bulkMix = false;
@@ -4058,6 +4161,7 @@ class Game {
       const i = (y * sz + z) * sx + x, prev = w.data[i];
       if (prev === id) return;
       idx.push(i); old.push(prev);
+      if (w.paint.size && !canPaint(id)) this.notePaint(i, paintOld);
       w.set(x, y, z, id);
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
     });
@@ -4071,7 +4175,7 @@ class Game {
       }
     }
     if (!isUndo && CONFIG.building.undoSteps > 0) {
-      this.undoStack.push({ idx: Int32Array.from(idx), old: Uint16Array.from(old) });
+      this.undoStack.push({ idx: Int32Array.from(idx), old: Uint16Array.from(old), paint: paintOld.length ? paintOld : null });
       while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
     }
     // Sombras del sol: toda la altura de las columnas tocadas (y sus vecinas).
@@ -4485,18 +4589,20 @@ class Game {
       }
     }, true);
     this.rebuildSigns();
-    this.toast(op.idx.length === 1 ? 'Deshecho' : `Deshecho (${op.idx.length} bloques)`);
+    if (op.paint) this.applyPaintKeys(op.paint);
+    this.toast(op.idx.length > 1 ? `Deshecho (${op.idx.length} bloques)` : 'Deshecho');
     this.updateBuildPanel();
   }
 
   // Lo que se hace a mano (poner, romper, con simetría) se anota como una operación que se puede deshacer.
   handAction(fn) {
     this.handOp = new Map();
+    this.handPaint = [];
     try { fn(); } finally {
-      const m = this.handOp;
-      this.handOp = null;
+      const m = this.handOp, paint = this.handPaint;
+      this.handOp = null; this.handPaint = null;
       if (m.size && CONFIG.building.undoSteps > 0) {
-        this.undoStack.push({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()) });
+        this.undoStack.push({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()), paint: paint.length ? paint : null });
         while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
       }
     }
@@ -4528,6 +4634,7 @@ class Game {
       this.net.queue({ t: 's', x, y, z, text });
     }
     for (const [i, l] of cb.wet || []) { const [x, y, z] = at(i); this.setWet(x, y, z, l); }
+    if (cb.paint && cb.paint.length) this.applyPaint(cb.paint.map(([i, f, p]) => [...at(i), f, p]), false);
   }
 
   // ---------- Capturas para revisar (tools/capturar.js) ----------

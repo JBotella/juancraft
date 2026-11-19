@@ -28,8 +28,10 @@ const navegador = () => {
 
 // partida: una partida guardada (.mcrf) que se copia a la carpeta temporal (la tuya no se toca), para abrirla con
 // juego.abrirPartida(): para ver construcciones de verdad.
-async function abrirJuego({ ancho = 1280, alto = 800, partida } = {}) {
+// bloques: lista de bloques del editor (como saves/bloques.json) para esa carpeta temporal.
+async function abrirJuego({ ancho = 1280, alto = 800, partida, bloques } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'juancraft-captura-'));
+  if (bloques) { fs.mkdirSync(path.join(tmp, 'partidas'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'partidas', 'bloques.json'), JSON.stringify(bloques)); }
   // (Puertos de otro rango que los de las pruebas: si se lanzan a la vez, no se pisan.)
   const port = 16000 + Math.floor(Math.random() * 1000), dport = 17000 + Math.floor(Math.random() * 1000);
   let srv, nav, ws;

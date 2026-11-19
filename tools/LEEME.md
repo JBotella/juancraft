@@ -245,7 +245,29 @@ Escenas:
 - Versión 11, en 3D, para `capturar.js`: `macetas` (plantas bajas, altas y muy altas en las cinco macetas y cuatro
   colgantes bajo una viga), `enredaderas` (las nueve en una pared; mejor con `--desde=0.2,0.25,1`, que miran a z+) y
   `tejados11` (un tejado a dos aguas de cada material nuevo, con remates en la cumbrera); `chimeneas11` (las de
-  ladrillo de toba y piedra de catedral sobre hogueras, con remate abierto y con tapa).
+  ladrillo de toba y piedra de catedral sobre hogueras, con remate abierto y con tapa); `salas` (tres salas pintadas:
+  de palacio, de castillo y blanca con artesonado blanco y oro; mejor desde dentro, por ejemplo
+  `--vistas=0 --objetivo=-5,2,5 --desde=0.15,0.05,-1 --distancia=6`).
+  Una escena puede traer un tercer elemento con la pintura de las caras (`[[x, y, z, cara, pintura], ...]`), que
+  `capturar.js` pone después de montarla. `techos11`: los artesonados y los casetones de escayola en franjas, para
+  compararlos desde abajo (`--vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.6 --distancia=3.6`). `suelos11`: la terracota
+  vidriada gris claro junto a los dos mármoles grises (`--vistas=0 --objetivo=0,0,0 --desde=0,1,-0.7 --distancia=6`).
+  `escalera11`: escalera pintada (huellas, tabicas y zanca) con rellanos de losas
+  (`--vistas=0 --objetivo=1,2,0 --desde=-1,0.7,-0.8 --distancia=8`). `parques11`: los tres parqués en todos sus colores (`--vistas=0 --objetivo=0,0,0 --desde=0,1,-0.45 --distancia=10`).
+  `maderas11`: los revestimientos de madera oscura junto al friso de siempre (como `revestimientos11`).
+  `revestimientos11` y `techos11b`: los revestimientos y techos añadidos después (`--vistas=0 --objetivo=0,2,0
+  --desde=0,0.15,-1 --distancia=12` y `--vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.6 --distancia=3.6`).
+
+## `node tools\probar-pinturas.js`
+
+Prueba las **pinturas, papeles y suelos** de la versión 11 en el juego de verdad: pintar una cara, pintar agachado toda
+una pared o un suelo, que la rasqueta y la palanqueta quiten cada una lo suyo, deshacer, colgar una antorcha en la
+pared pintada, romper un bloque pintado (y deshacerlo), pintar agachado las huellas y las tabicas de una escalera y un
+suelo de losas, copiar, girar y pegar con la pintura bien girada, y guardar y
+cargar la partida. También las pinturas hechas con el editor de bloques (una de pared y un suelo, con
+`abrirJuego({ bloques })` de `navegador.js`, que pone esos bloques del editor en la carpeta temporal) y la ventana del
+editor (el tipo Pintura o Suelo), y el campo de categoría de los dos editores (lista las que hay, avisa si es nueva y
+guarda en la que existe aunque cambien mayúsculas o tildes).
 
 Están al final del archivo; añade las que necesites. Lo más cercano se
 pinta encima y algo más claro.

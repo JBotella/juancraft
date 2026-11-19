@@ -730,6 +730,503 @@ V11.chimneys = [];
   }
 }
 
+// ---------- Pinturas, papel pintado, revestimientos, techos y suelos ----------
+// No son bloques que se pongan: son una capa sobre una cara de un bloque entero (world.paint, en world.js). Con una en la
+// mano, clic derecho pinta la cara apuntada (agachado, toda la superficie seguida del mismo acabado: game.js). El bloque
+// sigue siendo el mismo: se le cuelgan cuadros, antorchas, estantes... y delante se puede poner lo que sea.
+// paint: { tile, kind }. kind 'wall' (pinturas, papeles, revestimientos y techos) lo quita la rasqueta; 'floor' (tarimas,
+// mármoles, baldosas y moquetas), la palanqueta. Cualquiera se puede poner en cualquier cara.
+// ¿Se puede pintar este bloque? Los enteros y opacos, y las escaleras, losas y losas verticales (no el cristal ni el
+// resto de piezas con forma). En una escalera, cada cara de la celda pinta todas las caras de sus cajas que miran hacia
+// ese lado: arriba, las huellas; de frente, las tabicas; a los lados, la zanca.
+function canPaint(id) {
+  const d = BLOCKS[id];
+  if (!d || d.liquid || d.transparent) return false;
+  if (d.shape === 'cube') return !!(d.opaque && d.solid);
+  return d.shape === 'boxes' && !!(d.stair || d.slab || d.vslab);
+}
+// Para pintar agachado siguiendo una escalera: las huellas (o las tabicas) de los peldaños están un bloque más arriba y
+// más adelante, no en el mismo plano.
+const isStairLike = (id) => !!(BLOCKS[id] && BLOCKS[id].stair);
+// Agachado se pinta (o se quita) toda la superficie seguida: como mucho estas caras de una vez.
+const PAINT_FILL_MAX = 4096;
+V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools: [] };
+{
+  const P = (painter) => newTile(painter);
+  const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
+  // --- Pintores ---
+  const plain = (c) => P((a, t) => each(a, t, (x, y) => a.vary((y * 7 + x * 3) % 11 === 0 ? a.sh(c, 0.98) : c, 0.022)));
+  const stripes = (c1, c2) => P((a, t) => each(a, t, (x) => { const k = x & 7; return a.vary(k < 5 ? c1 : k === 5 || k === 7 ? a.mix(c1, c2, 0.5) : c2, 0.025); }));
+  const damask = (bg, fg) => P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 3, u = (x + (row & 1) * 4) & 7, v = y & 7, dx = Math.abs(u - 3.5), dy = v - 3.5;
+    const on = dx + Math.abs(dy) * 0.6 < 2.2 && !(dx < 0.6 && Math.abs(dy) < 0.6) || (dx > 2.4 && dx < 3.2 && Math.abs(dy) < 1) || (Math.abs(dy) > 2.6 && dx < 0.8);
+    return a.vary(on ? fg : bg, 0.03);
+  }));
+  const floral = (bg, petal, leaf) => P((a, t) => {
+    each(a, t, () => a.vary(bg, 0.025));
+    for (const [cx, cy] of [[3, 3], [11, 11], [11, 4], [4, 12]]) {
+      const big = (cx + cy) % 7 === 6;
+      a.px(t, cx - 1, cy + 2, leaf); a.px(t, cx + 2, cy + 1, leaf); a.px(t, cx + 1, cy + 2, a.sh(leaf, 0.85));
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], ...(big ? [[1, 1], [-1, -1], [1, -1], [-1, 1]] : [])]) a.px(t, (cx + dx + 16) % 16, (cy + dy + 16) % 16, dx || dy ? petal : a.sh(petal, 0.7));
+    }
+  });
+  const harlequin = (c1, c2) => P((a, t) => each(a, t, (x, y) => {
+    const p = (x + y) & 15, q = (x - y + 16) & 15, on = (p < 8) !== (q < 8);
+    return a.vary(p === 0 || q === 0 ? a.sh(c2, 0.8) : on ? c1 : c2, 0.025);
+  }));
+  const dots = (bg, dot) => P((a, t) => each(a, t, (x, y) => {
+    const near = (cx, cy) => (x - cx) ** 2 + (y - cy) ** 2 < 2.3;
+    return a.vary(near(3.5, 3.5) || near(11.5, 11.5) ? dot : bg, 0.025);
+  }));
+  const toile = (bg, ink) => P((a, t) => {
+    each(a, t, () => a.vary(bg, 0.02));
+    // Ramitas y un pajarito, en tinta de un color.
+    const pts = [[2, 2], [3, 3], [4, 3], [3, 4], [5, 2], [2, 5], [10, 9], [11, 10], [12, 10], [13, 9], [11, 11], [11, 12], [12, 13], [10, 13],
+      [9, 2], [10, 2], [11, 3], [12, 3], [10, 3], [6, 12], [5, 13], [6, 14], [7, 13], [14, 6], [13, 6], [14, 7]];
+    for (const [x, y] of pts) a.px(t, x, y, a.vary(ink, 0.06));
+  });
+  const deco = (bg, gold) => P((a, t) => each(a, t, (x, y) => {
+    const u = x & 7, v = ((y + ((x >> 3) & 1) * 4) & 7) + 1, r = Math.hypot(u - 3.5, v - 8);
+    return a.vary(r < 7.5 && (r % 2.5) < 0.8 ? gold : bg, 0.03);
+  }));
+  const tartan = (base, b1, b2) => P((a, t) => each(a, t, (x, y) => {
+    const h = (y & 7) < 2 ? b1 : y % 8 === 5 ? b2 : null, v = (x & 7) < 2 ? b1 : x % 8 === 5 ? b2 : null;
+    const c = h && v ? a.mix(h, v, 0.5) : h || v ? a.mix(base, h || v, (x + y) & 1 ? 0.8 : 0.55) : base;
+    return a.vary(c, 0.03);
+  }));
+  const wainscot = (c) => P((a, t) => each(a, t, (x, y) => {
+    if (y < 2) return a.vary(a.sh(c, y === 0 ? 1.15 : 0.8), 0.03);                 // moldura
+    if (y === 15) return a.vary(a.sh(c, 0.75), 0.03);
+    const k = x & 3;
+    return a.vary(a.sh(c, k === 0 ? 0.72 : k === 1 ? 1.08 : 1), 0.04);
+  }));
+  const subway = (tile, grout) => P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 2, off = (row & 1) * 4;
+    const g = (y & 3) === 3 || ((x + off) & 7) === 7;
+    return g ? a.vary(grout, 0.03) : a.vary(a.sh(tile, (y & 3) === 0 ? 1.06 : 1), 0.02);
+  }));
+  const talavera = () => P((a, t) => each(a, t, (x, y) => {
+    const u = x & 7, v = y & 7, du = Math.min(u, 7 - u), dv = Math.min(v, 7 - v);
+    if (u === 7 || v === 7) return a.vary([200, 196, 186], 0.03);
+    if (du === 0 || dv === 0) return a.vary([44, 78, 160], 0.05);
+    if (du + dv === 2 && du && dv) return a.vary([226, 168, 40], 0.06);
+    if ((du === 3 && dv >= 2) || (dv === 3 && du >= 2)) return a.vary([44, 78, 160], 0.05);
+    return a.vary([242, 238, 226], 0.02);
+  }));
+  const stucco = (c, k = 0.09) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, 1 - k + (pixNoise(x >> 1, y >> 1, 23) + pixNoise(x, y, 7) * 0.5) * k), 0.015)));
+  // Casetones (techos): marco, bisel y panel; rosa en el centro si rose.
+  // fillet: filete (una línea fina de otro color, dorada) alrededor del panel.
+  const coffer = (frame, panel, rose, fillet) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y);
+    if (d < 2) return a.vary(a.sh(frame, d ? 0.9 : 1.1), 0.04);
+    if (d < 3) return a.vary(a.sh(frame, x < 8 && y < 8 ? 0.75 : 0.95), 0.03);
+    if (fillet && d === 4) return a.vary(fillet, 0.05);
+    if (rose && Math.hypot(x - 7.5, y - 7.5) < 1.6) return a.vary(rose, 0.05);
+    return a.vary(panel, 0.03);
+  }));
+  // Artesonado (madera): vigas con veta que se cruzan (las del borde de la casilla, 3 píxeles), el hueco en dos escalones
+  // de moldura (el de dentro, en accent si se da: dorado), el fondo de tablas y una piña en el centro.
+  const woodCoffer = (wood, accent) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), lit = x + y < 15;          // la luz viene de arriba a la izquierda
+    if (d < 3) {
+      // La veta corre a lo largo de la viga: líneas seguidas (across: la coordenada de través), con un quiebro de vez en cuando.
+      const horiz = Math.min(y, 15 - y) < 3, along = horiz ? x : y, across = d + (((along >> 2) & 1) && along % 7 < 2 ? 1 : 0);
+      const grain = across % 2 === 1 ? 0.9 : 1;
+      return a.vary(a.sh(wood, (d === 2 ? 0.8 : 1.04) * grain), 0.02);
+    }
+    if (d === 3) return a.vary(a.sh(wood, lit ? 1.08 : 0.72), 0.02);   // primer escalón
+    if (d === 4) return accent ? a.vary(accent, 0.05) : a.vary(a.sh(wood, lit ? 0.95 : 0.66), 0.02);
+    if (Math.abs(x - 7.5) < 1.1 && Math.abs(y - 7.5) < 1.1) return a.vary(accent || a.sh(wood, 0.78), 0.05); // piña
+    return a.vary(a.sh(wood, x % 3 === 2 ? 0.8 : 0.9 - ((y * 5 + x) % 6 === 0 ? 0.05 : 0)), 0.02);             // tablas
+  }));
+  // Casetones de escayola: yeso liso, con un cordón de perlas alrededor del hueco y una flor de escayola en el centro.
+  const plasterCoffer = (c) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), lit = x + y < 15;
+    if (d < 2) return a.vary(a.sh(c, 1.04), 0.01);
+    if (d === 2) return a.sh(c, (x + y) % 2 ? 1.06 : 0.84);              // perlas
+    if (d === 3) return a.vary(a.sh(c, lit ? 0.8 : 1.02), 0.01);         // bisel, en sombra arriba
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), petal = Math.abs(Math.cos(Math.atan2(dy, dx) * 4));
+    const edge = 1.3 + petal * 2.5;
+    if (r < 1) return a.sh(c, 0.78);                                       // botón
+    if (r < edge - 0.7) return a.sh(c, 1.08 - (r / 3.8) * 0.06);          // pétalos, en relieve
+    if (r < edge) return a.sh(c, 0.86);                                    // su sombra
+    return a.vary(a.sh(c, 0.94), 0.01);
+  }));
+  const sky = () => P((a, t) => each(a, t, (x, y) => {
+    const n = pixNoise(x >> 2, y >> 2, 31) * 0.6 + pixNoise(x >> 1, y >> 1, 5) * 0.4;
+    return a.vary(n > 0.62 ? a.mix([150, 190, 230], [250, 250, 250], Math.min(1, (n - 0.62) * 4)) : [150, 190, 230], 0.02);
+  }));
+  const beams = (wood, plaster) => P((a, t) => each(a, t, (x, y) => (x < 5 ? a.vary(a.sh(wood, x === 0 || x === 4 ? 0.75 : 1 - ((y * 3 + x) % 5) * 0.03), 0.04) : a.vary(plaster, 0.025))));
+  const planks = (c) => P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 2, j1 = (row * 5 + 3) & 15, j2 = (j1 + 9) & 15;
+    if ((y & 3) === 3 || x === j1 || x === j2) return a.vary(a.sh(c, 0.68), 0.03);
+    const board = (x < j1) !== (x < j2) ? 1 : 0, tone = 0.92 + ((row * 3 + board * 5) % 4) * 0.04;
+    return a.vary(a.sh(c, tone * (1 - ((x * 7 + y * 13) % 9 === 0 ? 0.08 : 0))), 0.035);
+  }));
+  const herringbone = (c) => P((a, t) => each(a, t, (x, y) => {
+    const g = x >> 2, u = x & 3, v = (y + (g & 1 ? u : 3 - u) + g * 2) & 7;
+    if (v === 0 || u === 0) return a.vary(a.sh(c, 0.7), 0.03);
+    return a.vary(a.sh(c, 0.92 + (((y + (g & 1 ? u : 3 - u) + g * 2) >> 3) & 1) * 0.1 + (g & 1) * 0.04), 0.035);
+  }));
+  const marble = (c, vein) => P((a, t) => each(a, t, (x, y) => {
+    const s = Math.abs(Math.sin(x * 0.55 + y * 0.32 + Math.sin(y * 0.45) * 1.6));
+    return s < 0.1 ? a.vary(vein, 0.08) : a.vary(a.sh(c, 0.96 + pixNoise(x >> 2, y >> 2, 3) * 0.08), 0.02);
+  }));
+  const checker = (c1, c2, size) => P((a, t) => each(a, t, (x, y) => {
+    const on = ((Math.floor(x / size) + Math.floor(y / size)) & 1) === 0;
+    return a.vary(on ? c1 : c2, 0.03);
+  }));
+  const hydraulic = (c1, c2, c3) => P((a, t) => each(a, t, (x, y) => {
+    const u = x & 7, v = y & 7, q = Math.min(u, 7 - u), w = Math.min(v, 7 - v);
+    const c = q + w < 2 ? c2 : q === w ? c3 : (q === 3 || w === 3) && q + w > 4 ? c2 : c1;
+    return a.vary(c, 0.03);
+  }));
+  const terrazzo = (base, chips) => P((a, t) => each(a, t, (x, y) => {
+    const n = pixNoise(x, y, 41);
+    return n < 0.18 ? a.vary(chips[(x * 3 + y * 5) % chips.length], 0.06) : a.vary(base, 0.025);
+  }));
+  const clayTiles = (c) => P((a, t) => each(a, t, (x, y) => {
+    if ((x & 7) === 7 || (y & 7) === 7) return a.vary([200, 190, 176], 0.03);
+    return a.vary(a.sh(c, 0.9 + (((x >> 3) + (y >> 3) * 2) % 3) * 0.06), 0.04);
+  }));
+  const carpet = (c) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, (x + y) % 2 ? 0.96 : 1.03), 0.05)));
+
+  const def = (group, name, tile, kind) => {
+    const id = cube(name, tile, { paint: { tile, kind }, place: () => null, sound: kind === 'floor' ? 'wood' : 'cloth' });
+    V11.paints[group].push(id);
+    return id;
+  };
+  // Pinturas lisas.
+  for (const [n, c] of [['Pintura blanca', [236, 234, 228]], ['Pintura blanco roto', [232, 226, 210]], ['Pintura crema', [238, 222, 186]],
+    ['Pintura amarillo pastel', [240, 224, 140]], ['Pintura ocre', [204, 156, 72]], ['Pintura terracota', [190, 104, 70]],
+    ['Pintura rojo inglés', [150, 40, 36]], ['Pintura rosa palo', [228, 184, 184]], ['Pintura lila', [184, 160, 206]],
+    ['Pintura verde salvia', [160, 180, 150]], ['Pintura verde oliva', [120, 128, 70]], ['Pintura verde inglés', [40, 84, 56]],
+    ['Pintura azul cielo', [150, 190, 226]], ['Pintura azul Francia', [50, 90, 170]], ['Pintura azul marino', [30, 44, 86]],
+    ['Pintura gris perla', [196, 198, 200]], ['Pintura gris antracita', [64, 66, 72]], ['Pintura negra', [30, 30, 32]]]) def('wall', n, plain(c), 'wall');
+  // Papel pintado.
+  def('paper', 'Papel de rayas crema y oro', stripes([236, 222, 186], [200, 164, 80]), 'wall');
+  def('paper', 'Papel de rayas verdes', stripes([226, 232, 214], [96, 140, 100]), 'wall');
+  def('paper', 'Papel de rayas azules', stripes([230, 236, 244], [90, 120, 180]), 'wall');
+  def('paper', 'Papel adamascado rojo', damask([136, 28, 34], [186, 62, 60]), 'wall');
+  def('paper', 'Papel adamascado verde', damask([48, 84, 58], [96, 136, 96]), 'wall');
+  def('paper', 'Papel adamascado azul y oro', damask([34, 50, 98], [200, 164, 80]), 'wall');
+  def('paper', 'Papel de flores', floral([236, 226, 206], [204, 90, 112], [110, 140, 90]), 'wall');
+  def('paper', 'Papel de rombos', harlequin([214, 194, 154], [178, 148, 108]), 'wall');
+  def('paper', 'Papel de lunares', dots([238, 222, 202], [182, 82, 92]), 'wall');
+  def('paper', 'Papel de toile azul', toile([238, 234, 224], [60, 90, 150]), 'wall');
+  def('paper', 'Papel art decó', deco([28, 32, 36], [206, 170, 90]), 'wall');
+  def('paper', 'Papel de cuadros escoceses', tartan([40, 70, 54], [150, 36, 40], [220, 200, 120]), 'wall');
+  // Revestimientos de pared.
+  def('cladding', 'Friso de madera', wainscot([140, 98, 60]), 'wall');
+  def('cladding', 'Friso de madera blanco', wainscot([232, 228, 218]), 'wall');
+  def('cladding', 'Alicatado blanco', subway([240, 240, 236], [170, 170, 166]), 'wall');
+  def('cladding', 'Alicatado verde', subway([96, 150, 120], [200, 200, 190]), 'wall');
+  def('cladding', 'Azulejo de Talavera', talavera(), 'wall');
+  def('cladding', 'Estuco veneciano', stucco([206, 178, 146], 0.12), 'wall');
+  def('cladding', 'Enlucido de cal', stucco([240, 238, 230], 0.05), 'wall');
+  // Techos.
+  def('ceiling', 'Artesonado de madera', woodCoffer([132, 90, 54]), 'wall');
+  def('ceiling', 'Casetones de escayola', plasterCoffer([236, 234, 226]), 'wall');
+  def('ceiling', 'Casetones dorados', coffer([214, 172, 70], [40, 56, 108], [226, 190, 90]), 'wall');
+  def('ceiling', 'Techo pintado de cielo', sky(), 'wall');
+  def('ceiling', 'Techo de vigas', beams([96, 66, 40], [236, 232, 220]), 'wall');
+  // Suelos.
+  def('floor', 'Tarima de roble', planks([170, 124, 76]), 'floor');
+  def('floor', 'Tarima de nogal', planks([106, 72, 46]), 'floor');
+  def('floor', 'Tarima de haya', planks([214, 176, 128]), 'floor');
+  def('floor', 'Tarima blanqueada', planks([222, 212, 194]), 'floor');
+  def('floor', 'Tarima gris', planks([150, 146, 140]), 'floor');
+  def('floor', 'Parqué en espiga', herringbone([172, 126, 78]), 'floor');
+  def('floor', 'Parqué de damas', P((a, t) => paintParquet(a, t, [160, 116, 70])), 'floor');
+  def('floor', 'Suelo de mármol blanco', marble([232, 230, 226], [150, 150, 156]), 'floor');
+  def('floor', 'Suelo de mármol negro', marble([40, 40, 44], [190, 190, 196]), 'floor');
+  def('floor', 'Mármol ajedrezado', checker([232, 230, 226], [36, 36, 40], 8), 'floor');
+  def('floor', 'Azulejo ajedrezado', checker([236, 234, 228], [40, 40, 44], 4), 'floor');
+  def('floor', 'Baldosa hidráulica', hydraulic([226, 214, 190], [150, 52, 42], [60, 80, 70]), 'floor');
+  def('floor', 'Baldosa hidráulica azul', hydraulic([230, 228, 220], [50, 80, 150], [214, 170, 60]), 'floor');
+  def('floor', 'Terrazo', terrazzo([206, 200, 190], [[150, 60, 50], [70, 70, 74], [230, 230, 226], [190, 150, 90]]), 'floor');
+  def('floor', 'Barro cocido', clayTiles([186, 98, 62]), 'floor');
+  def('floor', 'Moqueta roja', carpet([150, 32, 40]), 'floor');
+  def('floor', 'Moqueta azul', carpet([44, 64, 120]), 'floor');
+  def('floor', 'Moqueta gris', carpet([120, 120, 124]), 'floor');
+
+  // --- Para palacios y castillos ---
+  const FLEUR = ['..#..', '.###.', '#.#.#', '#####', '..#..', '.###.'];
+  const motifCells = (bg, fg, bitmap, k = 0.03) => P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 3, u = ((x + (row & 1) * 4) & 7) - 1, v = (y & 7) - 1;
+    const on = v >= 0 && v < bitmap.length && u >= 0 && u < bitmap[0].length && bitmap[v][u] === '#';
+    return a.vary(on ? fg : bg, k);
+  }));
+  const boiserie = (panel, molding) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y);
+    if (d === 0) return a.vary(a.sh(panel, 0.82), 0.02);
+    if (d === 3) return a.vary(molding, 0.05);
+    if (d === 4 && (x < 8) === (y < 8)) return a.vary(a.sh(panel, 0.9), 0.02);
+    return a.vary(a.sh(panel, d < 3 ? 1.04 : 1), 0.02);
+  }));
+  const mirror = () => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y);
+    if (d === 0) return a.vary([214, 176, 80], 0.06);
+    if (x === 8 || y === 8) return [150, 160, 170];
+    const s = (x + y) % 16, sheen = s >= 5 && s <= 7 ? 0.25 : 0;
+    return a.mix([150, 170, 190], [240, 244, 248], 0.25 + sheen + (15 - y) * 0.015);
+  }));
+  const ashlar = (c) => P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 3, off = (row & 1) * 4, m = (y & 7) === 7 || ((x + off) & 7) === 7;
+    if (m) return a.vary(a.sh(c, 0.68), 0.04);
+    const tone = 0.9 + ((((x + off) >> 3) * 3 + row * 5) % 4) * 0.05;
+    return a.vary(a.sh(c, tone), 0.06);
+  }));
+  // Tapiz de verdura: hojas grandes en diagonal (con su nervio) y florecillas sobre fondo oscuro, con el tejido marcado.
+  const tapestry = (base, leaf, flower) => P((a, t) => each(a, t, (x, y) => {
+    const leaves = [[4, 4, 1], [11.5, 3, -1], [7.5, 9.5, -1], [14, 11, 1], [2.5, 12.5, 1], [10, 14.5, -1]];
+    let c = base;
+    for (const [cx, cy, s] of leaves) {
+      for (const ox of [-16, 0, 16]) for (const oy of [-16, 0, 16]) {
+        const dx = x - cx - ox, dy = y - cy - oy, u = (dx + s * dy) * 0.7071, v = (-s * dx + dy) * 0.7071;
+        if ((u / 3.2) ** 2 + (v / 1.4) ** 2 < 1) c = Math.abs(v) < 0.4 ? a.sh(leaf, 0.7) : a.sh(leaf, 1.05 - u * 0.05);
+      }
+    }
+    if ([[7, 3], [1, 7], [13, 6], [5, 14]].some(([fx, fy]) => Math.abs(x - fx) + Math.abs(y - fy) < 1.5)) c = flower;
+    return a.vary(a.sh(c, (x + y) & 1 ? 0.94 : 1.04), 0.03);
+  }));
+  const heraldic = (c1, c2) => P((a, t) => each(a, t, (x, y) => {
+    const quarter = ((x >> 3) + (y >> 3)) & 1, c = quarter ? c1 : c2, other = quarter ? c2 : c1;
+    const u = x & 7, v = y & 7, cross = (u === 3 || u === 4) && v > 1 && v < 6 || (v === 3 || v === 4) && u > 1 && u < 6;
+    return a.vary(cross ? other : c, 0.03);
+  }));
+  const starry = (bg, star) => P((a, t) => {
+    each(a, t, (x, y) => a.vary(bg, 0.04));
+    for (const [cx, cy] of [[3, 4], [11, 2], [7, 10], [14, 12], [1, 13]]) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) a.px(t, (cx + dx + 16) % 16, (cy + dy + 16) % 16, dx || dy ? a.sh(star, 0.85) : star);
+  });
+  const laceria = (wood, strap) => P((a, t) => each(a, t, (x, y) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+    const on = Math.abs(dx - dy) < 0.6 || Math.abs(dx + dy - 7) < 0.6 || Math.abs(Math.max(dx, dy) - 4.5) < 0.6 || Math.min(x, y, 15 - x, 15 - y) === 0;
+    return a.vary(on ? strap : a.sh(wood, 0.9 + ((x * 3 + y) % 5) * 0.03), 0.04);
+  }));
+  const paintedBeams = (wood, plaster, c1, c2) => P((a, t) => each(a, t, (x, y) => {
+    if (x < 5) {
+      if (x === 0 || x === 4) return a.vary(a.sh(wood, 0.75), 0.04);
+      if (x === 2 && (y & 3) === 1) return a.vary((y >> 2) & 1 ? c1 : c2, 0.05);
+      return a.vary(wood, 0.04);
+    }
+    return a.vary(plaster, 0.025);
+  }));
+  const versailles = (c) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y);
+    if (d < 2) return a.vary(a.sh(c, d ? 0.95 : 0.7), 0.03);
+    const p = Math.abs(x - y), q = Math.abs(x + y - 15);
+    if (p < 1 || q < 1) return a.vary(a.sh(c, 0.7), 0.03);
+    return a.vary(a.sh(c, ((x > y) !== (x + y > 15)) ? 1.06 : 0.94), 0.035);
+  }));
+  const flagstones = (c) => P((a, t) => {
+    const rects = [[0, 0, 9, 6], [9, 0, 16, 4], [9, 4, 16, 11], [0, 6, 6, 16], [6, 6, 9, 11], [6, 11, 16, 16]];
+    rects.forEach(([x0, y0, x1, y1], i) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const edge = x === x1 - 1 || y === y1 - 1;
+        a.px(t, x, y, a.vary(a.sh(c, edge ? 0.66 : 0.88 + (i % 3) * 0.07), 0.06));
+      }
+    });
+  });
+  const royalCarpet = (red, gold) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), m = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+    if (d === 1) return a.vary(gold, 0.05);
+    if (d === 0 || d === 2) return a.vary(a.sh(red, 0.7), 0.04);
+    if (m < 3) return a.vary(m < 1.5 ? a.sh(red, 0.75) : gold, 0.05);
+    return a.vary(a.sh(red, (x + y) & 1 ? 0.97 : 1.03), 0.04);
+  }));
+  const rushMat = (c) => P((a, t) => each(a, t, (x, y) => {
+    const h = ((x >> 1) + (y >> 1)) & 1, s = h ? (y & 1 ? 0.92 : 1.06) : (x & 1 ? 0.92 : 1.06);
+    return a.vary(a.sh(c, s * (h ? 1 : 0.94)), 0.04);
+  }));
+  const starMosaic = (bg, star, inner) => P((a, t) => each(a, t, (x, y) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+    const outer = dx + dy < 7 || Math.max(dx, dy) < 4.8, core = dx + dy < 3.6 || Math.max(dx, dy) < 2.4;
+    return a.vary(core ? inner : outer ? star : bg, 0.035);
+  }));
+  def('paper', 'Papel de flor de lis azul y oro', motifCells([36, 52, 110], [214, 176, 80], FLEUR), 'wall');
+  def('paper', 'Papel de flor de lis rojo y oro', motifCells([128, 26, 32], [214, 176, 80], FLEUR), 'wall');
+  def('paper', 'Brocado dorado', damask([186, 146, 66], [234, 202, 112]), 'wall');
+  def('paper', 'Seda adamascada verde y oro', damask([42, 92, 62], [206, 172, 86]), 'wall');
+  def('cladding', 'Boiserie blanca y oro', boiserie([238, 234, 222], [212, 172, 74]), 'wall');
+  def('cladding', 'Boiserie azul y oro', boiserie([150, 172, 196], [212, 172, 74]), 'wall');
+  def('cladding', 'Espejo de galería', mirror(), 'wall');
+  def('cladding', 'Chapado de sillería', ashlar([172, 166, 152]), 'wall');
+  def('cladding', 'Piedra encalada', ashlar([226, 222, 210]), 'wall');
+  def('cladding', 'Tapiz de verdura', tapestry([44, 62, 52], [104, 132, 70], [190, 70, 60]), 'wall');
+  def('cladding', 'Paño heráldico', heraldic([150, 30, 36], [214, 176, 80]), 'wall');
+  def('ceiling', 'Cielo estrellado', starry([26, 38, 92], [232, 196, 90]), 'wall');
+  def('ceiling', 'Lacería de madera', laceria([92, 58, 34], [196, 160, 98]), 'wall');
+  // Artesonados de madera lacada en blanco (el marco, algo más blanco que el panel, y su bisel en sombra).
+  def('ceiling', 'Artesonado blanco', woodCoffer([240, 236, 226]), 'wall');
+  def('ceiling', 'Artesonado blanco y oro', woodCoffer([240, 236, 226], [214, 176, 80]), 'wall');
+  def('ceiling', 'Lacería blanca', laceria([226, 222, 212], [246, 244, 238]), 'wall');
+  def('ceiling', 'Vigas pintadas', paintedBeams([110, 72, 42], [224, 206, 168], [170, 40, 36], [40, 110, 70]), 'wall');
+  def('floor', 'Parqué de Versalles', versailles([170, 122, 72]), 'floor');
+  def('floor', 'Losas de castillo', flagstones([150, 146, 136]), 'floor');
+  def('floor', 'Alfombra real', royalCarpet([150, 26, 36], [214, 176, 80]), 'floor');
+  def('floor', 'Esteras de junco', rushMat([196, 170, 104]), 'floor');
+  def('floor', 'Baldosa de flor de lis', motifCells([170, 88, 54], [226, 190, 96], FLEUR, 0.05), 'floor');
+  def('floor', 'Suelo de mármol rosa', marble([226, 186, 176], [170, 112, 110]), 'floor');
+  def('floor', 'Suelo de mármol verde', marble([56, 106, 78], [196, 218, 200]), 'floor');
+  def('floor', 'Mosaico de estrellas', starMosaic([40, 70, 56], [232, 228, 218], [150, 40, 40]), 'floor');
+
+  // Herramientas para quitar: la rasqueta quita pinturas, papeles, revestimientos y techos; la palanqueta, los suelos.
+  // Clic derecho en la cara; agachado, toda la superficie seguida del mismo acabado.
+  const tool = (name, painter, kind) => {
+    const id = cube(name, newTile((a, t) => { a.blank(t); painter(a, t); }), { shape: 'cross', solid: false, opaque: false, blocksLight: false, flatIcon: true, scraper: kind, place: () => null, sound: 'metal' });
+    V11.paints.tools.push(id);
+    return id;
+  };
+  V11.scraper = tool('Rasqueta', (a, t) => {
+    for (let i = 0; i < 7; i++) { a.px(t, 3 + i, 12 - i, [120, 82, 48]); a.px(t, 4 + i, 12 - i, [150, 104, 60]); }       // mango
+    for (let y = 1; y < 6; y++) for (let x = 9; x < 15; x++) if (x - 9 + (5 - y) < 8) a.px(t, x, y, a.sh([196, 200, 206], 1.1 - (x - 9) * 0.05)); // hoja
+  }, 'wall');
+  V11.floorBar = tool('Palanqueta para suelos', (a, t) => {
+    for (let i = 0; i < 11; i++) { a.px(t, 3 + i, 14 - i, [70, 74, 82]); a.px(t, 4 + i, 14 - i, [110, 114, 122]); }
+    a.px(t, 2, 14, [70, 74, 82]); a.px(t, 2, 13, [70, 74, 82]); a.px(t, 3, 15, [110, 114, 122]);           // uña de abajo
+    a.px(t, 14, 3, [110, 114, 122]); a.px(t, 15, 3, [70, 74, 82]); a.px(t, 15, 2, [70, 74, 82]);            // punta de arriba
+  }, 'floor');
+
+  // Mármoles grises (añadidos después: detrás de las herramientas, para no mover ningún identificador). El de rombos lleva
+  // el dibujo de la terracota vidriada gris claro (paintGlazed, blocks-v7.js: anillos de rombos y la cruz en diagonal),
+  // como piedra incrustada sobre el mármol, con su veta.
+  const GRAY = [150, 150, 146];
+  def('floor', 'Suelo de mármol gris', marble(GRAY, [96, 96, 100]), 'floor');
+  def('floor', 'Mármol gris con rombos', P((a, t) => each(a, t, (x, y) => {
+    const u = Math.min(x, 15 - x), v = Math.min(y, 15 - y);
+    const vein = Math.abs(Math.sin(x * 0.55 + y * 0.32 + Math.sin(y * 0.45) * 1.6)) < 0.08;
+    let c = a.sh(GRAY, 0.96 + pixNoise(x >> 2, y >> 2, 3) * 0.08);
+    if ((u + v) % 5 === 0) c = a.sh(GRAY, 0.62);                             // rombos, de piedra oscura
+    else if (u === v) c = a.mix(GRAY, [255, 255, 255], 0.45);               // la cruz, de mármol claro
+    else if (vein) c = a.sh(GRAY, 0.8);
+    return a.vary(c, 0.025);
+  })), 'floor');
+
+  // Parqués en más colores (también detrás, por lo mismo): de damas, en espiga y de Versalles, cada uno en claro (haya),
+  // cerezo, nogal, wengué, blanqueado y gris. Los de antes son de roble. V11.parquet: bloque -> orden en el menú (por
+  // dibujo y, dentro de cada uno, de claro a oscuro).
+  V11.parquet = new Map();
+  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  const tones = [['claro', [214, 176, 128]], ['de cerezo', [172, 94, 60]], ['de nogal', [106, 72, 46]], ['wengué', [64, 46, 36]],
+    ['blanqueado', [222, 212, 194]], ['gris', [150, 146, 140]]];
+  [['Parqué de damas', (c) => P((a, t) => paintParquet(a, t, c)), [160, 116, 70]], ['Parqué en espiga', herringbone, [172, 126, 78]],
+    ['Parqué de Versalles', versailles, [170, 122, 72]]].forEach(([base, painter, oak], k) => {
+    const orig = V11.paints.floor.find((i) => BLOCKS[i].name === base);
+    if (orig) V11.parquet.set(orig, k * 1000 + 300 - lum(oak));
+    for (const [nm, c] of tones) V11.parquet.set(def('floor', base + ' ' + nm, painter(c), 'floor'), k * 1000 + 300 - lum(c));
+  });
+
+  // Más revestimientos y techos (también detrás de todo, por lo mismo).
+  // Piedra de río: cantos redondeados (celdas alrededor de unos centros, con la junta donde se tocan dos), sin costuras.
+  const riverStone = (c, mortar) => P((a, t) => {
+    const pts = [[3, 3], [10, 2], [14, 8], [6, 9], [1, 13], [10, 13], [13, 1], [8, 5.5]];
+    each(a, t, (x, y) => {
+      let d1 = 99, d2 = 99, k = 0;
+      pts.forEach(([px, py], i) => { for (const ox of [-16, 0, 16]) for (const oy of [-16, 0, 16]) {
+        const d = Math.hypot(x - px - ox, (y - py - oy) * 1.25);
+        if (d < d1) { d2 = d1; d1 = d; k = i; } else if (d < d2) d2 = d;
+      } });
+      if (d2 - d1 < 1.2) return a.vary(mortar, 0.05);
+      return a.vary(a.sh(c, (0.82 + (k % 4) * 0.08) * (1.08 - d1 * 0.035)), 0.04);
+    });
+  });
+  const tongueGroove = (c) => P((a, t) => each(a, t, (x, y) => {
+    const k = x & 3;
+    if (k === 0) return a.vary(a.sh(c, 0.7), 0.02);
+    return a.vary(a.sh(c, (k === 1 ? 1.08 : 1) * ((y * 7 + (x >> 2) * 5) % 9 === 0 ? 0.92 : 1)), 0.03);
+  }));
+  const glassMosaic = (colors) => P((a, t) => each(a, t, (x, y) => {
+    if ((x & 3) === 3 || (y & 3) === 3) return a.vary([214, 214, 210], 0.03);
+    const c = colors[((x >> 2) * 7 + (y >> 2) * 3) % colors.length];
+    return (x & 3) === 0 && (y & 3) === 0 ? a.mix(c, [255, 255, 255], 0.45) : a.vary(c, 0.04);
+  }));
+  const capitone = (c) => P((a, t) => each(a, t, (x, y) => {
+    const p = (x + y) & 15, q = (x - y + 16) & 15;
+    const sp = Math.min(p, 16 - p), sq = Math.min(q, 16 - q);
+    if ((sp < 1.2 && sq < 1.2)) return a.sh(c, 0.4);                                  // botón
+    if (sp === 0 || sq === 0) return a.vary(a.sh(c, 0.62), 0.03);                     // pespunte
+    return a.vary(a.sh(c, 0.82 + Math.min(sp, sq) * 0.05), 0.03);                     // el acolchado, más alto en medio
+  }));
+  const fairFaced = (c) => P((a, t) => each(a, t, (x, y) => {
+    const hole = [[4, 4], [12, 4], [4, 12], [12, 12]].map(([hx, hy]) => Math.hypot(x - hx + 0.5, y - hy + 0.5)).reduce((m, v) => Math.min(m, v), 9);
+    if (hole < 1) return a.sh(c, 0.45);
+    if (hole < 1.7) return a.sh(c, 1.1);
+    if (x === 0 || y === 0) return a.vary(a.sh(c, 0.85), 0.02);
+    return a.vary(a.sh(c, 0.93 + pixNoise(x >> 1, y >> 1, 13) * 0.1), 0.03);
+  }));
+  const cork = (c) => P((a, t) => each(a, t, (x, y) => {
+    const n = pixNoise(x, y, 29);
+    return a.vary(n < 0.15 ? a.sh(c, 0.6) : n > 0.88 ? a.sh(c, 1.25) : a.sh(c, 0.92 + n * 0.12), 0.05);
+  }));
+  const slats = (c) => P((a, t) => each(a, t, (x, y) => {
+    if ((y & 3) === 3) return a.vary(a.sh(c, 0.45), 0.03);
+    return a.vary(a.sh(c, 0.9 + ((y >> 2) % 3) * 0.06 - ((x * 5 + y * 3) % 11 === 0 ? 0.06 : 0)), 0.03);
+  }));
+  const reeds = (straw, beam) => P((a, t) => each(a, t, (x, y) => {
+    if (y < 4) return a.vary(a.sh(beam, y === 3 ? 0.75 : 1 - ((x * 3) % 5 === 0 ? 0.08 : 0)), 0.03);   // viga
+    if (y === 9) return a.vary(a.sh(straw, 0.6), 0.04);                                             // atadura
+    return a.vary(a.sh(straw, x & 1 ? 0.88 : 1.05), 0.04);
+  }));
+  const pressedTin = (c) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), r = Math.hypot(x - 7.5, y - 7.5);
+    if (d === 1) return a.sh(c, 1.18);
+    if (d === 2) return a.sh(c, 0.72);
+    if (Math.abs(r - 3.6) < 0.6) return a.sh(c, x + y < 15 ? 1.2 : 0.75);
+    if (r < 1.2) return a.sh(c, 1.15);
+    if (d > 2 && (Math.abs(x - y) < 0.6 || Math.abs(x + y - 15) < 0.6) && r > 4.4) return a.sh(c, 0.85);
+    return a.vary(c, 0.02);
+  }));
+  const vaultBrick = (beam, brick, mortar) => P((a, t) => each(a, t, (x, y) => {
+    if (x < 3) return a.vary(a.sh(beam, x === 2 ? 0.7 : 1 - ((y * 5) % 7 === 0 ? 0.1 : 0)), 0.03);   // vigueta
+    // Hiladas de rasillas entre vigueta y vigueta: de 3 de alto y 6 de largo, a tresbolillo, con su junta.
+    const row = y >> 2, off = (row & 1) * 3, u = (x - 3 + off) % 6;
+    if ((y & 3) === 3 || u === 5) return a.vary(mortar, 0.04);
+    return a.vary(a.sh(brick, (0.9 + ((row * 3 + Math.floor((x - 3 + off) / 6)) % 3) * 0.06) * ((y & 3) === 0 ? 1.06 : 1)), 0.05);
+  }));
+  const octagons = (frame, panel, corner) => P((a, t) => each(a, t, (x, y) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), lit = x + y < 15;
+    const inside = Math.max(dx, dy) < 7 && dx + dy < 10;
+    if (!inside) return a.vary(corner, 0.04);
+    if (Math.max(dx, dy) > 5.8 || dx + dy > 8.6) return a.vary(a.sh(frame, 1.08), 0.03);
+    if (Math.max(dx, dy) > 4.8 || dx + dy > 7.4) return a.vary(a.sh(frame, lit ? 0.72 : 1), 0.03);
+    return a.vary(panel, 0.03);
+  }));
+  const plasterRose = (c) => P((a, t) => each(a, t, (x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), petal = Math.abs(Math.cos(Math.atan2(dy, dx) * 4));
+    const edge = 2.4 + petal * 3.2;
+    if (r < 1.3) return a.sh(c, 0.8);
+    if (r < edge - 0.8) return a.sh(c, 1.08 - r * 0.012);
+    if (r < edge) return a.sh(c, 0.84);
+    if (Math.abs(r - 7.2) < 0.5) return a.sh(c, 0.86);                               // anillo de moldura
+    return a.vary(a.sh(c, 0.96), 0.01);
+  }));
+  def('cladding', 'Ladrillo visto', P((a, t) => a.brick(t, [156, 76, 56], [184, 176, 164])), 'wall');
+  def('cladding', 'Ladrillo pintado de blanco', P((a, t) => a.brick(t, [234, 232, 226], [206, 204, 198])), 'wall');
+  def('cladding', 'Piedra de río', riverStone([150, 140, 126], [104, 100, 94]), 'wall');
+  def('cladding', 'Machihembrado de madera', tongueGroove([168, 122, 76]), 'wall');
+  def('cladding', 'Machihembrado blanco', tongueGroove([236, 234, 228]), 'wall');
+  def('cladding', 'Mosaico de vidrio azul', glassMosaic([[60, 130, 170], [40, 100, 150], [90, 160, 190], [30, 80, 130]]), 'wall');
+  def('cladding', 'Capitoné de terciopelo rojo', capitone([150, 30, 40]), 'wall');
+  def('cladding', 'Capitoné de terciopelo verde', capitone([40, 92, 62]), 'wall');
+  def('cladding', 'Hormigón visto', fairFaced([156, 156, 152]), 'wall');
+  def('cladding', 'Corcho', cork([178, 132, 84]), 'wall');
+  def('ceiling', 'Techo de lamas de madera', slats([172, 126, 80]), 'wall');
+  def('ceiling', 'Techo de cañizo', reeds([206, 182, 120], [104, 70, 42]), 'wall');
+  def('ceiling', 'Techo de chapa estampada', pressedTin([196, 198, 202]), 'wall');
+  def('ceiling', 'Bovedilla de ladrillo', vaultBrick([96, 66, 40], [182, 96, 62], [206, 196, 180]), 'wall');
+  def('ceiling', 'Casetones octogonales', octagons([238, 236, 228], [226, 224, 216], [196, 160, 80]), 'wall');
+  def('ceiling', 'Techo de escayola con florón', plasterRose([238, 236, 228]), 'wall');
+  // Revestimientos de madera oscura (también detrás de todo).
+  def('cladding', 'Friso de nogal', wainscot([94, 62, 40]), 'wall');
+  def('cladding', 'Friso de wengué', wainscot([60, 42, 32]), 'wall');
+  def('cladding', 'Machihembrado de nogal', tongueGroove([100, 66, 42]), 'wall');
+  def('cladding', 'Machihembrado wengué', tongueGroove([62, 44, 34]), 'wall');
+  def('cladding', 'Boiserie de nogal', boiserie([96, 64, 40], [66, 42, 26]), 'wall');
+  def('cladding', 'Boiserie de nogal y oro', boiserie([96, 64, 40], [212, 172, 74]), 'wall');
+  def('cladding', 'Panelado de caoba', boiserie([112, 50, 36], [80, 32, 22]), 'wall');
+}
+
 // ---------- Menú ----------
 // Naturaleza > Plantas de maceta (las macetas, la de siempre incluida, y las plantas nuevas) y Enredaderas.
 // Tejados: un grupo por cada material nuevo, delante de Chimeneas; los remates, en Remates.
@@ -768,6 +1265,25 @@ V11.chimneys = [];
     ch.items = ch.items.map((id, i) => [id, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map((x) => x[0]);
   }
   if (t && t.groups) t.items = t.groups.flatMap((x) => x.items);
+  // Pestaña nueva: Pinturas (detrás de Colores).
+  const P = V11.paints;
+  // Suelos ordenados por tipo (tarimas, parqués, mármoles, baldosas y azulejos, piedra y mosaico, moquetas y alfombras);
+  // los parqués, por dibujo y de claro a oscuro (V11.parquet); lo demás, en el orden en que se crearon.
+  const floorKinds = [/^Tarima/, /^Parqué/, /[Mm]ármol/, /^(Baldosa|Azulejo|Terrazo|Barro)/, /^(Losas|Mosaico)/, /^(Moqueta|Alfombra|Esteras)/];
+  const floorKind = (id) => { const i = floorKinds.findIndex((re) => re.test(BLOCKS[id].name)); return i < 0 ? floorKinds.length : i; };
+  const order = (id, i) => (V11.parquet.has(id) ? V11.parquet.get(id) : i);
+  const floors = P.floor.map((id, i) => [id, i]).sort((a, b) => floorKind(a[0]) - floorKind(b[0]) || order(...a) - order(...b)).map((x) => x[0]);
+  // Revestimientos ordenados por tipo: maderas (frisos, machihembrados, boiseries y panelados), azulejos y mosaicos,
+  // piedra y ladrillo, enlucidos, telas y lo demás; dentro de cada tipo, en el orden en que se crearon.
+  const cladKinds = [/^Friso/, /^Machihembrado/, /^(Boiserie|Panelado)/, /^(Alicatado|Azulejo|Mosaico)/, /^(Ladrillo|Piedra|Chapado|Hormigón)/,
+    /^(Estuco|Enlucido|Corcho)/, /^(Tapiz|Paño|Capitoné)/];
+  const cladKind = (id) => { const i = cladKinds.findIndex((re) => re.test(BLOCKS[id].name)); return i < 0 ? cladKinds.length : i; };
+  const cladding = P.cladding.map((id, i) => [id, i]).sort((a, b) => cladKind(a[0]) - cladKind(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  const groups = [['Pinturas', P.wall], ['Papel pintado', P.paper], ['Revestimientos', cladding], ['Techos', P.ceiling.slice().sort((a, b) => BLOCKS[a].name.localeCompare(BLOCKS[b].name, 'es'))],
+    ['Suelos', floors], ['Para quitar', P.tools]].map(([name, items]) => ({ name, items: items.slice() }));
+  const tab = { name: 'Pinturas', groups, items: groups.flatMap((x) => x.items) };
+  const ci = INVENTORY_TABS.findIndex((x) => x.name === 'Colores');
+  INVENTORY_TABS.splice(ci >= 0 ? ci + 1 : INVENTORY_TABS.length, 0, tab);
 }
 
 // ---------- Cosas de pared en columnas, muros y vallas ----------

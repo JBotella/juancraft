@@ -393,6 +393,106 @@ const escenas = {
     });
     return [c, 'arriba'];
   },
+  // Versión 11: dos salas pintadas, abiertas por delante (z-): a la izquierda una de palacio (boiserie abajo, papel de
+  // flor de lis arriba, parqué de Versalles y casetones dorados) y a la derecha una de castillo (sillería, tapiz,
+  // losas y lacería de madera). El tercer elemento es la pintura de las caras: [[x, y, z, cara, pintura], ...].
+  // Mejor desde dentro: capturar.js salas --vistas=0 --objetivo=-5,2,5 --desde=0.2,0.1,-1 --distancia=5
+  salas: () => {
+    const c = {}, paint = [];
+    const sala = (x0, abajo, arriba, suelo, techo) => {
+      for (let x = x0 - 4; x <= x0 + 4; x++) for (let z = 0; z <= 6; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',5,' + z] = PIEDRA; }
+      for (let y = 1; y < 5; y++) { for (let z = 0; z <= 6; z++) { c[(x0 - 4) + ',' + y + ',' + z] = PIEDRA; c[(x0 + 4) + ',' + y + ',' + z] = PIEDRA; } for (let x = x0 - 4; x <= x0 + 4; x++) c[x + ',' + y + ',6'] = PIEDRA; }
+      for (let x = x0 - 3; x <= x0 + 3; x++) for (let z = 0; z <= 5; z++) { paint.push([x, 0, z, 2, suelo], [x, 5, z, 3, techo]); }
+      for (let y = 1; y < 5; y++) {
+        const p = y === 1 ? abajo : arriba;
+        for (let x = x0 - 3; x <= x0 + 3; x++) paint.push([x, y, 6, 5, p]);
+        for (let z = 0; z <= 5; z++) paint.push([x0 - 4, y, z, 0, p], [x0 + 4, y, z, 1, p]);
+      }
+    };
+    sala(-5, id('Boiserie blanca y oro'), id('Papel de flor de lis azul y oro'), id('Parqué de Versalles'), id('Casetones dorados'));
+    sala(5, id('Chapado de sillería'), id('Tapiz de verdura'), id('Losas de castillo'), id('Lacería de madera'));
+    sala(15, id('Boiserie blanca y oro'), id('Pintura blanco roto'), id('Mármol ajedrezado'), id('Artesonado blanco y oro'));
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los techos, en franjas de tres de ancho bajo una losa de piedra, para compararlos desde abajo:
+  // capturar.js techos11 --vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.5 --distancia=4
+  techos11: () => {
+    const c = {}, paint = [];
+    const techos = ['Artesonado blanco', 'Artesonado blanco y oro', 'Casetones de escayola', 'Artesonado de madera'].map(id);
+    for (let x = -6; x < 6; x++) for (let z = -3; z < 4; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',5,' + z] = PIEDRA; paint.push([x, 5, z, 3, techos[Math.floor((x + 6) / 3)]]); }
+    for (const [x, z] of [[-6, -3], [5, -3], [-6, 3], [5, 3]]) for (let y = 1; y < 5; y++) c[x + ',' + y + ',' + z] = PIEDRA;
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: suelos de mármol gris junto a la terracota vidriada gris claro, en franjas de tres: terracota, mármol gris
+  // con rombos y suelo de mármol gris. capturar.js suelos11 --vistas=0 --objetivo=0,0,0 --desde=0,1,-0.7 --distancia=6
+  suelos11: () => {
+    const c = {}, paint = [], TV = id('Terracota vidriada gris claro');
+    const marmoles = [0, id('Mármol gris con rombos'), id('Suelo de mármol gris')];
+    for (let x = -4; x < 5; x++) for (let z = -3; z < 4; z++) {
+      const k = Math.floor((x + 4) / 3);
+      c[x + ',0,' + z] = k === 0 ? TV : PIEDRA;
+      if (k) paint.push([x, 0, z, 2, marmoles[k]]);
+    }
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: escalera pintada, de 3 de ancho y 4 peldaños que suben hacia x+, con huellas de mármol blanco, tabicas
+  // blancas y la zanca (el lado z-) con papel de rayas; abajo, un rellano de losas con moqueta roja, y arriba, otro.
+  // capturar.js escalera11 --vistas=0 --objetivo=1,2,0 --desde=-1,0.7,-0.8 --distancia=8
+  escalera11: () => {
+    const c = {}, paint = [], MARMOL = id('Suelo de mármol blanco'), BLANCA = id('Pintura blanca'), RAYAS = id('Papel de rayas crema y oro');
+    const MOQUETA = id('Moqueta roja'), LOSA = id('Losa de piedra');
+    for (let z = -1; z <= 1; z++) {
+      for (let x = -3; x < 0; x++) { c[x + ',0,' + z] = LOSA; paint.push([x, 0, z, 2, MOQUETA]); }
+      for (let i = 0; i < 4; i++) {
+        for (let y = 0; y < i; y++) c[i + ',' + y + ',' + z] = PIEDRA;
+        c[i + ',' + i + ',' + z] = ESC + 1;
+        paint.push([i, i, z, 2, MARMOL], [i, i, z, 1, BLANCA]);
+        if (z === -1) paint.push([i, i, z, 5, RAYAS]);
+      }
+      for (let x = 4; x < 7; x++) { for (let y = 0; y < 4; y++) c[x + ',' + y + ',' + z] = PIEDRA; c[x + ',4,' + z] = LOSA; paint.push([x, 4, z, 2, MOQUETA]); }
+    }
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los revestimientos añadidos después, uno por columna (2 de ancho, 3 de alto) en una pared que mira a z-.
+  // capturar.js revestimientos11 --vistas=0 --objetivo=0,2,0 --desde=0,0.15,-1 --distancia=12
+  revestimientos11: () => {
+    const c = {}, paint = [];
+    const r = ['Ladrillo visto', 'Ladrillo pintado de blanco', 'Piedra de río', 'Machihembrado de madera', 'Machihembrado blanco',
+      'Mosaico de vidrio azul', 'Capitoné de terciopelo rojo', 'Capitoné de terciopelo verde', 'Hormigón visto', 'Corcho'].map(id);
+    r.forEach((p, i) => { for (let dx = 0; dx < 2; dx++) for (let y = 1; y < 4; y++) { const x = -10 + i * 2 + dx; c[x + ',' + y + ',0'] = PIEDRA; c[x + ',0,0'] = PIEDRA; c[x + ',0,-1'] = PIEDRA; paint.push([x, y, 0, 5, p]); } });
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los techos añadidos después, en franjas de 2 de ancho bajo una losa de piedra, para verlos desde abajo.
+  // capturar.js techos11b --vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.6 --distancia=4
+  maderas11: () => {
+    // Versión 11: los revestimientos de madera oscura, junto al friso de madera de siempre (el primero), en una pared que
+    // mira a z-. capturar.js maderas11 --vistas=0 --objetivo=0,2,0 --desde=0,0.15,-1 --distancia=10
+    const c = {}, paint = [];
+    const r = ['Friso de madera', 'Friso de nogal', 'Friso de wengué', 'Machihembrado de nogal', 'Machihembrado wengué',
+      'Boiserie de nogal', 'Boiserie de nogal y oro', 'Panelado de caoba'].map(id);
+    r.forEach((p, i) => { for (let dx = 0; dx < 2; dx++) for (let y = 1; y < 4; y++) { const x = -8 + i * 2 + dx; c[x + ',' + y + ',0'] = PIEDRA; c[x + ',0,0'] = PIEDRA; c[x + ',0,-1'] = PIEDRA; paint.push([x, y, 0, 5, p]); } });
+    return [c, 'arriba', paint];
+  },
+  techos11b: () => {
+    const c = {}, paint = [];
+    const t = ['Techo de lamas de madera', 'Techo de cañizo', 'Techo de chapa estampada', 'Bovedilla de ladrillo', 'Casetones octogonales', 'Techo de escayola con florón'].map(id);
+    for (let x = -6; x < 6; x++) for (let z = -3; z < 4; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',5,' + z] = PIEDRA; paint.push([x, 5, z, 3, t[Math.floor((x + 6) / 2)]]); }
+    for (const [x, z] of [[-6, -3], [5, -3], [-6, 3], [5, 3]]) for (let y = 1; y < 5; y++) c[x + ',' + y + ',' + z] = PIEDRA;
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los parqués, en cuadros de 2 x 2: una fila por dibujo (de damas, en espiga, de Versalles) y una columna
+  // por color, de claro a oscuro como en el menú. capturar.js parques11 --vistas=0 --objetivo=0,0,0 --desde=0,1,-0.6 --distancia=11
+  parques11: () => {
+    const c = {}, paint = [], P = ejec('V11.parquet'), filas = [[], [], []];
+    for (const [i, k] of [...P.entries()].sort((a, b) => a[1] - b[1])) filas[Math.floor(k / 1000)].push(i);
+    filas.forEach((ids, f) => ids.forEach((p, col) => {
+      for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) {
+        const x = -7 + col * 2 + dx, z = -3 + f * 2 + dz;
+        c[x + ',0,' + z] = PIEDRA; paint.push([x, 0, z, 2, p]);
+      }
+    }));
+    return [c, 'arriba', paint];
+  },
 };
 if (require.main === module) {
   const e = process.argv[2] || 'barandilla', f = escenas[e];

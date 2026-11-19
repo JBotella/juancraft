@@ -17,6 +17,8 @@ function makeView(v) {
   w.data = v.data; w.light = v.light; w.tint = v.tint; w.heightMap = v.height;
   w.wet = new Map();
   for (let i = 0; i < v.wet.length; i += 2) w.wet.set(v.wet[i], v.wet[i + 1]);
+  w.paint = new Map();
+  for (let i = 0; i < (v.paint || []).length; i += 2) w.paint.set(v.paint[i], v.paint[i + 1]);
   w.getFn = (a, b, c) => w.get(a, b, c);
   return w;
 }

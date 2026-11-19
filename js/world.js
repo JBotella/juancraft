@@ -28,6 +28,10 @@ class World {
     this.signs = new Map();
     // Agua dentro de losas, escaleras... : índice de la celda -> nivel (ver wetAt). Se guarda con la partida.
     this.wet = new Map();
+    // Pintura, papel pintado y suelos de las caras de los bloques enteros (blocks-v11.js): índice de la celda * 6 + cara
+    // (como FACES en mesher.js) -> bloque de la pintura. No ocupa sitio: delante se puede poner cualquier cosa. Se guarda
+    // con la partida.
+    this.paint = new Map();
     this.spawn = { x: sx / 2, y: sy, z: sz / 2 };
   }
 
@@ -67,6 +71,22 @@ class World {
     if (!WETTABLE[this.data[i]]) return 0;
     const l = this.wet.get(i);
     return l === undefined ? 0 : liquidId('water', l);
+  }
+
+  // Pintura de la cara f (índice de FACES) del bloque: el bloque de la pintura, o 0.
+  paintAt(x, y, z, f) {
+    if (!this.paint.size || !this.inBounds(x, y, z)) return 0;
+    return this.paint.get(((y * this.sz + z) * this.sx + x) * 6 + f) || 0;
+  }
+
+  // Pone (p: bloque de la pintura) o quita (0) la pintura de una cara. Solo en bloques enteros. Devuelve true si cambia.
+  setPaint(x, y, z, f, p) {
+    if (!this.inBounds(x, y, z)) return false;
+    const i = (y * this.sz + z) * this.sx + x, k = i * 6 + f;
+    if (!p) return this.paint.delete(k);
+    if (!canPaint(this.data[i]) || !BLOCKS[p] || !BLOCKS[p].paint || this.paint.get(k) === p) return false;
+    this.paint.set(k, p);
+    return true;
   }
 
   // Pone (nivel 0-7) o quita (null) el agua de un bloque con forma. Devuelve true si cambia algo.
@@ -231,6 +251,8 @@ class World {
     if (this.data[i] === id) return false;
     this.data[i] = id;
     if (!WETTABLE[id] && this.wet.size) this.wet.delete(i); // un bloque que no puede tener agua dentro la pierde
+    // Lo que no es un bloque entero (aire, al romperlo) pierde la pintura de sus caras.
+    if (this.paint.size && !canPaint(id)) for (let f = 0; f < 6; f++) this.paint.delete(i * 6 + f);
     const col = z * this.sx + x;
     const h = this.heightMap[col];
     if (BLOCKS[id].blocksLight) {

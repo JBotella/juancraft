@@ -220,8 +220,16 @@ class ChunkManager {
       const l = w.wet.get(((ly + y0) * w.sz + lz + z0) * w.sx + lx + x0);
       if (l !== undefined) wet.push(i, l);
     }
+    // Pintura de las caras (índice de la copia * 6 + cara, bloque de la pintura).
+    const paint = [];
+    if (w.paint.size) for (let i = 0; i < n; i++) {
+      if (!canPaint(data[i])) continue;
+      const lx = i % nx, lz = ((i - lx) / nx) % nz, ly = (i - lx - lz * nx) / (nx * nz);
+      const g = (((ly + y0) * w.sz + lz + z0) * w.sx + lx + x0) * 6;
+      for (let f = 0; f < 6; f++) { const p = w.paint.get(g + f); if (p) paint.push(i * 6 + f, p); }
+    }
     const msg = { key: k, ver: c.ver, mgr: this.id, cx: c.cx, cy: c.cy, cz: c.cz,
-      view: { sx: nx, sy: ny, sz: nz, ox: x0, oy: y0, oz: z0, data, light, tint, height, wet } };
+      view: { sx: nx, sy: ny, sz: nz, ox: x0, oy: y0, oz: z0, data, light, tint, height, wet, paint } };
     this.inFlight++;
     MeshWorkers.send(item, { key: k, ver: c.ver, mgr: this.id, msg }, [data.buffer, light.buffer, tint.buffer, height.buffer]);
   }

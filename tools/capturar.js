@@ -42,8 +42,10 @@ function vistasDe(cells, o, { vistas = 4, objetivo, desde = '0.35,0.25,-0.55', d
 
 // Monta la escena y saca sus capturas; devuelve las rutas.
 async function capturarEscena(juego, nombre, dir, opts = {}) {
-  const [cells] = escenas[nombre]();
+  const [cells, , paint] = escenas[nombre]();
   const o = await juego.escena(cells, { time: opts.noche ? 'noche' : 'dia', still: !!opts.quieto });
+  // Pintura de las caras (versión 11): [[x, y, z, cara, pintura], ...] en coordenadas de la escena.
+  if (paint && paint.length) await juego.ev('__mcrf.applyPaint(' + JSON.stringify(paint.map(([x, y, z, f, p]) => [x + o.ox, y + o.oy, z + o.oz, f, p])) + ', false)');
   fs.mkdirSync(dir, { recursive: true });
   await juego.fotogramas(30);   // que acabe de montarse todo
   const vistas = vistasDe(cells, o, opts), hechas = [];

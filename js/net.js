@@ -472,6 +472,11 @@ class Net {
         } finally { this.applying = false; }
         break;
       }
+      case 'pt': // pintura de las caras (blocks-v11.js): [cara, bloque de la pintura o 0, ...]
+        if (!Array.isArray(ev.l)) break;
+        this.applying = true;
+        try { g.applyPaintKeys(ev.l); } finally { this.applying = false; }
+        break;
       case 's': {
         const key = g.cellKey(ev.x, ev.y, ev.z);
         if (ev.text) w.signs.set(key, ev.text); else w.signs.delete(key);

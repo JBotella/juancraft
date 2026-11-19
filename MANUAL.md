@@ -773,6 +773,60 @@ En el grupo **Chimeneas**, dos materiales más: **ladrillo de toba** y **piedra 
 conducto, su remate abierto y su remate con tapa. Funcionan como las de ladrillo y piedra: apilados sobre una
 hoguera, llevan el humo hasta arriba.
 
+### Pinturas, papel pintado y suelos (versión 11, pestaña *Pinturas*)
+
+No son bloques: son una capa que cambia el aspecto de **una cara** de un bloque entero. El bloque sigue siendo el
+mismo y **no ocupa sitio**: en una pared pintada se cuelgan cuadros, antorchas, estantes... y delante se puede
+poner cualquier cosa, igual que si no estuviera. Vale para paredes, techos y suelos.
+
+- **Pintar:** con una pintura en la mano, **clic derecho** en la cara. **Agachado (Mayús) + clic derecho** pinta toda
+  la superficie seguida que tenga el mismo acabado que esa cara (como el bote de pintura de un programa de dibujo):
+  una pared entera, un techo, un suelo. Para en las esquinas, en los huecos y donde cambia el acabado, y como mucho
+  pinta 4.096 caras de una vez.
+- **Quitar:** la **rasqueta** quita pinturas, papeles, revestimientos y techos; la **palanqueta para suelos** quita
+  tarimas, mármoles, baldosas y moquetas. Cada una quita solo lo suyo (no te llevarás el zócalo al quitar el suelo).
+  Agachado, quitan toda la superficie seguida.
+- **Clic central** en una cara pintada coge esa pintura; agachado, el bloque de debajo.
+- Al **romper** el bloque se va su pintura. Todo se deshace con **Ctrl+Z**, se guarda con la partida, se copia, gira
+  y pega con las herramientas de construcción, va en las construcciones guardadas y se ve en multijugador.
+- Se pintan los **bloques enteros y opacos**, las **escaleras** y las **losas** (también las de arriba y las verticales);
+  no el cristal ni el resto de piezas con forma. En una escalera, la cara de arriba son las **huellas**, la de delante
+  las **tabicas** y las de los lados la zanca: cada una con su acabado. Agachado sobre una huella se pintan todas las
+  huellas del tramo (y sobre una tabica, todas las tabicas), aunque cada peldaño esté un bloque más arriba.
+- Cualquier acabado se puede poner en cualquier cara: un papel en el techo o un mármol en la pared.
+
+Grupos de la pestaña:
+
+- **Pinturas:** 18 colores lisos (blanca, crema, ocre, terracota, rojo inglés, verdes, azules, grises, negra...).
+- **Papel pintado:** rayas, adamascados, flores, rombos, lunares, toile, art decó, cuadros escoceses, flor de lis
+  azul y oro o rojo y oro, brocado dorado y seda adamascada verde y oro.
+- **Revestimientos** (ordenados por tipo: maderas, azulejos, piedra y ladrillo, enlucidos y telas): frisos de madera
+  (también de nogal y wengué), machihembrados (también de nogal y wengué), boiserie de nogal y de nogal y oro, panelado
+  de caoba, alicatados, azulejo de Talavera, estuco veneciano, enlucido de cal, boiserie
+  blanca y oro o azul y oro, espejo de galería, chapado de sillería, piedra encalada, tapiz de verdura, paño heráldico,
+  ladrillo visto y pintado de blanco, piedra de río, machihembrado de madera y blanco, mosaico de vidrio azul,
+  capitoné de terciopelo rojo y verde, hormigón visto y corcho.
+- **Techos:** artesonado de madera, artesonado blanco y blanco y oro, casetones de escayola o dorados, techo pintado de
+  cielo, techo de vigas, cielo estrellado, lacería de madera o blanca, vigas pintadas, techo de lamas de madera, de
+  cañizo, de chapa estampada, bovedilla de ladrillo, casetones octogonales y techo de escayola con florón.
+- **Suelos:** tarimas (roble, nogal, haya, blanqueada, gris), parqués de damas, en espiga y de Versalles (cada uno en
+  roble, claro, cerezo, nogal, wengué, blanqueado y gris; en el menú, de claro a oscuro), suelos de
+  mármol (blanco, negro, rosa, verde, gris, gris con rombos —el dibujo de la terracota vidriada gris claro—,
+  ajedrezado), azulejo ajedrezado, baldosas hidráulicas y de flor de lis,
+  terrazo, barro cocido, losas de castillo, mosaico de estrellas, moquetas, alfombra real y esteras de junco.
+- **Para quitar:** la rasqueta y la palanqueta.
+
+**Pinturas y suelos propios:** en el **editor de bloques**, el desplegable **Tipo** tiene *Bloque*, *Pintura de pared o
+techo* y *Suelo*. Con pintura o suelo se dibuja una sola cara (sin escaleras, losa, muro ni luz) y lo que se guarda
+no es un bloque: se pone sobre las caras como las de la pestaña Pinturas, con agachado, rasqueta o palanqueta,
+Ctrl+Z, partidas y multijugador. Sale en la pestaña *Mis bloques*, en su categoría. Si empiezas desde una pintura o un
+suelo (*Empezar desde otro bloque*), el tipo se pone solo. Lo transparente del dibujo se ve del color que tenga: una
+pintura no deja ver lo de debajo.
+
+Hay acabados para cada estilo: para un salón de palacio, boiserie abajo, papel de flor de lis arriba, casetones
+dorados y parqué de Versalles; para un castillo, chapado de sillería, tapiz de verdura, lacería de madera y losas de
+castillo.
+
 ### Herramientas de construcción (tecla G)
 
 Al pulsar **G** aparece un panel a la derecha con las teclas y el tamaño de la selección.
@@ -1282,11 +1336,14 @@ Un taller 3D de 32 x 32 x 32 para montar piezas que luego reutilizas (una ventan
 - **Clic**: usa la herramienta (Poner, Quitar, Cuentagotas, Pintar). **Botón derecho**: girar la vista. **Rueda**: acercar. **Botón central**: mover la vista.
 - **R** gira la pieza a la que apuntas. **Ctrl+Z / Ctrl+Y** deshacen y rehacen.
 - **Traer lo copiado** carga lo último que copiaste en el mundo con las herramientas de construcción.
-- Pon nombre y categoría y pulsa **Guardar elemento**: queda con su foto en *Mis elementos*.
+- Pon nombre y categoría y pulsa **Guardar elemento**: queda con su foto en *Mis elementos*. El **campo de categoría**
+  despliega las que ya tienes (con cuántos elementos tiene cada una; el botón **▾** las enseña todas): clic en una para
+  elegirla, o escribe una nueva. Debajo avisa si es una que ya existe o una nueva, que se crea al guardar. Si escribes
+  una que existe con otras mayúsculas o tildes (*ventanas* y *Ventanas*), se guarda en la que existe.
 - **Usar** te devuelve al mundo con la pieza como plantilla: clic derecho para colocarla, O para girarla, Retroceso para salir. También aparecen en la lista de construcciones (I).
 
 ### Editor de bloques (menú de pausa)
-Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados/abajo o cada cara distinta. Puedes partir de un bloque que ya exista, elegir sonido, luz, y crear a la vez sus escaleras, losa y muro. Los píxeles borrados o con opacidad baja hacen el bloque transparente.
+Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados/abajo o cada cara distinta. Puedes partir de un bloque que ya exista, elegir sonido, luz, y crear a la vez sus escaleras, losa y muro. Los píxeles borrados o con opacidad baja hacen el bloque transparente. La **categoría** se elige igual que en el editor de elementos: con las que ya hay a la vista y el aviso de si es nueva. Con **Tipo** puedes hacer también pinturas y suelos (ver *Pinturas, papel pintado y suelos*).
 
 Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (te lo ofrece) y salen en la pestaña **Mis bloques**. Los invitados en red los reciben del anfitrión. Si borras un bloque que está puesto en un mundo, se ve como un cubo a cuadros y la partida no se estropea.
 

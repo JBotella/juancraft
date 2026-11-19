@@ -407,6 +407,9 @@ function meshChunk(world, cx, cy, cz) {
           }
           solid.wave = def.wave || null;
           const shaped = world.shapeBoxes(x, y, z, id);
+          // Escaleras y losas pintadas (blocks-v11.js): la pintura de cada cara de la celda va en las caras de sus cajas
+          // que miran hacia ese lado.
+          const pkb = world.paint && world.paint.size && canPaint(id) ? ((y * sz + z) * sx + x) * 6 : -1;
           for (const box of shaped) {
             for (let fi = 0; fi < 6; fi++) {
               if (fi === box.skip) continue;
@@ -439,7 +442,8 @@ function meshChunk(world, cx, cy, cz) {
               // box.anim: solo esta caja va animada (el chorro de una fuente: su casilla tiene los fotogramas).
               mb.anim = def.animated ? true : box.anim || false;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
-              const tile = box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
+              const pv = pkb >= 0 ? world.paint.get(pkb + fi) : 0, pd = pv ? BLOCKS[pv] : null;
+              const tile = pd && pd.paint ? pd.paint.tile : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
               mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
             }
           }
@@ -467,12 +471,15 @@ function meshChunk(world, cx, cy, cz) {
         }
         if (def.liquid) { drawLiquid(x, y, z, def, false); continue; }
         const mb = def.transparent ? glass : def.mirror ? mirror : solid;
+        // Pintura, papel pintado o suelo en sus caras (blocks-v11.js): cambia la casilla de esa cara, nada más.
+        const pk = world.paint && world.paint.size && canPaint(id) ? ((y * sz + z) * sx + x) * 6 : -1;
         for (let fi = 0; fi < 6; fi++) {
           const f = FACES[fi];
           const nx = x + f.dir[0], ny = y + f.dir[1], nz = z + f.dir[2];
           const nid = world.get(nx, ny, nz);
           if (!shouldDrawFace(def, id, nid)) continue;
-          const tile = ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];
+          const pv = pk >= 0 ? world.paint.get(pk + fi) : 0, pd = pv ? BLOCKS[pv] : null;
+          const tile = pd && pd.paint ? pd.paint.tile : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];
           if (def.fullBright) mb.face(x, y, z, f, tile, 1, 1, 1);
           else if (smooth) {
             // Las 9 celdas delante de la cara: luz y si tapan.

@@ -153,7 +153,12 @@ palmera, olivo, limonero, ciprés...), y macetas nuevas (grande de barro, de pie
 *Naturaleza > Plantas de maceta*. Enredaderas de pared por las que se trepa (hiedra roja, glicinia, buganvilla,
 jazmín, rosal trepador, parra...). Tejados de pizarra azul imperial (como los de Versalles), en escamas, de bronce,
 oro, cobre, cobre con verdín y zinc, y remates de metal (bola, punta, florón, piña, cruz y crestería) que bajan solos
-hasta la cumbrera. Chimeneas de ladrillo de toba y de piedra de catedral. Detalles en MANUAL.md.
+hasta la cumbrera. Chimeneas de ladrillo de toba y de piedra de catedral.
+
+Pinturas, papel pintado, revestimientos, techos y suelos (pestaña *Pinturas*): una capa sobre la cara de un bloque
+entero que no ocupa sitio, así que en la pared se sigue colgando lo que sea. Clic derecho pinta una cara; agachado,
+toda la superficie seguida. La rasqueta quita lo de paredes y techos; la palanqueta, los suelos. Con acabados de
+palacio y de castillo. Detalles en MANUAL.md.
 
 ## Versión 10
 

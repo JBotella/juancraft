@@ -313,6 +313,20 @@ body.photo #hud, body.photo #minimap { display: none; }
 body.editing #hotbar, body.editing #crosshair { display: none; }
 .edPanel > * { flex-shrink: 0; }
 .edPanel > .edGrid, .edPanel > .edCatalog { flex-shrink: 1; }
+/* Campo de categoría con las que ya existen (editor.js: categoryField). */
+.edCat { display: flex; flex-direction: column; gap: 3px; }
+.edCatRow { display: flex; gap: 4px; }
+.edCatRow .mc-input { flex: 1; min-width: 0; }
+.mc-btn.edCatBtn { width: 40px; min-width: 40px; flex: 0 0 40px; margin: 0; padding: 0; }
+.edCatList { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; background: #000; border: 2px solid #a0a0a0; }
+.edCatList.hidden { display: none; }
+.edCatItem { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; font-family: inherit; font-size: 20px; color: #fff; background: none; border: 0; text-align: left; cursor: pointer; }
+.edCatItem:hover, .edCatItem.edOn { background: rgba(255, 255, 160, 0.18); color: #ffffa0; }
+.edCatN { color: #aaa; }
+.edCatEmpty { padding: 3px 8px; font-size: 18px; color: #aaa; }
+.edCatHint { font-size: 17px; color: #aaa; }
+.edCatHint.old { color: #9fe39f; }
+.edCatHint.new { color: #ffd27f; }
 
 /* Manejar un arma de asedio */
 #siegeHud { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 14px; background: rgba(0, 0, 0, 0.6); color: #ffe9a0; font-size: 19px; text-align: center; white-space: pre-line; pointer-events: none; }

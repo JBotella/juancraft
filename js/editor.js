@@ -11,6 +11,58 @@
 const WORKSHOP = 32;
 const ELEMENT_PREFIX = 'elemento-';
 
+// Campo de categoría con las que ya existen (editor de elementos y editor de bloques). Se escribe libre (lo nuevo se crea
+// al guardar); debajo salen las que hay, filtradas por lo escrito y con cuántos tiene cada una (clic para elegirla; ▾
+// para verlas todas), y un aviso de si es una que ya existe o una nueva. Si lo escrito es una que ya existe con otras
+// mayúsculas o tildes («muros» y «Muros»), se guarda en la que existe: así no salen dos casi iguales.
+function categoryField(parent, placeholder, noun) {
+  const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const wrap = parent.appendChild(el('div', 'edCat'));
+  const row = wrap.appendChild(el('div', 'edCatRow'));
+  const input = row.appendChild(el('input', 'mc-input'));
+  input.placeholder = placeholder; input.maxLength = 30;
+  const btn = row.appendChild(el('button', 'mc-btn small edCatBtn', '▾'));
+  btn.title = 'Ver las categorías que ya hay';
+  const list = wrap.appendChild(el('div', 'edCatList hidden'));
+  const hint = wrap.appendChild(el('div', 'edCatHint'));
+  let cats = new Map();
+  const match = () => { const v = norm(input.value); if (!v) return null; for (const c of cats.keys()) if (norm(c) === v) return c; return null; };
+  const update = () => {
+    const v = input.value.trim(), m = match();
+    hint.className = 'edCatHint' + (m ? ' old' : v ? ' new' : '');
+    hint.textContent = !v ? 'Sin categoría: irá a General'
+      : m ? 'Categoría existente (' + cats.get(m) + ' ' + noun + ')' + (m !== v ? ': se guardará en «' + m + '»' : '')
+        : 'Categoría nueva: se creará al guardar';
+    list.innerHTML = '';
+    const q = norm(input.value);
+    const shown = [...cats.entries()].filter(([c]) => !q || m || norm(c).includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'es'));
+    if (!shown.length) list.appendChild(el('div', 'edCatEmpty', cats.size ? 'Ninguna empieza así: será nueva' : 'Aún no hay categorías'));
+    for (const [c, n] of shown) {
+      const b = list.appendChild(el('button', 'edCatItem' + (c === m ? ' edOn' : '')));
+      b.appendChild(el('span', '', c));
+      b.appendChild(el('span', 'edCatN', String(n)));
+      b.onmousedown = (e) => { e.preventDefault(); input.value = c; update(); list.classList.add('hidden'); };
+    }
+  };
+  const open = (on) => { if (on) update(); list.classList.toggle('hidden', !on); };
+  input.addEventListener('input', () => open(true));
+  input.addEventListener('focus', () => open(true));
+  input.addEventListener('blur', () => setTimeout(() => open(false), 150));
+  input.addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'Enter') { list.classList.add('hidden'); if (e.code === 'Enter') input.blur(); } });
+  btn.onmousedown = (e) => e.preventDefault();          // (sin quitarle el foco al campo)
+  btn.onclick = () => { const on = list.classList.contains('hidden'); open(on); if (on) input.focus(); };
+  update();
+  return {
+    input,
+    // cats: categoría -> cuántos tiene.
+    setCats(m) { cats = m; update(); },
+    // Lo que se guarda: la que ya existe si es la misma (sin mirar mayúsculas ni tildes), o lo escrito, o General.
+    value() { return match() || input.value.trim() || 'General'; },
+    set(v) { input.value = v || ''; update(); },
+  };
+}
+const countCats = (items) => { const m = new Map(); for (const b of items) { const c = b.category || 'General'; m.set(c, (m.get(c) || 0) + 1); } return m; };
+
 function editorRoot() {
   const r = $('editor');
   $('menu').classList.add('hidden');
@@ -105,10 +157,8 @@ class ElementEditor {
     right.appendChild(el('div', 'edTitle', 'Guardar'));
     this.nameI = right.appendChild(el('input', 'mc-input'));
     this.nameI.placeholder = 'Nombre (p. ej. Ventana gótica)'; this.nameI.maxLength = 40;
-    this.catI = right.appendChild(el('input', 'mc-input'));
-    this.catI.placeholder = 'Categoría (p. ej. Ventanas)'; this.catI.maxLength = 30;
-    this.catI.setAttribute('list', 'edCats');
-    this.catList = right.appendChild(el('datalist')); this.catList.id = 'edCats';
+    this.cat = categoryField(right, 'Categoría (p. ej. Ventanas)', 'elementos');
+    this.catI = this.cat.input;
     const sv = right.appendChild(el('div', 'edTools'));
     sv.appendChild(el('button', 'mc-btn small', 'Guardar elemento')).onclick = () => this.save();
     sv.appendChild(el('button', 'mc-btn small', 'Nuevo')).onclick = () => { this.clear(); this.current = null; this.nameI.value = ''; };
@@ -340,7 +390,7 @@ class ElementEditor {
     try {
       const list = await this.g.buildStore.list();
       if (list.some((b) => b.id === id) && this.current !== id && !window.confirm(`Ya existe "${nm}". ¿Sustituirlo?`)) return;
-      await this.g.buildStore.write(id, await encodeSave({ name: nm, sx, sy, sz, savedAt: Date.now(), build: true, element: true, category: this.catI.value.trim() || 'General', thumb: this.thumbnail(s), signs: [], wet: [] }, data));
+      await this.g.buildStore.write(id, await encodeSave({ name: nm, sx, sy, sz, savedAt: Date.now(), build: true, element: true, category: this.cat.value(), thumb: this.thumbnail(s), signs: [], wet: [] }, data));
       this.current = id; this.dirty = false;
       this.g.toast(`Elemento "${nm}" guardado`);
       this.refreshCatalog();
@@ -355,8 +405,7 @@ class ElementEditor {
     this.catFilter.appendChild(el('option', '', 'Todas las categorías')).value = '';
     for (const c of cats) this.catFilter.appendChild(el('option', '', c)).value = c;
     this.catFilter.value = cats.includes(keep) ? keep : '';
-    this.catList.innerHTML = '';
-    for (const c of cats) this.catList.appendChild(el('option')).value = c;
+    this.cat.setCats(countCats(this.items));
     this.drawCatalog();
   }
 
@@ -400,7 +449,7 @@ class ElementEditor {
     if (this.dirty && !window.confirm('Hay cambios sin guardar. ¿Cargar de todos modos?')) return;
     try {
       const { meta, data } = await decodeSave(await this.g.buildStore.read(b.id));
-      if (this.loadData(meta.sx, meta.sy, meta.sz, data)) { this.current = b.id; this.nameI.value = b.name; this.catI.value = b.category || ''; }
+      if (this.loadData(meta.sx, meta.sy, meta.sz, data)) { this.current = b.id; this.nameI.value = b.name; this.cat.set(b.category || ''); }
     } catch (err) { this.g.toast('Error al cargar: ' + err.message); }
   }
 
@@ -464,7 +513,7 @@ class BlockEditor {
   frame() {}
 
   blank() {
-    this.b = { slot: -1, name: '', category: '', sound: 'stone', light: 0, lightColor: 0, stairs: false, slab: false, wall: false };
+    this.b = { slot: -1, name: '', category: '', sound: 'stone', light: 0, lightColor: 0, stairs: false, slab: false, wall: false, paintKind: '' };
     const p = new Uint8ClampedArray(1024);
     for (let i = 0; i < 1024; i += 4) { p[i] = 170; p[i + 1] = 170; p[i + 2] = 170; p[i + 3] = 255; }
     this.faces = [0, 1, 2, 3, 4, 5].map(() => p.slice());
@@ -540,8 +589,15 @@ class BlockEditor {
     this.prev = right.appendChild(el('canvas', 'edPreview')); this.prev.width = 180; this.prev.height = 170;
     right.appendChild(el('div', 'edTitle', 'Datos del bloque'));
     this.nameI = right.appendChild(el('input', 'mc-input')); this.nameI.placeholder = 'Nombre del bloque'; this.nameI.maxLength = 40;
-    this.catI = right.appendChild(el('input', 'mc-input')); this.catI.placeholder = 'Categoría (p. ej. Muros)'; this.catI.maxLength = 30;
+    this.cat = categoryField(right, 'Categoría (p. ej. Muros)', 'bloques');
+    this.catI = this.cat.input;
     const row = (label) => { const l = right.appendChild(el('label', 'optRow')); l.appendChild(el('span', '', label)); return l; };
+    // Tipo: un bloque, o una pintura (de pared o techo, o de suelo) que se pone sobre la cara de un bloque como las de
+    // la pestaña Pinturas (blocks-v11.js; se carga en blocks-user.js).
+    this.kindS = row('Tipo').appendChild(el('select', 'mc-input'));
+    for (const [v, t] of [['', 'Bloque'], ['wall', 'Pintura de pared o techo'], ['floor', 'Suelo']]) this.kindS.appendChild(el('option', '', t)).value = v;
+    this.kindS.onchange = () => this.applyKind();
+    this.kindNote = right.appendChild(el('p', 'dlgNote', 'Se pone sobre la cara de un bloque, una escalera o una losa, como las de la pestaña Pinturas: no ocupa sitio. Se dibuja una sola cara. Las de pared y techo se quitan con la rasqueta; los suelos, con la palanqueta.'));
     this.soundS = row('Sonido').appendChild(el('select', 'mc-input'));
     for (const [v, t] of [['stone', 'Piedra'], ['wood', 'Madera'], ['metal', 'Metal'], ['glass', 'Cristal'], ['cloth', 'Tela'], ['sand', 'Arena'], ['gravel', 'Grava'], ['grass', 'Hierba']]) this.soundS.appendChild(el('option', '', t)).value = v;
     this.lightI = row('Luz que da').appendChild(el('input')); this.lightI.type = 'range'; this.lightI.min = 0; this.lightI.max = 15; this.lightI.value = 0;
@@ -565,8 +621,19 @@ class BlockEditor {
 
   syncForm() {
     const b = this.b;
-    this.nameI.value = b.name; this.catI.value = b.category; this.soundS.value = b.sound; this.lightI.value = b.light; this.tintS.value = b.lightColor;
+    this.nameI.value = b.name; this.cat.set(b.category); this.soundS.value = b.sound; this.lightI.value = b.light; this.tintS.value = b.lightColor;
     this.stairsC.checked = !!b.stairs; this.slabC.checked = !!b.slab; this.wallC.checked = !!b.wall;
+    this.kindS.value = b.paintKind || '';
+    this.applyKind();
+  }
+
+  // Pintura o suelo: una sola cara (todas iguales) y sin escaleras, losa, muro ni luz.
+  applyKind() {
+    const paint = !!this.kindS.value;
+    this.kindNote.classList.toggle('hidden', !paint);
+    for (const c of [this.stairsC, this.slabC, this.wallC, this.lightI, this.tintS]) c.disabled = paint;
+    this.modeS.disabled = paint;
+    if (paint && this.mode !== 'uno') { this.mode = 'uno'; this.modeS.value = 'uno'; this.face = 0; this.drawFaceTabs(); this.draw(); }
   }
 
   drawFaceTabs() {
@@ -665,16 +732,19 @@ class BlockEditor {
     });
     this.mode = new Set(BLOCKS[id].tex).size === 1 ? 'uno' : 'seis';
     this.modeS.value = this.mode; this.face = 0; this.drawFaceTabs(); this.draw();
+    // Empezando desde una pintura o un suelo, lo nuevo es del mismo tipo.
+    if (BLOCKS[id].paint) { this.kindS.value = BLOCKS[id].paint.kind; this.applyKind(); }
   }
 
   drawList() {
     this.listBox.innerHTML = '';
     const live = this.list.filter((b) => !b.deleted);
+    this.cat.setCats(countCats(live));
     if (!live.length) this.listBox.appendChild(el('div', 'saveEmpty', 'Aún no has creado bloques.'));
     for (const b of live) {
       const row = this.listBox.appendChild(el('div', 'edItem'));
       const info = row.appendChild(el('div', 'edItemInfo'));
-      info.appendChild(el('div', 'saveName', b.name));
+      info.appendChild(el('div', 'saveName', b.name + (b.paintKind === 'floor' ? ' · suelo' : b.paintKind === 'wall' ? ' · pintura' : '')));
       const acts = info.appendChild(el('div', 'edTools'));
       acts.appendChild(el('button', 'mc-btn small', 'Editar')).onclick = () => this.edit(b);
       acts.appendChild(el('button', 'mc-btn small danger', 'Borrar')).onclick = () => this.remove(b);
@@ -715,7 +785,10 @@ class BlockEditor {
       slot = 0; while (used.has(slot)) slot++;
       if (slot >= CUSTOM_MAX) { g.toast('Has llegado al máximo de bloques propios'); return; }
     }
-    const data = { slot, name: nm, category: this.catI.value.trim() || 'General', faces: this.faces.map(toB64), sound: this.soundS.value, light: +this.lightI.value, lightColor: +this.tintS.value, stairs: this.stairsC.checked, slab: this.slabC.checked, wall: this.wallC.checked };
+    const kind = this.kindS.value, paint = !!kind;
+    const data = { slot, name: nm, category: this.cat.value(), faces: this.faces.map(toB64), sound: this.soundS.value, light: paint ? 0 : +this.lightI.value, lightColor: +this.tintS.value,
+      stairs: !paint && this.stairsC.checked, slab: !paint && this.slabC.checked, wall: !paint && this.wallC.checked };
+    if (paint) data.paintKind = kind;
     const i = this.list.findIndex((b) => b.slot === slot);
     if (i >= 0) this.list[i] = data; else this.list.push(data);
     this.b = Object.assign({}, data);

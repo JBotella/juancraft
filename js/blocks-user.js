@@ -43,6 +43,15 @@ const USER_BLOCKS_LOADED = userBlockList();
     tiles.set(s, t);
     return t;
   };
+  // Pinturas y suelos del editor: siempre opacos (lo transparente del dibujo sale del color que tenga, sin agujeros).
+  const solidTile = (s) => {
+    const k = 'opaca:' + s;
+    if (tiles.has(k)) return tiles.get(k);
+    const p = b64bytes(s);
+    const t = newTile((a, tile) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; a.px(tile, x, y, [p[i], p[i + 1], p[i + 2]]); } });
+    tiles.set(k, t);
+    return t;
+  };
   const groups = new Map(), keepNext = NEXT_ID;
   for (const u of USER_BLOCKS_LOADED) {
     if (!u || !Number.isInteger(u.slot) || u.slot < 0 || u.slot >= CUSTOM_MAX || u.deleted || !Array.isArray(u.faces) || u.faces.length !== 6) continue;
@@ -52,6 +61,16 @@ const USER_BLOCKS_LOADED = userBlockList();
       for (const f of new Set(u.faces)) { const p = b64bytes(f); if (p.length !== USER_FACE_BYTES) throw new Error('textura rota'); for (let i = 3; i < p.length; i += 4) { if (p[i] < 255) alpha = true; if (p[i] > 0 && p[i] < 255) soft = true; } }
       const id = CUSTOM_BASE + u.slot * CUSTOM_STRIDE, name = String(u.name || 'Bloque').slice(0, 40);
       NEXT_ID = id + 1;
+      // Pintura de pared o techo (paintKind 'wall') o suelo ('floor'): no se pone como bloque, se pinta sobre la cara de
+      // un bloque, escalera o losa, como las de la pestaña Pinturas (blocks-v11.js). Una sola cara: la primera.
+      if (u.paintKind === 'wall' || u.paintKind === 'floor') {
+        const tile = solidTile(u.faces[0]);
+        defBlock(id, name, tile, { paint: { tile, kind: u.paintKind }, place: () => null, sound: u.sound || (u.paintKind === 'floor' ? 'wood' : 'cloth'), userBlock: u.slot });
+        const c = String(u.category || 'General').slice(0, 30);
+        if (!groups.has(c)) groups.set(c, []);
+        groups.get(c).push(id);
+        continue;
+      }
       const glassy = alpha && soft;
       defBlock(id, name, 0, {
         opaque: !alpha, blocksLight: !alpha, transparent: glassy, cullSelf: true, sound: u.sound || 'stone',
