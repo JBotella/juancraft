@@ -225,6 +225,20 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('fuego: se oye entero en la misma sala, y detrás de una pared, apagado (un tercio)', dentro === 1 && detras === 0.33, dentro + ' / ' + detras);
     }
 
+    // ---------- El agua de un surtidor se oye de cerca, no desde lejos, y las paredes la apagan (versión 11) ----------
+    {
+      const JET = id('Surtidor de fuente');
+      const c = { '0,1,0': JET };
+      for (let x = -14; x < 15; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+      for (let z = -3; z < 4; z++) for (let y = 1; y < 5; y++) c['-3,' + y + ',' + z] = PIEDRA;   // pared en x = -3
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(5);
+      const oye = (x) => ev(`(() => { const g = __mcrf; g.player.pos.set(${o.ox + x + 0.5}, ${o.oy + 1}, ${o.oz + 0.5}); g.scanEmitters(); return +(g.waterNoise || 0).toFixed(3); })()`);
+      const cerca = await oye(3), lejos = await oye(12), pared = await oye(-5), sinPared = await oye(5);
+      comp('surtidor: se oye de cerca, a 12 bloques ya no, y detrás de una pared mucho menos que a la misma distancia sin ella',
+        cerca > 0.3 && lejos === 0 && pared < sinPared * 0.4, JSON.stringify({ cerca, lejos, pared, sinPared }));
+    }
+
     // ---------- Arcos de seto por piezas (versión 11): se orientan solos (el pilar, hacia el bloque macizo) ----------
     {
       const SB = id('Seto de boj'), M = id('Medio arco de seto de boj');

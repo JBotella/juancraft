@@ -798,11 +798,14 @@ de la de encima (o de un bloque):
   cristal). De 1 a 4 por corona; con varias coronas al lado, una lámpara más grande.
 - Por ejemplo: florón, tallo, cascada, corona con sus cuatro brazos y remate.
 
-### El fuego se oye de cerca
+### El fuego y el agua se oyen de cerca
 
 El chisporroteo de hogueras, braseros y fuego se oye hasta unos 8 bloques (la pira, unos 11) y baja deprisa con la
 distancia; y cada bloque macizo entre tú y el fuego lo deja en un tercio: desde fuera de una casa no se oye el fuego de
 dentro.
+
+Igual el agua de fuentes y surtidores (hasta unos 6 bloques; las cascadas, unos 8): las gotas suenan más flojas cuanto
+más lejos, y las paredes las apagan.
 
 ### Cortinas largas (versión 11, *Muebles → Cortinas largas*)
 

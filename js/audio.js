@@ -190,9 +190,10 @@ const Sound = (() => {
     }
     // El agua (fuentes, surtidores, cascadas) gotea y chapotea: gotas a ritmo irregular, más seguidas cuanto más cerca y
     // cuantas más fuentes (level llega hasta 0,5). Es lo que la hace sonar a agua; el rumor de debajo, bajito.
+    // Las gotas, cada vez más flojas con la distancia (antes sonaban como mínimo al 40 %: se oían desde muy lejos).
     if (name === 'water' && level > 0.01 && ctx.currentTime >= nextDrip) {
       const lv = Math.min(1, level * 2);
-      drip((0.4 + 0.6 * lv) * CONFIG.audio.ambientVolume);
+      drip((0.1 + 0.9 * lv) * CONFIG.audio.ambientVolume);
       nextDrip = ctx.currentTime + (0.04 + Math.random() * 0.22) / Math.max(0.25, lv);
     }
     let l = loops[name];

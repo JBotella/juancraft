@@ -2026,7 +2026,9 @@ class Game {
           // y las paredes lo apagan (fireMuffle: cada bloque macizo entre medias lo deja en un tercio).
           if (type === 'fire' || type === 'campfire' || type === 'brazier') { const k = Math.max(0, 1 - d / 8); if (k > 0) fire += k * k * this.fireMuffle(x, y, z); }
           if (type === 'pyre') { const k = Math.max(0, 1.2 - d / 11); if (k > 0) fire += k * k * this.fireMuffle(x, y, z); }   // la pira, grande: algo más lejos
-          if (type === 'fountain' || type === 'waterfall') water += Math.max(0, 1 - d / 14);
+          // El agua de fuentes y surtidores, también de cerca (antes, hasta a 14 bloques: se oía desde lejos); las cascadas,
+          // que son más grandes, algo más lejos. Y las paredes la apagan, como al fuego.
+          if (type === 'fountain' || type === 'waterfall') { const k = Math.max(0, 1 - d / (type === 'waterfall' ? 12 : 9)); if (k > 0) water += k * k * this.fireMuffle(x, y, z); }
           if (type === 'censer') {
             // El botafumeiro llena el aire desde abajo, por donde pasa.
             const c = this.ambient.see(x, y, z, def);
@@ -2405,7 +2407,7 @@ class Game {
   }
 
   // Pone o quita el agua de dentro de una pieza con forma, con sus consecuencias (mallas, agua de al lado, red).
-  // Cuánto se oye un fuego de la celda (x, y, z) a través de lo que hay entre él y los oídos: cada bloque macizo (entero y
+  // Cuánto se oye un fuego (o el agua de una fuente) de la celda (x, y, z) a través de lo que hay entre él y los oídos: cada bloque macizo (entero y
   // opaco) que cruza la línea lo deja en un tercio. 1 si no hay nada en medio.
   fireMuffle(x, y, z) {
     const w = this.world, p = this.player.pos, ex = p.x, ey = p.y + CONFIG.player.eyeHeight, ez = p.z;
