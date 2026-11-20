@@ -185,6 +185,58 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('curva de farola con clic en un muro: brazo de pared pegado al muro, y el farol con clic debajo queda colgado', r.brazo === 'Curva de farola blanca' && r.toca && r.colgado, JSON.stringify(r));
     }
 
+    // ---------- Cortinas largas (versión 11): piezas, abrir y cerrar, alargar ----------
+    {
+      const BASE = ejec('V11.curtains[0]');
+      const c = {};
+      for (let x = -3; x < 4; x++) { for (let z = -2; z < 3; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 5; y++) c[x + ',' + y + ',2'] = PIEDRA; }
+      // Cortina de 2 de ancho y 3 de alto colgada de la pared de z = 2 (hacia z-: la pared está en z+, estado 2).
+      for (let x = 0; x < 2; x++) for (let y = 1; y < 4; y++) c[x + ',' + y + ',1'] = BASE + 2;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const W = (x, y, z) => [x + o.ox, y + o.oy, z + o.oz];
+      const cajas = (q) => ev(`(() => { const [x, y, z] = ${JSON.stringify(W(...q))}; const w = __mcrf.world; return w.shapeBoxes(x, y, z, w.get(x, y, z)).length; })()`);
+      const arriba = await cajas([0, 3, 1]), medio = await cajas([0, 2, 1]);
+      comp('cortina: la pieza de arriba lleva la sobrecortina (una caja más que la del medio)', arriba === medio + 1, arriba + ' / ' + medio);
+      const abre = await ev(`(() => { const g = __mcrf, [x, y, z] = ${JSON.stringify(W(1, 2, 1))}; g.hotbar[g.slot] = 0;
+        g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, 0, -1], t: 1 }; g.player.sneaking = false; g.placeBlock();
+        const ids = []; for (let a = 0; a < 2; a++) for (let b = 1; b < 4; b++) { const p = ${JSON.stringify(W(0, 0, 1))}; ids.push(g.world.get(p[0] + a, p[1] + b, p[2])); } return ids; })()`);
+      comp('cortina: clic derecho abre la cortina entera (las 6 piezas)', abre.every((i) => i === BASE + 6), JSON.stringify(abre));
+      const abierta = await cajas([0, 1, 1]);
+      comp('cortina abierta: la tela recogida a un lado, con su alzapaño abajo (3 pliegues y el cordón)', abierta === 4, abierta);
+      // Alargar: con la cortina en la mano, clic en la parte de abajo de la de abajo.
+      const larga = await ev(`(() => { const g = __mcrf, [x, y, z] = ${JSON.stringify(W(0, 1, 1))}; g.setBlock(x, y - 1, z, 0); g.hotbar[g.slot] = ${BASE};
+        g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, -1, 0], t: 1 }; g.player.sneaking = false; g.placeBlock();
+        return g.world.get(x, y - 1, z); })()`);
+      comp('cortina: clic debajo de una la alarga hacia abajo (igual de abierta y mirando igual)', larga === BASE + 6, larga);
+    }
+
+    // ---------- Arcos de seto por piezas (versión 11): se orientan solos (el pilar, hacia el bloque macizo) ----------
+    {
+      const SB = id('Seto de boj'), M = id('Medio arco de seto de boj');
+      const c = { '-1,1,0': SB, '-1,2,0': SB, '2,1,0': SB, '2,2,0': SB, '0,2,0': M, '1,2,0': M };
+      for (let x = -2; x < 4; x++) c[x + ',0,0'] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(5);
+      // La primera columna de cajas (la del pilar) es la más baja: en el de la izquierda, en x = 0; en el de la derecha, en x = 1 - 2/16.
+      const r = await ev(`(() => { const w = __mcrf.world, b = (x) => { const bs = w.shapeBoxes(x, ${o.oy + 2}, ${o.oz}, w.get(x, ${o.oy + 2}, ${o.oz})); const low = bs.reduce((m, q) => (q.b[1] < m.b[1] ? q : m)); return +low.b[0].toFixed(3); };
+        return [b(${o.ox}), b(${o.ox + 1})]; })()`);
+      comp('medios arcos de seto: cada uno pone el pilar hacia el seto de su lado (el de la derecha, al revés)', r[0] === 0 && r[1] === 0.875, JSON.stringify(r));
+    }
+
+    // ---------- Plantas de jardín apiladas (versión 11): con clic encima se apila otra igual; la de arriba se sostiene en ella ----------
+    {
+      const PAL = id('Palmito'), HIERBA = id('Bloque de hierba');
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: { '0,0,0': HIERBA, '0,1,0': PAL } }) + ')');
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, [x, y, z] = [${o.ox}, ${o.oy + 1}, ${o.oz}];
+        g.hotbar[g.slot] = ${PAL}; g.target = { x, y, z, id: g.world.get(x, y, z), n: [0, 1, 0], t: 1 }; g.player.sneaking = false; g.placeBlock();
+        const arriba = g.world.get(x, y + 1, z), d = BLOCKS[arriba];
+        const sola = d.canStay((a, b, c) => (a === x && b === y && c === z ? 0 : g.world.get(a, b, c)), x, y + 1, z, arriba);
+        return { arriba: arriba === ${PAL}, sostiene: d.canStay(g.world.getFn, x, y + 1, z, arriba), sola }; })()`);
+      comp('planta de jardín: con clic encima se apila otra igual, que se sostiene en la de abajo (y sin ella, no)', r.arriba && r.sostiene && !r.sola, JSON.stringify(r));
+    }
+
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));
     comp('el juego no da errores', !juego.errores.length);
   } catch (e) {

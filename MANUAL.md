@@ -327,7 +327,7 @@ globos, mapas, libros sueltos y la calavera, en *Adornos*):
   **mesa con comida**, **cama de paja**, **tapices** (del león, de la cruz, ajedrezado, del árbol), **mapa antiguo**,
   **jarra y copas**, **plato con pan y queso** y **cestos** de manzanas, panes y pescado.
 
-En la pestaña **Medieval**:
+Estaban en la pestaña Medieval, que desde la versión 11 se reparte por lo que es cada cosa (ver *La pestaña Medieval, repartida*):
 - Construcción: **sillería con hiedra**, **ladrillo viejo** (con escaleras, losa y muro), **losas de piedra**
   (con escaleras y losa), **ventana emplomada**, **contraventanas** (madera, negra, verde, roja, azul y blanca; se cuelgan en la pared, a los lados
   de la ventana) y **suelo de juncos**.
@@ -598,7 +598,7 @@ pestañas nuevas, **Ciudad**, **Muebles** y **Energía**, y muchas cosas nuevas 
   colgante, de pie y de mesa, aplique de pared y farolillo de almas. Los muebles miran hacia ti al
   ponerlos; la herramienta **O** (girar copia) también los gira.
 
-### Medieval y gótico (pestaña *Medieval*)
+### Medieval y gótico (pestañas *Arquitectura*, *Adornos* y *Construcción*)
 
 Pensado para castillos, catedrales y aldeas:
 
@@ -727,6 +727,70 @@ Otro grupo nuevo en la pestaña **Ciudad**, con mobiliario urbano que no es de a
 
 Todo esto necesita **suelo debajo** (menos lo de pared): si se lo quitas, se cae.
 
+### La pestaña Medieval, repartida (versión 11)
+
+La pestaña *Medieval* ya no existe: lo que tenía está ahora donde va por lo que es, no por la época. Solo cambia el
+menú; las partidas no se tocan.
+
+- **Arquitectura** (pestaña nueva, en su sitio): *Arcos y bóvedas* (arcos ojivales, nervios de bóveda y tracerías),
+  *Columnas* (basas, fustes, capiteles y contrafuertes) y *Murallas* (almenas, troneras y gárgolas).
+- **Construcción → Piedra y roca:** sillería, sillería musgosa y con hiedra, y adobe blanco. **Más materiales:** suelo
+  de juncos.
+- **Adornos:** *Banderas*, *Estandartes y banderines* (estandartes, pendones, gallardetes, banderines y la guirnalda),
+  *Escudos* y *Granja y oficios* (fardo, leña, rueda, pozo, carreta, fragua, tocón con hacha, rueca, colmena y cepo).
+- **Armas → Armería y entrenamiento:** armero, armadura, muela, diana y maniquí.
+- **Muebles → Más del interior:** el atril. **Ciudad:** los toldos y la cuerda.
+
+### Setos, topiaria y plantas de jardín (versión 11, pestaña *Naturaleza*)
+
+En **Setos y topiaria**:
+- **Setos** de boj, tejo, laurel y aligustre variegado: el bloque (hoja recortada y densa), sus **escaleras**, el
+  **seto bajo** (una losa) y el **seto fino**, que se une solo a los de al lado como un muro: el que se pone detrás de
+  una valla. Con bloques, escaleras y setos bajos se monta cualquier forma.
+- **Topiaria** de boj y de tejo: **bola**; **cono** en tres tramos (base, medio y punta, que se apilan; sobre un seto o
+  solo); **arco** (el bloque de encima de un paso de un bloque de ancho, con el hueco en medio punto; se orienta según
+  hacia dónde mires) y **remate redondeado**, para lo alto de un seto. La bola y lo demás bajan solos hasta tocar un
+  seto bajo que tengan debajo.
+- **Arcos más anchos, por piezas** (boj y tejo), para combinar: **medio arco** (un bloque de ancho, del pilar al
+  centro: dos forman un arco sobre un paso de **2**); **medio arco grande** en tres piezas, *abajo*, *arriba* y *arriba,
+  hacia el centro* (un cuarto de arco de dos de alto: dos forman un arco alto sobre un paso de **4**); y **clave de
+  arco**, el trozo recto de arriba, para poner en medio y ensanchar el paso tanto como quieras (medio arco + clave +
+  medio arco = paso de 3). **Se orientan solas**: cada pieza pone su pilar hacia el seto (o bloque macizo) que tenga a
+  un lado, o hacia la pieza de arco más de fuera; al ponerla solo cuenta hacia dónde miras (el arco va de lado a lado
+  de tu vista). Para un paso de 4: hueco de 4 de ancho y 2 de alto; encima, en la fila de abajo, *abajo* en cada
+  extremo (los dos del centro, vacíos); en la de arriba, *arriba* en los extremos y *arriba, hacia el centro* en los dos
+  del centro.
+- **Tronco de topiaria:** un tronco fino para poner encima una bola o un cono de seto (la topiaria «de pie»); se apilan
+  para hacerlo más alto. Los setos en sí no tienen tronco: son bloques de hoja recortada y densa (como un seto de verdad
+  visto por fuera), que se montan como bloques.
+- Los setos no se pintan.
+
+En **Plantas de jardín**, plantas más grandes que las de siempre, que se plantan en tierra o hierba: **mata de lavanda**,
+**hortensia en mata** y **agapanto** (anchas, de un bloque de alto), y **rododendro**, **adelfa**, **hierba de la pampa**,
+**palmito** y **helecho arborescente** (de unos dos bloques y medio). **Apiladas crecen**: con la misma planta en la mano, clic
+encima de ella y la planta se hace más grande (más alta y algo más ancha, sin deformarse); hasta cinco. Más grande
+se dibuja con **más detalle** (hasta el triple de resolución: hojas, flores y ramas más finas), no con los píxeles
+más gordos; la forma de la planta es la misma a cualquier tamaño. Las de encima
+se sostienen en la de abajo: si quitas la de abajo, caen.
+
+En **Árboles pequeños**: arce japonés, cerezo en flor, magnolio, granado, mimosa, árbol de Júpiter, abedul joven y
+sauce llorón (unos tres bloques de alto y casi dos de ancho). En **Flores grandes**: girasol gigante, malva real y
+dedalera (de unos dos bloques y medio), y dalia, lirio azul grande y peonía en mata (anchas, de un bloque). Todos
+crecen al apilarlos, como las plantas de jardín.
+
+### Cortinas largas (versión 11, *Muebles → Cortinas largas*)
+
+Dos estilos, en carmesí, burdeos, azul real, verde esmeralda, dorada, morada, crema y blanca: **cortina de palacio**
+(sobrecortina con ondas, borlas y fleco dorado) y **cortina con bandó** (sobrecortina recta, con vivos y fleco).
+
+- Se cuelgan de la pared (clic en la pared). Varias **apiladas** forman una cortina **de la altura que quieras**: la de
+  arriba lleva la sobrecortina y la de abajo, el fleco. Para alargarla, con la misma cortina en la mano, **clic en la
+  parte de abajo** de la de abajo. Las de abajo se sostienen colgando de la de arriba.
+- Varias **en fila** forman una cortina **ancha**, con la sobrecortina corrida.
+- **Clic derecho** abre o cierra **la cortina entera**: abierta, la tela se recoge a los lados (en una ancha, en los
+  dos extremos), sujeta con un alzapaño dorado en el tercio de abajo; la sobrecortina se queda arriba.
+- Los pliegues tienen relieve. Las cortinas de siempre (de lana, lisas) siguen en *Muebles → Cortinas*.
+
 ### Plantas de maceta y enredaderas (versión 11, pestaña *Naturaleza*)
 
 En el grupo **Plantas de maceta** están las macetas y 40 plantas nuevas. Pon la maceta, coge una planta y haz
@@ -745,6 +809,11 @@ En el grupo **Plantas de maceta** están las macetas y 40 plantas nuevas. Pon la
 - **Muy altas** (unos tres bloques): ficus, palmera kentia, olivo, limonero, naranjo, ciprés, boj en espiral,
   yuca, drácena, cactus columnar y bambú.
 - Las plantas de antes (flores, helechos, brotes, cactus...) también van en todas las macetas nuevas.
+- **Más macetas:** maceta de terracota alta, maceta de cerámica azul, maceta de zinc, macetero de mimbre, macetero de
+  hierro con patas y maceta colgante de cerámica (con las bajas y las colgantes). Y tres **grandes**: **macetón de
+  jardín** (una urna de piedra), **jardinera de piedra** y **caja de Versalles** (paneles verdes con marco blanco y
+  pilares con bola), que admiten además las **plantas de jardín**, los **árboles pequeños** y las **flores grandes**: un
+  naranjo, un cerezo en flor o un magnolio en su caja.
 - En la maceta cada planta se ve a su tamaño. Plantada **en el suelo** (tierra o hierba) es un plantón de un
   bloque: las altas solo crecen en maceta.
 
@@ -789,11 +858,32 @@ poner cualquier cosa, igual que si no estuviera. Vale para paredes, techos y sue
 - **Clic central** en una cara pintada coge esa pintura; agachado, el bloque de debajo.
 - Al **romper** el bloque se va su pintura. Todo se deshace con **Ctrl+Z**, se guarda con la partida, se copia, gira
   y pega con las herramientas de construcción, va en las construcciones guardadas y se ve en multijugador.
-- Se pintan los **bloques enteros y opacos**, las **escaleras** y las **losas** (también las de arriba y las verticales);
-  no el cristal ni el resto de piezas con forma. En una escalera, la cara de arriba son las **huellas**, la de delante
+- Se pintan los **bloques enteros y opacos**, las **escaleras**, las **losas** (también las de arriba y las verticales),
+  los **tejados**, **rampas** y **cumbreras**, las **columnas**, **postes** y **vigas**, y los **muros**, **vallas**,
+  **balaustradas** y **barandillas**; no el cristal ni los paneles. En una pieza con forma, cada lado de la celda lleva su
+  acabado en todas las caras de la pieza que miran hacia ese lado. En una escalera, la cara de arriba son las **huellas**, la de delante
   las **tabicas** y las de los lados la zanca: cada una con su acabado. Agachado sobre una huella se pintan todas las
   huellas del tramo (y sobre una tabica, todas las tabicas), aunque cada peldaño esté un bloque más arriba.
 - Cualquier acabado se puede poner en cualquier cara: un papel en el techo o un mármol en la pared.
+- **Girar:** clic derecho otra vez con la misma pintura **gira el dibujo 90°** (tarimas, espigas, rayas, vigas...).
+  Agachado, gira toda la superficie seguida que tenga ese dibujo con ese giro.
+- **Capa de desgaste:** musgo, manchas de humedad, desconchón, hollín, grietas, óxido, suciedad, cartel pegado, hiedra
+  pintada y pintada. Se pone **encima** de lo que haya (la pintura o el bloque, que se siguen viendo por los huecos) y
+  la quita el **cepillo**, sin tocar la pintura de debajo; la rasqueta y la palanqueta, al revés, quitan la pintura y
+  dejan la capa.
+- **Motivos grandes:** dibujos de 2 x 2 o 3 x 3 bloques. Para techos: rosetón de escayola, fresco de nubes, medallón
+  dorado, bóveda de crucería pintada, lucernario pintado y cúpula de casetones. Para paredes: escudo heráldico, rosetón
+  gótico, mural de paisaje, pavo real, panel de azulejos con florero y mapamundi (y el entramado pintado de las
+  fachadas). Para suelos: rosa de los vientos, alfombras persa y de medallón azul, y los mosaicos romano, de olas,
+  bizantino, zellige, laberinto romano y opus sectile, y el tablero de ajedrez (2 x 2). **Un clic pone el motivo entero**: en los de 3 x 3, la cara a la que apuntas es el **centro**; en los
+  de 2 x 2, el trozo de **arriba a la izquierda**. Si alguna de las caras de alrededor no se puede pintar (un hueco, un
+  bloque delante), se pone el resto y te dice cuántos trozos han cabido. Otro clic en otro sitio lo vuelve a poner
+  centrado ahí. **Agachado** (o con la **L**), rellena toda la superficie con el motivo repetido y **centrado** en ella:
+  en una sala de 3 x 3 sale uno entero; en una de 9 x 9, tres por lado. No se giran.
+- **Con las herramientas de construcción (G):** marca la zona con **Z** y **X** y pulsa **L** con una pintura, una capa
+  o una herramienta de quitar en la mano: lo hace en **todas las caras de la zona que miran hacia ti** (hacia donde
+  miras, al revés) y se ven, de una vez, aunque haya huecos o cambie el acabado. Mirando una fachada pinta la fachada;
+  mirando al suelo, el suelo. Se deshace con U o Ctrl+Z.
 
 Grupos de la pestaña:
 
@@ -808,13 +898,18 @@ Grupos de la pestaña:
   capitoné de terciopelo rojo y verde, hormigón visto y corcho.
 - **Techos:** artesonado de madera, artesonado blanco y blanco y oro, casetones de escayola o dorados, techo pintado de
   cielo, techo de vigas, cielo estrellado, lacería de madera o blanca, vigas pintadas, techo de lamas de madera, de
-  cañizo, de chapa estampada, bovedilla de ladrillo, casetones octogonales y techo de escayola con florón.
+  cañizo, de chapa estampada, bovedilla de ladrillo, casetones octogonales, techo de escayola con florón, casetones de
+  madera oscura, casetones rojos y oro, techo de lamas blancas, artesonado mudéjar policromado, techo de cristal
+  emplomado, techo de tela drapeada y techo de escayola con cenefa.
 - **Suelos:** tarimas (roble, nogal, haya, blanqueada, gris), parqués de damas, en espiga y de Versalles (cada uno en
   roble, claro, cerezo, nogal, wengué, blanqueado y gris; en el menú, de claro a oscuro), suelos de
   mármol (blanco, negro, rosa, verde, gris, gris con rombos —el dibujo de la terracota vidriada gris claro—,
   ajedrezado), azulejo ajedrezado, baldosas hidráulicas y de flor de lis,
-  terrazo, barro cocido, losas de castillo, mosaico de estrellas, moquetas, alfombra real y esteras de junco.
-- **Para quitar:** la rasqueta y la palanqueta.
+  terrazo, barro cocido, losas de castillo, mosaico de estrellas, mosaicos de teselas, hexagonal y ajedrezado menudo, moquetas, alfombra real y esteras de junco.
+- **Fachadas:** revocos (blanco, ocre, rosa, amarillo albero, azul añil, verde agua, terracota), esgrafiado, azulejo
+  portugués, ladrillo amarillo, revestimiento de mampostería, sillería de fachada y entramado pintado (de 2 x 2).
+- **Motivos grandes** y **Desgaste**: los de arriba.
+- **Para quitar:** la rasqueta, la palanqueta y el cepillo.
 
 **Pinturas y suelos propios:** en el **editor de bloques**, el desplegable **Tipo** tiene *Bloque*, *Pintura de pared o
 techo* y *Suelo*. Con pintura o suelo se dibuja una sola cara (sin escaleras, losa, muro ni luz) y lo que se guarda
@@ -1343,7 +1438,7 @@ Un taller 3D de 32 x 32 x 32 para montar piezas que luego reutilizas (una ventan
 - **Usar** te devuelve al mundo con la pieza como plantilla: clic derecho para colocarla, O para girarla, Retroceso para salir. También aparecen en la lista de construcciones (I).
 
 ### Editor de bloques (menú de pausa)
-Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados/abajo o cada cara distinta. Puedes partir de un bloque que ya exista, elegir sonido, luz, y crear a la vez sus escaleras, losa y muro. Los píxeles borrados o con opacidad baja hacen el bloque transparente. La **categoría** se elige igual que en el editor de elementos: con las que ya hay a la vista y el aviso de si es nueva. Con **Tipo** puedes hacer también pinturas y suelos (ver *Pinturas, papel pintado y suelos*).
+Pinta un bloque nuevo de 16 x 16 píxeles: todas las caras iguales, arriba/lados/abajo o cada cara distinta. Puedes partir de un bloque que ya exista, elegir sonido, luz, y crear a la vez sus escaleras, losa y muro. Los píxeles borrados o con opacidad baja hacen el bloque transparente. La **categoría** se elige igual que en el editor de elementos: con las que ya hay a la vista y el aviso de si es nueva. Con **Tipo** puedes hacer también pinturas, suelos y capas de desgaste (ver *Pinturas, papel pintado y suelos*); en una capa, lo borrado del dibujo se ve transparente.
 
 Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (te lo ofrece) y salen en la pestaña **Mis bloques**. Los invitados en red los reciben del anfitrión. Si borras un bloque que está puesto en un mundo, se ve como un cubo a cuadros y la partida no se estropea.
 
@@ -1981,7 +2076,7 @@ ya no dejan ver líneas finas en las juntas ni en el centro de cada bloque.
 
 ### Columnas de piedra de catedral
 
-En *Medieval → Arcos y columnas*, justo detrás de las blancas (que son de piedra de catedral lisa): **Basa**, **Fuste**
+En *Arquitectura → Columnas*, justo detrás de las blancas (que son de piedra de catedral lisa): **Basa**, **Fuste**
 y **Capitel de columna de piedra de catedral**, con la misma forma y el color y las juntas de los muros de piedra de
 catedral, en tambores (como una columna de piedra de verdad). Se apilan igual: basa abajo, uno o varios fustes y el
 capitel arriba; las verjas, barandillas y faroles se unen a ellas como a las demás columnas.

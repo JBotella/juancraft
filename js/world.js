@@ -73,18 +73,18 @@ class World {
     return l === undefined ? 0 : liquidId('water', l);
   }
 
-  // Pintura de la cara f (índice de FACES) del bloque: el bloque de la pintura, o 0.
+  // Lo pintado en la cara f (índice de FACES) del bloque: el valor de PV (blocks-v11.js: pintura, giro y capa), o 0.
   paintAt(x, y, z, f) {
     if (!this.paint.size || !this.inBounds(x, y, z)) return 0;
     return this.paint.get(((y * this.sz + z) * this.sx + x) * 6 + f) || 0;
   }
 
-  // Pone (p: bloque de la pintura) o quita (0) la pintura de una cara. Solo en bloques enteros. Devuelve true si cambia.
+  // Pone (p: valor de PV) o quita (0) lo pintado en una cara. Solo en lo que se puede pintar (canPaint). Devuelve true si cambia.
   setPaint(x, y, z, f, p) {
     if (!this.inBounds(x, y, z)) return false;
     const i = (y * this.sz + z) * this.sx + x, k = i * 6 + f;
     if (!p) return this.paint.delete(k);
-    if (!canPaint(this.data[i]) || !BLOCKS[p] || !BLOCKS[p].paint || this.paint.get(k) === p) return false;
+    if (!canPaint(this.data[i]) || !PV.ok(p) || this.paint.get(k) === p) return false;
     this.paint.set(k, p);
     return true;
   }

@@ -255,6 +255,21 @@ Escenas:
   `escalera11`: escalera pintada (huellas, tabicas y zanca) con rellanos de losas
   (`--vistas=0 --objetivo=1,2,0 --desde=-1,0.7,-0.8 --distancia=8`). `parques11`: los tres parqués en todos sus colores (`--vistas=0 --objetivo=0,0,0 --desde=0,1,-0.45 --distancia=10`).
   `maderas11`: los revestimientos de madera oscura junto al friso de siempre (como `revestimientos11`).
+  `motivos11b`: los motivos grandes y mosaicos añadidos después, en el suelo y en una pared
+  (`--vistas=0 --objetivo=0,0,-2 --desde=0,1.3,-0.6 --distancia=13` y `--objetivo=-1,2,5 --desde=0,0.1,-1 --distancia=12`).
+  `techos11c`: los techos añadidos al final, desde abajo (`--vistas=0 --objetivo=0,5,-0.5 --desde=0,-1,-0.15 --distancia=4.5`).
+  `macetas11b`: las macetas añadidas después, con una planta cada una (`--vistas=0 --objetivo=0,1.5,0.5 --desde=0.1,0.35,-1 --distancia=11`).
+  `arcos11`: arcos de seto por piezas sobre pasos de 2, 3, 4 y 6 (`--vistas=0 --objetivo=-1,3,0 --desde=0,0.1,-1 --distancia=17`).
+  `crecer11`: hortensia y cerezo solos y apilados, para ver el detalle de cada tamaño (`--vistas=0 --objetivo=0,3,0 --desde=0,0.15,-1 --distancia=14`).
+  `jardin11b`: árboles pequeños, flores grandes y topiaria sobre tronco (`--vistas=0 --objetivo=0,2,3 --desde=0.1,0.25,-1 --distancia=11`).
+  `jardin11`: setos, topiaria y plantas de jardín (`--vistas=0 --objetivo=0,1,1 --desde=0.2,0.45,-1 --distancia=13`).
+  `cortinas11`: cortinas largas de palacio y con bandó, abiertas y cerradas, de varios anchos y altos, sobre una pared
+  con boiserie y papel (`--vistas=0 --objetivo=0,2,3 --desde=0,0.15,-1 --distancia=10`).
+  `motivos11`: motivos grandes en el suelo y en una pared, y las capas de desgaste sobre revoco
+  (`--vistas=0 --objetivo=0,2,4 --desde=0,0.2,-1 --distancia=9`). `motivosTecho11`: rosetón y fresco, desde abajo
+  (`--vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.4 --distancia=3.6`). `formas11`: columna, muro, valla y tejado pintados y
+  parqué en espiga girado (`--vistas=0 --objetivo=-1,1,1 --desde=0.4,0.6,-1 --distancia=9`). Los motivos grandes de las
+  escenas se centran con `bigSubs`, como al pintarlos agachado.
   `revestimientos11` y `techos11b`: los revestimientos y techos añadidos después (`--vistas=0 --objetivo=0,2,0
   --desde=0,0.15,-1 --distancia=12` y `--vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.6 --distancia=3.6`).
 
@@ -266,7 +281,8 @@ pared pintada, romper un bloque pintado (y deshacerlo), pintar agachado las huel
 suelo de losas, copiar, girar y pegar con la pintura bien girada, y guardar y
 cargar la partida. También las pinturas hechas con el editor de bloques (una de pared y un suelo, con
 `abrirJuego({ bloques })` de `navegador.js`, que pone esos bloques del editor en la carpeta temporal) y la ventana del
-editor (el tipo Pintura o Suelo), y el campo de categoría de los dos editores (lista las que hay, avisa si es nueva y
+editor (el tipo Pintura o Suelo), el giro, las capas de desgaste con el cepillo, los motivos grandes (centrados), las piezas con forma que
+se pintan, la tecla L del modo construcción, y el campo de categoría de los dos editores (lista las que hay, avisa si es nueva y
 guarda en la que existe aunque cambien mayúsculas o tildes).
 
 Están al final del archivo; añade las que necesites. Lo más cercano se

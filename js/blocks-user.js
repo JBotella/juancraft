@@ -63,9 +63,11 @@ const USER_BLOCKS_LOADED = userBlockList();
       NEXT_ID = id + 1;
       // Pintura de pared o techo (paintKind 'wall') o suelo ('floor'): no se pone como bloque, se pinta sobre la cara de
       // un bloque, escalera o losa, como las de la pestaña Pinturas (blocks-v11.js). Una sola cara: la primera.
-      if (u.paintKind === 'wall' || u.paintKind === 'floor') {
-        const tile = solidTile(u.faces[0]);
-        defBlock(id, name, tile, { paint: { tile, kind: u.paintKind }, place: () => null, sound: u.sound || (u.paintKind === 'floor' ? 'wood' : 'cloth'), userBlock: u.slot });
+      // Capa de desgaste ('decal'): se pone encima de lo que haya y conserva lo transparente del dibujo; la quita el cepillo.
+      if (u.paintKind === 'wall' || u.paintKind === 'floor' || u.paintKind === 'decal') {
+        const decal = u.paintKind === 'decal', tile = decal ? faceTile(u.faces[0]) : solidTile(u.faces[0]);
+        defBlock(id, name, tile, Object.assign({ paint: decal ? { tile, kind: 'decal' } : { tile, kind: u.paintKind, tiles: rotTiles(tile) },
+          place: () => null, sound: u.sound || (u.paintKind === 'floor' ? 'wood' : 'cloth'), userBlock: u.slot }, decal ? { opaque: false, flatIcon: true } : {}));
         const c = String(u.category || 'General').slice(0, 30);
         if (!groups.has(c)) groups.set(c, []);
         groups.get(c).push(id);

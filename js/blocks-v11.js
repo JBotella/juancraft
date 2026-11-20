@@ -31,23 +31,31 @@ const rng11 = (seed) => {
 };
 const hash11 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
 
-function plantCanvas(n, seed) {
-  const W = 16, H = 16 * n, r = rng11(seed), pix = new Array(W * H).fill(null);
+// S: resolución (1, 2 o 3). Las formas se dibujan siempre en las mismas coordenadas (16 de ancho y 16n de alto), pero el
+// lienzo tiene S x S píxeles por cada una: las manchas de hojas, los tallos y las flores salen con S veces más detalle (no
+// más gordos). Las plantas que crecen al apilarlas se dibujan así otra vez para cada tamaño (BIGCROSS_LEVELS, más abajo).
+// La colocación de todo (r) no depende de S: la planta es la misma a cualquier tamaño; el grano fino usa otro sorteo (r2).
+function plantCanvas(n, seed, S = 1) {
+  const W = 16, H = 16 * n, PW = W * S, PH = H * S, r = rng11(seed), r2 = rng11(seed ^ 0x9e3779b9), pix = new Array(PW * PH).fill(null);
   const shade = (c, f) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
-  const vary = (c, k = 0.12) => shade(c, 1 - k + r() * 2 * k);
+  const vary = (c, k = 0.12) => shade(c, 1 - k + r2() * 2 * k);
+  // Un píxel del lienzo de verdad (px, py en píxeles de S).
+  const dot = (px, py, c) => { if (c && px >= 0 && px < PW && py >= 0 && py < PH) pix[py * PW + px] = c; };
   const C = {
-    W, H, B: H - 1, n, r, pix, shade, vary,
-    set(x, y, c) { x = Math.round(x); y = Math.round(y); if (c && x >= 0 && x < W && y >= 0 && y < H) pix[y * W + x] = c; },
-    has(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && x < W && y >= 0 && y < H && !!pix[y * W + x]; },
-    // Línea de (x0, y0) a (x1, y1); c puede ser un color o una función de t (0 al principio, 1 al final).
+    W, H, PW, PH, S, B: H - 1, n, r, pix, shade, vary,
+    // Un "píxel" de las coordenadas de dibujo: un cuadrado de S x S.
+    set(x, y, c) { const X = Math.round(x) * S, Y = Math.round(y) * S; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) dot(X + i, Y + j, c); },
+    has(x, y) { const X = Math.round(x) * S, Y = Math.round(y) * S; return X >= 0 && X < PW && Y >= 0 && Y < PH && !!pix[Y * PW + X]; },
+    // Línea de (x0, y0) a (x1, y1); c puede ser un color o una función de t (0 al principio, 1 al final). Con S > 1, más
+    // fina que un "píxel" (un poco más de la mitad): así se ven tallos y ramas finos.
     line(x0, y0, x1, y1, c, th = 1) {
-      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5));
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5 * S));
+      const bw = Math.max(1, Math.round(S * 0.6)) * (th > 1 ? 2 : 1);
       for (let i = 0; i <= steps; i++) {
         const t = i / steps, col = typeof c === 'function' ? c(t) : c;
-        const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-        C.set(x, y, col);
-        if (th > 1) C.set(x + 1, y, col);
-        if (th > 2) C.set(x, y - 1, col);
+        const X = Math.round((x0 + (x1 - x0) * t) * S), Y = Math.round((y0 + (y1 - y0) * t) * S);
+        for (let j = 0; j < bw; j++) for (let k = 0; k < bw; k++) dot(X + k, Y - j, col);
+        if (th > 2) for (let k = 0; k < bw; k++) dot(X + k, Y - bw, col);
       }
     },
     // Curva (de Bézier, con un punto de control).
@@ -61,21 +69,46 @@ function plantCanvas(n, seed) {
         px = x; py = y;
       }
     },
-    // Mancha de hojas: elipse rellena (no del todo), más clara arriba.
+    // Mancha de hojas: elipse rellena (no del todo), más clara arriba. Píxel a píxel del lienzo de verdad: con S > 1, hojas
+    // más menudas.
     blob(cx, cy, rx, ry, c, fill = 0.88) {
-      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
-        if (d <= 1 && r() < fill) C.set(x, y, vary(shade(c, 1.15 - 0.3 * ((y - cy) / ry + 1) / 2), 0.1));
+      for (let Y = Math.floor((cy - ry) * S); Y <= Math.ceil((cy + ry) * S); Y++) for (let X = Math.floor((cx - rx) * S); X <= Math.ceil((cx + rx) * S); X++) {
+        const x = (X + 0.5) / S - 0.5, y = (Y + 0.5) / S - 0.5, d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (d <= 1 && r2() < fill) dot(X, Y, vary(shade(c, 1.15 - 0.3 * ((y - cy) / ry + 1) / 2), 0.1));
       }
     },
-    // Ramillete de flores: una cruz de píxeles con su centro.
+    // Flor: pétalos alrededor de su centro (el ojo), redonda; más grande con big. Con S > 1, con su forma.
     flower(x, y, c, eye, big = false) {
-      const p = vary(c, 0.08);
-      C.set(x, y, eye || p); C.set(x - 1, y, p); C.set(x + 1, y, p); C.set(x, y - 1, shade(p, 1.1)); C.set(x, y + 1, shade(p, 0.85));
-      if (big) { C.set(x - 1, y - 1, p); C.set(x + 1, y - 1, p); C.set(x - 1, y + 1, shade(p, 0.85)); C.set(x + 1, y + 1, shade(p, 0.85)); }
+      const p = vary(c, 0.08), rr = big ? 1.75 : 1.25, cx = Math.round(x), cy = Math.round(y);
+      for (let Y = Math.floor((cy - rr) * S); Y <= Math.ceil((cy + rr + 1) * S); Y++) for (let X = Math.floor((cx - rr) * S); X <= Math.ceil((cx + rr + 1) * S); X++) {
+        const dx = (X + 0.5) / S - (cx + 0.5), dy = (Y + 0.5) / S - (cy + 0.5), d = Math.hypot(dx, dy);
+        if (d > rr || (!big && Math.abs(dx) > 0.5 && Math.abs(dy) > 0.5 && S === 1)) continue;   // a 1x, en cruz (como antes)
+        dot(X, Y, d < 0.5 && eye ? eye : shade(p, dy < -0.3 ? 1.1 : dy > 0.3 ? 0.85 : 1));
+      }
     },
   };
   return C;
+}
+
+// Casillas de un lienzo (plantCanvas) de cualquier resolución, de 16 x 16 píxeles del lienzo de verdad: grid[fila][columna],
+// con la fila 0 abajo del todo.
+function canvasTiles(C) {
+  const cols = C.PW / 16, rows = C.PH / 16, grid = [];
+  for (let k = 0; k < rows; k++) {
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+      // Un trozo sin nada de planta no se crea (null: no se dibuja).
+      let any = false;
+      for (let y = 0; y < 16 && !any; y++) for (let x = 0; x < 16 && !any; x++) any = !!C.pix[(C.PH - 16 * (k + 1) + y) * C.PW + c * 16 + x];
+      row.push(!any ? null : newTile((a, t) => {
+      a.blank(t);
+      const y0 = C.PH - 16 * (k + 1), x0 = c * 16;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = C.pix[(y0 + y) * C.PW + x0 + x]; if (v) a.px(t, x, y, v); }
+    }));
+    }
+    grid.push(row);
+  }
+  return { cols, rows, grid };
 }
 
 const C11 = {
@@ -736,21 +769,100 @@ V11.chimneys = [];
 // sigue siendo el mismo: se le cuelgan cuadros, antorchas, estantes... y delante se puede poner lo que sea.
 // paint: { tile, kind }. kind 'wall' (pinturas, papeles, revestimientos y techos) lo quita la rasqueta; 'floor' (tarimas,
 // mármoles, baldosas y moquetas), la palanqueta. Cualquiera se puede poner en cualquier cara.
-// ¿Se puede pintar este bloque? Los enteros y opacos, y las escaleras, losas y losas verticales (no el cristal ni el
-// resto de piezas con forma). En una escalera, cada cara de la celda pinta todas las caras de sus cajas que miran hacia
-// ese lado: arriba, las huellas; de frente, las tabicas; a los lados, la zanca.
+// ¿Se puede pintar este bloque? Los enteros y opacos y, de las piezas con forma: escaleras, losas (también verticales),
+// tejados, rampas y cumbreras, columnas, postes y vigas, muros, vallas, balaustradas y barandillas. No el cristal ni los
+// paneles. En una pieza con forma, cada cara de la celda pinta todas las caras de sus cajas que miran hacia ese lado (en
+// una escalera: arriba, las huellas; de frente, las tabicas; a los lados, la zanca).
+// Se mira mucho (al dibujar, al romper...): la respuesta de cada bloque se guarda la primera vez (1 sí, 2 no).
+const PAINTABLE_CACHE = new Uint8Array(MAX_BLOCK_IDS);
 function canPaint(id) {
+  const c = PAINTABLE_CACHE[id];
+  if (c) return c === 1;
   const d = BLOCKS[id];
-  if (!d || d.liquid || d.transparent) return false;
-  if (d.shape === 'cube') return !!(d.opaque && d.solid);
-  return d.shape === 'boxes' && !!(d.stair || d.slab || d.vslab);
+  let ok = false;
+  if (d && !d.liquid && !d.transparent) {
+    if (d.shape === 'cube') ok = !!(d.opaque && d.solid && !d.paint);
+    else if (d.shape === 'boxes') ok = !!(d.stair || d.slab || d.vslab || d.roof || d.ridge || d.support || d.railKind
+      || d.connect === 'wall' || d.connect === 'fence' || d.connect === 'nether_fence' || d.connect === 'balustrade'
+      || /^(Viga|Poste de madera)/.test(d.name || ''));
+  }
+  if (ok && /seto/i.test(d.name || '')) ok = false;   // los setos (y sus escaleras, losas y muros) son plantas: no se pintan
+  if (d) PAINTABLE_CACHE[id] = ok ? 1 : 2;   // (de un hueco aún sin bloque no se guarda nada)
+  return ok;
+}
+
+// Lo que se guarda por cara (world.paint): un número con la pintura (su bloque), su giro (0-3, de 90° en 90°), el trozo
+// de un motivo grande que le toca (0 = el que diga su posición en el mundo; 1-9 = ese trozo, contando desde 1) y la capa
+// de encima (musgo, manchas...: otro bloque de pintura, de tipo 'decal'). 0 = nada. Las partidas de antes del giro, los
+// trozos y las capas solo tienen el bloque de la pintura, que es el mismo número.
+const PV = {
+  id: (v) => v % 65536,
+  rot: (v) => Math.floor(v / 65536) % 4,
+  sub: (v) => Math.floor(v / 262144) % 16,
+  decal: (v) => Math.floor(v / 4194304),
+  make: (id, rot, decal, sub) => (id || 0) + ((rot || 0) % 4) * 65536 + ((sub || 0) % 16) * 262144 + (decal || 0) * 4194304,
+  // La pintura (BLOCKS[...].paint) y la capa de encima de un valor, o null (también si ese bloque ya no existe).
+  p: (v) => { const b = BLOCKS[v % 65536]; return b && b.paint && b.paint.kind !== 'decal' ? b.paint : null; },
+  d: (v) => { const b = BLOCKS[Math.floor(v / 4194304)]; return b && b.paint && b.paint.kind === 'decal' ? b.paint : null; },
+  // ¿Es válido? (la pintura, si hay, es una pintura; la capa, si hay, es una capa)
+  ok: (v) => {
+    const p = PV.id(v), d = PV.decal(v), P = BLOCKS[p], D = BLOCKS[d];
+    return v > 0 && (!p || !!(P && P.paint && P.paint.kind !== 'decal')) && (!d || !!(D && D.paint && D.paint.kind === 'decal'));
+  },
+};
+
+// Posición de la cara fi de la celda (x, y, z) en su plano, como la ve quien la mira de frente: u hacia su derecha, v de
+// arriba abajo (para repartir los motivos grandes).
+// Lo mismo al revés: el paso en el mundo de 1 hacia la derecha (u) y de 1 hacia abajo (v) en el plano de cada cara.
+const FACE_UV_AXES = [[[0, 0, -1], [0, -1, 0]], [[0, 0, 1], [0, -1, 0]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, -1]], [[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]]];
+function faceUV(fi, x, y, z) {
+  switch (fi) {
+    case 0: return [-z, -y];
+    case 1: return [z, -y];
+    case 2: return [x, z];
+    case 3: return [x, -z];
+    case 4: return [x, -y];
+    default: return [-x, -y];
+  }
+}
+
+// La casilla con la que se dibuja la pintura p (BLOCKS[...].paint) del valor v en la cara fi de la celda (x, y, z) del
+// mundo. Girada: una de sus cuatro casillas (tiles). Motivo grande (big = n): el trozo guardado en el valor o, si no hay,
+// el que toca por la posición, para que el dibujo de n x n bloques salga entero y derecho mirando la cara de frente.
+function paintTileAt(p, v, x, y, z, fi) {
+  if (p.big) {
+    const n = p.big, sub = PV.sub(v);
+    if (sub && sub <= n * n) return p.grid[sub - 1];
+    const m = (a) => ((a % n) + n) % n, [u, w] = faceUV(fi, x, y, z);
+    return p.grid[m(w) * n + m(u)];
+  }
+  return p.tiles ? p.tiles[PV.rot(v)] : p.tile;
+}
+
+// Trozo de un motivo grande de n x n (1-9) para cada cara de cells ([x, y, z] de una misma superficie, cara fi): el
+// dibujo queda centrado en esa superficie (en una sala de 3 x 3, entero; en una de 5 x 5, el del centro entero y trozos
+// iguales en los bordes).
+function bigSubs(cells, fi, n) {
+  const uv = cells.map(([x, y, z]) => faceUV(fi, x, y, z));
+  const lo = [0, 1].map((i) => Math.min(...uv.map((q) => q[i]))), hi = [0, 1].map((i) => Math.max(...uv.map((q) => q[i])));
+  const o = [0, 1].map((i) => Math.round((lo[i] + hi[i] + 1) / 2 - n / 2));
+  const m = (a) => ((a % n) + n) % n;
+  return uv.map(([u, w]) => m(w - o[1]) * n + m(u - o[0]) + 1);
+}
+
+// Las cuatro casillas de una pintura: la suya y girada 90°, 180° y 270° (se pintan después de ella, copiándola).
+function rotTiles(tile) {
+  const at = [(x, y) => [x, y], (x, y) => [y, 15 - x], (x, y) => [15 - x, 15 - y], (x, y) => [15 - y, x]];
+  return [tile, ...[1, 2, 3].map((r) => newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const [sx, sy] = at[r](x, y), c = a.getPx(tile, sx, sy); a.px(t, x, y, [c[0], c[1], c[2]], c[3] === undefined ? 255 : c[3]); }
+  }))];
 }
 // Para pintar agachado siguiendo una escalera: las huellas (o las tabicas) de los peldaños están un bloque más arriba y
 // más adelante, no en el mismo plano.
 const isStairLike = (id) => !!(BLOCKS[id] && BLOCKS[id].stair);
 // Agachado se pinta (o se quita) toda la superficie seguida: como mucho estas caras de una vez.
 const PAINT_FILL_MAX = 4096;
-V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools: [] };
+V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools: [], facade: [], big: [], decal: [] };
 {
   const P = (painter) => newTile(painter);
   const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
@@ -892,8 +1004,26 @@ V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools:
   const carpet = (c) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, (x + y) % 2 ? 0.96 : 1.03), 0.05)));
 
   const def = (group, name, tile, kind) => {
-    const id = cube(name, tile, { paint: { tile, kind }, place: () => null, sound: kind === 'floor' ? 'wood' : 'cloth' });
+    const id = cube(name, tile, { paint: { tile, kind, tiles: rotTiles(tile) }, place: () => null, sound: kind === 'floor' ? 'wood' : 'cloth' });
     V11.paints[group].push(id);
+    return id;
+  };
+  // Motivo grande: un dibujo de n x n bloques (fn(a, X, Y) da el color del píxel X, Y del dibujo entero, de 16n x 16n). Se
+  // reparte solo por la posición de cada cara (paintTileAt). El icono es el dibujo entero reducido. No se gira.
+  const defBig = (group, name, n, fn, kind) => {
+    const grid = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) grid.push(P((a, t) => each(a, t, (x, y) => fn(a, c * 16 + x, r * 16 + y))));
+    const icon = P((a, t) => each(a, t, (x, y) => fn(a, Math.floor((x + 0.5) * n), Math.floor((y + 0.5) * n))));
+    const id = cube(name, icon, { paint: { tile: icon, kind, big: n, grid }, place: () => null, sound: kind === 'floor' ? 'stone' : 'cloth' });
+    V11.paints[group].push(id);
+    return id;
+  };
+  // Capa de encima (musgo, manchas, grietas...): casilla con partes transparentes que se dibuja sobre la cara, encima de la
+  // pintura o del bloque. La quita el cepillo.
+  const defDecal = (name, painter) => {
+    const tile = newTile((a, t) => { a.blank(t); painter(a, t); });
+    const id = cube(name, tile, { paint: { tile, kind: 'decal' }, place: () => null, sound: 'cloth', opaque: false, flatIcon: true });
+    V11.paints.decal.push(id);
     return id;
   };
   // Pinturas lisas.
@@ -1225,6 +1355,168 @@ V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools:
   def('cladding', 'Boiserie de nogal', boiserie([96, 64, 40], [66, 42, 26]), 'wall');
   def('cladding', 'Boiserie de nogal y oro', boiserie([96, 64, 40], [212, 172, 74]), 'wall');
   def('cladding', 'Panelado de caoba', boiserie([112, 50, 36], [80, 32, 22]), 'wall');
+
+  // ---- Fachadas (de pared: las quita la rasqueta) ----
+  // Revoco: enlucido de fachada, más basto que el estuco, con grano.
+  const render = (c) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, 0.93 + pixNoise(x >> 1, y >> 1, 37) * 0.1 - (pixNoise(x, y, 5) < 0.12 ? 0.08 : 0)), 0.03)));
+  for (const [n, c] of [['Revoco blanco', [236, 232, 220]], ['Revoco ocre', [214, 170, 96]], ['Revoco rosa', [222, 168, 150]],
+    ['Revoco amarillo albero', [226, 190, 92]], ['Revoco azul añil', [92, 128, 178]], ['Revoco verde agua', [150, 196, 180]], ['Revoco terracota', [186, 104, 72]]]) def('facade', n, render(c), 'wall');
+  // Esgrafiado: revoco de dos capas, con el dibujo rascado en la de encima (rombos con un círculo).
+  def('facade', 'Esgrafiado', P((a, t) => each(a, t, (x, y) => {
+    const u = x & 7, v = y & 7, du = Math.abs(u - 3.5), dv = Math.abs(v - 3.5);
+    const cut = Math.abs(du + dv - 3) < 0.6 || Math.abs(Math.hypot(du, dv) - 1.4) < 0.5;
+    return a.vary(cut ? [150, 136, 118] : [222, 206, 176], 0.03);
+  })), 'wall');
+  // Azulejo portugués: cuartos de círculo azules en cada casilla, que forman círculos entre cuatro.
+  def('facade', 'Azulejo portugués', P((a, t) => each(a, t, (x, y) => {
+    const u = x & 7, v = y & 7;
+    if (u === 7 || v === 7) return a.vary([206, 204, 196], 0.03);
+    const r = Math.hypot(u, v), r2 = Math.hypot(6 - u, 6 - v);
+    if (Math.abs(r - 4.5) < 0.6 || Math.abs(r2 - 4.5) < 0.6) return a.vary([36, 74, 156], 0.05);
+    if (r < 1.6 || r2 < 1.6) return a.vary([60, 100, 180], 0.05);
+    return a.vary([240, 238, 230], 0.02);
+  })), 'wall');
+  def('facade', 'Ladrillo amarillo', P((a, t) => a.brick(t, [214, 180, 112], [196, 186, 170])), 'wall');
+  def('facade', 'Revestimiento de mampostería', riverStone([160, 150, 134], [206, 198, 182]), 'wall');
+  // Sillería de fachada: sillares grandes (16 x 8) a tresbolillo, con la junta hundida y el canto biselado.
+  def('facade', 'Sillería de fachada', P((a, t) => each(a, t, (x, y) => {
+    const row = y >> 3, u = (x + (row & 1) * 8) & 15, v = y & 7;
+    if (v === 7 || u === 15) return a.vary([118, 112, 102], 0.04);
+    if (v === 0 || u === 0) return a.vary([214, 206, 190], 0.03);
+    return a.vary(a.sh([190, 182, 166], 0.94 + pixNoise(x >> 1, y >> 1, 9) * 0.1), 0.03);
+  })), 'wall');
+  // Entramado de madera (motivo de 2 x 2): enlucido blanco con pies derechos, travesaño y una cruz de San Andrés.
+  defBig('facade', 'Entramado pintado', 2, (a, X, Y) => {
+    const beam = X < 3 || X > 28 || Y < 3 || (Y > 14 && Y < 18) || Math.abs(X - Y) < 2.2 || Math.abs(X + Y - 31) < 2.2;
+    if (beam) return a.vary(a.sh([86, 56, 34], (X + Y * 3) % 7 === 0 ? 0.85 : 1), 0.04);
+    return a.vary([234, 230, 218], 0.02);
+  }, 'wall');
+
+  // ---- Motivos grandes ----
+  const W3 = 48;
+  // Rosetón de escayola (techo, 3 x 3): pétalos en relieve, anillo de perlas y molduras.
+  defBig('big', 'Rosetón de escayola', 3, (a, X, Y) => {
+    const c = [238, 236, 228], dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    const petal = Math.abs(Math.cos(ang * 6)), edge = 7 + petal * 7;
+    if (r < 3) return a.sh(c, 0.82);
+    if (r < edge - 1.2) return a.sh(c, 1.12 - r * 0.004 - (Math.abs(Math.sin(ang * 6)) < 0.1 ? 0.14 : 0));
+    if (r < edge) return a.sh(c, 0.68);
+    if (Math.abs(r - 17) < 0.7) return a.sh(c, 0.84);
+    if (Math.abs(r - 19) < 0.8) return a.sh(c, Math.floor((ang + Math.PI) * 9) % 2 ? 1.08 : 0.78);   // perlas
+    if (Math.abs(r - 21) < 0.7) return a.sh(c, 0.86);
+    return a.vary(a.sh(c, 0.9), 0.01);
+  }, 'wall');
+  // Fresco de nubes (techo, 3 x 3): cielo más claro en el centro, nubes y marco dorado.
+  defBig('big', 'Fresco de nubes', 3, (a, X, Y) => {
+    if (X < 2 || Y < 2 || X > W3 - 3 || Y > W3 - 3) return a.vary([214, 176, 80], 0.06);
+    const r = Math.hypot(X - 23.5, Y - 23.5) / 24;
+    const cloud = Math.sin(X * 0.21 + Math.sin(Y * 0.17) * 2) + Math.sin(Y * 0.25 + Math.cos(X * 0.13) * 2) + Math.sin((X + Y) * 0.09);
+    const sky = a.mix([255, 244, 214], [140, 186, 236], Math.min(1, r * 1.1));
+    return a.vary(cloud > 0.6 ? a.mix(sky, [255, 255, 252], Math.min(1, (cloud - 0.6) * 1.2)) : sky, 0.02);
+  }, 'wall');
+  // Escudo heráldico (pared, 2 x 2): escudo cuartelado en azur y oro, con su borde, sobre terciopelo rojo.
+  defBig('big', 'Escudo heráldico', 2, (a, X, Y) => {
+    const dx = X - 15.5, half = Y < 4 ? -1 : Y < 18 ? 10 : 10 * Math.sqrt(Math.max(0, 1 - ((Y - 18) / 11) ** 2));
+    const inShield = Y >= 4 && Math.abs(dx) <= half;
+    if (!inShield) return a.vary(a.sh([140, 26, 34], (X + Y) & 1 ? 0.95 : 1.03), 0.03);
+    if (Math.abs(dx) > half - 1.3 || Y < 5.3) return a.vary([226, 190, 92], 0.05);
+    const q = (dx < 0) !== (Y < 16);
+    const cross = Math.abs(dx) < 1 || Math.abs(Y - 16) < 1;
+    return a.vary(cross ? [240, 236, 226] : q ? [38, 62, 140] : [222, 180, 70], 0.04);
+  }, 'wall');
+  // Rosa de los vientos (suelo, 3 x 3): estrella de ocho puntas en mármol, con anillo, sobre mármol blanco.
+  defBig('big', 'Rosa de los vientos', 3, (a, X, Y) => {
+    const dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy);
+    for (let k = 0; k < 8; k++) {
+      const ang = (k * Math.PI) / 4, L = k % 2 ? 13 : 22, ux = Math.sin(ang), uy = -Math.cos(ang);
+      const u = dx * ux + dy * uy, v = dx * -uy + dy * ux, wd = k % 2 ? 3 : 4.2;
+      if (u >= 0 && u <= L && Math.abs(v) <= wd * (1 - u / L)) {
+        const dark = v > 0;
+        return a.vary(k % 2 ? (dark ? [140, 36, 36] : [214, 120, 110]) : (dark ? [48, 48, 54] : [196, 196, 200]), 0.03);
+      }
+    }
+    if (r < 2.5) return a.vary([214, 176, 80], 0.05);
+    if (Math.abs(r - 18) < 0.8 || Math.abs(r - 20) < 0.6) return a.vary([60, 60, 66], 0.03);
+    return a.vary(a.sh([232, 230, 226], 0.97 + Math.sin(X * 0.4 + Y * 0.23) * 0.03), 0.02);
+  }, 'floor');
+  // Alfombra persa (suelo, 3 x 3): campo rojo con medallón azul y oro, enjutas en las esquinas y cenefa.
+  defBig('big', 'Alfombra persa', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W3 - 1 - X, W3 - 1 - Y), dx = Math.abs(X - 23.5), dy = Math.abs(Y - 23.5);
+    if (d < 1) return a.vary([200, 190, 160], 0.05);                                   // flecos
+    if (d < 5) return a.vary(d === 1 || d === 4 ? [226, 186, 90] : (X + Y) % 4 < 2 ? [30, 40, 90] : [150, 40, 40], 0.04);   // cenefa
+    const m = dx + dy;
+    if (m < 9) return a.vary(m < 3 ? [226, 186, 90] : [30, 44, 100], 0.04);           // medallón
+    if (m < 10.5) return a.vary([226, 186, 90], 0.05);
+    const cx = Math.min(X - 5, W3 - 6 - X), cy = Math.min(Y - 5, W3 - 6 - Y);
+    if (cx + cy < 8) return a.vary([30, 44, 100], 0.04);                                // enjutas
+    if ((X * 7 + Y * 13) % 23 === 0) return a.vary([226, 186, 90], 0.08);              // florecillas
+    return a.vary(a.sh([150, 30, 36], (X + Y) & 1 ? 0.95 : 1.03), 0.03);
+  }, 'floor');
+  // Mosaico romano (suelo, 3 x 3): teselas, con cenefa de ajedrezado y una flor de ocho pétalos en el centro.
+  defBig('big', 'Mosaico romano', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W3 - 1 - X, W3 - 1 - Y), grout = (X % 2 === 1 && Y % 2 === 1);
+    let c;
+    if (d < 2) c = [40, 38, 36];
+    else if (d < 6) c = ((X >> 1) + (Y >> 1)) & 1 ? [40, 38, 36] : [228, 220, 200];
+    else if (d < 7) c = [168, 70, 46];
+    else {
+      const dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), petal = Math.abs(Math.cos(ang * 4));
+      c = r < 3 ? [214, 170, 70] : r < 5 + petal * 9 ? (r > 3 + petal * 9 ? [168, 70, 46] : [222, 140, 100]) : Math.abs(r - 16) < 1 ? [40, 38, 36] : [232, 224, 204];
+    }
+    return a.vary(grout ? a.sh(c, 0.85) : c, 0.04);
+  }, 'floor');
+
+  // ---- Capas de encima (desgaste): con partes transparentes; se ponen sobre cualquier pintura o bloque pintable ----
+  const rnd = (seed) => rng11(seed);
+  defDecal('Musgo', (a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (pixNoise(x >> 1, y >> 1, 3) * 0.6 + pixNoise(x, y, 8) * 0.4 > 0.78 - y * 0.028) a.px(t, x, y, a.vary([72, 112, 44], 0.2)); });
+  defDecal('Manchas de humedad', (a, t) => {
+    for (const [cx, cy, R] of [[5, 6, 4.5], [12, 11, 3.5]]) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = Math.hypot(x - cx, (y - cy) * 1.2);
+      if (Math.abs(r - R) < 0.7) a.px(t, x, y, a.vary([110, 92, 62], 0.1));
+      else if (r < R && (x + y) % 2 === 0) a.px(t, x, y, a.vary([150, 132, 98], 0.1));
+    }
+  });
+  defDecal('Desconchón', (a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const inside = ((x - 8) / 6) ** 2 + ((y - 9) / 4.5) ** 2 + pixNoise(x, y, 61) * 0.5 < 1.1;
+      if (!inside) continue;
+      const edge = ((x - 8) / 6) ** 2 + ((y - 9) / 4.5) ** 2 + pixNoise(x, y, 61) * 0.5 > 0.85;
+      const mortar = (y & 3) === 3 || ((x + ((y >> 2) & 1) * 4) & 7) === 7;
+      a.px(t, x, y, edge ? a.vary([226, 222, 210], 0.05) : mortar ? a.vary([180, 172, 160], 0.05) : a.vary([156, 76, 56], 0.12));
+    }
+  });
+  defDecal('Hollín', (a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (pixNoise(x, y, 19) < 0.85 - y * 0.055) a.px(t, x, y, a.vary([34, 32, 30], 0.2)); });
+  defDecal('Grietas', (a, t) => {
+    const r = rnd(77);
+    const crack = (x, y, n) => { for (let i = 0; i < n; i++) { a.px(t, x, y, [40, 38, 36]); x += r() < 0.5 ? 1 : 0; y += 1; if (r() < 0.3) x -= 1; if (x < 0 || x > 15 || y > 15) return; if (r() < 0.12) crack(x, y, 5); } };
+    crack(4, 0, 16); crack(11, 3, 9);
+  });
+  defDecal('Óxido', (a, t) => { for (let x = 0; x < 16; x++) { const L = 3 + ((x * 7) % 11); if ((x * 5) % 3 === 0) continue; for (let y = 0; y < L; y++) if (pixNoise(x, y, 11) < 0.8 - y / L * 0.4) a.px(t, x, y, a.vary([150, 78, 34], 0.15)); } });
+  defDecal('Suciedad', (a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (pixNoise(x, y, 23) < (y - 6) * 0.08) a.px(t, x, y, a.vary([96, 80, 58], 0.15)); });
+  defDecal('Cartel pegado', (a, t) => {
+    for (let y = 2; y < 14; y++) for (let x = 3; x < 13; x++) {
+      if (x + y > 23 && pixNoise(x, y, 4) < 0.6) continue;                           // esquina rota
+      let c = [232, 224, 196];
+      if (y < 5) c = [180, 40, 40];
+      else if ((y === 7 || y === 9 || y === 11) && x > 4 && x < 11 + (y & 2)) c = [60, 56, 52];
+      a.px(t, x, y, a.vary(c, 0.04));
+    }
+  });
+  defDecal('Hiedra pintada', (a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (pixNoise(x, y, 51) < 0.42 && (x * 3 + y) % 7 !== 0) a.px(t, x, y, a.vary([54, 108, 40], 0.22)); });
+  defDecal('Pintada', (a, t) => {
+    const r = rnd(5);
+    for (const col of [[220, 40, 120], [40, 160, 220], [250, 200, 40]]) {
+      let x = 2 + r() * 12, y = 3 + r() * 10;
+      for (let i = 0; i < 26; i++) { a.px(t, Math.round(x), Math.round(y), col); a.px(t, Math.round(x) + 1, Math.round(y), col); x += (r() - 0.5) * 3; y += (r() - 0.5) * 2; x = Math.max(1, Math.min(13, x)); y = Math.max(1, Math.min(14, y)); }
+    }
+  });
+  // Cepillo: quita la capa de encima (y nada más).
+  V11.brush = cube('Cepillo', newTile((a, t) => {
+    a.blank(t);
+    for (let i = 0; i < 8; i++) { a.px(t, 2 + i, 13 - i, [120, 82, 48]); a.px(t, 3 + i, 13 - i, [150, 104, 60]); }
+    for (let y = 2; y < 8; y++) for (let x = 9; x < 15; x++) if (x + y > 12 && x + y < 19) a.px(t, x, y, y > 5 ? [220, 200, 150] : [90, 60, 36]);
+  }), { shape: 'cross', solid: false, opaque: false, blocksLight: false, flatIcon: true, scraper: 'decal', place: () => null, sound: 'cloth' });
+  V11.paints.tools.push(V11.brush);
 }
 
 // ---------- Menú ----------
@@ -1280,10 +1572,845 @@ V11.paints = { wall: [], paper: [], cladding: [], ceiling: [], floor: [], tools:
   const cladKind = (id) => { const i = cladKinds.findIndex((re) => re.test(BLOCKS[id].name)); return i < 0 ? cladKinds.length : i; };
   const cladding = P.cladding.map((id, i) => [id, i]).sort((a, b) => cladKind(a[0]) - cladKind(b[0]) || a[1] - b[1]).map((x) => x[0]);
   const groups = [['Pinturas', P.wall], ['Papel pintado', P.paper], ['Revestimientos', cladding], ['Techos', P.ceiling.slice().sort((a, b) => BLOCKS[a].name.localeCompare(BLOCKS[b].name, 'es'))],
-    ['Suelos', floors], ['Para quitar', P.tools]].map(([name, items]) => ({ name, items: items.slice() }));
+    ['Suelos', floors], ['Fachadas', P.facade], ['Motivos grandes', P.big], ['Desgaste', P.decal], ['Para quitar', P.tools]].map(([name, items]) => ({ name, items: items.slice() }));
   const tab = { name: 'Pinturas', groups, items: groups.flatMap((x) => x.items) };
   const ci = INVENTORY_TABS.findIndex((x) => x.name === 'Colores');
   INVENTORY_TABS.splice(ci >= 0 ? ci + 1 : INVENTORY_TABS.length, 0, tab);
+}
+
+// ---------- Menú: la pestaña Medieval se reparte por lo que es cada cosa ----------
+// Los materiales (sillería, adobe) van a Construcción; arcos, bóvedas, columnas y murallas, a una pestaña nueva,
+// Arquitectura (en el sitio de Medieval); banderas, estandartes, escudos y lo de granja y oficios, a Adornos; la armería,
+// a Armas; el atril, a Muebles; toldos y cuerda, a Ciudad; y lo que quede (el suelo de juncos), a Más materiales. Solo
+// cambia dónde se ven en el menú: cada cosa conserva su orden y sus números.
+{
+  const T = (name) => INVENTORY_TABS.find((t) => t.name === name);
+  const med = T('Medieval');
+  if (med && med.groups) {
+    const all = med.groups.flatMap((g) => g.items), taken = new Set();
+    const take = (re) => all.filter((id) => !taken.has(id) && re.test(BLOCKS[id].name)).map((id) => { taken.add(id); return id; });
+    const toGroup = (tabName, groupName, items) => {
+      const t = T(tabName);
+      if (!t || !items.length) return;
+      if (!t.groups) t.groups = [{ name: tabName, items: t.items.slice() }];
+      let g = t.groups.find((x) => x.name === groupName);
+      if (!g) t.groups.push((g = { name: groupName, items: [] }));
+      g.items.push(...items.filter((id) => !g.items.includes(id)));
+      t.items = t.groups.flatMap((x) => x.items);
+    };
+    const materials = take(/^(Sillería|Adobe)/);
+    const arcs = take(/^(Arco|Nervio|Tracería)/);
+    const columns = take(/^(Basa|Fuste|Capitel|Contrafuerte)/);
+    const walls = take(/^(Almena|Tronera|Gárgola)/);
+    const flags = take(/^Bandera/);
+    const banners = take(/^(Estandarte|Pendón|Gallardete|Banderín|Guirnalda)/);
+    const shields = take(/^Escudo/);
+    const armory = take(/^(Armero|Armadura|Muela|Diana|Maniquí)/);
+    const farm = take(/^(Fardo|Pila|Rueda|Brocal|Carreta|Fragua|Tocón|Rueca|Colmena|Cepo)/);
+    const lectern = take(/^Atril/);
+    const city = take(/^(Toldo|Cuerda)/);
+    const rest = all.filter((id) => !taken.has(id));
+    toGroup('Construcción', 'Piedra y roca', materials);
+    toGroup('Construcción', 'Más materiales', rest);
+    toGroup('Adornos', 'Banderas', flags);
+    toGroup('Adornos', 'Estandartes y banderines', banners);
+    toGroup('Adornos', 'Escudos', shields);
+    toGroup('Adornos', 'Granja y oficios', farm);
+    toGroup('Armas', 'Armería y entrenamiento', armory);
+    toGroup('Muebles', 'Más del interior', lectern);
+    toGroup('Ciudad', 'Ciudad', city);
+    const groups = [['Arcos y bóvedas', arcs], ['Columnas', columns], ['Murallas', walls]].filter(([, l]) => l.length).map(([name, items]) => ({ name, items }));
+    INVENTORY_TABS.splice(INVENTORY_TABS.indexOf(med), 1, { name: 'Arquitectura', groups, items: groups.flatMap((g) => g.items) });
+  }
+}
+
+// ---------- Cortinas largas: de palacio (sobrecortina con ondas, borlas y fleco) y con bandó ----------
+// Se cuelgan de la pared como la hiedra (4 orientaciones) y se forman solas según las que tengan alrededor (de la misma
+// clase y mirando igual): apiladas, una cortina de la altura que se quiera (la de arriba lleva la sobrecortina; la de
+// abajo, el fleco); en fila, una cortina ancha. Clic derecho abre o cierra la cortina entera (game.js, toggleCurtain):
+// abierta, la tela se recoge a los lados, con su alzapaño en el tercio de abajo, y la sobrecortina se queda arriba.
+// Estado: orientación (0-3) + 4 si está abierta. Se alarga también con clic en la parte de abajo de una que ya esté puesta.
+// CURTAIN_RIGHT[d]: hacia dónde queda la derecha de quien mira la cortina colgada en la pared d (DIR_XZ).
+const CURTAIN_RIGHT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+V11.curtains = [];
+{
+  const GOLD = [222, 182, 86];
+  // Tela con pliegues (más clara en el lomo de cada uno: cada pliegue es una caja de 2 de ancho) y un brillo suave.
+  const drape = (c, hem) => newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (hem && y >= 14) { a.px(t, x, y, (x + y) & 1 ? a.sh(GOLD, 0.8) : GOLD); continue; }    // fleco de abajo
+      const k = [1.12, 1.0, 0.82, 0.94][x & 3];
+      a.px(t, x, y, a.vary(a.sh(c, k * (0.97 + Math.sin(y * 0.4 + x) * 0.03)), 0.02));
+    }
+  });
+  // Sobrecortina de palacio: dos ondas por bloque, con sus pliegues curvos, galón dorado arriba, fleco bajo la onda y una
+  // borla en cada unión. Lo de debajo de la onda es transparente.
+  const swag = (c) => newTile((a, t) => {
+    a.blank(t);
+    for (let x = 0; x < 16; x++) {
+      const u = x & 7, edge = 8 + Math.round(3.5 * Math.sin((Math.PI * (u + 0.5)) / 8));
+      for (let y = 0; y < 16; y++) {
+        if (y < 2) { a.px(t, x, y, a.vary(y ? a.sh(GOLD, 0.8) : GOLD, 0.04)); continue; }
+        if (y < edge) {
+          // Más clara arriba y en sombra hacia el borde de la onda (así se ve la curva aunque la tela de detrás sea igual).
+          const fold = (y + Math.round(2.5 * Math.sin((Math.PI * (u + 0.5)) / 8))) % 3 === 0;
+          a.px(t, x, y, a.vary(a.sh(c, (fold ? 0.8 : 1.12) * (1.08 - ((y - 2) / Math.max(1, edge - 2)) * 0.4)), 0.03));
+          continue;
+        }
+        if (y < edge + 2 && (x & 1) === 0) { a.px(t, x, y, GOLD); continue; }
+        if (u === 0 && y < 15) a.px(t, x, y, a.sh(GOLD, y > 12 ? 0.85 : 1));                      // borla
+      }
+    }
+  });
+  // Bandó: sobrecortina recta, con dos vivos dorados y fleco abajo.
+  const pelmet = (c) => newTile((a, t) => {
+    a.blank(t);
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) {
+      if (y === 1 || y === 9) a.px(t, x, y, GOLD);
+      else if (y < 10) a.px(t, x, y, a.vary(a.sh(c, 1.02 - y * 0.012), 0.02));
+      else if ((x & 1) === 0) a.px(t, x, y, a.sh(GOLD, y > 12 ? 0.8 : 1));
+    }
+  });
+  const tCord = newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, (x + y) % 3 ? GOLD : a.sh(GOLD, 0.7)); });
+
+  // Cajas (en dieciseisavos, para la pared al norte: z = 0; la sala hacia z+) de cada trozo según lo que tenga alrededor.
+  const piece = (tiles, style, up, down, left, right, open, tie) => {
+    const out = [], add = (b, t) => out.push([b, t]);
+    const dt = down ? tiles.drape : tiles.hem;
+    if (!open) for (let i = 0; i < 8; i++) add([i * 2, 0, 0.5, i * 2 + 2, up ? 16 : 15.8, i & 1 ? 2 : 3], dt);   // cerrada: pliegues
+    else {
+      // Abierta: la tela recogida en los lados que no siguen con otra (en una sola, a los dos lados).
+      const sides = [];
+      if (!left) sides.push(0);
+      if (!right) sides.push(1);
+      for (const s of sides) {
+        // La tela, de 4,6 de ancho y algo separada del borde; el alzapaño la rodea sin salirse del bloque (si sus caras
+        // coincidieran con las de la tela, parpadearían).
+        const x0 = s ? 11 : 0.4;
+        for (let i = 0; i < 3; i++) add([x0 + i * 4.6 / 3, 0, 0.5, x0 + (i + 1) * 4.6 / 3, up ? 16 : 15.8, i & 1 ? 3 : 4.4], dt);
+        if (tie) add(s ? [10.7, 5.5, 0.3, 15.85, 7, 5.6] : [0.15, 5.5, 0.3, 5.3, 7, 5.6], tiles.cord);   // alzapaño
+      }
+    }
+    if (!up) add(style === 'swag' ? [0, 2, 3.2, 16, 16, 5] : [0, 2, 3.2, 16, 16, 4.6], tiles.top);     // sobrecortina
+    return out;
+  };
+  const kinds = [['Cortina de palacio', 'swag'], ['Cortina con bandó', 'pelmet']];
+  const colors = [['carmesí', [150, 24, 36]], ['burdeos', [100, 22, 34]], ['azul real', [34, 52, 130]], ['verde esmeralda', [26, 96, 64]],
+    ['dorada', [196, 152, 60]], ['morada', [92, 40, 110]], ['crema', [226, 212, 180]], ['blanca', [236, 234, 226]]];
+  for (const [kname, style] of kinds) for (const [cname, c] of colors) {
+    const tiles = { drape: drape(c, false), hem: drape(c, true), top: style === 'swag' ? swag(c) : pelmet(c), cord: tCord };
+    const base = newIds(8), cache = new Map();
+    const boxesFor = (d, key, args) => {
+      const k = d * 256 + key;
+      let bs = cache.get(k);
+      if (!bs) { bs = piece(tiles, style, ...args).map(([b, t]) => Object.assign(box(rot16(b, d)), { t })); cache.set(k, bs); }
+      return bs;
+    };
+    const full = (d) => boxesFor(d, 0b0000000, [false, true, false, false, false, false]);
+    for (let s = 0; s < 8; s++) {
+      const d = s & 3, open = s >= 4;
+      defBlock(base + s, kname + ' ' + cname, tiles.drape, {
+        shape: 'boxes', boxes: full(d), solid: false, opaque: false, blocksLight: false, cullSelf: false, sound: 'cloth',
+        item: base, interact: 'curtain', curtain: { base, open }, flatIcon: false,
+        shapeFn: (get, x, y, z, id) => {
+          const dd = (id - base) & 3, op = id - base >= 4, [rx, rz] = CURTAIN_RIGHT[dd];
+          const same = (dx, dy, dz) => { const o = get(x + dx, y + dy, z + dz); return o >= base && o < base + 8 && ((o - base) & 3) === dd; };
+          const up = same(0, 1, 0), down = same(0, -1, 0), left = same(-rx, 0, -rz), right = same(rx, 0, rz);
+          let tie = false;
+          if (op) {
+            let below = 0, above = 0;
+            while (below < 12 && same(0, -below - 1, 0)) below++;
+            while (above < 12 && same(0, above + 1, 0)) above++;
+            tie = below === Math.floor((below + above) / 3);
+          }
+          const key = (up << 0) | (down << 1) | (left << 2) | (right << 3) | (op << 4) | (tie << 5);
+          return boxesFor(dd, key + 1, [up, down, left, right, op, tie]);
+        },
+        // En la pared (o colgada de otra igual que tenga encima).
+        canStay: (get, x, y, z, id) => {
+          const dd = (id - base) & 3, [dx, dz] = DIR_XZ[dd], o = get(x, y + 1, z);
+          return BLOCKS[get(x + dx, y, z + dz)].solid || (o >= base && o < base + 8 && ((o - base) & 3) === dd);
+        },
+        // Clic en una pared: mirando hacia fuera de ella. Clic debajo de una igual: la alarga hacia abajo.
+        place: (cc) => {
+          if (cc.n[1] === -1 && cc.target >= base && cc.target < base + 8) return cc.target;
+          return cc.n[1] === 0 ? base + dirIndex(-cc.n[0], -cc.n[2]) : null;
+        },
+        rotate: (id) => base + (((id - base) + 1) & 3) + (id - base >= 4 ? 4 : 0),
+      });
+    }
+    BLOCKS[base].itemBoxes = full(2);
+    V11.curtains.push(base);
+  }
+  // Menú: Muebles > Cortinas largas, detrás de las cortinas de siempre.
+  const t = INVENTORY_TABS.find((x) => x.name === 'Muebles');
+  if (t && t.groups) {
+    const i = t.groups.findIndex((g) => g.name === 'Cortinas');
+    t.groups.splice(i >= 0 ? i + 1 : t.groups.length, 0, { name: 'Cortinas largas', items: V11.curtains.slice() });
+    t.items = t.groups.flatMap((g) => g.items);
+  }
+}
+
+// ---------- Más mosaicos y motivos grandes ----------
+// Como los de la pestaña Pinturas (motivos grandes: defBig; se ponen con un clic, centrados; agachado, rellenan). Van
+// aquí, detrás de todo, para no mover ningún identificador; al menú, en Pinturas > Motivos grandes y Suelos.
+{
+  const P = (painter) => newTile(painter);
+  const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
+  const added = [], smalls = [];
+  const defBig = (name, n, fn, kind) => {
+    const grid = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) grid.push(P((a, t) => each(a, t, (x, y) => fn(a, c * 16 + x, r * 16 + y))));
+    const icon = P((a, t) => each(a, t, (x, y) => fn(a, Math.floor((x + 0.5) * n), Math.floor((y + 0.5) * n))));
+    const id = cube(name, icon, { paint: { tile: icon, kind, big: n, grid }, place: () => null, sound: kind === 'floor' ? 'stone' : 'cloth' });
+    V11.paints.big.push(id);
+    added.push(id);
+  };
+  // Teselas: cuadritos de 2 x 2 con su junta (más oscura) a la derecha y abajo.
+  const tess = (a, X, Y, c) => a.vary((X & 1) && (Y & 1) ? a.sh(c, 0.82) : c, 0.05);
+  const W = 48, C = 23.5;
+
+  defBig('Mosaico de olas', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    if (d < 1) return tess(a, X, Y, [40, 38, 36]);
+    if (d < 8) {                                                   // cenefa de olas («perro corredor»)
+      const t = d === Math.min(X, W - 1 - X) ? Y : X, s = d - 1;
+      return tess(a, X, Y, s > 2.6 + 2.4 * Math.sin((t * Math.PI) / 6) ? [40, 90, 160] : [236, 230, 214]);
+    }
+    if (d < 9) return tess(a, X, Y, [40, 38, 36]);
+    const wave = Math.sin(X * 0.5 + Math.sin(Y * 0.3) * 2) > 0.85;
+    const fish = [[17, 18], [30, 26], [21, 33]].some(([fx, fy]) => ((X - fx) / 3) ** 2 + ((Y - fy) / 1.6) ** 2 < 1 || (X - fx - 3.5 >= 0 && X - fx - 3.5 < 1.5 && Math.abs(Y - fy) < 1.6));
+    return tess(a, X, Y, fish ? [226, 120, 50] : wave ? [140, 190, 220] : [56, 120, 176]);
+  }, 'floor');
+  defBig('Mosaico bizantino', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - C, r = Math.hypot(dx, dy), d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    let c = a.sh([214, 172, 70], 0.9 + ((X * 7 + Y * 13) % 5) * 0.05);           // oro
+    if (d < 2) c = [120, 30, 40];
+    else if (d < 6 && (Math.floor(X / 4) + Math.floor(Y / 4)) % 2 === 0 && Math.abs(Math.min(X, W - 1 - X) - Math.min(Y, W - 1 - Y)) < 30) c = d < 4 ? [120, 30, 40] : c;
+    if (r < 14) c = (Math.abs(dx) < 2 || Math.abs(dy) < 2) && r < 10 ? [232, 200, 96] : [30, 46, 110];
+    if (Math.abs(r - 15) < 1 && Math.floor((Math.atan2(dy, dx) + Math.PI) * 6) % 2 === 0) c = [244, 240, 228];   // perlas
+    return tess(a, X, Y, c);
+  }, 'floor');
+  defBig('Zellige', 3, (a, X, Y) => {
+    const dx = Math.abs(X - C), dy = Math.abs(Y - C), d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    if (d < 3) return a.vary(((X >> 1) + (Y >> 1)) & 1 ? [30, 30, 32] : [236, 232, 220], 0.03);
+    const star = (s) => dx + dy < s * 1.42 || Math.max(dx, dy) < s;
+    if (star(3.5)) return a.vary([236, 232, 220], 0.03);
+    if (star(7)) return a.vary([30, 110, 80], 0.04);
+    if (star(7.8)) return a.vary([30, 30, 32], 0.03);
+    const sector = Math.floor(((Math.atan2(Y - C, X - C) + Math.PI) / (Math.PI / 4)) + 0.5) % 4;
+    const cols = [[40, 80, 160], [236, 232, 220], [200, 150, 60], [30, 110, 80]];
+    if (star(16)) return a.vary(cols[sector], 0.04);
+    if (star(17)) return a.vary([30, 30, 32], 0.03);
+    return a.vary(((Math.floor(X / 4) + Math.floor(Y / 4)) & 1) ? [40, 80, 160] : [236, 232, 220], 0.03);
+  }, 'floor');
+  defBig('Laberinto romano', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - C, ring = Math.max(Math.abs(dx), Math.abs(dy));
+    if (ring > 22.5) return tess(a, X, Y, [40, 38, 36]);
+    if (ring < 3.5) return tess(a, X, Y, [168, 60, 44]);                          // el centro
+    const k = Math.floor((ring - 3.5) / 3), wall = ((ring - 3.5) % 3) < 1;
+    const gap = k % 2 ? dy < 0 && Math.abs(dx) < 1.6 : dy > 0 && Math.abs(dx) < 1.6;   // la entrada de cada vuelta
+    return tess(a, X, Y, wall && !gap ? [40, 38, 36] : [232, 224, 204]);
+  }, 'floor');
+  defBig('Opus sectile', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - C, r = Math.hypot(dx, dy), m = Math.max(Math.abs(dx), Math.abs(dy)), d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    const vein = (c) => a.vary(Math.abs(Math.sin(X * 0.5 + Y * 0.3 + Math.sin(Y * 0.4) * 1.5)) < 0.08 ? a.sh(c, 0.8) : c, 0.02);
+    if (d < 2) return vein([40, 90, 60]);
+    if ([[-16, -16], [16, -16], [-16, 16], [16, 16]].some(([cx, cy]) => Math.hypot(dx - cx, dy - cy) < 4.5)) return vein([140, 40, 46]);
+    if (r < 12) return vein(r < 11 ? [140, 40, 46] : [232, 228, 218]);                // pórfido
+    if (m < 16) return vein(m < 15 ? [40, 90, 60] : [232, 228, 218]);                  // serpentina
+    return vein([232, 228, 218]);
+  }, 'floor');
+  defBig('Tablero de ajedrez', 2, (a, X, Y) => {
+    const d = Math.min(X, Y, 31 - X, 31 - Y);
+    if (d < 2) return a.vary(a.sh([96, 62, 36], d ? 1 : 0.8), 0.04);
+    const sq = (Math.floor((X - 2) / 3.5) + Math.floor((Y - 2) / 3.5)) & 1;
+    return a.vary(sq ? [52, 40, 30] : [228, 214, 186], 0.03);
+  }, 'floor');
+  defBig('Alfombra de medallón azul', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W - 1 - X, W - 1 - Y), m = Math.abs(X - C) + Math.abs(Y - C);
+    if (d < 1) return a.vary([200, 190, 160], 0.05);
+    if (d < 5) return a.vary(d === 1 || d === 4 ? [226, 186, 90] : (X + Y) % 4 < 2 ? [150, 30, 36] : [30, 40, 90], 0.04);
+    if (m < 9) return a.vary(m < 3 ? [226, 186, 90] : [150, 30, 36], 0.04);
+    if (m < 10.5) return a.vary([226, 186, 90], 0.05);
+    const cx = Math.min(X - 5, W - 6 - X), cy = Math.min(Y - 5, W - 6 - Y);
+    if (cx + cy < 8) return a.vary([150, 30, 36], 0.04);
+    if ((X * 7 + Y * 13) % 23 === 0) return a.vary([226, 186, 90], 0.08);
+    return a.vary(a.sh([30, 44, 100], (X + Y) & 1 ? 0.95 : 1.03), 0.03);
+  }, 'floor');
+  defBig('Rosetón gótico', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - C, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    const stone = [184, 178, 164];
+    if (r > 22) return a.vary(a.sh(stone, ((X >> 3) + (Y >> 2)) % 2 ? 0.95 : 1.02), 0.03);
+    if (r > 20) return a.vary(a.sh(stone, 0.8), 0.03);
+    const sec = (ang + Math.PI) / (Math.PI / 6), within = sec - Math.floor(sec);
+    if (r > 6 && (within < 0.12 || within > 0.88)) return a.vary(a.sh(stone, 0.85), 0.03);   // parteluces
+    if (Math.abs(r - 6) < 1 || Math.abs(r - 14) < 0.8) return a.vary(a.sh(stone, 0.85), 0.03);
+    if (r < 6) return a.vary(Math.abs(Math.cos(ang * 2)) > 0.6 ? [230, 190, 60] : [180, 40, 50], 0.05);
+    return a.vary(Math.floor(sec) % 2 ? (r < 14 ? [40, 70, 170] : [180, 40, 50]) : (r < 14 ? [180, 40, 50] : [40, 120, 80]), 0.05);
+  }, 'wall');
+  defBig('Mural de paisaje', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    if (d < 2) return a.vary(d ? [190, 150, 64] : [120, 90, 40], 0.04);
+    const mountain = Y > 17 + 5 * Math.sin(X * 0.14) + 3 * Math.sin(X * 0.43);
+    const hill = Y > 28 + 3.5 * Math.sin(X * 0.11 + 1.3);
+    const lake = ((X - 30) / 10) ** 2 + ((Y - 38) / 3.5) ** 2 < 1;
+    const tree = Math.abs(X - 12) < 1.6 - (34 - Y) * 0.06 && Y > 20 && Y < 36;
+    if (tree) return a.vary([40, 72, 44], 0.06);
+    if (lake) return a.vary([110, 160, 200], 0.04);
+    if (hill) return a.vary(a.sh([96, 140, 70], 1 - (Y - 28) * 0.012), 0.05);
+    if (mountain) return a.vary(a.sh([120, 130, 150], 1.1 - (Y - 14) * 0.02), 0.04);
+    return a.vary(a.mix([150, 196, 236], [250, 236, 210], Y / 22), 0.02);
+  }, 'wall');
+  defBig('Pavo real', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - 44, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    const bg = [24, 52, 56];
+    if (((X - C) / 3) ** 2 + ((Y - 40) / 6) ** 2 < 1) return a.vary([30, 70, 170], 0.05);     // cuerpo
+    if (Math.abs(X - C) < 1.2 && Y > 30 && Y < 36) return a.vary([30, 70, 170], 0.05);           // cuello
+    if (dy < -2 && r < 40) {
+      const feather = (ang + Math.PI) / (Math.PI / 14), w = feather - Math.floor(feather);
+      if (r > 26) {
+        const ex = Math.cos((Math.floor(feather) + 0.5) * (Math.PI / 14) - Math.PI) * 31 + C, ey = Math.sin((Math.floor(feather) + 0.5) * (Math.PI / 14) - Math.PI) * 31 + 44;
+        const e = Math.hypot(X - ex, Y - ey);
+        if (e < 1.3) return [30, 50, 140];
+        if (e < 2.4) return [220, 180, 60];
+        if (e < 3.3) return [40, 140, 90];
+      }
+      return a.vary(w < 0.15 ? [60, 110, 70] : a.sh([50, 150, 100], 0.8 + r / 120), 0.05);
+    }
+    return a.vary(bg, 0.03);
+  }, 'wall');
+  defBig('Panel de azulejos con florero', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W - 1 - X, W - 1 - Y), blue = [36, 74, 156];
+    if (d < 3) return a.vary(d === 1 ? [240, 238, 230] : blue, 0.04);
+    if (X % 8 === 7 || Y % 8 === 7) return a.vary([200, 198, 190], 0.03);                       // juntas
+    const dx = Math.abs(X - C);
+    const vase = Y > 30 && Y < 44 && dx < (Y < 34 ? 3 : 3 + Math.sin(((Y - 34) / 10) * Math.PI) * 4);
+    if (vase) return a.vary(Math.abs(Y - 37) < 0.6 ? [230, 190, 60] : blue, 0.05);
+    for (const [fx, fy, c] of [[C, 14, [200, 50, 60]], [C - 7, 19, [230, 190, 60]], [C + 7, 18, [60, 90, 170]], [C - 3, 24, [60, 90, 170]], [C + 4, 25, [200, 50, 60]]]) {
+      if (Math.hypot(X - fx, Y - fy) < 2.6) return a.vary(Math.hypot(X - fx, Y - fy) < 1 ? [240, 220, 120] : c, 0.05);
+      if (Math.abs(X - (C + (fx - C) * (31 - Y) / (31 - fy))) < 0.6 && Y > fy && Y < 31) return [60, 120, 70];   // tallos
+    }
+    return a.vary([242, 240, 232], 0.02);
+  }, 'wall');
+  defBig('Mapamundi', 3, (a, X, Y) => {
+    const d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    if (d < 2) return a.vary(d ? [110, 72, 40] : [80, 52, 30], 0.04);
+    const land = Math.sin(X * 0.21) + Math.sin(Y * 0.27 + 1) + Math.sin((X + Y) * 0.12 + 2) + Math.sin((X - Y) * 0.17) > 1.1;
+    if ((X - 2) % 11 === 0 || (Y - 2) % 11 === 0) return a.vary(land ? [150, 120, 80] : [170, 160, 130], 0.03);   // meridianos
+    const rose = Math.hypot(X - 9, Y - 38);
+    if (rose < 4.5 && (Math.abs(X - 9) < 0.8 || Math.abs(Y - 38) < 0.8 || rose < 1.5)) return [140, 40, 40];
+    return a.vary(land ? [196, 170, 110] : [214, 206, 172], 0.04);
+  }, 'wall');
+  defBig('Medallón dorado', 3, (a, X, Y) => {
+    const dx = X - C, dy = Y - C, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), gold = [222, 180, 80];
+    if (r < 8) return a.vary(r < 7 ? [40, 60, 130] : gold, 0.04);
+    if (r < 16) return a.vary(Math.abs(Math.sin(ang * 8)) > 0.55 ? gold : [244, 240, 230], 0.03);   // rayos
+    if (Math.abs(r - 17) < 1) return a.vary(gold, 0.04);
+    if (Math.abs(r - 19) < 0.8 && Math.floor((ang + Math.PI) * 8) % 2 === 0) return a.vary(gold, 0.05);   // cuentas
+    if (Math.abs(r - 21) < 0.7) return a.vary(a.sh([238, 236, 228], 0.84), 0.02);
+    return a.vary([238, 236, 228], 0.015);
+  }, 'wall');
+
+  // Mosaicos pequeños (de un bloque, se repiten): de teselas, hexagonal y ajedrezado menudo. Van a Suelos.
+  const small = (name, painter) => {
+    const tile = P(painter), id = cube(name, tile, { paint: { tile, kind: 'floor', tiles: rotTiles(tile) }, place: () => null, sound: 'stone' });
+    V11.paints.floor.push(id);
+    smalls.push(id);
+  };
+  small('Mosaico de teselas', (a, t) => each(a, t, (x, y) => {
+    const cols = [[196, 170, 130], [168, 120, 84], [222, 210, 186], [140, 110, 80]];
+    return (x & 1) && (y & 1) ? a.vary([96, 86, 74], 0.04) : a.vary(cols[((x >> 1) * 5 + (y >> 1) * 3) % 4], 0.05);
+  }));
+  small('Mosaico hexagonal', (a, t) => each(a, t, (x, y) => {
+    const row = Math.floor(y / 4), u = (x + (row & 1) * 2) % 4, v = y % 4;
+    const edge = v === 0 || (u === 0 && v > 0) || (u === 3 && v === 2);
+    return a.vary(edge ? [120, 120, 118] : ((row + Math.floor((x + (row & 1) * 2) / 4)) % 3 === 0 ? [60, 60, 64] : [232, 230, 224]), 0.03);
+  }));
+  small('Mosaico ajedrezado menudo', (a, t) => each(a, t, (x, y) => a.vary(((x >> 1) + (y >> 1)) & 1 ? [40, 40, 44] : [236, 234, 228], 0.03)));
+
+  // Al menú.
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Pinturas');
+  if (tab) {
+    const g = tab.groups.find((x) => x.name === 'Motivos grandes');
+    if (g) g.items.push(...added);
+    const s = tab.groups.find((x) => x.name === 'Suelos');
+    if (s) { const i = s.items.findIndex((id) => BLOCKS[id].name === 'Mosaico de estrellas'); s.items.splice(i >= 0 ? i + 1 : s.items.length, 0, ...smalls); }
+    tab.items = tab.groups.flatMap((x) => x.items);
+  }
+}
+
+// ---------- Más techos ----------
+// Siete de un bloque (se repiten) y tres motivos grandes de 3 x 3. También detrás de todo; al menú, en Pinturas > Techos
+// (ordenados por nombre) y Motivos grandes.
+{
+  const P = (painter) => newTile(painter);
+  const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
+  const ceilings = [], bigs = [];
+  const def = (name, tile) => { ceilings.push(cube(name, tile, { paint: { tile, kind: 'wall', tiles: rotTiles(tile) }, place: () => null, sound: 'cloth' })); };
+  const defBig = (name, fn) => {
+    const n = 3, grid = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) grid.push(P((a, t) => each(a, t, (x, y) => fn(a, c * 16 + x, r * 16 + y))));
+    const icon = P((a, t) => each(a, t, (x, y) => fn(a, Math.floor((x + 0.5) * n), Math.floor((y + 0.5) * n))));
+    bigs.push(cube(name, icon, { paint: { tile: icon, kind: 'wall', big: n, grid }, place: () => null, sound: 'cloth' }));
+  };
+  // Casetón: marco (fr), escalón con luz arriba a la izquierda, panel (pn) y un florón (rose) en el centro.
+  const coffer = (fr, pn, rose, line) => P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), lit = x + y < 15;
+    if (d < 2) return a.vary(a.sh(fr, d ? 0.92 : 1.08), 0.03);
+    if (d === 2) return a.vary(a.sh(fr, lit ? 0.7 : 1.05), 0.02);
+    if (line && d === 3) return a.vary(line, 0.04);
+    if (rose && Math.hypot(x - 7.5, y - 7.5) < 1.8) return a.vary(rose, 0.05);
+    return a.vary(pn, 0.03);
+  }));
+  def('Casetones de madera oscura', coffer([74, 48, 30], [96, 64, 40], [58, 38, 24]));
+  def('Casetones rojos y oro', coffer([214, 172, 74], [140, 30, 36], [230, 190, 90], [214, 172, 74]));
+  def('Techo de lamas blancas', P((a, t) => each(a, t, (x, y) => ((y & 3) === 3 ? a.vary([150, 150, 146], 0.03) : a.vary([238, 236, 230], 0.02)))));
+  // Artesonado mudéjar: lacería de madera con los huecos de la estrella pintados de colores.
+  def('Artesonado mudéjar policromado', P((a, t) => each(a, t, (x, y) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+    const strap = Math.abs(dx - dy) < 0.6 || Math.abs(dx + dy - 7) < 0.6 || Math.abs(Math.max(dx, dy) - 4.5) < 0.6 || Math.min(x, y, 15 - x, 15 - y) === 0;
+    if (strap) return a.vary([214, 176, 96], 0.04);
+    if (Math.max(dx, dy) < 4.5 && dx + dy < 7) return a.vary(dx + dy < 3 ? [40, 110, 70] : [160, 40, 40], 0.04);
+    return a.vary((x < 8) === (y < 8) ? [36, 60, 130] : [92, 58, 34], 0.04);
+  })));
+  // Cristal emplomado pintado: rombos de colores con su plomo.
+  def('Techo de cristal emplomado', P((a, t) => each(a, t, (x, y) => {
+    const p = (x + y) & 7, q = (x - y + 16) & 7;
+    if (p === 0 || q === 0) return a.vary([60, 60, 64], 0.03);
+    const cols = [[200, 170, 80], [120, 160, 200], [180, 60, 70], [220, 210, 170]];
+    return a.vary(cols[(((x + y) >> 3) + ((x - y + 16) >> 3)) & 3], 0.05);
+  })));
+  // Techo de tela: paño fruncido, con pliegues en diagonal.
+  def('Techo de tela drapeada', P((a, t) => each(a, t, (x, y) => a.vary(a.sh([232, 220, 196], 0.86 + Math.abs(Math.sin((x + y) * 0.55)) * 0.2), 0.02))));
+  // Escayola con cenefa: moldura en el borde, con dentellones.
+  def('Techo de escayola con cenefa', P((a, t) => each(a, t, (x, y) => {
+    const d = Math.min(x, y, 15 - x, 15 - y), along = d === Math.min(y, 15 - y) ? x : y, c = [238, 236, 228];
+    if (d === 0) return a.vary(a.sh(c, 0.84), 0.01);
+    if (d === 1) return a.vary(a.sh(c, 1.06), 0.01);
+    if (d === 2) return a.vary(a.sh(c, along % 3 === 0 ? 0.78 : 1.04), 0.01);   // dentellones
+    if (d === 3) return a.vary(a.sh(c, 0.88), 0.01);
+    return a.vary(a.sh(c, 0.97), 0.01);
+  })));
+
+  const W = 48, C = 23.5;
+  // Bóveda de crucería pintada: plementos azules con estrellas doradas y los nervios de piedra en cruz y en aspa.
+  defBig('Bóveda de crucería pintada', (a, X, Y) => {
+    const dx = X - C, dy = Y - C, d = Math.min(X, Y, W - 1 - X, W - 1 - Y);
+    const rib = Math.abs(Math.abs(dx) - Math.abs(dy)) < 1.2 || Math.abs(dx) < 1 || Math.abs(dy) < 1 || d < 2;
+    if (Math.hypot(dx, dy) < 3) return a.vary([214, 176, 80], 0.05);                    // clave
+    if (rib) return a.vary([196, 188, 170], 0.03);
+    if (((X * 13 + Y * 7) % 37) === 0) return [236, 200, 90];
+    return a.vary([30, 46, 110], 0.04);
+  });
+  // Lucernario pintado: un trampantojo octogonal con balaustrada y cielo en el centro.
+  defBig('Lucernario pintado', (a, X, Y) => {
+    const dx = Math.abs(X - C), dy = Math.abs(Y - C), oct = Math.max(dx, dy, (dx + dy) / 1.414);
+    if (oct > 22) return a.vary([238, 236, 228], 0.015);
+    if (oct > 20.5) return a.vary([214, 176, 80], 0.04);
+    if (oct > 16) {
+      const ang = Math.atan2(Y - C, X - C), bal = Math.floor((ang + Math.PI) * 9) % 2 === 0;
+      return a.vary(oct > 19 || oct < 17 ? [200, 192, 176] : bal ? [228, 222, 208] : [120, 150, 190], 0.03);   // balaustrada
+    }
+    const cloud = Math.sin(X * 0.3 + Math.sin(Y * 0.2) * 2) + Math.sin(Y * 0.35) > 1.1;
+    return a.vary(cloud ? [250, 250, 246] : a.mix([200, 224, 244], [120, 170, 226], oct / 16), 0.02);
+  });
+  // Cúpula de casetones: anillos de casetones que se hacen pequeños hacia el óculo del centro.
+  defBig('Cúpula de casetones', (a, X, Y) => {
+    const dx = X - C, dy = Y - C, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    if (r < 4) return a.vary([226, 236, 246], 0.02);                                     // óculo
+    if (r < 5) return a.vary([200, 192, 176], 0.03);
+    if (r > 23) return a.vary([214, 206, 190], 0.02);
+    const ringW = 4.5, k = Math.floor((r - 5) / ringW), fr = ((r - 5) % ringW) / ringW;
+    const cells = 16, sec = ((ang + Math.PI) / (2 * Math.PI)) * cells, fs = sec - Math.floor(sec);
+    const frame = fr < 0.22 || fs < 0.14 || fs > 0.86;
+    if (frame) return a.vary([214, 206, 190], 0.02);
+    return a.vary(a.sh([188, 178, 160], 0.78 + fr * 0.25 - k * 0.02), 0.02);
+  });
+
+  const tab = INVENTORY_TABS.find((x) => x.name === 'Pinturas');
+  if (tab) {
+    const t = tab.groups.find((x) => x.name === 'Techos');
+    if (t) { t.items.push(...ceilings); t.items.sort((p, q) => BLOCKS[p].name.localeCompare(BLOCKS[q].name, 'es')); }
+    const g = tab.groups.find((x) => x.name === 'Motivos grandes');
+    if (g) g.items.push(...bigs);
+    tab.items = tab.groups.flatMap((x) => x.items);
+  }
+  V11.paints.ceiling.push(...ceilings);
+  V11.paints.big.push(...bigs);
+}
+
+// ---------- Setos y topiaria ----------
+// Setos macizos de boj, tejo, laurel y aligustre variegado: el bloque (hoja recortada, densa), con sus escaleras, su losa
+// (seto bajo) y su muro (seto fino que se une a los de al lado: el de detrás de una valla). Y piezas de topiaria de boj y
+// de tejo para montar formas: bola, cono en tres tramos (base, medio y punta, que se apilan), arco (para pasar por debajo;
+// a lo largo de x o de z) y remate redondeado (para lo alto de un seto). No se pintan (canPaint).
+V11.hedges = [];
+V11.topiary = [];
+{
+  const tileFor = (c, vari) => newTile((a, t) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = pixNoise(x, y, 71), m = pixNoise(x >> 1, y >> 1, 13);
+      let col = a.sh(c, 0.72 + m * 0.3 + (n > 0.8 ? 0.18 : 0) - (n < 0.12 ? 0.25 : 0));
+      if (vari && pixNoise(x, y, 29) > 0.82) col = a.mix(col, [230, 224, 150], 0.7);
+      a.px(t, x, y, a.vary(col, 0.06));
+    }
+  });
+  const kinds = [['boj', [52, 104, 44]], ['tejo', [30, 68, 40]], ['laurel', [70, 122, 56]], ['aligustre variegado', [76, 118, 52], true]];
+  const tiles = {};
+  for (const [nm, c, vari] of kinds) {
+    const tile = tileFor(c, vari);
+    tiles[nm] = tile;
+    const mat = cube('Seto de ' + nm, tile, { sound: 'grass' });
+    const fam = family(mat, 'seto de ' + nm, { stairName: 'Escaleras de seto de ' + nm, slabName: 'Seto bajo de ' + nm });
+    const wall = newIds(1);
+    defConnected(wall, 'Seto fino de ' + nm, tile, 'wall', 'hedge');
+    BLOCKS[wall].sound = 'grass';
+    V11.hedges.push(mat, fam.stairs, fam.slab, wall);
+  }
+  const piece = (name, tile, boxes16, extra) => {
+    const id = cube(name, tile, Object.assign({ shape: 'boxes', boxes: boxes16.map((b) => box(b)), opaque: false, cullSelf: false, sound: 'grass' }, extra));
+    V11.topiary.push(id);
+    return id;
+  };
+  for (const nm of ['boj', 'tejo']) {
+    const t = tiles[nm];
+    piece('Bola de seto de ' + nm, t, [[4, 0, 4, 12, 1, 12], [2, 1, 2, 14, 3, 14], [1, 3, 1, 15, 11, 15], [2, 11, 2, 14, 13, 14], [4, 13, 4, 12, 15, 12]]);
+    // Cono en tres tramos (como las agujas estrechas de los tejados): de 15 de ancho abajo a una punta.
+    ['base', 'medio', 'punta'].forEach((part, p) => {
+      const boxes = Array.from({ length: 8 }, (_, k) => {
+        const L = p * 8 + k, r = Math.max(0.5, 7.5 * (1 - L / 24));
+        return [8 - r, k * 2, 8 - r, 8 + r, k * 2 + 2, 8 + r];
+      });
+      piece('Cono de seto de ' + nm + ' (' + part + ')', t, boxes, { support: true });
+    });
+    // Arco: el bloque de encima de un paso de un bloque de ancho, con el hueco en medio punto. Estado 0: a lo largo de x.
+    const base = newIds(2);
+    for (let s = 0; s < 2; s++) {
+      const boxes = [];
+      for (let i = 0; i < 8; i++) {
+        const c = i * 2 + 1, y0 = Math.round(10 * Math.sqrt(Math.max(0, 1 - ((c - 8) / 8) ** 2)));
+        boxes.push(s === 0 ? [i * 2, y0, 2, i * 2 + 2, 16, 14] : [2, y0, i * 2, 14, 16, i * 2 + 2]);
+      }
+      defBlock(base + s, 'Arco de seto de ' + nm, t, {
+        shape: 'boxes', boxes: boxes.map((b) => box(b)), opaque: false, cullSelf: false, sound: 'grass', item: base,
+        place: (cc) => base + (Math.abs(cc.look.x) > Math.abs(cc.look.z) ? 1 : 0),
+        rotate: (id) => base + ((id - base + 1) % 2),
+      });
+    }
+    V11.topiary.push(base);
+    piece('Remate redondeado de seto de ' + nm, t, [[0, 0, 0, 16, 10, 16], [1, 10, 1, 15, 12, 15], [3, 12, 3, 13, 13.5, 13]]);
+  }
+}
+
+// ---------- Plantas grandes de jardín ----------
+// En el suelo, más anchas y más altas que las de siempre (hasta dos bloques y medio): matas de lavanda, hortensias,
+// agapantos, rododendros, adelfas, hierba de la pampa, palmitos y helechos arborescentes. Se dibujan como las de las
+// macetas (plantCanvas y DRAW11) y el mallador las estira (bigCross: tramos de alto h y ancho w).
+V11.gardenPlants = [];
+{
+  const list = [
+    ['Mata de lavanda', 1, 1.5, 1.1, 'blades', { leaf: [110, 130, 100], count: 22, len: 12, spread: 1.9, shorter: 0.3, bloom: [150, 110, 210] }],
+    ['Hortensia en mata', 1, 1.6, 1.3, 'bush', { leaf: [60, 120, 52], flower: [112, 142, 222], ball: 2.6, flowers: 7, h: 14, w: 16, blobs: 14 }],
+    ['Agapanto', 1, 1.4, 1.4, 'blades', { leaf: [62, 126, 58], count: 12, len: 9, spread: 2.2, thick: 2, bloom: [90, 110, 220] }],
+    ['Rododendro', 2, 1.7, 1.25, 'bush', { leaf: [40, 90, 40], flower: [222, 90, 150], ball: 2.4, flowers: 12, h: 28, w: 16, blobs: 22 }],
+    ['Adelfa', 2, 1.5, 1.25, 'bush', { leaf: [70, 120, 64], flower: [240, 140, 170], flowers: 14, h: 28, w: 14, blobs: 18, stem: [110, 100, 70] }],
+    ['Hierba de la pampa', 2, 1.6, 1.3, 'blades', { leaf: [150, 160, 110], count: 24, len: 28, spread: 1.3, shorter: 0.25, bloom: [240, 232, 210], droop: 2 }],
+    ['Palmito', 2, 1.8, 1.25, 'palm', { leaf: [76, 120, 64], stems: 9 }],
+    ['Helecho arborescente', 2, 1.8, 1.3, 'tufts', { leaf: [60, 130, 50], bark: [80, 60, 40], trunks: 1, trunkW: 2, top: 0.35, leaves: 17, len: 8, droop: true }],
+  ];
+  for (const [name, n, w, h, kind, opts] of list) {
+    const C = plantCanvas(n, hash11(name));
+    DRAW11[kind](C, opts);
+    const tiles = Array.from({ length: n }, (_, k) => newTile((a, t) => {
+      a.blank(t);
+      const y0 = C.H - 16 * (k + 1);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = C.pix[(y0 + y) * 16 + x]; if (c) a.px(t, x, y, c); }
+    }));
+    const icon = n === 1 ? tiles[0] : newTile((a, t) => {
+      a.blank(t);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        let c = null;
+        for (let j = 0; j < n && !c; j++) for (let i = 0; i < n && !c; i++) { const sx = Math.round(8 + (x - 8) * n + i - (n >> 1)), sy = y * n + j; if (sx >= 0 && sx < 16) c = C.pix[sy * 16 + sx]; }
+        if (c) a.px(t, x, y, c);
+      }
+    });
+    V11.gardenPlants.push(cube(name, icon, Object.assign({}, PLANT, { canStay: (get, x, y, z, id) => onSoil11(get, x, y, z) || get(x, y - 1, z) === id, sound: 'grass',
+      bigCross: { tiles, w, h, n, seed: hash11(name), paint: (CC) => DRAW11[kind](CC, opts) } })));
+  }
+  // Menú: Naturaleza > Setos y topiaria, y Plantas de jardín, detrás de Plantas de maceta.
+  const nat = INVENTORY_TABS.find((x) => x.name === 'Naturaleza');
+  if (nat && nat.groups) {
+    const i = nat.groups.findIndex((g) => g.name === 'Plantas de maceta');
+    nat.groups.splice(i >= 0 ? i + 1 : nat.groups.length, 0, { name: 'Plantas de jardín', items: V11.gardenPlants.slice() }, { name: 'Setos y topiaria', items: [...V11.hedges, ...V11.topiary] });
+    nat.items = nat.groups.flatMap((g) => g.items);
+  }
+}
+
+// ---------- Árboles pequeños, flores grandes y tronco de topiaria ----------
+// Como las plantas de jardín (bigCross: crecen al apilarlas). Formas nuevas de DRAW11: espiga de flores (malva real,
+// dedalera), girasol y llorón (sauce). Y un tronco fino para poner una bola o un cono de seto encima (topiaria «de pie»).
+// Detrás de todo, para no mover ningún identificador.
+V11.smallTrees = [];
+V11.bigFlowers = [];
+{
+  DRAW11.spike = (C, o) => {
+    const { r, B, H } = C;
+    for (let i = 0; i < (o.stems || 2); i++) {
+      const x = 6 + i * 4 + (r() - 0.5), top = 2 + r() * 4;
+      C.line(x, B, x, top, o.stem || C11.stem);
+      for (let y = top; y < top + (B - top) * 0.62; y += 2.2) C.flower(x + (Math.floor(y) % 2 ? -1.2 : 1.2), y, C.vary(o.flower, 0.08), o.eye);
+    }
+    C.blob(8, B - 2, 6, 2.5, o.leaf || C11.leaf, 0.95);
+    void H;
+  };
+  DRAW11.sunflower = (C, o) => {
+    const { B } = C, hy = 6, hx = 8;
+    C.line(8, B, 8, hy + 4, [80, 130, 50], 2);
+    for (let y = B - 4; y > hy + 8; y -= 6) { C.blob(5, y, 3, 1.4, C11.leaf, 1); C.blob(11, y - 2, 3, 1.4, C11.leaf, 1); }
+    for (let y = hy - 7; y <= hy + 7; y++) for (let x = hx - 7; x <= hx + 7; x++) {
+      const d = Math.hypot(x - hx, y - hy);
+      if (d < 3.6) C.set(x, y, C.vary([110, 70, 30], 0.1));
+      else if (d < 6.8 && (Math.round(Math.atan2(y - hy, x - hx) * 4) % 2 === 0 || d < 5.2)) C.set(x, y, C.vary([250, 200, 40], 0.08));
+    }
+  };
+  DRAW11.weeping = (C, o) => {
+    const { r, B, H } = C, top = 4;
+    for (let y = B; y > top + 3; y--) { C.set(8, y, C.vary(C11.bark, 0.08)); C.set(9, y, C.vary(C.shade(C11.bark, 0.8), 0.08)); }
+    C.blob(8, top + 2, 7, 3.5, o.leaf, 0.95);
+    for (let i = 0; i < 14; i++) {
+      let x = 1 + r() * 14, y = top + 2 + r() * 2;
+      const end = H * (0.55 + r() * 0.35);
+      while (y < end) { C.set(x, y, C.vary(C.shade(o.leaf, 0.9 + r() * 0.3), 0.1)); if (r() < 0.5) C.set(x + (x < 8 ? -1 : 1), y, C.vary(o.leaf, 0.1)); y += 1; x += (x < 8 ? -0.12 : 0.12); }
+    }
+  };
+  const make = (name, n, w, h, kind, opts, list) => {
+    const paint = (CC) => {
+      DRAW11[kind](CC, opts);
+      if (opts.bigBloom) for (let i = 0; i < opts.bigBloom; i++) { const x = 3 + (i * 10 / Math.max(1, opts.bigBloom - 1)), y = 2 + (i % 2) * 2; CC.flower(x, y, opts.bloomColor, opts.eye, true); }
+    };
+    const C = plantCanvas(n, hash11(name));
+    paint(C);
+    const tiles = Array.from({ length: n }, (_, k) => newTile((a, t) => {
+      a.blank(t);
+      const y0 = C.H - 16 * (k + 1);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = C.pix[(y0 + y) * 16 + x]; if (c) a.px(t, x, y, c); }
+    }));
+    const icon = n === 1 ? tiles[0] : newTile((a, t) => {
+      a.blank(t);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        let c = null;
+        for (let j = 0; j < n && !c; j++) for (let i = 0; i < n && !c; i++) { const sx = Math.round(8 + (x - 8) * n + i - (n >> 1)), sy = y * n + j; if (sx >= 0 && sx < 16) c = C.pix[sy * 16 + sx]; }
+        if (c) a.px(t, x, y, c);
+      }
+    });
+    list.push(cube(name, icon, Object.assign({}, PLANT, { canStay: (get, x, y, z, id) => onSoil11(get, x, y, z) || get(x, y - 1, z) === id, sound: 'grass',
+      bigCross: { tiles, w, h, n, seed: hash11(name), paint } })));
+  };
+  // Árboles pequeños (unos tres bloques de alto y casi dos de ancho).
+  const T = (name, opts) => make(name, 3, 1.8, 1.0, opts.kind || 'tree', opts, V11.smallTrees);
+  T('Arce japonés', { leaf: [180, 44, 40], crownH: 30, rx: 8, blobs: 30, twist: true });
+  T('Cerezo en flor', { leaf: [236, 168, 196], crownH: 30, rx: 8, blobs: 30, fruit: [250, 220, 230], fruits: 18, bark: [90, 60, 50] });
+  T('Magnolio', { leaf: [50, 106, 50], crownH: 32, rx: 8, blobs: 30, fruit: [248, 240, 236], fruits: 14 });
+  T('Granado', { leaf: [70, 124, 50], crownH: 28, rx: 8, blobs: 28, fruit: [200, 40, 40], fruits: 12, twist: true });
+  T('Mimosa', { leaf: [120, 150, 70], crownH: 30, rx: 8, blobs: 28, fruit: [250, 220, 50], fruits: 30 });
+  T('Árbol de Júpiter', { leaf: [214, 110, 170], crownH: 28, rx: 8, blobs: 30, bark: [120, 100, 90] });
+  T('Abedul joven', { leaf: [110, 160, 70], crownH: 30, rx: 7, blobs: 26, bark: [226, 224, 214], trunkW: 1 });
+  T('Sauce llorón', { kind: 'weeping', leaf: [110, 160, 70] });
+  // Flores grandes.
+  make('Girasol gigante', 2, 1.3, 1.25, 'sunflower', {}, V11.bigFlowers);
+  make('Malva real', 2, 1.2, 1.25, 'spike', { flower: [220, 90, 140], eye: [250, 230, 120], stems: 2 }, V11.bigFlowers);
+  make('Dedalera', 2, 1.1, 1.1, 'spike', { flower: [180, 90, 190], eye: [240, 230, 240], stems: 2 }, V11.bigFlowers);
+  make('Dalia', 1, 1.5, 1.2, 'bush', { leaf: [60, 116, 50], flower: [230, 80, 40], ball: 2.8, flowers: 5, h: 13, w: 15 }, V11.bigFlowers);
+  make('Lirio azul grande', 1, 1.4, 1.3, 'blades', { leaf: [70, 130, 70], count: 10, len: 11, spread: 1.4, thick: 2, bigBloom: 4, bloomColor: [90, 80, 200], eye: [240, 210, 60] }, V11.bigFlowers);
+  make('Peonía en mata', 1, 1.6, 1.2, 'bush', { leaf: [62, 120, 52], flower: [240, 150, 180], ball: 2.7, flowers: 6, h: 13, w: 16, blobs: 12 }, V11.bigFlowers);
+
+  // Tronco de topiaria: fino y derecho, para una bola o un cono de seto encima (se apilan: un tronco más alto).
+  const tBark = newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, a.vary(a.sh([110, 80, 52], (x % 3 === 0 ? 0.8 : 1) * ((y * 5 + x) % 7 === 0 ? 0.85 : 1)), 0.05)); });
+  // Plantas que crecen al apilarlas: para cada tamaño al que se llega (de 1 a 4 encima) la planta se dibuja otra vez con
+  // más resolución (2x o 3x: tantas veces como crece, redondeado), repartida en columnas y filas de casillas
+  // (bigCross.levels[S]). Así, más grande, tiene más detalle en vez de píxeles más gordos. Hasta 3x (para no llenar el
+  // atlas de texturas).
+  for (const id of [...V11.gardenPlants, ...V11.smallTrees, ...V11.bigFlowers]) {
+    const bc = BLOCKS[id].bigCross, total = bc.n * bc.h, levels = {};
+    for (let up = 1; up <= 4; up++) {
+      const S = Math.min(3, Math.max(1, Math.round((total + up) / total)));
+      if (S > 1 && !levels[S]) { const CC = plantCanvas(bc.n, bc.seed, S); bc.paint(CC); levels[S] = canvasTiles(CC); }
+    }
+    bc.levels = levels;
+  }
+
+  V11.topiaryTrunk = cube('Tronco de topiaria', tBark, { shape: 'boxes', boxes: [box([7, 0, 7, 9, 16, 9])], opaque: false, blocksLight: false, cullSelf: false, sound: 'wood', support: true });
+
+  const nat = INVENTORY_TABS.find((x) => x.name === 'Naturaleza');
+  if (nat && nat.groups) {
+    const i = nat.groups.findIndex((g) => g.name === 'Plantas de jardín');
+    nat.groups.splice(i >= 0 ? i + 1 : nat.groups.length, 0, { name: 'Árboles pequeños', items: V11.smallTrees.slice() }, { name: 'Flores grandes', items: V11.bigFlowers.slice() });
+    const g = nat.groups.find((x) => x.name === 'Setos y topiaria');
+    if (g) g.items.push(V11.topiaryTrunk);
+    nat.items = nat.groups.flatMap((x) => x.items);
+  }
+}
+
+// ---------- Más macetas y maceteros ----------
+// Como las de antes (pot: { plant, empty }; clic derecho con una planta la planta; sin ella, la quita: game.js). Las
+// pequeñas admiten las mismas plantas que la maceta de siempre; las grandes (macetón de jardín, jardinera de piedra y
+// caja de Versalles), además, las plantas de jardín, los árboles pequeños y las flores grandes; la colgante de cerámica,
+// las bajas y las colgantes. Detrás de todo, para no mover ningún identificador.
+V11.containers2 = [];
+{
+  const P = (painter) => newTile(painter);
+  const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
+  const side = (c, rim, band) => P((a, t) => each(a, t, (x, y) => (y === rim ? a.sh(c, 0.72) : band && y === band.y ? a.vary(band.c, 0.04) : a.vary(c, 0.06))));
+  const top = (c, lo, hi) => P((a, t) => each(a, t, (x, y) => (x >= lo && x <= hi && y >= lo && y <= hi ? a.vary([75, 50, 32], 0.15) : a.vary(a.sh(c, 1.05), 0.05))));
+  const flat = (c) => P((a, t) => each(a, t, () => a.vary(c, 0.06)));
+  const ribs = (c) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, y % 4 === 0 ? 1.2 : y % 4 === 1 ? 0.85 : 1), 0.03)));
+  const wicker = (c) => P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, (x + (y >> 1)) % 3 === 0 ? 0.75 : 1.05), 0.06)));
+  const iron = [56, 54, 52], TERRA = [176, 92, 58], STONE = [190, 186, 176], GREEN = [52, 96, 66], WHITE = [236, 234, 226];
+  const tIron = P((a, t) => a.metal(t, iron)), tWhite = flat(WHITE);
+  // Caja de Versalles: paneles verdes con su marco blanco.
+  const tVers = P((a, t) => each(a, t, (x, y) => { const d = Math.min(x, y, 15 - x, 15 - y); return a.vary(d < 1 || d === 3 ? WHITE : GREEN, 0.04); }));
+  const T = (b, t) => Object.assign(box(b), { t });
+  const kinds = [
+    { name: 'Maceta de terracota alta', label: 'Maceta alta con ', top: 12 / 16, scale: 1, tex: { side: side(TERRA, 4), top: top(TERRA, 5, 10), bottom: flat(TERRA) },
+      boxes: [box([4.5, 0, 4.5, 11.5, 10.5, 11.5]), box([4, 10, 4, 12, 12, 12])] },
+    { name: 'Maceta de cerámica azul', label: 'Maceta azul con ', top: 9.5 / 16, scale: 1, tex: { side: side([46, 84, 160], 6, { y: 10, c: WHITE }), top: top([46, 84, 160], 5, 10), bottom: flat([46, 84, 160]) },
+      boxes: [box([4, 0, 4, 12, 8.5, 12]), box([3.5, 8, 3.5, 12.5, 9.5, 12.5])] },
+    { name: 'Maceta de zinc', label: 'Maceta de zinc con ', top: 9.5 / 16, scale: 1, tex: { side: ribs([150, 156, 160]), top: top([150, 156, 160], 5, 10), bottom: flat([150, 156, 160]) },
+      boxes: [box([4, 0, 4, 12, 8.5, 12]), box([3.6, 8.5, 3.6, 12.4, 9.5, 12.4])] },
+    { name: 'Macetero de mimbre', label: 'Macetero de mimbre con ', top: 8 / 16, scale: 1.1, tex: { side: wicker([176, 136, 86]), top: top([176, 136, 86], 4, 11), bottom: wicker([176, 136, 86]) },
+      boxes: [box([3, 0, 3, 13, 8, 13])] },
+    { name: 'Macetero de hierro con patas', label: 'Macetero de hierro con ', top: 10 / 16, scale: 1, tex: { side: tIron, top: top(iron, 4, 11), bottom: tIron },
+      boxes: [box([4, 0, 4, 5, 6, 5]), box([11, 0, 4, 12, 6, 5]), box([4, 0, 11, 5, 6, 12]), box([11, 0, 11, 12, 6, 12]), box([3, 6, 3, 13, 9.5, 13]), box([2.5, 9, 2.5, 13.5, 10, 13.5])] },
+    { name: 'Macetón de jardín', label: 'Macetón con ', top: 13 / 16, scale: 1.3, big: true, tex: { side: side(STONE, 3), top: top(STONE, 3, 12), bottom: flat(STONE) },
+      boxes: [box([5, 0, 5, 11, 2, 11]), box([6, 2, 6, 10, 4, 10]), box([2, 4, 2, 14, 11.5, 14]), box([1.5, 11, 1.5, 14.5, 13, 14.5])] },
+    { name: 'Jardinera de piedra', label: 'Jardinera de piedra con ', top: 11 / 16, scale: 1.3, big: true, tex: { side: side(STONE, 5), top: top(STONE, 2, 13), bottom: flat(STONE) },
+      boxes: [box([0.5, 0, 0.5, 15.5, 9.5, 15.5]), box([0, 9, 0, 16, 11, 16])] },
+    { name: 'Caja de Versalles', label: 'Caja de Versalles con ', top: 13 / 16, scale: 1.3, big: true, tex: { side: tVers, top: top(GREEN, 3, 12), bottom: flat(GREEN) },
+      boxes: [box([2, 1, 2, 14, 13, 14]), T([1, 0, 1, 3, 14, 3], tWhite), T([13, 0, 1, 15, 14, 3], tWhite), T([1, 0, 13, 3, 14, 15], tWhite), T([13, 0, 13, 15, 14, 15], tWhite),
+        T([1.5, 14, 1.5, 2.5, 15, 2.5], tWhite), T([13.5, 14, 1.5, 14.5, 15, 2.5], tWhite), T([1.5, 14, 13.5, 2.5, 15, 14.5], tWhite), T([13.5, 14, 13.5, 14.5, 15, 14.5], tWhite)] },
+  ];
+  // Colgante de cerámica: cuenco blanco con su cordón, colgado de un bloque o de una cadena.
+  const tCeramic = P((a, t) => each(a, t, (x, y) => a.vary(y === 3 || y === 6 ? [70, 110, 170] : WHITE, 0.03)));
+  const tCord = P((a, t) => each(a, t, (x, y) => a.vary((x + y) % 3 ? [200, 186, 150] : [170, 156, 120], 0.04)));
+  kinds.push({ name: 'Maceta colgante de cerámica', label: 'Colgante de cerámica con ', top: 10 / 16, scale: 1, hanging: true,
+    tex: { side: tCeramic, top: top(WHITE, 6, 9), bottom: tCeramic },
+    boxes: [box([4.5, 6, 4.5, 11.5, 10, 11.5]), box([5.5, 5, 5.5, 10.5, 6, 10.5]),
+      ...[[4.7, 7.5], [10.8, 7.5], [7.5, 4.7], [7.5, 10.8]].map(([x, z]) => T([x, 10, z, x + 0.5, 15.5, z + 0.5], tCord)),
+      T([7.5, 15.5, 7.5, 8.5, 16, 8.5], tCord)] });
+
+  // Plantas: las de la maceta de siempre (las de antes y las de la versión 11) y, en las grandes, las de jardín.
+  const potPlants = [];
+  for (const d of BLOCKS) if (d && BLOCKS[d.id] === d && d.interact === 'pot' && d.pot && d.pot.plant && (d.pot.empty || DECOR2.pot) === DECOR2.pot && !potPlants.includes(d.pot.plant)) potPlants.push(d.pot.plant);
+  const garden = [...V11.gardenPlants, ...V11.smallTrees, ...V11.bigFlowers];
+  // Una planta de jardín en una maceta grande: sus tramos, a su tamaño (un poco menor que en el suelo).
+  const gardenCrosses = (plant, topY) => {
+    const bc = BLOCKS[plant].bigCross, s = 0.85;
+    return bc.tiles.map((tile, k) => ({ tile, y0: topY - 0.05 + k * bc.h * s, h: bc.h * s, w: bc.w * s, still: true }));
+  };
+  for (const k of kinds) {
+    const empty = newIds(1);
+    defBlock(empty, k.name, k.tex, {
+      shape: 'boxes', boxes: k.boxes, opaque: false, blocksLight: false, cullSelf: false, solid: true,
+      interact: 'pot', pot: { plant: 0, empty }, sound: k.hanging ? 'stone' : 'stone', canStay: k.hanging ? hangsBelow : solidBelow,
+    });
+    V11.containers2.push(empty);
+    const plants = k.hanging ? V11.plants.filter((p) => p.n === 1).map((p) => p.id) : [...potPlants, ...(k.big ? garden : [])];
+    for (const plant of plants) {
+      const id = newIds(1), e = BLOCKS[empty];
+      defBlock(id, k.label + BLOCKS[plant].name.toLowerCase(), 0, {
+        shape: 'boxes', boxes: e.boxes, opaque: false, blocksLight: false, cullSelf: false, solid: true,
+        item: empty, interact: 'pot', pot: { plant, empty }, sound: e.sound, canStay: e.canStay,
+        innerCross: BLOCKS[plant].bigCross ? gardenCrosses(plant, k.top) : potCrosses11(plant, k.top, k.scale, k.hanging),
+      });
+      BLOCKS[id].tex = e.tex.slice();
+      V11.potted.push(id);
+    }
+  }
+  potFor.map = null;   // (se vuelve a hacer la lista de macetas con plantas, con las nuevas)
+  // Menú: Naturaleza > Plantas de maceta, detrás de las otras macetas.
+  const nat = INVENTORY_TABS.find((x) => x.name === 'Naturaleza');
+  const g = nat && nat.groups && nat.groups.find((x) => x.name === 'Plantas de maceta');
+  if (g) {
+    const i = g.items.indexOf(V11.hanging);
+    g.items.splice(i >= 0 ? i + 1 : g.items.length, 0, ...V11.containers2);
+    nat.items = nat.groups.flatMap((x) => x.items);
+  }
+}
+
+// ---------- Arcos de seto por piezas ----------
+// Para hacer arcos más anchos que el «Arco de seto» (de un bloque). Medio arco: un bloque de ancho, del pilar hacia el
+// centro; dos forman un arco sobre un paso de 2. Medio arco grande: tres piezas (abajo, arriba y arriba hacia el centro;
+// la de abajo hacia el centro queda vacía) que forman un cuarto de arco de dos de alto; dos, un arco sobre un paso de 4.
+// Clave: el trozo recto de arriba, para poner en medio y ensanchar el paso tanto como se quiera.
+// Se orientan solas: cada pieza mira a sus vecinas a lo largo del muro (halfArch.rank: el pilar o un bloque macizo, 0;
+// medio arco, abajo y arriba, 1; arriba hacia el centro, 2; clave, 3; nada, 9) y pone el pilar hacia el lado de la más baja.
+// Estado: 0, a lo largo de x; 1, a lo largo de z (como el arco de seto: según hacia dónde se mire al ponerla).
+V11.archPieces = [];
+{
+  // Cajas del trozo (i, j) de un cuarto de arco de radio R (en bloques), con el pilar en x = 0 y el centro del paso en x = R:
+  // en columnas de 2, lo macizo de cada una por encima del hueco (media elipse que sube R - 1/4: arriba quedan 4 de grueso).
+  const quarter = (R, i, j) => {
+    const out = [];
+    for (let k = 0; k < 8; k++) {
+      const X = i + (k * 2 + 1) / 16, yh = (R - 0.25) * Math.sqrt(Math.max(0, 1 - ((X - R) / R) ** 2));
+      const y0 = Math.round(Math.min(16, Math.max(0, (yh - j) * 16)) * 2) / 2;
+      if (y0 < 16) out.push([k * 2, y0, 2, k * 2 + 2, 16, 14]);
+    }
+    return out;
+  };
+  const pieces = [
+    ['Medio arco de seto de ', '', quarter(1, 0, 0), 1],
+    ['Medio arco grande de seto de ', ' (abajo)', quarter(2, 0, 0), 1],
+    ['Medio arco grande de seto de ', ' (arriba)', quarter(2, 0, 1), 1],
+    ['Medio arco grande de seto de ', ' (arriba, hacia el centro)', quarter(2, 1, 1), 2],
+    ['Clave de arco de seto de ', '', [[0, 12, 2, 16, 16, 14]], 3],
+  ];
+  const rankOf = (id) => { const d = BLOCKS[id]; return d.halfArch ? d.halfArch.rank : d.solid ? 0 : 9; };
+  for (const nm of ['boj', 'tejo']) {
+    const hedge = BLOCKS.findIndex((d) => d && d.name === 'Seto de ' + nm && d.shape === 'cube'), tile = BLOCKS[hedge].tex[0];
+    for (const [pre, post, b16, rank] of pieces) {
+      const base = newIds(2), cache = new Map();
+      // Cajas según el eje (s) y si va al revés (pilar en el otro lado: m).
+      const boxesFor = (s, m) => {
+        const k = s * 2 + m;
+        let bs = cache.get(k);
+        if (!bs) {
+          bs = b16.map(([x0, y0, z0, x1, y1, z1]) => {
+            const a = m ? [16 - x1, y0, z0, 16 - x0, y1, z1] : [x0, y0, z0, x1, y1, z1];
+            return box(s === 0 ? a : [a[2], a[1], a[0], a[5], a[4], a[3]]);
+          });
+          cache.set(k, bs);
+        }
+        return bs;
+      };
+      for (let s = 0; s < 2; s++) {
+        defBlock(base + s, pre + nm + post, tile, {
+          shape: 'boxes', boxes: boxesFor(s, 0), opaque: false, cullSelf: false, sound: 'grass', item: base, halfArch: { rank },
+          shapeFn: (get, x, y, z, id) => {
+            const ss = id - base, [vx, vz] = ss === 0 ? [1, 0] : [0, 1];
+            const lo = rankOf(get(x - vx, y, z - vz)), hi = rankOf(get(x + vx, y, z + vz));
+            return boxesFor(ss, hi < lo ? 1 : 0);
+          },
+          place: (cc) => base + (Math.abs(cc.look.x) > Math.abs(cc.look.z) ? 1 : 0),
+          rotate: (id) => base + ((id - base + 1) % 2),
+        });
+      }
+      V11.archPieces.push(base);
+    }
+  }
+  const nat = INVENTORY_TABS.find((x) => x.name === 'Naturaleza');
+  const g = nat && nat.groups && nat.groups.find((x) => x.name === 'Setos y topiaria');
+  if (g) {
+    // Detrás de cada «Arco de seto» de su material.
+    for (const nm of ['boj', 'tejo']) {
+      const arch = BLOCKS.findIndex((d) => d && d.name === 'Arco de seto de ' + nm);
+      const mine = V11.archPieces.filter((id) => BLOCKS[id].name.endsWith(' ' + nm) || BLOCKS[id].name.includes(' de ' + nm + ' ('));
+      const i = g.items.indexOf(arch);
+      g.items.splice(i >= 0 ? i + 1 : g.items.length, 0, ...mine);
+    }
+    nat.items = nat.groups.flatMap((x) => x.items);
+  }
 }
 
 // ---------- Cosas de pared en columnas, muros y vallas ----------
@@ -1457,7 +2584,7 @@ const SETTLE = new Set();
     }
     return out;
   };
-  const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege',
+  const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege', 'curtain',
     'chimney', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
   for (let id = 1; id < BLOCKS.length; id++) {
     const def = BLOCKS[id];

@@ -959,7 +959,7 @@ class Game {
     w.paint = new Map();
     if (Array.isArray(meta.paint)) for (let i = 0; i + 1 < meta.paint.length; i += 2) {
       const k = meta.paint[i], p = meta.paint[i + 1];
-      if (canPaint(w.data[Math.floor(k / 6)]) && BLOCKS[p] && BLOCKS[p].paint) w.paint.set(k, p);
+      if (canPaint(w.data[Math.floor(k / 6)]) && PV.ok(p)) w.paint.set(k, p);
     }
     // Agua dentro de las piezas: [índice, nivel, índice, nivel...]. Las partidas anteriores la deducen.
     if (Array.isArray(meta.wet)) for (let i = 0; i + 1 < meta.wet.length; i += 2) { if (WETTABLE[w.data[meta.wet[i]]]) w.wet.set(meta.wet[i], meta.wet[i + 1]); }
@@ -1408,6 +1408,10 @@ class Game {
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
     // Y en fila (puertas anchas): el de los lados depende de esta.
     if (BLOCKS[old].door || BLOCKS[id].door) { this.chunks.markBlock(x, y - 2, z); this.chunks.markBlock(x, y + 2, z); for (const [dx, dz] of DIR_XZ) this.chunks.markBlock(x + dx, y, z + dz); }
+    // Cortinas largas: cada pieza depende de las de alrededor, y el alzapaño, de la altura de toda la columna.
+    if (BLOCKS[old].curtain || BLOCKS[id].curtain) this.chunks.markRange(x - 1, y - 12, z - 1, x + 1, y + 12, z + 1);
+    // Plantas de jardín apiladas: la de abajo dibuja la planta entera, que crece con las de encima.
+    if (BLOCKS[old].bigCross || BLOCKS[id].bigCross) this.chunks.markRange(x, y - 5, z, x, y + 5, z);
     this.refreshFar(x, y, z, x, z);
     if (oldH !== newH) this.chunks.markLight(x, z, Math.min(oldH, newH), Math.max(oldH, newH));
     if (LIGHT_EMIT[old] !== LIGHT_EMIT[id] || LIGHT_STOP[old] !== LIGHT_STOP[id]) this.relight(x, y, z);
@@ -2409,28 +2413,109 @@ class Game {
     for (let f = 0; f < 6; f++) { const p = w.paint.get(i * 6 + f); if (p) list.push(i * 6 + f, p); }
   }
 
-  // Clic derecho con una pintura (pinta) o con la rasqueta o la palanqueta (quita lo suyo) en la cara apuntada.
-  // Agachado: toda la superficie seguida que tenga el mismo acabado que esa cara.
-  paintFace(h, id, def) {
-    const w = this.world, f = this.faceOfNormal(h.n);
-    if (!canPaint(h.id)) { this.toast('Solo se pintan bloques enteros, escaleras y losas'); return; }
-    const start = w.paintAt(h.x, h.y, h.z, f);
-    if (def.scraper) {
-      if (!start) { this.toast('Aquí no hay nada que quitar'); return; }
-      if (BLOCKS[start].paint.kind !== def.scraper) { this.toast(def.scraper === 'floor' ? 'Eso se quita con la rasqueta' : 'Los suelos se quitan con la palanqueta'); return; }
-    } else if (start === id) return;
-    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, start) : [[h.x, h.y, h.z]];
-    const n = this.applyPaint(cells.map(([x, y, z]) => [x, y, z, f, def.scraper ? 0 : id]));
-    if (!n) return;
-    Sound.block('place', def.scraper ? 'metal' : 'cloth');
-    if (n > 1) this.toast((def.scraper ? 'Quitado de ' : 'Pintadas ') + n + ' caras');
+  // ¿Lo que llevas en la mano trabaja con la capa de encima (las capas de desgaste y el cepillo) o con la pintura?
+  paintIsDecal(def) { return def.scraper === 'decal' || !!(def.paint && def.paint.kind === 'decal'); }
+  // La parte de lo pintado (valor de PV, blocks-v11.js) que mira lo de la mano: la capa, o la pintura con su giro.
+  paintPart(def) { return this.paintIsDecal(def) ? (v) => PV.decal(v) : (v) => v % 262144; }
+
+  // Lo que queda en una cara que tiene cur al usar en ella lo de la mano (id, def), o null si no cambia nada. Con una
+  // pintura: la pone (sin tocar la capa de encima); si ya la tenía y rotate, la gira 90°. Con una capa: la pone encima.
+  // La rasqueta y la palanqueta quitan la pintura de su tipo; el cepillo, la capa.
+  paintNew(cur, id, def, rotate) {
+    const p = PV.id(cur), r = PV.rot(cur), d = PV.decal(cur), sub = PV.sub(cur);
+    if (this.paintIsDecal(def)) {
+      if (def.scraper) return d ? PV.make(p, r, 0, sub) : null;
+      return d === id ? null : PV.make(p, r, id, sub);
+    }
+    if (def.scraper) return p && PV.p(cur) && PV.p(cur).kind === def.scraper ? PV.make(0, 0, d) : null;
+    if (p === id) return rotate && !def.paint.big ? PV.make(id, r + 1, d) : null;
+    return PV.make(id, 0, d);
   }
 
-  // Caras seguidas, en el plano de la cara f, que se ven (delante no hay un bloque entero) y tienen el acabado match
-  // (0: sin pintar). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
+  // Clic derecho con una pintura (pinta; otra vez, la gira 90°), una capa de desgaste (la pone encima), o la rasqueta,
+  // la palanqueta o el cepillo (quitan lo suyo) en la cara apuntada. Agachado: toda la superficie seguida que tenga lo
+  // mismo que esa cara.
+  // Pone un motivo grande (n x n) entero con un clic: en uno de 3 x 3, la cara apuntada es el centro; en uno de 2 x 2, el
+  // trozo de arriba a la izquierda. Las caras de alrededor que no se pueden pintar (hueco, bloque delante) se saltan. Otro
+  // clic en otro sitio lo vuelve a poner centrado ahí. La capa de encima de cada cara se queda.
+  paintBigAt(h, id, def, f) {
+    const w = this.world, n = def.paint.big, [U, V] = FACE_UV_AXES[f], lo = -Math.floor((n - 1) / 2), nrm = FACES[f].dir;
+    const all = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const du = lo + i, dv = lo + j;
+      all.push([h.x + U[0] * du + V[0] * dv, h.y + U[1] * du + V[1] * dv, h.z + U[2] * du + V[2] * dv]);
+    }
+    const subs = bigSubs(all, f, n), list = [];
+    all.forEach(([x, y, z], k) => {
+      if (!w.inBounds(x, y, z) || !canPaint(w.get(x, y, z))) return;
+      const front = BLOCKS[w.get(x + nrm[0], y + nrm[1], z + nrm[2])];
+      if (front.opaque && front.shape === 'cube') return;
+      list.push([x, y, z, f, PV.make(id, 0, PV.decal(w.paintAt(x, y, z, f)), subs[k])]);
+    });
+    const c = this.applyPaint(list);
+    if (!c) return;
+    Sound.block('place', 'cloth');
+    if (list.length < n * n) this.toast(BLOCKS[id].name + ': caben ' + list.length + ' de sus ' + n * n + ' trozos aquí');
+  }
+
+  paintFace(h, id, def) {
+    const w = this.world, f = this.faceOfNormal(h.n), decal = this.paintIsDecal(def);
+    if (!canPaint(h.id)) { this.toast('Esto no se puede pintar'); return; }
+    const cur = w.paintAt(h.x, h.y, h.z, f);
+    if (def.scraper) {
+      if (decal ? !PV.decal(cur) : !PV.id(cur)) { this.toast(decal ? 'Aquí no hay ninguna capa que quitar' : 'Aquí no hay nada que quitar'); return; }
+      const k = !decal && PV.p(cur) ? PV.p(cur).kind : null;
+      if (k && k !== def.scraper) { this.toast(k === 'floor' ? 'Los suelos se quitan con la palanqueta' : 'Eso se quita con la rasqueta'); return; }
+    }
+    // Motivo grande con un clic: el motivo entero, centrado en la cara apuntada (agachado, rellena toda la superficie).
+    if (def.paint && def.paint.big && !this.player.sneaking) { this.paintBigAt(h, id, def, f); return; }
+    if (this.paintNew(cur, id, def, true) === null) return;
+    const part = this.paintPart(def);
+    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur)) : [[h.x, h.y, h.z]];
+    const list = [];
+    for (const [x, y, z] of cells) { const v = this.paintNew(w.paintAt(x, y, z, f), id, def, true); if (v !== null) list.push([x, y, z, f, v]); }
+    if (cells.length > 1) this.centerBig(list, def);
+    const n = this.applyPaint(list);
+    if (!n) return;
+    Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    const turned = !def.scraper && !decal && PV.id(cur) === id;
+    if (turned) this.toast('Girado 90°' + (n > 1 ? ' (' + n + ' caras)' : ''));
+    else if (n > 1) this.toast((def.scraper ? 'Quitado de ' : decal ? 'Puesto en ' : 'Pintadas ') + n + ' caras');
+  }
+
+  // Motivo grande pintado de una vez en varias caras (agachado o con L): cada una guarda su trozo, con el dibujo centrado
+  // en lo pintado (bigSubs, blocks-v11.js). list: [[x, y, z, cara, valor], ...], todas de la misma cara.
+  centerBig(list, def) {
+    if (!def.paint || !def.paint.big || !list.length) return;
+    const subs = bigSubs(list.map((q) => q.slice(0, 3)), list[0][3], def.paint.big);
+    list.forEach((q, i) => { q[4] = PV.make(PV.id(q[4]), 0, PV.decal(q[4]), subs[i]); });
+  }
+
+  // Herramientas de construcción (L con una pintura, capa o herramienta de quitar en la mano): lo mismo en todas las caras
+  // de la selección que miran hacia ti (hacia donde miras, al revés) y se ven. Sin girar: pinta, pone o quita.
+  paintSelection(s, id, def) {
+    const w = this.world, d = this.lastDir, v = [d.x, d.y, d.z], ax = v.map(Math.abs), a = ax.indexOf(Math.max(...ax));
+    const n = [0, 0, 0];
+    n[a] = v[a] > 0 ? -1 : 1;
+    const f = this.faceOfNormal(n), list = [];
+    for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) {
+      if (!canPaint(w.get(x, y, z))) continue;
+      const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
+      if (front.opaque && front.shape === 'cube') continue;
+      const nv = this.paintNew(w.paintAt(x, y, z, f), id, def, false);
+      if (nv !== null) list.push([x, y, z, f, nv]);
+    }
+    this.centerBig(list, def);
+    const c = this.applyPaint(list);
+    if (c) Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    this.toast(c ? (def.scraper ? 'Quitado de ' : 'Pintadas ') + c + ' caras (las que miran hacia ti)' : 'En la selección no hay caras que miren hacia ti para eso');
+  }
+
+  // Caras seguidas, en el plano de la cara f, que se ven (delante no hay un bloque entero) y en las que part(lo pintado)
+  // vale match (la pintura con su giro, o la capa; 0: sin nada). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
   // En las escaleras sigue los peldaños: de una escalera pasa también a otra que esté un bloque más adelante o más atrás
   // (en la dirección de la cara), así se pintan todas las huellas, o todas las tabicas, de un tramo.
-  paintRegion(x0, y0, z0, f, match) {
+  paintRegion(x0, y0, z0, f, part, match) {
     const w = this.world, n = FACES[f].dir, axes = [0, 1, 2].filter((a) => !n[a]);
     // Empezando en una escalera solo se pasa a escaleras, y empezando en otra cosa, no se entra en ellas (si no, se
     // pintaría también la cara de arriba de la piedra que hay bajo cada peldaño, que no se ve).
@@ -2442,7 +2527,7 @@ class Game {
       const k = (y * w.sz + z) * w.sx + x;
       if (seen.has(k) || isStairLike(w.data[k]) !== onStairs || (step && !onStairs)) continue;
       seen.add(k);
-      if (!canPaint(w.data[k]) || w.paintAt(x, y, z, f) !== match) continue;
+      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match) continue;
       const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
       if (front.opaque && front.shape === 'cube') continue;
       out.push([x, y, z]);
@@ -2765,6 +2850,8 @@ class Game {
     const def = BLOCKS[id];
     // Con una puerta en la mano, clic encima de otra puerta la apila (en vez de abrirla).
     const stackDoor = def.door && tdef.door && tdef.door.upper && h.n[1] === 1;
+    // Con una cortina larga en la mano, clic debajo de otra igual la alarga (en vez de abrirla o cerrarla).
+    const stackCurtain = def.curtain && tdef.curtain && def.curtain.base === tdef.curtain.base && h.n[1] === -1;
     // Barandilla recta sobre otra igual, mirando hacia un borde libre del bloque: lo añade. Una recta sola pasa a esquina
     // (con curva), girada para seguir a las rectas que ya tenga al lado (si no, hacia donde se mira); una esquina, a U; una
     // U, a cerrada (con el diseño que tuviera: curvas o pilares). Una recta, mirando al borde de enfrente, pasa a tener los
@@ -2791,7 +2878,7 @@ class Game {
     // La rasqueta y la palanqueta quitan lo suyo.
     if (def.paint || def.scraper) { this.paintFace(h, id, def); this.swingT = 1; return; }
     if (SEAT[h.id] && !this.player.sneaking && !this.seat) { this.sitOn(h.x, h.y, h.z); return; }
-    if (tdef.interact && !this.player.sneaking && !stackDoor && this.interact(h) !== false) { this.swingT = 1; return; }
+    if (tdef.interact && !this.player.sneaking && !stackDoor && !stackCurtain && this.interact(h) !== false) { this.swingT = 1; return; }
     if (this.mixOn() && this.mix.radius) { if (!this.guestBlocked('tools')) this.paintMix(h); this.swingT = 1; return; }
     // Huevo de animal: suelta el animal en la celda de delante de la cara apuntada.
     if (def.spawnMob) { this.spawnMobAt(def.spawnMob, h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]); this.swingT = 1; return; }
@@ -2855,7 +2942,7 @@ class Game {
     }
     if (def.bigPainting) { this.placeBigPainting(x, y, z, h.n); return; }
     if (def.bed) { this.placeBed(x, y, z); return; }
-    let place = def.place ? def.place({ n: h.n, look: this.lastDir, upper }) : id;
+    let place = def.place ? def.place({ n: h.n, look: this.lastDir, upper, target: h.id }) : id;
     if (place === null || place === undefined) return;
     // Puerta baja de verja encima de otra: misma orientación y abierta o cerrada igual, para formar una verja alta.
     if (BLOCKS[place].lowSpearGate) {
@@ -2924,6 +3011,25 @@ class Game {
     this.bigMoving = false;
     Sound.block('place', spec.sound === 'metal' ? 'metal' : 'wood');
     this.swingT = 1;
+  }
+
+  // Cortinas largas (blocks-v11.js): abre o cierra la cortina entera, todas las piezas de la misma clase, mirando igual,
+  // que se tocan por arriba, abajo o los lados (como mucho 512).
+  toggleCurtain(x, y, z) {
+    const w = this.world, id0 = w.get(x, y, z), c = BLOCKS[id0].curtain;
+    if (!c) return;
+    const d = (id0 - c.base) & 3, to = c.base + d + (c.open ? 0 : 4), [rx, rz] = CURTAIN_RIGHT[d];
+    const same = (id) => id >= c.base && id < c.base + 8 && ((id - c.base) & 3) === d;
+    const seen = new Set(), q = [[x, y, z]], cells = [];
+    while (q.length && cells.length < 512) {
+      const [a, b, e] = q.pop(), k = this.cellKey(a, b, e);
+      if (seen.has(k) || !w.inBounds(a, b, e) || !same(w.get(a, b, e))) continue;
+      seen.add(k);
+      cells.push([a, b, e]);
+      q.push([a, b + 1, e], [a, b - 1, e], [a + rx, b, e + rz], [a - rx, b, e - rz]);
+    }
+    for (const [a, b, e] of cells) this.setBlock(a, b, e, to);
+    Sound.block('place', 'cloth');
   }
 
   // Abre o cierra la hoja del bloque (x, y, z) y, si la hay, la hoja compañera. Devuelve false si algo estorba.
@@ -3108,6 +3214,8 @@ class Game {
       Sound.block('place', 'wood');
     } else if (def.interact === 'bigPainting') {
       this.cycleBigPainting(h);
+    } else if (def.interact === 'curtain') {
+      this.toggleCurtain(h.x, h.y, h.z);
     } else if (def.interact === 'portcullis') {
       this.setPortcullis(h.x, h.y, h.z, !def.portcullis.up);
     } else if (def.interact === 'gate') {
@@ -3643,7 +3751,8 @@ class Game {
     if (!h) return;
     const main = BLOCKS[h.id].ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : null;
     if (BLOCKS[h.id].ghost && !main) return;
-    const painted = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
+    const pv = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
+    const painted = pv ? PV.id(pv) || PV.decal(pv) : 0;
     const item = painted || itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
     const i = this.hotbar.indexOf(item);
     if (i >= 0) this.selectSlot(i);
@@ -4064,7 +4173,9 @@ class Game {
       case 'KeyX': this.sel.b = this.toolPos(); this.sel.bUp = this.toolUpper(); this.toast('Esquina 2: ' + this.sel.b.join(', ') + (this.sel.bUp ? ' (mitad alta)' : '')); break;
       case 'KeyL': {
         if (!needSel()) break;
-        const id = this.toolBlock(itemOf(this.hotbar[this.slot]));
+        const held = itemOf(this.hotbar[this.slot]), hd = BLOCKS[held];
+        if (hd.paint || hd.scraper) { this.paintSelection(s, held, hd); break; }
+        const id = this.toolBlock(held);
         if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar para rellenar'); break; }
         this.bulkMix = this.mixOn();
         const n = this.bulk((put) => { for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) put(x, y, z, id); });
@@ -4129,7 +4240,7 @@ class Game {
         r.signs = (cb.signs || []).map(([i, t]) => [turn(i), t]);
         r.wet = (cb.wet || []).map(([i, l]) => [turn(i), l]);
         // Las caras de los lados giran con la copia (+x -> +z -> -x -> -z); arriba y abajo se quedan.
-        r.paint = (cb.paint || []).map(([i, f, p]) => [turn(i), [4, 5, 2, 3, 1, 0][f], p]);
+        r.paint = (cb.paint || []).map(([i, f, p]) => [turn(i), [4, 5, 2, 3, 1, 0][f], f === 2 || f === 3 ? PV.make(PV.id(p), PV.rot(p) + (f === 2 ? 1 : 3), PV.decal(p)) : PV.make(PV.id(p), PV.rot(p), PV.decal(p))]);
         this.clipboard = r;
         this.toast('Copia girada 90°');
         break;

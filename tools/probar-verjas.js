@@ -928,10 +928,10 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
   comp('columnas de piedra de catedral: basa, fuste y capitel con la forma de las blancas, y sostienen como ellas',
     nuevas.every((b, i) => JSON.stringify(BLOCKS[b].boxes) === JSON.stringify(BLOCKS[blancas[i]].boxes) && BLOCKS[b].support && BLOCKS[b].sound === BLOCKS[id('Piedra de catedral')].sound));
   comp('una verja se une al fuste de piedra de catedral hasta tocarlo, como al blanco', llegaX(nuevas[1]) === llegaX(FUSTE) && llegaX(FUSTE) > 16, llegaX(nuevas[1]));
-  const g = grupo('Medieval', 'Arcos y columnas'), k = g.items.indexOf(blancas[2]);
+  const g = grupo('Arquitectura', 'Columnas'), k = g.items.indexOf(blancas[2]);
   comp('en el menú, justo detrás de las blancas', nuevas.every((b, i) => g.items[k + 1 + i] === b));
-  const tm = TABS.find((x) => x.name === 'Medieval'), kt = tm.items.indexOf(blancas[2]);
-  comp('y en «Todo» de la pestaña Medieval, también detrás de las blancas (no al final)', nuevas.every((b, i) => tm.items[kt + 1 + i] === b), tm.items.indexOf(nuevas[0]) + ' de ' + tm.items.length);
+  const tm = TABS.find((x) => x.name === 'Arquitectura'), kt = tm.items.indexOf(blancas[2]);
+  comp('y en «Todo» de la pestaña Arquitectura, también detrás de las blancas (no al final)', nuevas.every((b, i) => tm.items[kt + 1 + i] === b), tm.items.indexOf(nuevas[0]) + ' de ' + tm.items.length);
 }
 
 // ---------- Menú: «Todo» en el mismo orden que los grupos ----------

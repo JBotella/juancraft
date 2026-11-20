@@ -595,9 +595,9 @@ class BlockEditor {
     // Tipo: un bloque, o una pintura (de pared o techo, o de suelo) que se pone sobre la cara de un bloque como las de
     // la pestaña Pinturas (blocks-v11.js; se carga en blocks-user.js).
     this.kindS = row('Tipo').appendChild(el('select', 'mc-input'));
-    for (const [v, t] of [['', 'Bloque'], ['wall', 'Pintura de pared o techo'], ['floor', 'Suelo']]) this.kindS.appendChild(el('option', '', t)).value = v;
+    for (const [v, t] of [['', 'Bloque'], ['wall', 'Pintura de pared o techo'], ['floor', 'Suelo'], ['decal', 'Capa de desgaste (encima)']]) this.kindS.appendChild(el('option', '', t)).value = v;
     this.kindS.onchange = () => this.applyKind();
-    this.kindNote = right.appendChild(el('p', 'dlgNote', 'Se pone sobre la cara de un bloque, una escalera o una losa, como las de la pestaña Pinturas: no ocupa sitio. Se dibuja una sola cara. Las de pared y techo se quitan con la rasqueta; los suelos, con la palanqueta.'));
+    this.kindNote = right.appendChild(el('p', 'dlgNote', 'Se pone sobre la cara de un bloque, una escalera, una losa, un tejado, una columna, un muro... como las de la pestaña Pinturas: no ocupa sitio. Se dibuja una sola cara. Las de pared y techo se quitan con la rasqueta; los suelos, con la palanqueta. La capa de desgaste va encima de lo que haya (lo borrado se ve transparente) y se quita con el cepillo.'));
     this.soundS = row('Sonido').appendChild(el('select', 'mc-input'));
     for (const [v, t] of [['stone', 'Piedra'], ['wood', 'Madera'], ['metal', 'Metal'], ['glass', 'Cristal'], ['cloth', 'Tela'], ['sand', 'Arena'], ['gravel', 'Grava'], ['grass', 'Hierba']]) this.soundS.appendChild(el('option', '', t)).value = v;
     this.lightI = row('Luz que da').appendChild(el('input')); this.lightI.type = 'range'; this.lightI.min = 0; this.lightI.max = 15; this.lightI.value = 0;
@@ -744,7 +744,7 @@ class BlockEditor {
     for (const b of live) {
       const row = this.listBox.appendChild(el('div', 'edItem'));
       const info = row.appendChild(el('div', 'edItemInfo'));
-      info.appendChild(el('div', 'saveName', b.name + (b.paintKind === 'floor' ? ' · suelo' : b.paintKind === 'wall' ? ' · pintura' : '')));
+      info.appendChild(el('div', 'saveName', b.name + (b.paintKind === 'floor' ? ' · suelo' : b.paintKind === 'wall' ? ' · pintura' : b.paintKind === 'decal' ? ' · capa' : '')));
       const acts = info.appendChild(el('div', 'edTools'));
       acts.appendChild(el('button', 'mc-btn small', 'Editar')).onclick = () => this.edit(b);
       acts.appendChild(el('button', 'mc-btn small danger', 'Borrar')).onclick = () => this.remove(b);

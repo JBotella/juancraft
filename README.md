@@ -158,7 +158,17 @@ hasta la cumbrera. Chimeneas de ladrillo de toba y de piedra de catedral.
 Pinturas, papel pintado, revestimientos, techos y suelos (pestaña *Pinturas*): una capa sobre la cara de un bloque
 entero que no ocupa sitio, así que en la pared se sigue colgando lo que sea. Clic derecho pinta una cara; agachado,
 toda la superficie seguida. La rasqueta quita lo de paredes y techos; la palanqueta, los suelos. Con acabados de
-palacio y de castillo. Detalles en MANUAL.md.
+palacio y de castillo, fachadas, motivos grandes, capas de desgaste (musgo, humedad, hollín...) y giro del dibujo;
+se pintan también escaleras, losas, tejados, columnas, muros y vallas, y con la L del modo construcción.
+
+Setos de boj, tejo, laurel y aligustre (bloque, escaleras, seto bajo y seto fino), topiaria para montar formas (bola,
+cono, arco, remate) y plantas grandes de jardín (Naturaleza). Más motivos grandes, mosaicos y techos en Pinturas.
+
+Cortinas largas de palacio y con bandó (Muebles): se alargan apilándolas y se ensanchan en fila, con su sobrecortina
+arriba; clic derecho abre o cierra la cortina entera, que se recoge a los lados con su alzapaño.
+
+La pestaña Medieval se reparte por lo que es cada cosa: la nueva Arquitectura (arcos, columnas, murallas), Adornos
+(banderas, escudos, granja y oficios), Construcción, Armas, Muebles y Ciudad. Detalles en MANUAL.md.
 
 ## Versión 10
 

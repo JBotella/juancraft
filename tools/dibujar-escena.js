@@ -351,6 +351,18 @@ const escenas = {
   },
   // Versión 11: plantas en macetas. Fila de delante, bajas en las cinco macetas; detrás, altas y muy altas; y una
   // maceta colgante bajo una viga de piedra.
+  // Versión 11: las macetas añadidas después, cada una con una planta: delante las pequeñas; detrás las grandes con
+  // árboles y plantas de jardín; y la colgante de cerámica bajo una viga.
+  // capturar.js macetas11b --vistas=0 --objetivo=0,1,0 --desde=0.1,0.35,-1 --distancia=11
+  macetas11b: () => {
+    const c = {}, pf = (p, k) => ejec(`potFor(${p}, ${k})`), C2 = ejec('V11.containers2');
+    for (let x = -8; x < 9; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    [['Monstera', 0], ['Geranio rojo', 1], ['Lavanda', 2], ['Hortensia azul', 3], ['Petunia', 4]].forEach(([n, k], i) => { c[(-6 + i * 3) + ',1,-1'] = pf(id(n), C2[k]); });
+    [['Cerezo en flor', 5], ['Rododendro', 6], ['Naranjo', 7], ['Magnolio', 7]].forEach(([n, k], i) => { c[(-6 + i * 4) + ',1,2'] = pf(id(n), C2[k]); });
+    for (let x = 5; x < 9; x++) c[x + ',4,-3'] = PIEDRA;
+    c['6,3,-3'] = pf(id('Potos'), C2[8]); c['7,3,-3'] = pf(id('Hiedra colgante'), C2[8]);
+    return [c, 'arriba'];
+  },
   macetas: () => {
     const c = {}, V = ejec('V11'), pf = (p, k) => ejec(`potFor(${p}, ${k})`);
     const P = (n) => id(n);
@@ -464,6 +476,163 @@ const escenas = {
   },
   // Versión 11: los techos añadidos después, en franjas de 2 de ancho bajo una losa de piedra, para verlos desde abajo.
   // capturar.js techos11b --vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.6 --distancia=4
+  // Versión 11: motivos grandes y capas de desgaste. En el suelo (3 x 3 cada uno, centrados como al pintarlos agachado):
+  // rosa de los vientos, alfombra persa y mosaico romano. En una pared que mira a z- (z = 4): escudo heráldico y entramado
+  // (2 x 2), y debajo, sobre revoco blanco, las diez capas de desgaste (una por bloque).
+  // capturar.js motivos11 --vistas=0 --objetivo=0,1,0 --desde=0.1,0.55,-1 --distancia=12
+  motivos11: () => {
+    const c = {}, paint = [], PVm = (id, sub, decal) => id + sub * 262144 + (decal || 0) * 4194304;
+    const big = (name, cells, f, n) => { const p = id(name), subs = ejec('bigSubs(' + JSON.stringify(cells) + ', ' + f + ', ' + n + ')'); cells.forEach(([x, y, z], i) => paint.push([x, y, z, f, PVm(p, subs[i])])); };
+    for (let x = -7; x < 8; x++) for (let z = -2; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    const sq = (x0) => { const l = []; for (let x = x0; x < x0 + 3; x++) for (let z = -1; z < 2; z++) l.push([x, 0, z]); return l; };
+    big('Rosa de los vientos', sq(-6), 2, 3); big('Alfombra persa', sq(-1), 2, 3); big('Mosaico romano', sq(4), 2, 3);
+    for (let x = -7; x < 8; x++) for (let y = 1; y < 5; y++) c[x + ',' + y + ',4'] = PIEDRA;
+    const wall = (x0, y0) => { const l = []; for (let x = x0; x < x0 + 2; x++) for (let y = y0; y < y0 + 2; y++) l.push([x, y, 4]); return l; };
+    big('Escudo heráldico', wall(-6, 3), 5, 2); big('Entramado pintado', wall(-3, 3), 5, 2);
+    const decals = ['Musgo', 'Manchas de humedad', 'Desconchón', 'Hollín', 'Grietas', 'Óxido', 'Suciedad', 'Cartel pegado', 'Hiedra pintada', 'Pintada'].map(id);
+    const REV = id('Revoco blanco');
+    for (let x = -7; x < 8; x++) for (let y = 1; y < 3; y++) paint.push([x, y, 4, 5, PVm(REV, 0, y === 1 && x > -6 && x < 5 ? decals[x + 5] : 0)]);
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los motivos grandes añadidos después. En el suelo, dos filas de 3 x 3 (olas, bizantino, zellige,
+  // laberinto; opus sectile, ajedrez de 2 x 2, alfombra azul y los tres mosaicos pequeños); en una pared que mira a z-
+  // (z = 5): rosetón gótico, paisaje, pavo real, florero y mapamundi.
+  // capturar.js motivos11b --vistas=0 --objetivo=0,1,0 --desde=0,0.9,-1 --distancia=17
+  motivos11b: () => {
+    const c = {}, paint = [];
+    const big = (name, cells, f, n) => { const p = id(name), subs = ejec('bigSubs(' + JSON.stringify(cells) + ', ' + f + ', ' + n + ')'); cells.forEach(([x, y, z], i) => paint.push([x, y, z, f, p + subs[i] * 262144])); };
+    for (let x = -10; x < 10; x++) for (let z = -6; z < 5; z++) c[x + ',0,' + z] = PIEDRA;
+    const sq = (x0, z0, n) => { const l = []; for (let x = x0; x < x0 + n; x++) for (let z = z0; z < z0 + n; z++) l.push([x, 0, z]); return l; };
+    ['Mosaico de olas', 'Mosaico bizantino', 'Zellige', 'Laberinto romano'].forEach((nm, i) => big(nm, sq(-9 + i * 5, -5, 3), 2, 3));
+    big('Opus sectile', sq(-9, 0, 3), 2, 3); big('Tablero de ajedrez', sq(-4, 0, 2), 2, 2); big('Alfombra de medallón azul', sq(0, 0, 3), 2, 3);
+    ['Mosaico de teselas', 'Mosaico hexagonal', 'Mosaico ajedrezado menudo'].forEach((nm, i) => sq(5 + i, 0, 1).concat(sq(5 + i, 1, 1), sq(5 + i, 2, 1)).forEach(([x, y, z]) => paint.push([x, y, z, 2, id(nm)])));
+    for (let x = -10; x < 10; x++) for (let y = 1; y < 5; y++) c[x + ',' + y + ',5'] = PIEDRA;
+    const wall = (x0) => { const l = []; for (let x = x0; x < x0 + 3; x++) for (let y = 1; y < 4; y++) l.push([x, y, 5]); return l; };
+    ['Rosetón gótico', 'Mural de paisaje', 'Pavo real', 'Panel de azulejos con florero', 'Mapamundi'].forEach((nm, i) => big(nm, wall(-9 + i * 4), 5, 3));
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los techos añadidos al final, desde abajo: en franjas de 2 de ancho los siete de un bloque y, al lado, los
+  // tres motivos grandes (bóveda de crucería, lucernario y cúpula de casetones).
+  // capturar.js techos11c --vistas=0 --objetivo=0,5,0 --desde=0,-1,-0.25 --distancia=4.2
+  techos11c: () => {
+    const c = {}, paint = [];
+    const small = ['Casetones de madera oscura', 'Casetones rojos y oro', 'Techo de lamas blancas', 'Artesonado mudéjar policromado',
+      'Techo de cristal emplomado', 'Techo de tela drapeada', 'Techo de escayola con cenefa'].map(id);
+    for (let x = -9; x < 10; x++) for (let z = -5; z < 5; z++) c[x + ',6,' + z] = PIEDRA;
+    small.forEach((p, i) => { for (let x = -9 + i * 2; x < -7 + i * 2; x++) for (let z = -5; z < -1; z++) paint.push([x, 6, z, 3, p]); });
+    ['Bóveda de crucería pintada', 'Lucernario pintado', 'Cúpula de casetones'].forEach((nm, i) => {
+      const cells = []; for (let x = -8 + i * 6; x < -5 + i * 6; x++) for (let z = 1; z < 4; z++) cells.push([x, 6, z]);
+      const p = id(nm), subs = ejec('bigSubs(' + JSON.stringify(cells) + ', 3, 3)');
+      cells.forEach(([x, y, z], k) => paint.push([x, y, z, 3, p + subs[k] * 262144]));
+    });
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: los motivos grandes de techo (rosetón de escayola y fresco de nubes, 3 x 3 cada uno), desde abajo.
+  // capturar.js motivosTecho11 --vistas=0 --objetivo=0,4,0 --desde=0,-1,-0.4 --distancia=3.6
+  motivosTecho11: () => {
+    const c = {}, paint = [];
+    for (let x = -4; x < 4; x++) for (let z = -2; z < 3; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',5,' + z] = PIEDRA; }
+    for (const [x, z] of [[-4, -2], [3, -2], [-4, 2], [3, 2]]) for (let y = 1; y < 5; y++) c[x + ',' + y + ',' + z] = PIEDRA;
+    for (const [name, x0] of [['Rosetón de escayola', -4], ['Fresco de nubes', 0]]) {
+      const cells = []; for (let x = x0; x < x0 + 3; x++) for (let z = -1; z < 2; z++) cells.push([x, 5, z]);
+      const p = id(name), subs = ejec('bigSubs(' + JSON.stringify(cells) + ', 3, 3)');
+      cells.forEach(([x, y, z], i) => paint.push([x, y, z, 3, p + subs[i] * 262144]));
+    }
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: piezas con forma pintadas: tres fustes de columna en mármol verde, un muro con revoco rosa, una valla de
+  // pintura blanca, un tejado de madera con pintura azul y, en el suelo, parqué en espiga sin girar y girado 90°.
+  // capturar.js formas11 --vistas=0 --objetivo=0,1,0 --desde=0.4,0.6,-1 --distancia=9
+  // Versión 11: jardín. Al fondo (z = 4), un seto de boj de 2 de alto con remate redondeado y un arco para pasar; delante
+  // (z = 2), una valla con un seto fino de tejo detrás (z = 3); a los lados, conos de topiaria (base, medio, punta) y bolas
+  // sobre setos bajos; y en fila (z = -1 y -3), las plantas grandes de jardín sobre hierba.
+  // capturar.js jardin11 --vistas=0 --objetivo=0,1,1 --desde=0.2,0.45,-1 --distancia=13
+  // Versión 11: árboles pequeños (fila de atrás), flores grandes (delante) y topiaria sobre tronco (bola en un tronco;
+  // cono en dos troncos) a los lados. capturar.js jardin11b --vistas=0 --objetivo=0,1.5,0 --desde=0.15,0.35,-1 --distancia=14
+  // Versión 11: arcos de seto por piezas en un seto de boj de 5 de alto (a lo largo de x), de izquierda a derecha según se
+  // mira desde z-: paso de 2 (dos medios arcos), de 3 (con una clave), de 4 (dos medios arcos grandes) y de 6 (con dos
+  // claves). capturar.js arcos11 --vistas=0 --objetivo=0,3,0 --desde=0,0.1,-1 --distancia=16
+  arcos11: () => {
+    const c = {}, HIERBA = id('Bloque de hierba'), SB = id('Seto de boj');
+    const M = id('Medio arco de seto de boj'), CL = id('Clave de arco de seto de boj');
+    const GA = id('Medio arco grande de seto de boj (abajo)'), GR = id('Medio arco grande de seto de boj (arriba)'), GC = id('Medio arco grande de seto de boj (arriba, hacia el centro)');
+    for (let x = -14; x < 15; x++) { for (let z = -3; z < 3; z++) c[x + ',0,' + z] = HIERBA; for (let y = 1; y < 6; y++) c[x + ',' + y + ',0'] = SB; }
+    const hole = (x0, w, h) => { for (let x = x0; x < x0 + w; x++) for (let y = 1; y <= h; y++) delete c[x + ',' + y + ',0']; };
+    // Paso de 2: hueco de 2 de ancho y 2 de alto; los medios arcos, encima (y = 3).
+    hole(-12, 2, 3); c['-12,3,0'] = M; c['-11,3,0'] = M;
+    // Paso de 3: medio arco, clave y medio arco.
+    hole(-8, 3, 3); c['-8,3,0'] = M; c['-7,3,0'] = CL; c['-6,3,0'] = M;
+    // Paso de 4: dos medios arcos grandes (abajo en y = 3; arriba en y = 4).
+    hole(-3, 4, 4); [[-3, GA, GR], [-2, 0, GC], [-1, 0, GC], [0, GA, GR]].forEach(([x, a, b]) => { if (a) c[x + ',3,0'] = a; c[x + ',4,0'] = b; });
+    // Paso de 6: dos medios arcos grandes con dos claves en medio.
+    hole(4, 6, 4); [[4, GA, GR], [5, 0, GC], [6, 0, CL], [7, 0, CL], [8, 0, GC], [9, GA, GR]].forEach(([x, a, b]) => { if (a) c[x + ',3,0'] = a; c[x + ',4,0'] = b; });
+    return [c, 'arriba'];
+  },
+  // Versión 11: plantas que crecen al apilarlas, para ver el detalle de cada tamaño: hortensia en mata y cerezo en flor,
+  // solos, de 2 y de 3 (y la hortensia de 5), en fila.
+  // capturar.js crecer11 --vistas=0 --objetivo=0,3,0 --desde=0,0.15,-1 --distancia=13
+  crecer11: () => {
+    const c = {}, HIERBA = id('Bloque de hierba'), HO = id('Hortensia en mata'), CE = id('Cerezo en flor');
+    for (let x = -12; x < 13; x++) for (let z = -2; z < 3; z++) c[x + ',0,' + z] = HIERBA;
+    [[-11, HO, 1], [-8, HO, 2], [-4, HO, 3], [1, HO, 5], [6, CE, 1], [10, CE, 3]].forEach(([x, p, k]) => { for (let y = 1; y <= k; y++) c[x + ',' + y + ',0'] = p; });
+    return [c, 'arriba'];
+  },
+  jardin11b: () => {
+    const c = {}, HIERBA = id('Bloque de hierba');
+    for (let x = -10; x < 11; x++) for (let z = -4; z < 5; z++) c[x + ',0,' + z] = HIERBA;
+    ['Arce japonés', 'Cerezo en flor', 'Magnolio', 'Granado', 'Mimosa', 'Árbol de Júpiter', 'Abedul joven', 'Sauce llorón'].forEach((n, i) => { c[(-8 + i * 2.3 | 0) + ',1,3'] = id(n); });
+    ['Girasol gigante', 'Malva real', 'Dedalera', 'Dalia', 'Lirio azul grande', 'Peonía en mata'].forEach((n, i) => { c[(-6 + i * 2.4 | 0) + ',1,-1'] = id(n); });
+    const TR = id('Tronco de topiaria');
+    c['-10,1,0'] = TR; c['-10,2,0'] = id('Bola de seto de boj');
+    c['10,1,0'] = TR; c['10,2,0'] = TR; c['10,3,0'] = id('Cono de seto de tejo (medio)'); c['10,4,0'] = id('Cono de seto de tejo (punta)');
+    return [c, 'arriba'];
+  },
+  jardin11: () => {
+    const c = {}, HIERBA = id('Bloque de hierba');
+    for (let x = -9; x < 10; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = HIERBA;
+    const SB = id('Seto de boj'), REM = id('Remate redondeado de seto de boj'), ARCO = id('Arco de seto de boj');
+    for (let x = -7; x < 8; x++) {
+      if (x === 0) { c['0,3,4'] = ARCO; c['0,4,4'] = REM; continue; }
+      c[x + ',1,4'] = SB; c[x + ',2,4'] = SB; c[x + ',3,4'] = SB; c[x + ',4,4'] = REM;
+    }
+    const VALLA = id('Valla de madera'), FINO = id('Seto fino de tejo');
+    for (let x = -7; x < 8; x++) { if (x !== 0) { c[x + ',1,2'] = VALLA; c[x + ',1,3'] = FINO; c[x + ',2,3'] = FINO; } }
+    const BAJO = id('Seto bajo de boj');
+    for (const x of [-9, 9]) {
+      c[x + ',1,1'] = id('Seto de tejo'); c[x + ',2,1'] = id('Cono de seto de tejo (base)'); c[x + ',3,1'] = id('Cono de seto de tejo (medio)'); c[x + ',4,1'] = id('Cono de seto de tejo (punta)');
+      c[x + ',1,-2'] = BAJO; c[x + ',2,-2'] = id('Bola de seto de boj');
+    }
+    const plantas = ['Mata de lavanda', 'Hortensia en mata', 'Agapanto', 'Rododendro', 'Adelfa', 'Hierba de la pampa', 'Palmito', 'Helecho arborescente'].map(id);
+    // Cada planta, sola y apilada (2 y 3: crece con las de encima), en tres filas.
+    plantas.forEach((p, i) => { const x = -8 + i * 2; c[x + ',1,-1'] = p; for (let y = 1; y < 3; y++) c[x + ',' + y + ',-3'] = p; for (let y = 1; y < 4; y++) c[x + ',' + y + ',-5'] = p; });
+    return [c, 'arriba'];
+  },
+  // Versión 11: cortinas largas en una pared que mira a z- (z = 4; las cortinas en z = 3, colgadas hacia z+: estado 2).
+  // De izquierda a derecha según se mira: de palacio carmesí, 3 de ancho y 4 de alto, cerrada; de palacio azul real,
+  // 2 x 4, abierta; con bandó verde, 1 x 3, abierta; con bandó crema, 1 x 3, cerrada. La pared, con boiserie abajo y
+  // papel de flor de lis arriba. capturar.js cortinas11 --vistas=0 --objetivo=0,2,3 --desde=0,0.15,-1 --distancia=10
+  cortinas11: () => {
+    const c = {}, paint = [], C = ejec('V11.curtains'), b = (n) => C[n];
+    for (let x = -8; x < 9; x++) { for (let z = -2; z < 4; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 6; y++) { c[x + ',' + y + ',4'] = PIEDRA; paint.push([x, y, 4, 5, id(y === 1 ? 'Boiserie blanca y oro' : 'Papel de flor de lis azul y oro')]); } }
+    const hang = (base, x0, w, h, open) => { for (let x = x0; x < x0 + w; x++) for (let y = 1; y < 1 + h; y++) c[x + ',' + y + ',3'] = base + 2 + (open ? 4 : 0); };
+    hang(b(0), 4, 3, 4, false);          // de palacio carmesí
+    hang(b(2), 0, 2, 4, true);           // de palacio azul real
+    hang(b(11), -3, 1, 3, true);         // con bandó verde esmeralda
+    hang(b(14), -6, 1, 3, false);        // con bandó crema
+    return [c, 'arriba', paint];
+  },
+  formas11: () => {
+    const c = {}, paint = [], FUSTE = id('Fuste de columna'), MURO = id('Muro de piedra'), VALLA = id('Valla de madera'), TEJ = id('Tejado liso de roble');
+    const all6 = (x, y, z, p) => { for (let f = 0; f < 6; f++) paint.push([x, y, z, f, p]); };
+    for (let x = -5; x < 6; x++) for (let z = -2; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+    for (let y = 1; y < 4; y++) { c['-4,' + y + ',2'] = FUSTE; all6(-4, y, 2, id('Suelo de mármol verde')); }
+    for (let x = -2; x < 1; x++) { c[x + ',1,2'] = MURO; all6(x, 1, 2, id('Revoco rosa')); }
+    for (let x = 1; x < 4; x++) { c[x + ',1,0'] = VALLA; all6(x, 1, 0, id('Pintura blanca')); }
+    for (let x = 1; x < 4; x++) for (let z = 2; z < 4; z++) { c[x + ',1,' + z] = TEJ + 2; paint.push([x, 1, z, 2, id('Pintura azul Francia')], [x, 1, z, 5, id('Pintura azul Francia')]); }
+    const ESP = id('Parqué en espiga');
+    for (let x = -5; x < 0; x++) for (let z = -2; z < 0; z++) paint.push([x, 0, z, 2, ESP + (x < -2 ? 0 : 65536)]);
+    return [c, 'arriba', paint];
+  },
   maderas11: () => {
     // Versión 11: los revestimientos de madera oscura, junto al friso de madera de siempre (el primero), en una pared que
     // mira a z-. capturar.js maderas11 --vistas=0 --objetivo=0,2,0 --desde=0,0.15,-1 --distancia=10

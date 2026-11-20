@@ -37,6 +37,22 @@ setBlockLightCurve('normal');
 // ambiental (esquinas más oscuras cuantos más bloques las rodean).
 const FACE_TAN = FACES.map((f) => { const a = f.dir.findIndex((v) => v !== 0); return [0, 1, 2].filter((i) => i !== a); });
 const AO_CURVE = [0.5, 0.68, 0.84, 1];
+// Capa de encima de la pintura (musgo, manchas...: blocks-v11.js): se separa así de la cara, hacia fuera.
+const DECAL_LIFT = 0.004;
+// La misma caja, movida DECAL_LIFT hacia fuera en la dirección de la cara (con su textura corrida lo mismo).
+const decalCache = new WeakMap();
+function decalBox(box, dir) {
+  let m = decalCache.get(box);
+  if (!m) decalCache.set(box, (m = new Map()));
+  const k = dir[0] * 9 + dir[1] * 3 + dir[2];
+  let out = m.get(k);
+  if (!out) {
+    const sh = dir.map((v) => v * DECAL_LIFT), o = box.o || [0, 0, 0];
+    out = Object.assign({}, box, { b: box.b.map((v, i) => v + sh[i % 3]), o: o.map((v, i) => v + sh[i]) });
+    m.set(k, out);
+  }
+  return out;
+}
 
 // Cuánto se meten hacia dentro las coordenadas de textura de las piezas (en casillas: 1/16 = un píxel).
 const UV_INSET = 0.004;
@@ -185,6 +201,33 @@ class MeshBuilder {
         for (let o = 0; o < 4; o++) {
           const i = order[o];
           this.vert(x + 0.5 + (q[i][0] - 0.5) * w, y + y0 + q[i][1] * h, z + 0.5 + (q[i][2] - 0.5) * w);
+          this.uv[this.uvN++] = i === 0 || i === 3 ? r[0] : r[2];
+          this.uv[this.uvN++] = i < 2 ? r[1] : r[3];
+          this.light(sky, blk);
+        }
+        this.tri6(n, n + 1, n + 2, n, n + 2, n + 3);
+        this.count += 4;
+      }
+    }
+  }
+
+  // Un trozo (columna u0-u1, de 0 a 1 a lo ancho) de una planta en forma de X: para las plantas grandes dibujadas con más
+  // resolución, que van en varias casillas a lo ancho. Como cross, pero solo esa franja de cada plano.
+  crossCol(x, y, z, tile, sky, blk, y0, h, w, u0, u1) {
+    const r = Textures.UVS[tile];
+    for (const q of CROSS) {
+      // Cada plano va de la esquina q[0] (abajo) / q[3] (arriba) a q[1] / q[2]: la franja, entre u0 y u1.
+      const ax = q[0][0], az = q[0][2], bx = q[1][0], bz = q[1][2];
+      const at = (u) => [ax + (bx - ax) * u, az + (bz - az) * u];
+      const p0 = at(u0), p1 = at(u1);
+      const pts = [[p0[0], 0, p0[1]], [p1[0], 0, p1[1]], [p1[0], 1, p1[1]], [p0[0], 1, p0[1]]];
+      for (let side = 0; side < 2; side++) {
+        this.room();
+        const n = this.count;
+        const order = side === 0 ? CROSS_ORDER[0] : CROSS_ORDER[1];
+        for (let o = 0; o < 4; o++) {
+          const i = order[o];
+          this.vert(x + 0.5 + (pts[i][0] - 0.5) * w, y + y0 + pts[i][1] * h, z + 0.5 + (pts[i][2] - 0.5) * w);
           this.uv[this.uvN++] = i === 0 || i === 3 ? r[0] : r[2];
           this.uv[this.uvN++] = i < 2 ? r[1] : r[3];
           this.light(sky, blk);
@@ -387,7 +430,22 @@ function meshChunk(world, cx, cy, cz) {
         const glow = def.light > 0 ? 1 : 0;
         solid.anim = water.anim = mirror.anim = glass.anim = !!def.animated;
         if (def.shape === 'cross') {
-          solid.cross(x, y, z, def.tex[0], skyAt(x, y, z), Math.max(glow, blkAt(x, y, z)));
+          const ls = skyAt(x, y, z), lb = Math.max(glow, blkAt(x, y, z));
+          // Plantas grandes de jardín (blocks-v11.js): varios tramos, más anchos y altos que un bloque. Apiladas (la misma
+          // encima), crecen: la de abajo dibuja la planta entera, más grande por cada una que tenga encima (las de encima no
+          // dibujan nada). Hasta 4 encima: lo que mira el hilo de mallas alrededor de cada trozo.
+          if (def.bigCross) {
+            if (world.get(x, y - 1, z) === id) continue;
+            let up = 0;
+            while (up < 4 && world.get(x, y + up + 1, z) === id) up++;
+            const bc = def.bigCross, total = bc.tiles.length * bc.h, s = (total + up) / total;
+            // Más grande, dibujada con más resolución (bigCross.levels: filas y columnas de casillas).
+            const lv = bc.levels && bc.levels[Math.min(3, Math.max(1, Math.round(s)))];
+            if (lv) {
+              const rowH = (total * s) / lv.rows, colW = bc.w * s;
+              for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) if (lv.grid[r][c] !== null) solid.crossCol(x, y, z, lv.grid[r][c], ls, lb, r * rowH, rowH, colW, c / lv.cols, (c + 1) / lv.cols);
+            } else for (let k = 0; k < bc.tiles.length; k++) solid.cross(x, y, z, bc.tiles[k], ls, lb, k * bc.h * s, bc.h * s, bc.w * s);
+          } else solid.cross(x, y, z, def.tex[0], ls, lb);
           continue;
         }
         if (def.shape === 'boxes') {
@@ -442,9 +500,13 @@ function meshChunk(world, cx, cy, cz) {
               // box.anim: solo esta caja va animada (el chorro de una fuente: su casilla tiene los fotogramas).
               mb.anim = def.animated ? true : box.anim || false;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
-              const pv = pkb >= 0 ? world.paint.get(pkb + fi) : 0, pd = pv ? BLOCKS[pv] : null;
-              const tile = pd && pd.paint ? pd.paint.tile : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
+              // Pintura (PV en blocks-v11.js: pintura, giro y capa de encima).
+              const pv = pkb >= 0 ? world.paint.get(pkb + fi) || 0 : 0;
+              const pp = pv ? PV.p(pv) : null, dp = pv ? PV.d(pv) : null;
+              const tile = pp ? paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi) : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
               mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
+              // La capa de encima, un pelo por fuera de la cara (para que no se pelee con la de debajo).
+              if (dp) mb.boxFace(x, y, z, fi, dp.tile, f.shade * sky, f.shade * Math.max(glow, blk), decalBox(box, f.dir));
             }
           }
           solid.wave = null;
@@ -478,9 +540,12 @@ function meshChunk(world, cx, cy, cz) {
           const nx = x + f.dir[0], ny = y + f.dir[1], nz = z + f.dir[2];
           const nid = world.get(nx, ny, nz);
           if (!shouldDrawFace(def, id, nid)) continue;
-          const pv = pk >= 0 ? world.paint.get(pk + fi) : 0, pd = pv ? BLOCKS[pv] : null;
-          const tile = pd && pd.paint ? pd.paint.tile : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];
-          if (def.fullBright) mb.face(x, y, z, f, tile, 1, 1, 1);
+          const pv = pk >= 0 ? world.paint.get(pk + fi) || 0 : 0;
+          const pp = pv ? PV.p(pv) : null, dp = pv ? PV.d(pv) : null;
+          const tile = pp ? paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];
+          // La capa de encima se dibuja después con la misma luz, un pelo por fuera de la cara.
+          const ex = x + f.dir[0] * DECAL_LIFT, ey = y + f.dir[1] * DECAL_LIFT, ez = z + f.dir[2] * DECAL_LIFT;
+          if (def.fullBright) { mb.face(x, y, z, f, tile, 1, 1, 1); if (dp) mb.face(ex, ey, ez, f, dp.tile, 1, 1, 1); }
           else if (smooth) {
             // Las 9 celdas delante de la cara: luz y si tapan.
             const [t1, t2] = FACE_TAN[fi];
@@ -515,7 +580,12 @@ function meshChunk(world, cx, cy, cz) {
             }
             setTint(nx, ny, nz);
             mb.faceSmooth(x, y, z, f, tile, vals);
-          } else mb.face(x, y, z, f, tile, f.shade * skyAt(nx, ny, nz), f.shade * Math.max(glow, blkAt(nx, ny, nz)), 1);
+            if (dp) mb.faceSmooth(ex, ey, ez, f, dp.tile, vals);
+          } else {
+            const ls = f.shade * skyAt(nx, ny, nz), lb = f.shade * Math.max(glow, blkAt(nx, ny, nz));
+            mb.face(x, y, z, f, tile, ls, lb, 1);
+            if (dp) mb.face(ex, ey, ez, f, dp.tile, ls, lb, 1);
+          }
         }
       }
     }

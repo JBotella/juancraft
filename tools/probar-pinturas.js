@@ -112,6 +112,52 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     comp('el suelo del editor se pinta en el suelo', (await pintura([2, 0, -2], 2)) === ed.s);
     await clic(PALANQUETA, [0, 2, 0], [0, 0, -1]);
     comp('la palanqueta no quita la pintura de pared del editor', (await pintura([0, 2, 0], 5)) === ed.p);
+    // 6d. Girar: con la misma pintura otra vez, gira 90°; agachado, todas las de la superficie con el mismo giro.
+    const dec = (v) => ev(`(() => { const v = ${v}; return [PV.id(v), PV.rot(v), PV.decal(v)]; })()`);
+    await clic(TARIMA, [1, 0, 2], [0, 1, 0]);
+    comp('clic derecho otra vez con la misma pintura la gira 90°', JSON.stringify(await dec(await pintura([1, 0, 2], 2))) === JSON.stringify([TARIMA, 1, 0]));
+    await clic(TARIMA, [-1, 0, 2], [0, 1, 0], true);
+    const giradas = await ev(`[...__mcrf.world.paint.values()].filter((v) => PV.id(v) === ${TARIMA} && PV.rot(v) === 1).length`);
+    comp('agachado gira todas las de la superficie que tenían el mismo giro', giradas >= 40 && (await dec(await pintura([1, 0, 2], 2)))[1] === 1, giradas);
+    // 6e. Capa de encima: el musgo se pone encima de la pintura; la rasqueta quita la pintura y deja la capa; el cepillo, la capa.
+    const MUSGO = id('Musgo'), CEPILLO = id('Cepillo');
+    await clic(MUSGO, [-2, 2, 0], [0, 0, 1]);
+    comp('la capa de musgo se pone encima de la pintura, sin quitarla', JSON.stringify(await dec(await pintura([-2, 2, 0], 4))) === JSON.stringify([AZUL, 0, MUSGO]));
+    await clic(RASQUETA, [-2, 2, 0], [0, 0, 1]);
+    comp('la rasqueta quita la pintura y deja la capa', JSON.stringify(await dec(await pintura([-2, 2, 0], 4))) === JSON.stringify([0, 0, MUSGO]));
+    await clic(CEPILLO, [-2, 2, 0], [0, 0, 1]);
+    comp('el cepillo quita la capa', (await pintura([-2, 2, 0], 4)) === 0);
+    await ev('__mcrf.undo(); __mcrf.undo()');
+    comp('deshacer devuelve pintura y capa', JSON.stringify(await dec(await pintura([-2, 2, 0], 4))) === JSON.stringify([AZUL, 0, MUSGO]));
+    // 6f. Motivo grande (3 x 3): agachado en un suelo de 3 x 3, cada cara lleva su trozo (los nueve distintos).
+    const ROSA = id('Rosa de los vientos');
+    await ev(`(() => { const g = __mcrf, o = ${JSON.stringify(W(0, 0, 0))}; for (let x = 20; x < 23; x++) for (let z = 20; z < 23; z++) g.setBlock(o[0] + x, o[1], o[2] + z, ${PIEDRA}); })()`);
+    await clic(ROSA, [21, 0, 21], [0, 1, 0], true);
+    const trozos = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}, s = new Set(); for (let x = 20; x < 23; x++) for (let z = 20; z < 23; z++) { const v = w.paintAt(o[0] + x, o[1], o[2] + z, 2); if (PV.id(v) === ${ROSA}) s.add(paintTileAt(PV.p(v), v, o[0] + x, o[1], o[2] + z, 2)); } return s.size; })()`);
+    comp('un motivo grande de 3 x 3 pone un trozo distinto en cada una de las nueve caras', trozos === 9, trozos);
+    comp('el motivo queda centrado en lo pintado: el trozo del centro, en la cara del centro', (await ev(`PV.sub(__mcrf.world.paintAt(${W(21, 0, 21).join(',')}, 2))`)) === 5);
+    // Un clic (sin agacharse) pone el motivo entero centrado en la cara apuntada; en una esquina, solo los trozos que caben.
+    const PERSA = id('Alfombra persa');
+    await ev(`(() => { const g = __mcrf, o = ${JSON.stringify(W(0, 0, 0))}; for (let x = 26; x < 29; x++) for (let z = 26; z < 29; z++) g.setBlock(o[0] + x, o[1], o[2] + z, ${PIEDRA}); })()`);
+    await clic(PERSA, [27, 0, 27], [0, 1, 0]);
+    const unClic = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}, subs = []; for (let z = 26; z < 29; z++) for (let x = 26; x < 29; x++) { const v = w.paintAt(o[0] + x, o[1], o[2] + z, 2); subs.push(PV.id(v) === ${PERSA} ? PV.sub(v) : 0); } return subs; })()`);
+    comp('un clic pone el motivo de 3 x 3 entero, con el trozo del centro en la cara apuntada', JSON.stringify(unClic) === '[1,2,3,4,5,6,7,8,9]', JSON.stringify(unClic));
+    await clic(PERSA, [26, 0, 26], [0, 1, 0]);
+    const esquina = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}; return PV.sub(w.paintAt(o[0] + 26, o[1], o[2] + 26, 2)); })()`);
+    comp('otro clic en una esquina lo vuelve a centrar ahí (solo caben 4 trozos: la esquina lleva el del centro)', esquina === 5, esquina);
+    // 6g. Más cosas que se pintan: tejado, columna, viga, muro, valla, barandilla y balaustrada (y no el cristal).
+    const pintables = await ev(`(() => { const n = ['Tejado liso de pizarra', 'Rampa de piedra 45°', 'Cumbrera de pizarra', 'Fuste de columna', 'Viga de madera', 'Muro de piedra', 'Valla de madera', 'Barandilla recta de hierro', 'Balaustrada de piedra'];
+      const id = (x) => BLOCKS.findIndex((b) => b && b.name === x); return { si: n.filter((x) => !canPaint(id(x))), cristal: canPaint(id('Panel de cristal')) || canPaint(id('Cristal')) }; })()`);
+    comp('se pintan tejados, rampas, cumbreras, columnas, vigas, muros, vallas, barandillas y balaustradas (no el cristal)', !pintables.si.length && !pintables.cristal, JSON.stringify(pintables));
+    // 6h. Modo construcción: L con una pintura en la mano pinta las caras de la selección que miran hacia ti (no pone bloques).
+    const REVOCO = id('Revoco ocre');
+    const ele = await ev(`(() => { const g = __mcrf; g.sel = { a: ${JSON.stringify(W(-2, 1, 0))}, b: ${JSON.stringify(W(2, 3, 0))} };
+      g.lastDir = new THREE.Vector3(0, 0, 1); g.hotbar[g.slot] = ${REVOCO}; g.buildKey('KeyL');
+      const w = g.world; let n = 0; for (const v of w.paint.values()) if (PV.id(v) === ${REVOCO}) n++;
+      return { n, detras: w.get(${W(0, 2, -1).join(',')}) }; })()`);
+    comp('L con una pintura pinta las 15 caras de la selección que miran hacia ti, sin poner bloques', ele.n === 15 && ele.detras === 0, JSON.stringify(ele));
+    await ev('__mcrf.undo()');
+    comp('y se deshace', (await ev(`[...__mcrf.world.paint.values()].filter((v) => PV.id(v) === ${REVOCO}).length`)) === 0);
     // 7. Guardar y cargar.
     const antes = await ev('__mcrf.world.paint.size');
     const despues = await ev(`(async () => { const g = __mcrf; const bytes = await g.encodeWorld(); await g.loadSave(null, bytes); return g.world.paint.size; })()`);
