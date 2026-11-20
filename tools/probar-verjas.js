@@ -831,7 +831,7 @@ for (const [n, ancha] of [['Aplique de pared', false], ['Cuadro', true], ['Reja 
   comp('las llamas del brasero salen de sus brasas (el brillo, encima de ellas)', BLOCKS[F.braziers[0]].innerCross.y0 * 16 >= 11 && BLOCKS[F.braziers[0]].boxes[BLOCKS[F.braziers[0]].flameBoxes[0]].b[4] * 16 === 11.5);
   comp('braseros y pira, en Luces > Antorchas, velas y fuego, junto a la hoguera', [...F.braziers, F.pyre].every((b) => enGrupo('Luces', 'Antorchas, velas y fuego', b)));
   const game = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8'), audio = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf8');
-  comp('game.js: humo, llamas y chispas del brasero y de la pira, y suenan como la hoguera', game.includes("case 'brazier': {") && game.includes("case 'pyre': {") && game.includes("type === 'brazier'") && game.includes("if (type === 'pyre') fire +="));
+  comp('game.js: humo, llamas y chispas del brasero y de la pira, y suenan como la hoguera', game.includes("case 'brazier': {") && game.includes("case 'pyre': {") && game.includes("type === 'brazier'") && game.includes("if (type === 'pyre')") && game.includes('this.fireMuffle(x, y, z)'));
   const part = fs.readFileSync(path.join(__dirname, '..', 'js', 'particles.js'), 'utf8');
   comp('el humo, translúcido (por tramado) y se desvanece; lo demás, opaco', /const SMOKE_ALPHA = 0\.\d+;/.test(part) && part.includes('> vAlpha) discard;') && part.includes('this.kind[i] === 1 ? SMOKE_ALPHA : 1'));
   { const m = audio.match(/const FIRE_RUMBLE = ([\d.]+);/), v = m ? +m[1] : NaN;

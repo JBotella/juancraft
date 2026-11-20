@@ -211,6 +211,20 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('cortina: clic debajo de una la alarga hacia abajo (igual de abierta y mirando igual)', larga === BASE + 6, larga);
     }
 
+    // ---------- El fuego se oye de cerca y las paredes lo apagan (versión 11) ----------
+    {
+      const FUEGO = ejec('B.CAMPFIRE');
+      const c = { '0,1,0': FUEGO };
+      for (let x = -10; x < 11; x++) for (let z = -3; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+      for (let z = -3; z < 4; z++) for (let y = 1; y < 5; y++) c['3,' + y + ',' + z] = PIEDRA;   // pared en x = 3
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(5);
+      const oye = (x) => ev(`(() => { const g = __mcrf, p = g.player.pos; p.set(${o.ox + x + 0.5}, ${o.oy + 1}, ${o.oz + 0.5});
+        return +g.fireMuffle(${o.ox}, ${o.oy + 1}, ${o.oz}).toFixed(2); })()`);
+      const dentro = await oye(-2), detras = await oye(5);
+      comp('fuego: se oye entero en la misma sala, y detrás de una pared, apagado (un tercio)', dentro === 1 && detras === 0.33, dentro + ' / ' + detras);
+    }
+
     // ---------- Arcos de seto por piezas (versión 11): se orientan solos (el pilar, hacia el bloque macizo) ----------
     {
       const SB = id('Seto de boj'), M = id('Medio arco de seto de boj');

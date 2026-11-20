@@ -2022,8 +2022,10 @@ class Game {
             if (Math.random() > 0.35) return; // no hace falta seguirlas todas
           }
           const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y, z + 0.5 - p.z);
-          if (type === 'fire' || type === 'campfire' || type === 'brazier') fire += Math.max(0, 1 - d / 12);
-          if (type === 'pyre') fire += Math.max(0, 1.4 - d / 14);   // la pira, grande: se oye más y desde más lejos
+          // El fuego se oye de cerca (antes, hasta a 12 bloques y bajando poco: desde fuera de una casa se oía el de dentro)
+          // y las paredes lo apagan (fireMuffle: cada bloque macizo entre medias lo deja en un tercio).
+          if (type === 'fire' || type === 'campfire' || type === 'brazier') { const k = Math.max(0, 1 - d / 8); if (k > 0) fire += k * k * this.fireMuffle(x, y, z); }
+          if (type === 'pyre') { const k = Math.max(0, 1.2 - d / 11); if (k > 0) fire += k * k * this.fireMuffle(x, y, z); }   // la pira, grande: algo más lejos
           if (type === 'fountain' || type === 'waterfall') water += Math.max(0, 1 - d / 14);
           if (type === 'censer') {
             // El botafumeiro llena el aire desde abajo, por donde pasa.
@@ -2403,6 +2405,24 @@ class Game {
   }
 
   // Pone o quita el agua de dentro de una pieza con forma, con sus consecuencias (mallas, agua de al lado, red).
+  // Cuánto se oye un fuego de la celda (x, y, z) a través de lo que hay entre él y los oídos: cada bloque macizo (entero y
+  // opaco) que cruza la línea lo deja en un tercio. 1 si no hay nada en medio.
+  fireMuffle(x, y, z) {
+    const w = this.world, p = this.player.pos, ex = p.x, ey = p.y + CONFIG.player.eyeHeight, ez = p.z;
+    const tx = x + 0.5, ty = y + 0.5, tz = z + 0.5, dist = Math.hypot(tx - ex, ty - ey, tz - ez), n = Math.ceil(dist / 0.4);
+    let k = 1, last = -1;
+    for (let i = 1; i < n; i++) {
+      const t = i / n, cx = Math.floor(ex + (tx - ex) * t), cy = Math.floor(ey + (ty - ey) * t), cz = Math.floor(ez + (tz - ez) * t);
+      if (cx === x && cy === y && cz === z) break;
+      const key = (cy * w.sz + cz) * w.sx + cx;
+      if (key === last) continue;
+      last = key;
+      const d = BLOCKS[w.get(cx, cy, cz)];
+      if (d.opaque && d.shape === 'cube') { k *= 0.33; if (k < 0.05) return 0; }
+    }
+    return k;
+  }
+
   // ---------- Pintura de las caras (blocks-v11.js; world.paint en world.js) ----------
   // Cara (índice de FACES, mesher.js) hacia la que mira la normal n de lo apuntado.
   faceOfNormal(n) { return n[0] > 0 ? 0 : n[0] < 0 ? 1 : n[1] > 0 ? 2 : n[1] < 0 ? 3 : n[2] > 0 ? 4 : 5; }

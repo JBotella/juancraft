@@ -778,6 +778,32 @@ sauce llorón (unos tres bloques de alto y casi dos de ancho). En **Flores grand
 dedalera (de unos dos bloques y medio), y dalia, lirio azul grande y peonía en mata (anchas, de un bloque). Todos
 crecen al apilarlos, como las plantas de jardín.
 
+### Lámparas nuevas y lámparas de araña por piezas (versión 11, pestaña *Luces*)
+
+En *Lámparas y faroles*, al final:
+
+- **Colgantes** (de un bloque o de una cadena): lámpara de araña de cristal, corona de luz de hierro, farolillos de
+  papel rojo, blanco y amarillo (con luz de su color), globo de cristal colgante y lámpara de mezquita.
+- **De pared** (clic en la pared): aplique de dos velas en dorado, plata, bronce, latón, cobre, hierro forjado, blanco
+  (lacado) y blanco y oro, farol de pared negro y hachero de pared (con fuego).
+- **De pie**: candelabro de pie dorado, hachero de pie (con fuego), lámpara de aceite, farol de mano y lámpara de pie
+  de latón.
+
+En **Lámparas de araña por piezas**, en dorada (con cristales) y de hierro, para armarlas a tu gusto. Cada pieza cuelga
+de la de encima (o de un bloque):
+
+- **Florón de techo** (el remate pegado al techo), **tallo** (se apila para bajarla), **corona** (el centro, con su aro
+  de velas: da luz), **cascada de cristales** (solo dorada) y **remate** (la gota de abajo).
+- **Brazo**: con clic en un **costado de la corona**, sale de ella hacia fuera con su vela (y, en la dorada, su
+  cristal). De 1 a 4 por corona; con varias coronas al lado, una lámpara más grande.
+- Por ejemplo: florón, tallo, cascada, corona con sus cuatro brazos y remate.
+
+### El fuego se oye de cerca
+
+El chisporroteo de hogueras, braseros y fuego se oye hasta unos 8 bloques (la pira, unos 11) y baja deprisa con la
+distancia; y cada bloque macizo entre tú y el fuego lo deja en un tercio: desde fuera de una casa no se oye el fuego de
+dentro.
+
 ### Cortinas largas (versión 11, *Muebles → Cortinas largas*)
 
 Dos estilos, en carmesí, burdeos, azul real, verde esmeralda, dorada, morada, crema y blanca: **cortina de palacio**

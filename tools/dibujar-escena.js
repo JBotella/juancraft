@@ -549,6 +549,39 @@ const escenas = {
   // capturar.js jardin11 --vistas=0 --objetivo=0,1,1 --desde=0.2,0.45,-1 --distancia=13
   // Versión 11: árboles pequeños (fila de atrás), flores grandes (delante) y topiaria sobre tronco (bola en un tronco;
   // cono en dos troncos) a los lados. capturar.js jardin11b --vistas=0 --objetivo=0,1.5,0 --desde=0.15,0.35,-1 --distancia=14
+  // Versión 11: los apliques de dos velas en todos sus acabados, en una pared (z = 2) con boiserie y papel.
+  // capturar.js apliques11 --vistas=0 --objetivo=0,2,1 --desde=0,0.1,-1 --distancia=9 --noche
+  apliques11: () => {
+    const c = {}, paint = [];
+    for (let x = -9; x < 10; x++) { for (let z = -2; z < 2; z++) c[x + ',0,' + z] = PIEDRA; for (let y = 1; y < 5; y++) { c[x + ',' + y + ',2'] = PIEDRA; paint.push([x, y, 2, 5, id(y === 1 ? 'Boiserie blanca y oro' : 'Papel adamascado rojo')]); } }
+    ['dorado', 'de plata', 'de bronce', 'de latón', 'de cobre', 'de hierro forjado', 'blanco', 'blanco y oro'].forEach((m, i) => { c[(-7 + i * 2) + ',2,1'] = id('Aplique ' + m + ' de dos velas') + 2; });
+    return [c, 'arriba', paint];
+  },
+  // Versión 11: lámparas nuevas en una sala sin pared delantera (techo en y = 7, pared del fondo en z = 5): colgantes del
+  // techo, dos lámparas de araña armadas por piezas (dorada con cuatro brazos y cascada; de hierro con dos brazos), las de
+  // pared en la del fondo y las de pie en el suelo.
+  // capturar.js lamparas11 --vistas=0 --objetivo=0,3,1 --desde=0,0.1,-1 --distancia=14 (y --noche)
+  lamparas11: () => {
+    const c = {};
+    for (let x = -11; x < 12; x++) for (let z = -3; z < 6; z++) { c[x + ',0,' + z] = PIEDRA; c[x + ',7,' + z] = PIEDRA; }
+    for (let x = -11; x < 12; x++) for (let y = 1; y < 7; y++) c[x + ',' + y + ',5'] = PIEDRA;
+    ['Lámpara de araña de cristal', 'Corona de luz de hierro', 'Farolillo de papel rojo', 'Farolillo de papel blanco', 'Farolillo de papel amarillo', 'Globo de cristal colgante', 'Lámpara de mezquita']
+      .forEach((n, i) => { c[(-10 + i * 3) + ',6,2'] = id(n); });
+    // Lámpara de araña dorada: florón, tallo, cascada, corona con 4 brazos y remate (en x = -6, z = -1).
+    const ch = (m, x, z, arms) => {
+      c[x + ',6,' + z] = id('Florón de techo de lámpara de araña ' + m); c[x + ',5,' + z] = id('Tallo de lámpara de araña ' + m);
+      if (m === 'dorada') c[x + ',4,' + z] = id('Cascada de cristales de lámpara de araña dorada'); else c[x + ',4,' + z] = id('Tallo de lámpara de araña ' + m);
+      c[x + ',3,' + z] = id('Corona de lámpara de araña ' + m); c[x + ',2,' + z] = id('Remate de lámpara de araña ' + m);
+      const arm = id('Brazo de lámpara de araña ' + m);
+      // El brazo en x+1 tiene la corona en x-1 (lado 3); en x-1, en x+1 (lado 1); en z+1, en z-1 (lado 0); en z-1, en z+1 (lado 2).
+      [[1, 0, 3], [-1, 0, 1], [0, 1, 0], [0, -1, 2]].slice(0, arms).forEach(([dx, dz, s]) => { c[(x + dx) + ',3,' + (z + dz)] = arm + s; });
+    };
+    ch('dorada', -6, -1, 4); ch('de hierro', 6, -1, 2);
+    const wall = (n, x) => { c[x + ',3,4'] = id(n) + 2; };   // en la pared de z = 5 (lado 2: pared en z+)
+    wall('Aplique dorado de dos velas', -8); wall('Farol de pared negro', -4); wall('Hachero de pared', 0);
+    ['Candelabro de pie dorado', 'Hachero de pie', 'Lámpara de aceite', 'Farol de mano', 'Lámpara de pie de latón'].forEach((n, i) => { c[(2 + i * 2) + ',1,3'] = id(n); });
+    return [c, 'arriba'];
+  },
   // Versión 11: arcos de seto por piezas en un seto de boj de 5 de alto (a lo largo de x), de izquierda a derecha según se
   // mira desde z-: paso de 2 (dos medios arcos), de 3 (con una clave), de 4 (dos medios arcos grandes) y de 6 (con dos
   // claves). capturar.js arcos11 --vistas=0 --objetivo=0,3,0 --desde=0,0.1,-1 --distancia=16

@@ -259,6 +259,8 @@ Escenas:
   (`--vistas=0 --objetivo=0,0,-2 --desde=0,1.3,-0.6 --distancia=13` y `--objetivo=-1,2,5 --desde=0,0.1,-1 --distancia=12`).
   `techos11c`: los techos añadidos al final, desde abajo (`--vistas=0 --objetivo=0,5,-0.5 --desde=0,-1,-0.15 --distancia=4.5`).
   `macetas11b`: las macetas añadidas después, con una planta cada una (`--vistas=0 --objetivo=0,1.5,0.5 --desde=0.1,0.35,-1 --distancia=11`).
+  `apliques11`: los apliques de dos velas en todos sus acabados (`--vistas=0 --objetivo=0,2,1 --desde=0,0.1,-1 --distancia=9`).
+  `lamparas11`: las lámparas nuevas y dos lámparas de araña armadas por piezas (`--vistas=0 --objetivo=0,3,1 --desde=0,0.05,-1 --distancia=13`, y con `--noche`).
   `arcos11`: arcos de seto por piezas sobre pasos de 2, 3, 4 y 6 (`--vistas=0 --objetivo=-1,3,0 --desde=0,0.1,-1 --distancia=17`).
   `crecer11`: hortensia y cerezo solos y apilados, para ver el detalle de cada tamaño (`--vistas=0 --objetivo=0,3,0 --desde=0,0.15,-1 --distancia=14`).
   `jardin11b`: árboles pequeños, flores grandes y topiaria sobre tronco (`--vistas=0 --objetivo=0,2,3 --desde=0.1,0.25,-1 --distancia=11`).

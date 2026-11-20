@@ -2413,6 +2413,188 @@ V11.archPieces = [];
   }
 }
 
+// ---------- Lámparas nuevas y lámparas de araña por piezas ----------
+// Colgantes (de un bloque o de una cadena), de pared y de pie, para palacios, castillos y jardines; y piezas para armar
+// lámparas de araña (doradas con cristales o de hierro): florón de techo, tallo (se apila), corona (el centro, con su aro de
+// velas), brazos (se pegan a los lados de la corona), cascada de cristales y remate. Cada pieza cuelga de la de encima.
+// Las llamas son el fuego animado de siempre (innerCross con T_FIRE_ANIM). Detrás de todo, para no mover identificadores.
+V11.lamps = [];
+V11.chandelier = [];
+{
+  const P = (painter) => newTile(painter);
+  const each = (a, t, f) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, f(x, y)); };
+  const GOLD = [222, 182, 86], IRON = [54, 52, 50];
+  const tGold = P((a, t) => a.metal(t, GOLD)), tIron = P((a, t) => a.metal(t, IRON)), tBrass = P((a, t) => a.metal(t, [200, 160, 80]));
+  const tCrystal = P((a, t) => each(a, t, (x, y) => a.vary((x + y * 3) % 5 === 0 ? [255, 255, 255] : (x * 7 + y) % 4 === 0 ? [180, 210, 240] : [222, 236, 248], 0.03)));
+  const tCandle = P((a, t) => each(a, t, (x, y) => a.vary([244, 236, 212], 0.03)));
+  const tWarm = P((a, t) => each(a, t, (x, y) => a.vary([255, 228, 160], 0.04)));
+  const tOpal = P((a, t) => each(a, t, (x, y) => a.vary(a.mix([255, 248, 230], [255, 255, 255], (16 - y) / 16), 0.02)));
+  const tShade = P((a, t) => each(a, t, (x, y) => a.vary(a.sh([236, 220, 186], x % 4 === 0 ? 0.92 : 1), 0.03)));
+  const tClay = P((a, t) => each(a, t, () => a.vary([170, 96, 60], 0.06)));
+  const tLanternGlass = P((a, t) => each(a, t, (x, y) => (x === 0 || x === 15 || y === 0 || y === 15 || x === 8 ? a.vary([40, 38, 36], 0.03) : a.vary([255, 226, 150], 0.04))));
+  const tMosque = P((a, t) => each(a, t, (x, y) => { const hole = (x % 4 === 2 && y % 4 === 2); const col = [[220, 60, 60], [60, 120, 220], [80, 190, 90], [240, 200, 60]][((x >> 2) + (y >> 2)) & 3]; return hole ? a.vary(col, 0.05) : a.vary([176, 104, 52], 0.06); }));
+  const tBlack = P((a, t) => a.metal(t, [34, 34, 36]));
+  const T = (b, t) => Object.assign(box(b), { t });
+  // Llama de vela: una gota estrecha, blanca y amarilla por dentro, naranja por fuera y azulada en la base, que se mece y
+  // estira un poco (4 fotogramas). El fuego de siempre (T_FIRE_ANIM), solo para los hacheros, que son antorchas grandes.
+  const T_CANDLE_FLAME = newTile((a, t, fr) => {
+    a.blank(t);
+    const sway = [0, 0.5, 0, -0.5][fr], top = [4, 3, 4, 5][fr];
+    for (let y = top; y < 16; y++) {
+      const k = (y - top) / (15 - top), hw = 3.2 * Math.pow(Math.sin(Math.PI * Math.min(1, k * 0.85 + 0.12)), 0.9), cx = 7.5 + sway * (1 - k);
+      for (let x = 0; x < 16; x++) {
+        const d = Math.abs(x - cx);
+        if (d > hw) continue;
+        const r = d / Math.max(0.5, hw);
+        let c = r < 0.4 && k > 0.3 ? [255, 250, 210] : r < 0.75 ? [255, 206, 90] : [236, 128, 40];
+        if (k > 0.85 && r < 0.6) c = [130, 160, 255];
+        a.px(t, x, y, c);
+      }
+    }
+  }, 4);
+  const flame = (x, y, z, h = 0.24, w = 0.16, tile = T_CANDLE_FLAME) => ({ tile, y0: y / 16, h, w, ox: x / 16 - 0.5, oz: z / 16 - 0.5 });
+  const hanging = (get, x, y, z) => { const d = BLOCKS[get(x, y + 1, z)]; return !!(d.solid || d.chainLike || d.chandelier); };
+  const LAMP = { shape: 'boxes', opaque: false, blocksLight: false, cullSelf: false, solid: false, sound: 'glass' };
+  const lamp = (name, boxes, opts) => { const id = cube(name, 0, Object.assign({}, LAMP, { boxes }, opts)); V11.lamps.push(id); return id; };
+
+  // --- Colgantes ---
+  const ring = (y, r, t) => [T([8 - r, y, 8 - r, 8 + r, y + 1, 8 - r + 1], t), T([8 - r, y, 8 + r - 1, 8 + r, y + 1, 8 + r], t), T([8 - r, y, 8 - r + 1, 8 - r + 1, y + 1, 8 + r - 1], t), T([8 + r - 1, y, 8 - r + 1, 8 + r, y + 1, 8 + r - 1], t)];
+  const four = [[3.5, 3.5], [12.5, 3.5], [3.5, 12.5], [12.5, 12.5]];
+  lamp('Lámpara de araña de cristal', [T([7.5, 12, 7.5, 8.5, 16, 8.5], tGold), ...ring(6, 5.5, tGold), T([6.5, 1, 6.5, 9.5, 12, 9.5], tCrystal),
+    ...four.map(([x, z]) => T([x - 0.5, 2.5, z - 0.5, x + 0.5, 6, z + 0.5], tCrystal)), ...four.map(([x, z]) => T([x - 0.5, 7, z - 0.5, x + 0.5, 9.5, z + 0.5], tCandle))],
+    { light: 15, lightColor: LIGHT_TINT.calida, canStay: hanging, innerCross: four.map(([x, z]) => flame(x, 9.5, z)) });
+  lamp('Corona de luz de hierro', [T([7.5, 9, 7.5, 8.5, 16, 8.5], tIron), T([2, 9, 7.5, 14, 10, 8.5], tIron), T([7.5, 9, 2, 8.5, 10, 14], tIron), ...ring(5, 6, tIron),
+    ...[[2.5, 8], [13.5, 8], [8, 2.5], [8, 13.5]].map(([x, z]) => T([x - 0.5, 6, z - 0.5, x + 0.5, 8.5, z + 0.5], tCandle))],
+    { light: 14, lightColor: LIGHT_TINT.calida, canStay: hanging, sound: 'metal', innerCross: [[2.5, 8], [13.5, 8], [8, 2.5], [8, 13.5]].map(([x, z]) => flame(x, 8.5, z)) });
+  for (const [col, c, tint] of [['rojo', [220, 60, 50], LIGHT_TINT.roja], ['blanco', [250, 244, 230], LIGHT_TINT.calida], ['amarillo', [250, 210, 90], LIGHT_TINT.amarilla]]) {
+    const tPaper = P((a, t) => each(a, t, (x, y) => a.vary(a.sh(c, y % 3 === 0 ? 0.85 : 1), 0.03)));
+    lamp('Farolillo de papel ' + col, [T([7.5, 13, 7.5, 8.5, 16, 8.5], tBlack), T([4, 4, 4, 12, 12, 12], tPaper), T([5, 3, 5, 11, 4, 11], tBlack), T([5, 12, 5, 11, 13, 11], tBlack)],
+      { light: 12, lightColor: tint, canStay: hanging, sound: 'cloth' });
+  }
+  lamp('Globo de cristal colgante', [T([7.5, 10, 7.5, 8.5, 16, 8.5], tBrass), T([5, 2, 5, 11, 10, 11], tOpal), T([4, 3.5, 6, 12, 8.5, 10], tOpal), T([6, 3.5, 4, 10, 8.5, 12], tOpal)],
+    { light: 15, lightColor: LIGHT_TINT.calida, canStay: hanging });
+  lamp('Lámpara de mezquita', [T([7.5, 11, 7.5, 8.5, 16, 8.5], tBrass), T([5, 3, 5, 11, 10, 11], tMosque), T([6, 10, 6, 10, 11, 10], tBrass), T([7, 1, 7, 9, 3, 9], tBrass)],
+    { light: 13, lightColor: LIGHT_TINT.lava, canStay: hanging, sound: 'metal' });
+
+  // --- De pared (pared al norte, z = 0; se gira a las cuatro) ---
+  const rotPt = (x, z, d) => { const b = rot16([x, 0, z, x, 0, z], d); return [b[0], b[2]]; };
+  const wallLamp = (name, b16, flames, opts) => {
+    const base = newIds(4);
+    for (let d = 0; d < 4; d++) {
+      defBlock(base + d, name, 0, Object.assign({}, LAMP, {
+        boxes: b16.map(([b, t]) => T(rot16(b, d), t)), item: base,
+        innerCross: flames.length ? flames.map(([x, y, z, h, w, tile]) => { const [rx, rz] = rotPt(x, z, d); return flame(rx, y, rz, h, w, tile); }) : null,
+        place: (c) => (c.n[1] === 0 ? base + dirIndex(-c.n[0], -c.n[2]) : null),
+        canStay: (get, x, y, z, id) => { const [dx, dz] = DIR_XZ[(id - base) & 3]; return BLOCKS[get(x + dx, y, z + dz)].solid; },
+        rotate: (id) => base + ((id - base + 1) % 4),
+      }, opts));
+    }
+    BLOCKS[base].itemBoxes = b16.map(([b, t]) => T(rot16(b, 2), t));
+    V11.lamps.push(base);
+    return base;
+  };
+  wallLamp('Aplique dorado de dos velas', [[[6, 4, 0, 10, 10, 1], tGold], [[3, 6, 1, 13, 7, 4], tGold], [[3, 7, 2.5, 5, 8, 4.5], tGold], [[11, 7, 2.5, 13, 8, 4.5], tGold],
+    [[3.5, 8, 3, 4.5, 11, 4], tCandle], [[11.5, 8, 3, 12.5, 11, 4], tCandle]], [[4, 11, 3.5], [12, 11, 3.5]], { light: 13, lightColor: LIGHT_TINT.calida, sound: 'metal' });
+  // (Para los apliques en más acabados, más abajo: se hacen igual.)
+  V11.wallLamp = wallLamp;
+  V11.tCandle = tCandle;
+  wallLamp('Farol de pared negro', [[[7, 9, 0, 9, 10, 6], tBlack], [[5, 2, 3, 11, 9, 9], tLanternGlass], [[4.5, 9, 2.5, 11.5, 10.5, 9.5], tBlack], [[6, 10.5, 4, 10, 11.5, 8], tBlack], [[6, 1, 4, 10, 2, 8], tBlack]],
+    [], { light: 14, lightColor: LIGHT_TINT.calida, sound: 'metal' });
+  wallLamp('Hachero de pared', [[[7, 6, 0, 9, 7, 5], tIron], [[5.5, 7, 3, 10.5, 10, 8], tIron]], [[8, 9.5, 5.5, 0.5, 0.42, T_FIRE_ANIM]], { light: 14, lightColor: LIGHT_TINT.lava, sound: 'metal' });
+
+  // --- De pie ---
+  const floor = { canStay: solidBelow };
+  lamp('Candelabro de pie dorado', [T([5, 0, 5, 11, 1, 11], tGold), T([6.5, 1, 6.5, 9.5, 2, 9.5], tGold), T([7.5, 2, 7.5, 8.5, 12, 8.5], tGold), T([3, 12, 7.5, 13, 13, 8.5], tGold),
+    T([3, 13, 7, 5, 13.5, 9], tGold), T([11, 13, 7, 13, 13.5, 9], tGold), T([7, 13, 7, 9, 13.5, 9], tGold),
+    T([3.5, 13.5, 7.5, 4.5, 16, 8.5], tCandle), T([11.5, 13.5, 7.5, 12.5, 16, 8.5], tCandle), T([7.5, 13.5, 7.5, 8.5, 16, 8.5], tCandle)],
+    Object.assign({ light: 13, lightColor: LIGHT_TINT.calida, sound: 'metal', innerCross: [flame(4, 16, 8), flame(12, 16, 8), flame(8, 16, 8)] }, floor));
+  lamp('Hachero de pie', [T([4, 0, 4, 5, 8, 5], tIron), T([11, 0, 4, 12, 8, 5], tIron), T([7.5, 0, 11, 8.5, 8, 12], tIron), T([7.5, 6, 7.5, 8.5, 12, 8.5], tIron),
+    T([4.5, 7, 4.5, 11.5, 8, 11.5], tIron), T([5, 12, 5, 11, 15, 11], tIron)],
+    Object.assign({ light: 15, lightColor: LIGHT_TINT.lava, sound: 'metal', innerCross: [flame(8, 14.5, 8, 0.7, 0.6, T_FIRE_ANIM)] }, floor));
+  lamp('Lámpara de aceite', [T([5, 0, 6, 11, 2.5, 10], tClay), T([11, 1, 7, 13, 2.5, 9], tClay), T([3, 1, 7.5, 5, 3, 8.5], tClay)],
+    Object.assign({ light: 10, lightColor: LIGHT_TINT.calida, sound: 'stone', innerCross: [flame(12.5, 2.5, 8, 0.3, 0.2)] }, floor));
+  lamp('Farol de mano', [T([5, 0, 5, 11, 1, 11], tBlack), T([5.5, 1, 5.5, 10.5, 8, 10.5], tLanternGlass), T([5, 8, 5, 11, 9, 11], tBlack), T([6.5, 9, 6.5, 9.5, 10, 9.5], tBlack),
+    T([7.5, 10, 5.5, 8.5, 11.5, 6.5], tBlack), T([7.5, 11.5, 6.5, 8.5, 12, 9.5], tBlack), T([7.5, 10, 9.5, 8.5, 11.5, 10.5], tBlack)],
+    Object.assign({ light: 12, lightColor: LIGHT_TINT.calida, sound: 'metal' }, floor));
+  lamp('Lámpara de pie de latón', [T([5.5, 0, 5.5, 10.5, 1, 10.5], tBrass), T([7.5, 1, 7.5, 8.5, 10.5, 8.5], tBrass), T([4, 11, 4, 12, 16, 12], tShade), T([5, 10.5, 5, 11, 11, 11], tWarm)],
+    Object.assign({ light: 14, lightColor: LIGHT_TINT.calida, sound: 'metal' }, floor));
+
+  // --- Lámparas de araña por piezas ---
+  for (const [mat, tM, crystals] of [['dorada', tGold, true], ['de hierro', tIron, false]]) {
+    const piece = (name, boxes, opts) => { const id = cube(name + ' ' + mat, 0, Object.assign({}, LAMP, { boxes, chandelier: true, canStay: hanging, sound: crystals ? 'glass' : 'metal' }, opts)); V11.chandelier.push(id); return id; };
+    piece('Florón de techo de lámpara de araña', [T([5, 14, 5, 11, 16, 11], tM), T([6.5, 12, 6.5, 9.5, 14, 9.5], tM), T([7.5, 0, 7.5, 8.5, 12, 8.5], tM)]);
+    piece('Tallo de lámpara de araña', [T([7.5, 0, 7.5, 8.5, 16, 8.5], tM), T([6, 6, 6, 10, 10, 10], crystals ? tCrystal : tM), T([6.5, 5, 6.5, 9.5, 11, 9.5], tM)]);
+    const hubCandles = [[3, 8], [13, 8], [8, 3], [8, 13]];
+    const hub = piece('Corona de lámpara de araña', [T([6, 3, 6, 10, 14, 10], tM), T([7.5, 14, 7.5, 8.5, 16, 8.5], tM), ...ring(7, 5.5, tM),
+      T([7.5, 7, 0, 8.5, 8, 2.5], tM), T([7.5, 7, 13.5, 8.5, 8, 16], tM), T([0, 7, 7.5, 2.5, 8, 8.5], tM), T([13.5, 7, 7.5, 16, 8, 8.5], tM),
+      ...hubCandles.map(([x, z]) => T([x - 0.5, 8, z - 0.5, x + 0.5, 10.5, z + 0.5], tCandle)),
+      ...(crystals ? four.map(([x, z]) => T([x - 0.5, 3, z - 0.5, x + 0.5, 7, z + 0.5], tCrystal)) : [])],
+      { light: 15, lightColor: LIGHT_TINT.calida, chandelierHub: true, innerCross: hubCandles.map(([x, z]) => flame(x, 10.5, z)) });
+    void hub;
+    // Brazo: sale de la corona que tiene al lado (estado d: la corona está en DIR_XZ[d]) hacia fuera, sube y lleva su vela.
+    const arm16 = [[[7.5, 7, 0, 8.5, 8, 10], tM], [[7.5, 7, 9, 8.5, 11, 10], tM], [[6.5, 11, 8, 9.5, 11.5, 11], tM], [[7.5, 11.5, 9, 8.5, 14, 10], tCandle],
+      ...(crystals ? [[[7.5, 3, 9, 8.5, 7, 10], tCrystal], [[7.5, 4, 4, 8.5, 7, 5], tCrystal]] : [])];
+    const armBase = newIds(4);
+    for (let d = 0; d < 4; d++) {
+      const [fx, fz] = rotPt(8, 9.5, d);
+      defBlock(armBase + d, 'Brazo de lámpara de araña ' + mat, 0, Object.assign({}, LAMP, {
+        boxes: arm16.map(([b, t]) => T(rot16(b, d), t)), item: armBase, chandelier: true, sound: crystals ? 'glass' : 'metal',
+        light: 13, lightColor: LIGHT_TINT.calida, innerCross: [flame(fx, 14, fz)],
+        place: (c) => (c.n[1] === 0 ? armBase + dirIndex(-c.n[0], -c.n[2]) : null),
+        canStay: (get, x, y, z, id) => { const [dx, dz] = DIR_XZ[(id - armBase) & 3]; return !!BLOCKS[get(x + dx, y, z + dz)].chandelierHub; },
+        rotate: (id) => armBase + ((id - armBase + 1) % 4),
+      }));
+    }
+    BLOCKS[armBase].itemBoxes = arm16.map(([b, t]) => T(rot16(b, 2), t));
+    V11.chandelier.push(armBase);
+    if (crystals) {
+      const strands = [];
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, x = 8 + Math.cos(a) * 5.5, z = 8 + Math.sin(a) * 5.5, len = k % 2 ? 9 : 12; strands.push(T([x - 0.4, 15 - len, z - 0.4, x + 0.4, 15, z + 0.4], tCrystal)); }
+      piece('Cascada de cristales de lámpara de araña', [...ring(15, 6, tM), T([7.5, 0, 7.5, 8.5, 16, 8.5], tM), ...strands]);
+    }
+    piece('Remate de lámpara de araña', [T([7.5, 10, 7.5, 8.5, 16, 8.5], tM), T([6, 5, 6, 10, 10, 10], crystals ? tCrystal : tM), T([7, 1, 7, 9, 5, 9], crystals ? tCrystal : tM)]);
+  }
+
+  // Menú: Luces > Lámparas y faroles (las nuevas, detrás) y un grupo nuevo, Lámparas de araña por piezas.
+  const t = INVENTORY_TABS.find((x) => x.name === 'Luces');
+  if (t && t.groups) {
+    const g = t.groups.find((x) => x.name === 'Lámparas y faroles');
+    if (g) g.items.push(...V11.lamps);
+    const i = t.groups.findIndex((x) => x.name === 'Lámparas y faroles');
+    t.groups.splice(i >= 0 ? i + 1 : t.groups.length, 0, { name: 'Lámparas de araña por piezas', items: V11.chandelier.slice() });
+    t.items = t.groups.flatMap((x) => x.items);
+  }
+}
+
+// ---------- Apliques de dos velas en más acabados ----------
+// La misma forma que el aplique dorado: plata, bronce, latón, cobre, hierro forjado, blanco (lacado, sin brillo de metal) y
+// blanco y oro (blanco con las arandelas de las velas doradas). En el menú, detrás del dorado. Detrás de todo, para no
+// mover ningún identificador.
+V11.sconces = [];
+{
+  const P = (painter) => newTile(painter);
+  const metal = (c) => P((a, t) => a.metal(t, c));
+  const lacquer = (c) => P((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, a.vary(a.sh(c, x === 0 || y === 0 ? 1.04 : x === 15 || y === 15 ? 0.9 : 1), 0.015)); });
+  const tWhite = lacquer([238, 236, 230]), tGold = metal([222, 182, 86]);
+  const finishes = [['de plata', metal([196, 200, 208])], ['de bronce', metal([168, 114, 58])], ['de latón', metal([200, 160, 80])], ['de cobre', metal([200, 112, 70])],
+    ['de hierro forjado', metal([48, 48, 54])], ['blanco', tWhite], ['blanco y oro', tWhite, tGold]];
+  for (const [nm, body, cups] of finishes) {
+    const c = cups || body;
+    V11.sconces.push(V11.wallLamp('Aplique ' + nm + ' de dos velas', [[[6, 4, 0, 10, 10, 1], body], [[3, 6, 1, 13, 7, 4], body], [[3, 7, 2.5, 5, 8, 4.5], c], [[11, 7, 2.5, 13, 8, 4.5], c],
+      [[3.5, 8, 3, 4.5, 11, 4], V11.tCandle], [[11.5, 8, 3, 12.5, 11, 4], V11.tCandle]], [[4, 11, 3.5], [12, 11, 3.5]],
+      { light: 13, lightColor: LIGHT_TINT.calida, sound: nm.startsWith('blanco') ? 'stone' : 'metal' }));
+  }
+  // Los quita del final de Lámparas y faroles (wallLamp los añade a V11.lamps, pero el menú ya estaba hecho) y los pone
+  // detrás del dorado.
+  const t = INVENTORY_TABS.find((x) => x.name === 'Luces'), g = t && t.groups && t.groups.find((x) => x.name === 'Lámparas y faroles');
+  if (g) {
+    const gold = BLOCKS.findIndex((d) => d && d.name === 'Aplique dorado de dos velas');
+    const i = g.items.indexOf(gold);
+    g.items.splice(i >= 0 ? i + 1 : g.items.length, 0, ...V11.sconces);
+    t.items = t.groups.flatMap((x) => x.items);
+  }
+}
+
 // ---------- Cosas de pared en columnas, muros y vallas ----------
 // Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
 // dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
