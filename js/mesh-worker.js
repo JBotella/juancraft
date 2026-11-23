@@ -19,7 +19,10 @@ function makeView(v) {
   for (let i = 0; i < v.wet.length; i += 2) w.wet.set(v.wet[i], v.wet[i + 1]);
   w.paint = new Map();
   for (let i = 0; i < (v.paint || []).length; i += 2) w.paint.set(v.paint[i], v.paint[i + 1]);
+  w.shape = new Map();
+  for (let i = 0; i < (v.shape || []).length; i += 2) w.shape.set(v.shape[i], v.shape[i + 1]);
   w.getFn = (a, b, c) => w.get(a, b, c);
+  w.getFn.world = w;   // (las piezas de cúpula leen su forma de aquí)
   return w;
 }
 

@@ -477,6 +477,11 @@ class Net {
         this.applying = true;
         try { g.applyPaintKeys(ev.l); } finally { this.applying = false; }
         break;
+      case 'sp': // forma de las piezas de cúpula y bóveda (blocks-v11.js, SHAPES): [índice, forma, ...]
+        if (!Array.isArray(ev.l)) break;
+        this.applying = true;
+        try { g.setShapes(ev.l); } finally { this.applying = false; }
+        break;
       case 's': {
         const key = g.cellKey(ev.x, ev.y, ev.z);
         if (ev.text) w.signs.set(key, ev.text); else w.signs.delete(key);

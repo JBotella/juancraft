@@ -178,5 +178,14 @@ comp('cada animal guarda el número que tiene en el anfitrión', mobs.byRid(1007
     /if \(old\.visible\) this\.warmUp\(old\);/.test(src) && /if \(m\.visible\) this\.warmUp\(m\);/.test(src) && /update\(pos, budgetMs, distance = Infinity\) \{\n    this\.coolDown\(\);/.test(src));
 }
 
+// Formas de las piezas de cúpula y bóveda (versión 11): llegan con el mensaje 'sp' y se ponen sin volver a mandarlas.
+{
+  const Net = ejec('Net');
+  let llegada = null;
+  const red = new Net({ setShapes: (l) => { llegada = { l, applying: red.applying }; }, world: {} });
+  red.receiveOne({ t: 'sp', l: [5, 70000] });
+  comp('las formas de las piezas de cúpula llegan de otro jugador y se ponen sin volver a mandarlas', !!llegada && llegada.l[1] === 70000 && llegada.applying === true && red.applying === false);
+}
+
 console.log(fallos ? '\n' + fallos + ' FALLOS' : '\nTODO BIEN');
 process.exit(fallos ? 1 : 0);

@@ -32,6 +32,10 @@ class World {
     // (como FACES en mesher.js) -> bloque de la pintura. No ocupa sitio: delante se puede poner cualquier cosa. Se guarda
     // con la partida.
     this.paint = new Map();
+    // Forma de las piezas de cúpula y bóveda (blocks-v11.js, SHAPES): índice de la celda -> forma. Se guarda con la partida.
+    // Las piezas la leen a través de getFn.world (sus cajas solo reciben la función que da los bloques).
+    this.shape = new Map();
+    this.getFn.world = this;
     this.spawn = { x: sx / 2, y: sy, z: sz / 2 };
   }
 
@@ -253,6 +257,7 @@ class World {
     if (!WETTABLE[id] && this.wet.size) this.wet.delete(i); // un bloque que no puede tener agua dentro la pierde
     // Lo que no es un bloque entero (aire, al romperlo) pierde la pintura de sus caras.
     if (this.paint.size && !canPaint(id)) for (let f = 0; f < 6; f++) this.paint.delete(i * 6 + f);
+    if (this.shape.size && !BLOCKS[id].shapeCarrier) this.shape.delete(i);   // y la forma, lo que no es una pieza
     const col = z * this.sx + x;
     const h = this.heightMap[col];
     if (BLOCKS[id].blocksLight) {

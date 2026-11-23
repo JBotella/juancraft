@@ -278,6 +278,7 @@ function shouldDrawFace(def, id, nid) {
   const nd = BLOCKS[nid];
   if (nd.opaque) return false;
   if (nid === id && def.cullSelf) return false;
+  if (def.ghCube && nd.ghCube) return false;   // cristaleras de invernadero juntas (blocks-v11.js)
   return true;
 }
 

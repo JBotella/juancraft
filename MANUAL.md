@@ -871,6 +871,144 @@ En el grupo **Chimeneas**, dos materiales más: **ladrillo de toba** y **piedra 
 conducto, su remate abierto y su remate con tapa. Funcionan como las de ladrillo y piedra: apilados sobre una
 hoguera, llevan el humo hasta arriba.
 
+### Invernaderos de hierro y cristal (versión 11, pestaña *Invernaderos*)
+
+Para hacer invernaderos como el Palacio de Cristal del Retiro: un esqueleto fino de hierro con el cristal en cuadros,
+blanquecino. Cada pieza está en cuatro acabados, seguidos en el menú: **hierro blanco**, **hierro verde**, **hierro
+negro** y **latón**. La pestaña está detrás de *Tejados* y tiene cuatro grupos:
+
+- **Paredes y puertas:**
+  - **Cristalera:** el bloque de cristal en cuadros. El marco grueso solo va por fuera: una pared de muchas se ve como
+    una sola rejilla. Las cristaleras juntas, de cualquier acabado, no dibujan las caras de entre ellas.
+  - **Cristalera con zócalo:** abajo, una chapa de hierro con moldura; arriba, cristal. Para la primera fila.
+  - **Panel de cristalera:** fino, se une a sus vecinos como los paneles de cristal.
+  - **Cristalera en chaflán:** en diagonal, de una esquina del bloque a la contraria (sale la diagonal que queda de
+    frente a ti). Con ella se hacen las paredes de una planta octogonal.
+  - **Abanico (izquierda y derecha):** medio punto de cristal con radios, en dos piezas: la izquierda y la derecha tal
+    como las ves al ponerlas. Juntas, sobre una puerta doble, hacen el semicírculo.
+  - **Puerta de cristalera:** abajo con chapa; se abre, se apila y se pone en fila como las demás puertas.
+- **Tejados:** tejado de cristalera (45°) y tejado suave (bajo y alto). Se ponen como los tejados lisos (el lado alto,
+  hacia donde miras) y las **esquinas salen solas**. Además, **cumbrera con crestería**, **techo plano** (abajo del
+  bloque, o arriba si apuntas a la mitad de arriba de una pared o a un techo) y **canalón** (arriba del bloque, contra
+  la pared a la que miras: ponlo delante de la última fila de pared, bajo el alero).
+- **Bóvedas y cúpulas:**
+  - **Alero curvo:** un cuarto de círculo de un bloque, de la pared al techo.
+  - **Bóveda de cristalera de 4, 6 y 8 de ancho:** un arco de medio punto entero **de un clic**. Apunta encima de una
+    de las dos paredes de la nave: su pie izquierdo va ahí y el arco se extiende hacia tu derecha (las paredes tienen
+    que estar a ese ancho, contando las dos). Pon un arco detrás de otro para alargar la nave.
+  - **Cúpula de cristalera de 5, 7 y 9 de ancho:** octogonal y **de un clic**. Apunta encima de la pared que tienes de
+    frente: el borde de delante va ahí y la cúpula se extiende hacia donde miras. Alto: 3, 4 y 5. Sus lados rectos
+    miden 3 bloques y sus chaflanes pasan por las esquinas de los bloques, así que debajo encaja una pared de
+    cristaleras (lados rectos) y cristaleras en chaflán (lados en diagonal).
+  - **Linterna de cúpula:** el remate de arriba, con su tejadillo y su aguja. Va en el bloque de encima del centro.
+- **Estructura:** **columna de fundición** (con basa abajo y capitel arriba; apiladas, solo en los extremos),
+  **ménsula calada** (el arco entre una columna y la viga: haz clic en la cara de la columna, en el bloque justo
+  debajo de la viga) y **cercha de celosía** (la viga calada, se orienta hacia donde miras).
+
+Si algo no cabe al poner una bóveda o una cúpula, avisa y no pone nada; si cabe, se pone entera y **Ctrl+Z la quita de
+una vez**. Sus piezas son bloques normales: se rompen una a una, y con el botón central del ratón se coge una suelta.
+
+**Ejemplo, un pabellón como el del Retiro.** Una nave de 6 de ancho, con dos paredes de cristalera con zócalo a 6 de
+distancia y la bóveda de 6 encima, y una puerta doble en el frente con el abanico encima. En el centro de la nave, un
+pabellón octogonal de 7: lados rectos de 3 cristaleras y dos cristaleras en chaflán en cada esquina, con la cúpula de
+7 encima y la linterna arriba. Dentro, columnas de fundición, cerchas y palmeras en maceta.
+
+**Rendimiento:** el cristal no tapa lo de detrás, así que un invernadero muy grande dibuja muchas caras. En un equipo con
+gráfica integrada, varios pabellones grandes juntos pueden bajar algo los fotogramas.
+
+### Cúpulas de piedra, pizarra y metal (versión 11, *Arquitectura → Cúpulas*)
+
+Las mismas cúpulas octogonales que las de los invernaderos, en los materiales de los tejados: **pizarra**, **pizarra
+azul imperial**, **escamas de pizarra azul**, **tejas rojas**, **bronce**, **oro**, **cobre**, **cobre con verdín** y
+**zinc**, y en **sillería** (la cúpula de piedra de los palacios y las iglesias). De cada material:
+
+- **Cúpula de 5, 7 y 9 de ancho** (3, 4 y 5 de alto), de un clic: apunta encima de la pared que tienes de frente; el borde
+  de delante va ahí y la cúpula se extiende hacia donde miras. Debajo encaja un tambor octogonal: lados rectos de 3 bloques
+  y, en cada esquina, bloques en escalera siguiendo la diagonal.
+- **Media cúpula de 5, 7 y 9:** la mitad de la cúpula, abierta por el corte, para **ábsides**, **hornacinas** y exedras.
+  Apunta encima del centro del corte (el centro del arco de entrada): la media cúpula se extiende hacia donde miras y el
+  lado abierto queda hacia ti.
+- **Linterna de cúpula:** cuatro pilares de sillería con arcos abiertos, cornisa y un tejadillo del material con bola y
+  aguja. Va en el bloque de encima del centro; encima se pueden poner los remates de metal de *Tejados*.
+
+Como las de cristal, si no caben avisan y no ponen nada, **Ctrl+Z las quita de una vez** y sus piezas son bloques
+normales. **Piezas sueltas:** con el botón central del ratón sobre una pieza puesta la coges en la mano (agachado si está
+pintada; si no, coges la pintura) y se pone donde quieras, como cualquier bloque. Cada pieza tiene la forma del sitio
+de la cúpula de donde la cogiste (no gira): para otra orientación, coge la del lado que necesites. Para una cúpula a
+medias (un cuarto, un gajo...), pon la entera y quita lo que sobre.
+
+**Se pintan** con todo lo de *Pinturas* (pinturas, revestimientos, motivos, capas de desgaste...): un clic pinta la pieza
+entera **por fuera o por dentro**, según si la cara apuntada es de fuera (mira hacia arriba o hacia fuera) o de dentro
+(hacia abajo o hacia el centro); **agachado, la cúpula entera** de ese lado. Así se puede dorar el exterior y dejar el
+interior de piedra, o pintar el interior de azul cielo. La rasqueta y el cepillo quitan igual, de la pieza o de toda la
+cúpula. Se pueden mezclar: una cúpula de pizarra azul imperial con la linterna de oro queda muy de palacio francés.
+
+### Cúpulas para pintar, de todas las formas y medidas (versión 11, *Arquitectura*)
+
+Cúpulas de **enlucido blanco** pensadas para pintarlas (por fuera, por dentro o las dos) con cualquier cosa de
+*Pinturas*, incluidos los **revestimientos de tejado** (*Pinturas → Tejados*: pizarra, pizarra azul imperial, escamas de
+pizarra azul, tejas rojas, marrones y verdes, bronce, oro, cobre, cobre con verdín y zinc; también valen para pintar
+tejados, paredes o las cúpulas de piedra). Un grupo por perfil:
+
+- **Semiesférica** (media esfera), **peraltada** (más alta), **rebajada** (más plana, de palacio o de baño árabe),
+  **apuntada** (gótica, con la punta afilada) y **en cebolla** (con el cuello y la punta afilada; sin el vientre saliente
+  de las rusas, que no se puede hacer con piezas de un bloque).
+- **Medidas de 3 a 11 de ancho, pares e impares, y además de 13 y 15.** En las pares el centro cae entre cuatro bloques.
+- De cada una, la **cúpula** entera, la **media cúpula** (ábsides) y el **cuarto de cúpula** (esquinas, cabeceras
+  redondeadas), de un clic:
+  - **Cúpula:** apunta encima de la pared de delante; se extiende hacia donde miras. En las pares, el bloque al que apuntas
+    es el de la izquierda de los dos del centro.
+  - **Media cúpula:** apunta al centro del corte; queda abierta hacia ti. En las pares, al bloque de la izquierda de los
+    dos del centro, justo detrás del corte.
+  - **Cuarto de cúpula:** apunta a la esquina del centro (el bloque de la esquina de dentro); se abre hacia ti y hacia tu
+    izquierda.
+- **Linternas** (grupo *Linternas de cúpula*): la de un bloque, para las impares, y la **grande de 2 × 2** (8 piezas, de
+  un clic: apunta al bloque de delante a la izquierda de los cuatro del centro), para las pares. Las dos bajan solas
+  hasta tocar la cúpula, aunque esta acabe a media altura de un bloque.
+
+Se pintan y se usan por piezas igual que las de piedra (ver arriba).
+
+**Cómo están hechas (por qué casi no gastan bloques).** Cada trozo de una cúpula o de una bóveda tiene una forma propia.
+En vez de un bloque distinto por trozo, cada material o acabado tiene una sola **pieza de cúpula** (y las de cristal,
+una de bóveda), y la forma de cada pieza puesta se guarda aparte, como la pintura: con la partida, en las
+construcciones guardadas, al copiar, girar y pegar, al deshacer y en el multijugador. Al coger una pieza con el botón
+central se coge con su forma. Así todas las cúpulas y bóvedas juntas gastan unos 300 números de bloque (casi todo, las
+cúpulas enteras, medias y cuartos del menú) en vez de unos 11.000.
+
+### Chaflanes y tambores (versión 11, *Arquitectura → Chaflanes y tambores*)
+
+Para las paredes en diagonal de una planta octogonal, en 16 materiales (sillería, piedra lisa, piedra, ladrillos de
+piedra, ladrillos, ladrillo viejo, mármol blanco, ladrillos de mármol, piedra de catedral y lisa, ladrillos de toba,
+enlucido blanco y crema, arenisca cortada, cuarzo liso y adobe blanco):
+
+- **Bloque en chaflán:** el bloque cortado de esquina a esquina (medio bloque, en triángulo). La cara en diagonal queda
+  de cara a ti al ponerlo.
+- **Losa en chaflán:** lo mismo, de medio alto, abajo o arriba (como las losas: según la mitad de la cara a la que
+  apuntes).
+- **Muro en chaflán:** fino, por la diagonal (para tambores huecos que se vean bien por dentro).
+
+Se pintan como las escaleras: un clic en la cara en diagonal pinta toda la diagonal de esa pieza; agachado, toda la
+diagonal seguida.
+
+**Tambor octogonal de 3 a 11 de ancho:** pon a su **derecha en la barra** el material (uno de los 16) y haz clic
+encima de donde va el borde de delante: pone **un anillo** de un bloque de alto, con bloques enteros en los lados rectos
+y bloques en chaflán en las diagonales, justo del tamaño de las cúpulas del mismo ancho. Otro clic encima del anillo pone
+el siguiente. Luego, la cúpula del mismo ancho, apuntando encima de la misma pared: encaja sola.
+
+### Cúpula grande (versión 11, *Más herramientas*, Tab en el modo construcción)
+
+Para cúpulas de **cualquier medida** (también más de 11, y **ovaladas**), con cualquier bloque entero. Marca con Z y X
+el suelo de la cúpula (lo alto del tambor) y, en *Más herramientas → Cúpula grande*, elige:
+
+- **Perfil:** semiesférico, peraltado, rebajado, apuntado o en cebolla.
+- **Planta:** redonda (u ovalada, si la selección es rectangular) u octogonal.
+- **Suave:** además de bloques enteros, usa las **escaleras y losas** del material de la mano (si las tiene; si no, solo
+  bloques), para que se note menos la escalera.
+
+Si la selección tiene altura, la cúpula llega hasta arriba de ella; si es plana, la altura sale del perfil. La piel
+tiene un bloque de grueso, solo se pone donde no hay nada y **Ctrl+Z la quita de una vez**. Queda a escalones de medio
+bloque, como todo lo hecho con bloques: luce en cúpulas grandes; hasta 11 de ancho, las de *Arquitectura* son más finas.
+
 ### Pinturas, papel pintado y suelos (versión 11, pestaña *Pinturas*)
 
 No son bloques: son una capa que cambia el aspecto de **una cara** de un bloque entero. El bloque sigue siendo el
@@ -1398,6 +1536,29 @@ son los que aún están lejos). Valores aproximados en un PC normal:
 
 - Más allá de 512 × 512 × 128 el juego puede ir lento o quedarse sin memoria en algunos equipos.
 - Si va a tirones, baja la distancia de visión con la tecla **F**.
+
+### Registro de tirones (`saves\tirones.txt`)
+
+El juego apunta **solo** cada fotograma que tarda más de 33 ms (menos de 30 por segundo) (lo que se nota como un tirón), sin que tengas que hacer
+nada: juega normal y luego mira `saves\tirones.txt` (o pásaselo a quien te ayude). Trae:
+
+- **Con qué se midió:** tarjeta gráfica, pantalla, procesadores, distancia de visión y opciones de gráficos.
+- **Resumen:** cuántos tirones, de qué tipo y el peor.
+- **Cada tirón en una línea:** hora, cuánto tardó, la **causa** (lo que más tardó: *trozos*, construir el mundo;
+  *dibujo*, la tarjeta gráfica; *lógica*, la simulación; *red*; *espera*, el navegador u otro programa; o *limpieza de
+  memoria*), si estabas en un menú o ventana (cuál), los tiempos de cada parte, los trozos pendientes, triángulos, memoria
+  y dónde estabas. Si en el segundo de antes se marcaron trozos del mundo para rehacer, cuántos y por qué (agua o lava
+  que corre, otros bloques, luz, herramientas de construcción).
+- **Cada minuto:** fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó sin menús.
+  Al final del fichero se explica cada causa.
+
+Se escribe como mucho cada 30 segundos y al cerrar el juego; el de la vez anterior queda en `tirones-anterior.txt`.
+No cuentan los momentos con la ventana en segundo plano ni los primeros segundos tras cargar. Casi no gasta: una
+comparación por fotograma. Con **F3**, abajo, se ve cuántos van y el último. Sin servidor (abriendo `index.html`), se
+guarda en el navegador en vez de en la carpeta.
+
+Los trozos del mundo que hay que rehacer se rehacen en el acto solo cerca de ti (24 bloques); los más lejanos se
+mandan a los hilos de mallas, para que no se coman el fotograma del juego.
 
 ---
 
@@ -2061,6 +2222,11 @@ balaustradas blancas y doradas):
 - **Puerta blanca con vidriera:** cuarterones abajo y una vidriera emplomada arriba, azul y dorada con el centro rubí.
 - **Puerta blanca acristalada:** cristales con junquillos blancos y un zócalo abajo; se ve a través.
 - **Puerta blanca de cuarterones:** maciza, con molduras doradas.
+
+**Puertas de ventana** (versión 11, detrás de la puerta de cristal): de **madera**, **blanca**, **negra** y de
+**aluminio**, a juego con la ventana y el panel de ventana de su color: el mismo marco y la misma cuadrícula de
+cristal, con un zócalo abajo y tirador de latón. Apiladas, el tramo de en medio es todo cristal (como una puerta
+balconera alta); en fila, hacen una sola hoja ancha.
 
 Como todas, hacen **puerta doble** (dos juntas) y **se apilan**: dos de alto, medianas; tres o cuatro, grandes.
 

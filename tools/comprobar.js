@@ -133,7 +133,7 @@ const menu = ejec(`(function () {
   const listed = new Set(INVENTORY_TABS.flatMap((t) => t.items || []));
   for (let id = 1; id < BLOCKS.length; id++) {
     const d = BLOCKS[id];
-    if (!d || d.id !== id || listed.has(id) || d.ghost || d.name === 'Bloque desconocido' || id === SIEGE_GHOST) continue;
+    if (!d || d.id !== id || listed.has(id) || d.ghost || d.kitPiece || d.name === 'Bloque desconocido' || id === SIEGE_GHOST) continue;
     if (d.item != null && d.item !== id) continue;
     malos.push('el bloque ' + id + ' (' + d.name + ') no está en ninguna pestaña del menú');
   }

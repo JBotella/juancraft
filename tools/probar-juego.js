@@ -211,6 +211,163 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('cortina: clic debajo de una la alarga hacia abajo (igual de abierta y mirando igual)', larga === BASE + 6, larga);
     }
 
+    // ---------- Trozos que hay que rehacer: los cercanos en el acto; los lejanos, en los hilos de mallas (versión 11) ----------
+    {
+      const c = {};
+      for (let x = -30; x < 30; x++) for (let z = -30; z < 30; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(30);
+      const r = await ev(`(async () => { const g = __mcrf, CM = g.chunks, w = g.world, p = g.player.pos;
+        p.set(${o.ox + 0.5}, ${o.oy + 1}, ${o.oz + 0.5});
+        while (CM.dirty.size || CM.inFlight) { CM.update(p, 50); await new Promise((ok) => setTimeout(ok, 20)); }
+        const key = (x, y, z) => CM.key(x >> 4, y >> 4, z >> 4);
+        const near = [${o.ox + 2}, ${o.oy + 1}, ${o.oz + 2}], far = [${o.ox + 28}, ${o.oy + 1}, ${o.oz + 28}];
+        g.setBlock(...near, ${PIEDRA}); g.setBlock(...far, ${PIEDRA});
+        const kn = key(...near), kf = key(...far), vn = CM.chunks[kn].ver;
+        CM.update(p, 50);
+        const r = { cercaYa: !CM.dirty.has(kn) && CM.chunks[kn].ver > vn && !CM.chunks[kn].jobs, lejosAlHilo: !CM.dirty.has(kf) && CM.chunks[kf].jobs === 1 };
+        for (let i = 0; i < 100 && (CM.inFlight || CM.ready.length); i++) { await new Promise((ok) => setTimeout(ok, 20)); CM.update(p, 50); }
+        const m = CM.chunks[kf].solid;
+        r.lejosVuelve = !CM.chunks[kf].jobs && !CM.ready.length && !!m && m.geometry.attributes.position.count > 0;
+        return r; })()`);
+      comp('trozos que rehacer: el cercano, en el acto; el lejano, a un hilo de mallas, y vuelve dibujado', r.cercaYa && r.lejosAlHilo && r.lejosVuelve, JSON.stringify(r));
+    }
+
+    // ---------- Invernaderos (versión 11): bóvedas y cúpulas enteras de un clic, que se deshacen de una vez ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, G = GH11.finishes[1], x = ${o.ox}, y = ${o.oy + 1}, z = ${o.oz - 8};
+        const count = (pred) => { let n = 0; for (let a = x - 6; a <= x + 6; a++) for (let b = y; b < y + 6; b++) for (let e = z - 2; e <= z + 10; e++) if (pred(w.get(a, b, e))) n++; return n; };
+        const isGh = (id) => !!BLOCKS[id].greenhouse;
+        g.player.pos.set(x + 0.5, y + 8, z - 4);
+        g.lastDir = { x: 0, y: 0, z: 1 };
+        const dome = BLOCKS[G.domes[1]].kit, cells = dome.cells(x, y, z, 2);
+        g.placeKit(dome, x, y, z);
+        const puestas = count(isGh), bien = cells.every(([a, b, e, id]) => w.get(a, b, e) === id);
+        // La cúpula de 7: el borde de delante donde se apunta, el centro 3 más allá; simétrica (misma pieza girada en cada lado).
+        const sim = cells.length && w.get(x, y, z) !== 0 && BLOCKS[w.get(x, y, z)].kitPiece;
+        g.undo();
+        const tras = count(isGh);
+        g.lastDir = { x: 0, y: 0, z: -1 };
+        const vault = BLOCKS[G.vaults[0]].kit;
+        g.placeKit(vault, x - 2, y, z + 2);
+        const boveda = count(isGh);
+        g.undo();
+        const trasB = count(isGh);
+        // Media cúpula de pizarra de 7: la mitad de las piezas de la entera (con la fila del centro), y se deshace igual.
+        const isDome = (id) => !!BLOCKS[id].dome, m = DOME11.mats[0], hk = BLOCKS[m.halves[1]].kit, fk = BLOCKS[m.domes[1]].kit;
+        g.lastDir = { x: 0, y: 0, z: 1 };
+        g.placeKit(hk, x, y, z + 3);
+        const media = count(isDome), mitad = hk.cells(0, 0, 0, 2).length, entera = fk.cells(0, 0, 0, 2).length;
+        // Pintar la media cúpula: agachado, todo su exterior y nada de dentro; luego, un clic por dentro: solo esa pieza.
+        const paint = BLOCKS.findIndex((d) => d && d.paint && d.paint.kind === 'wall' && !d.paint.big);
+        const hc = hk.cells(x, y, z + 3, 2), [a0, b0, c0, id0] = hc.find(([a, b, c, id, code]) => b === y && SHAPES.at(code)[1] > 0);
+        g.player.sneaking = true;
+        g.paintDome({ x: a0, y: b0, z: c0, id: id0 }, paint, BLOCKS[paint], 4);
+        g.player.sneaking = false;
+        let fuera = 0, dentro = 0, sinPintar = 0;
+        for (const [a, b, c, id, code] of hc) for (let f = 0; f < 6; f++) { const p = w.paintAt(a, b, c, f); if (domeSide(id, f, code) === 'out') { if (p) fuera++; else sinPintar++; } else if (p) dentro++; }
+        g.paintDome({ x: a0, y: b0, z: c0, id: id0 }, paint, BLOCKS[paint], 5);
+        let dentro1 = 0;
+        for (const [a, b, c, id, code] of hc) for (let f = 0; f < 6; f++) if (domeSide(id, f, code) === 'in' && w.paintAt(a, b, c, f)) dentro1++;
+        g.undo(); g.undo(); g.undo();
+        return { piezas: cells.length, puestas, bien, sim: !!sim, tras, boveda, trasB, media, mitad, entera, trasM: count(isDome), fuera, dentro, sinPintar, dentro1 }; })()`);
+      comp('invernaderos y cúpulas: la cúpula, la bóveda y la media cúpula se ponen enteras de un clic y se deshacen de una vez; la cúpula se pinta por fuera o por dentro', r.piezas > 20 && r.puestas === r.piezas && r.bien && r.sim && r.tras === 0 && r.boveda > 4 && r.trasB === 0 && r.media === r.mitad && r.mitad > r.entera / 2 && r.mitad < r.entera && r.trasM === 0 && r.fuera > 100 && r.dentro === 0 && r.sinPintar === 0 && r.dentro1 > 0 && r.dentro1 <= 3, JSON.stringify(r));
+    }
+
+    // ---------- Tambores, chaflanes, cúpulas para pintar y cúpula grande (versión 11) ----------
+    {
+      const c = {};
+      for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, x = ${o.ox}, y = ${o.oy + 1}, z = ${o.oz - 16};
+        const sill = CH11.mats.find((m) => m.name === 'Sillería');
+        g.player.pos.set(x + 0.5, y + 14, z - 6);
+        g.lastDir = { x: 0, y: 0, z: 1 };
+        // Tambor de 8 (par) con la sillería a la derecha en la barra: anillo de bloques enteros y chaflanes.
+        g.hotbar[g.slot] = CH11.drums[5]; g.hotbar[(g.slot + 1) % g.hotbar.length] = sill.mat;
+        g.placeKit(BLOCKS[CH11.drums[5]].kit, x, y, z);
+        let enteros = 0, chaflanes = 0;
+        for (let a = x - 8; a <= x + 8; a++) for (let e = z - 2; e <= z + 10; e++) { const id = w.get(a, y, e); if (id === sill.mat) enteros++; else if (id >= sill.block && id < sill.block + 4) chaflanes++; }
+        // La cúpula semiesférica de 8 encima: su borde (las piezas de abajo) cae sobre el anillo.
+        const kit = BLOCKS[DOME12.sets[0].full[5]].kit, dc = kit.cells(x, y + 1, z, 2);
+        const ring = new Set(); for (let a = x - 8; a <= x + 8; a++) for (let e = z - 2; e <= z + 10; e++) { const id = w.get(a, y, e); if (id) ring.add(a + ',' + e); }
+        const sobre = dc.filter(([a, b, e]) => b === y + 1 && ring.has(a + ',' + e)).length;
+        g.undo();
+        // Cúpula grande de pizarra (12 x 12, semiesférica, suave), y se deshace de una vez.
+        const slate = ROOF8.find((q) => q.name === 'pizarra').mat;
+        g.hotbar[g.slot] = slate;
+        g.sel.a = [x - 6, y, z]; g.sel.b = [x + 5, y, z + 11];
+        g.buildDome({ prof: 'semi', plan: 'round', smooth: true });
+        const fam = g.familyOf(slate);
+        let piezas = 0, escaleras = 0, losas = 0;
+        for (let a = x - 6; a <= x + 5; a++) for (let b = y; b < y + 8; b++) for (let e = z; e <= z + 11; e++) { const id = w.get(a, b, e); if (!id) continue; piezas++; if (BLOCKS[id].stair) escaleras++; if (BLOCKS[id].slab) losas++; }
+        g.undo();
+        let tras = 0; for (let a = x - 6; a <= x + 5; a++) for (let b = y; b < y + 8; b++) for (let e = z; e <= z + 11; e++) if (w.get(a, b, e)) tras++;
+        return { enteros, chaflanes, sobre, piezas, escaleras, losas, tras, fam: !!fam }; })()`);
+      comp('tambor octogonal de un clic (bloques y chaflanes del material de la barra), con la cúpula del mismo ancho encima; cúpula grande con escaleras y losas, que se deshace de una vez',
+        r.enteros >= 8 && r.chaflanes === 8 && r.sobre > 10 && r.fam && r.piezas > 80 && r.escaleras > 0 && r.losas > 0 && r.tras === 0, JSON.stringify(r));
+    }
+
+    // ---------- Formas guardadas aparte (versión 11): las piezas de cúpula y bóveda guardan su forma en World.shape ----------
+    {
+      const c = {};
+      for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, x = ${o.ox}, y = ${o.oy + 1}, z = ${o.oz - 14};
+        g.player.pos.set(x + 0.5, y + 14, z - 6);
+        g.lastDir = { x: 0, y: 0, z: 1 };
+        const G = GH11.finishes[0], kit = BLOCKS[G.domes[1]].kit, cells = kit.cells(x, y, z, 2);
+        g.placeKit(kit, x, y, z);
+        const formas = cells.filter(([a, b, e, id, code]) => w.shape.get(g.cellKey(a, b, e)) === code).length;
+        // Las cajas de cada pieza son las de su forma (no un bloque entero).
+        const [a0, b0, e0, id0, code0] = cells.find((q) => SHAPES.boxes(q[4]).length > 2);
+        const cajas = w.shapeBoxes(a0, b0, e0, id0) === SHAPES.boxes(code0);
+        // Se guarda con la partida.
+        const meta = g.worldMeta('prueba'), guardadas = meta.shape.length / 2;
+        // Romper una a mano y deshacer: vuelve con su forma.
+        g.handAction(() => g.setBlock(a0, b0, e0, 0));
+        const rota = w.shape.has(g.cellKey(a0, b0, e0));
+        g.undo();
+        const vuelve = w.get(a0, b0, e0) === id0 && w.shape.get(g.cellKey(a0, b0, e0)) === code0;
+        // Copiar, girar 90° y pegar al lado: las mismas piezas, con las formas giradas.
+        g.sel.a = [x - 4, y, z]; g.sel.b = [x + 4, y + 4, z + 8];
+        g.buildKey('KeyC'); g.buildKey('KeyO');
+        const cb = g.clipboard, n0 = w.shape.size;
+        g.pasteClipboard(x - 4, y, z + 12);
+        let giradas = 0;
+        for (const [i, sc] of cb.shape) {
+          const lx = i % cb.sx, lz = Math.floor(i / cb.sx) % cb.sz, ly = Math.floor(i / (cb.sx * cb.sz));
+          if (w.shape.get(g.cellKey(x - 4 + lx, y + ly, z + 12 + lz)) === sc) giradas++;
+        }
+        const pegadas = w.shape.size - n0;
+        g.undo(); g.undo();
+        return { piezas: cells.length, formas, cajas, guardadas, rota, vuelve, copiadas: cb.shape.length, pegadas, giradas, giro: SHAPES.rot(code0) !== code0, quedan: w.shape.size }; })()`);
+      comp('formas aparte: las piezas de la cúpula guardan su forma, se dibujan con ella, se guardan, vuelven al deshacer y se copian y giran',
+        r.formas === r.piezas && r.cajas && r.guardadas === r.piezas && !r.rota && r.vuelve && r.copiadas === r.piezas && r.pegadas === r.piezas && r.giradas === r.piezas && r.giro && r.quedan === 0, JSON.stringify(r));
+    }
+
+    // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------
+    {
+      const fs = require('fs'), path = require('path');
+      const r = await ev(`(async () => { const g = __mcrf; g.stutterSkipUntil = 0;
+        const base = { logica: 1, red: 0, trozos: 2, dibujo: 3, espera: 1 };
+        g.noteStutter(Object.assign({}, base, { total: 16 }));                                   // normal: no cuenta
+        g.noteStutter(Object.assign({}, base, { trozos: 80, total: 90 }));                       // tirón por trozos
+        g.noteStutter(Object.assign({}, base, { dibujo: 60, total: 70 }));                       // tirón por dibujo
+        g.stutters.lastFlush = -1e9; g.flushStutters(false);
+        await new Promise((ok) => setTimeout(ok, 800));
+        return { n: g.stutters.count, f3: g.profileText ? 1 : 0 }; })()`);
+      const file = path.join(juego.carpeta, 'tirones.txt'), txt = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      comp('registro de tirones: apunta solo los fotogramas lentos (2 de 3), con su causa, y los escribe en saves/tirones.txt',
+        r.n === 2 && /RESUMEN: 2 tirones/.test(txt) && /trozos 1/.test(txt) && /dibujo 1/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
+    }
+
     // ---------- El fuego se oye de cerca y las paredes lo apagan (versión 11) ----------
     {
       const FUEGO = ejec('B.CAMPFIRE');

@@ -7,6 +7,8 @@ const RENDER_DISTANCES = [
 const DEFAULT_HOTBAR = [B.STONE, B.COBBLE, B.BRICK, B.DIRT, B.PLANKS, B.LOG, B.LEAVES, B.GLASS, STAIR_BASE];
 // Bloques que un invitado solo puede usar si el anfitrión lo permite.
 // Segundos para romper un bloque entero según su material (con rapidez 1). Las plantas se rompen al momento.
+// Registro de tirones (saves/tirones.txt): se apunta cada fotograma que tarde más de esto, en milisegundos.
+const STUTTER_MS = 33;
 const BREAK_TIMES = { grass: 0.3, sand: 0.3, gravel: 0.35, snow: 0.15, cloth: 0.25, glass: 0.2, wood: 0.55, stone: 0.8, metal: 1.0 };
 
 // Texturas de grietas (10 etapas): líneas quebradas desde el centro que crecen con cada etapa.
@@ -815,6 +817,7 @@ class Game {
 
   // ---------- Mundo ----------
   async startWorld(world, playerState) {
+    this.stutterSkipUntil = performance.now() + 6000;   // (registro de tirones: lo de cargar el mundo no cuenta)
     if (this.net.active && !this.netLoading) {
       const wasHost = this.net.isHost;
       this.net.stop();
@@ -901,7 +904,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), villages: w.villages || [], markers: w.markers || [], mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -960,6 +963,11 @@ class Game {
     if (Array.isArray(meta.paint)) for (let i = 0; i + 1 < meta.paint.length; i += 2) {
       const k = meta.paint[i], p = meta.paint[i + 1];
       if (canPaint(w.data[Math.floor(k / 6)]) && PV.ok(p)) w.paint.set(k, p);
+    }
+    // Forma de las piezas de cúpula y bóveda: [índice de la celda, forma, ...] (desde la versión 11).
+    if (Array.isArray(meta.shape)) for (let i = 0; i + 1 < meta.shape.length; i += 2) {
+      const k = meta.shape[i], c = meta.shape[i + 1];
+      if (BLOCKS[w.data[k]] && BLOCKS[w.data[k]].shapeCarrier && SHAPES.ok(c)) w.shape.set(k, c);
     }
     // Agua dentro de las piezas: [índice, nivel, índice, nivel...]. Las partidas anteriores la deducen.
     if (Array.isArray(meta.wet)) for (let i = 0; i + 1 < meta.wet.length; i += 2) { if (WETTABLE[w.data[meta.wet[i]]]) w.wet.set(meta.wet[i], meta.wet[i + 1]); }
@@ -1185,7 +1193,7 @@ class Game {
       try {
         const builds = await this.buildStore.list();
         if (builds.some((b) => b.id === slugify(nm)) && !(await this.confirmDialog(`Ya existe "${nm}". ¿Sustituirla?`, 'Sustituir'))) { this.openBuildsDialog(); return; }
-        await this.buildStore.write(slugify(nm), await encodeSave({ name: nm, sx: cb.sx, sy: cb.sy, sz: cb.sz, savedAt: Date.now(), build: true, signs: cb.signs || [], wet: cb.wet || [], paint: cb.paint || [] }, cb.data));
+        await this.buildStore.write(slugify(nm), await encodeSave({ name: nm, sx: cb.sx, sy: cb.sy, sz: cb.sz, savedAt: Date.now(), build: true, signs: cb.signs || [], wet: cb.wet || [], paint: cb.paint || [], shape: cb.shape || [] }, cb.data));
         this.toast(`Construcción "${nm}" guardada`);
       } catch (err) { this.toast('Error al guardar: ' + err.message); }
       this.openBuildsDialog();
@@ -1210,7 +1218,7 @@ class Game {
       bStamp.onclick = async () => {
         try {
           const { meta, data } = await decodeSave(await this.buildStore.read(b.id));
-          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [] };
+          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [], shape: meta.shape || [] };
           this.stamp = { name: b.name };
           this.closeDialog(); this.lock();
           this.toast(`Plantilla "${b.name}": clic derecho para colocarla · O girar · Retroceso salir`);
@@ -1221,7 +1229,7 @@ class Game {
       bLoad.onclick = async () => {
         try {
           const { meta, data } = await decodeSave(await this.buildStore.read(b.id));
-          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [] };
+          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [], shape: meta.shape || [] };
           if (!this.buildMode) this.toggleBuildMode();
           this.updateBuildPanel();
           this.closeDialog();
@@ -1389,11 +1397,14 @@ class Game {
   setBlock(x, y, z, id) {
     const w = this.world;
     if (!w.inBounds(x, y, z)) return false;
+    const ws = this.worldStats || (this.worldStats = { liquid: 0, blocks: 0, light: 0, bulk: 0 });
+    if (BLOCKS[id].liquid || BLOCKS[w.get(x, y, z)].liquid) ws.liquid++; else ws.blocks++;
     const col = z * w.sx + x;
     const oldH = w.heightMap[col];
     const old = w.get(x, y, z);
     if (this.handOp) { const i = this.cellKey(x, y, z); if (!this.handOp.has(i)) this.handOp.set(i, old); }
     if (this.handPaint && w.paint.size && !canPaint(id)) this.notePaint(this.cellKey(x, y, z), this.handPaint);
+    if (this.handShape && w.shape.size) this.noteShape(this.cellKey(x, y, z), this.handShape);
     const oldWet = w.wetAt(x, y, z);
     if (id === B.AIR && oldWet) id = oldWet; // al quitar una losa mojada se queda su agua
     if (!w.set(x, y, z, id)) return false;
@@ -1439,6 +1450,7 @@ class Game {
 
   // Recalcula la luz de antorchas alrededor de un bloque cambiado y rehace los chunks afectados.
   relight(x, y, z) {
+    if (this.worldStats) this.worldStats.light++;
     const w = this.world, sx = w.sx, layer = w.sx * w.sz;
     let x0 = x, y0 = y, z0 = z, x1 = x, y1 = y, z1 = z;
     w.updateBlockLight(x, y, z, (i) => {
@@ -2483,6 +2495,8 @@ class Game {
   paintFace(h, id, def) {
     const w = this.world, f = this.faceOfNormal(h.n), decal = this.paintIsDecal(def);
     if (!canPaint(h.id)) { this.toast('Esto no se puede pintar'); return; }
+    if (BLOCKS[h.id].domeAt) { this.paintDome(h, id, def, f); return; }
+    if (BLOCKS[h.id].chamferSides && BLOCKS[h.id].chamferSides.some((g) => g.includes(f))) { this.paintChamfer(h, id, def, f); return; }
     const cur = w.paintAt(h.x, h.y, h.z, f);
     if (def.scraper) {
       if (decal ? !PV.decal(cur) : !PV.id(cur)) { this.toast(decal ? 'Aquí no hay ninguna capa que quitar' : 'Aquí no hay nada que quitar'); return; }
@@ -2503,6 +2517,58 @@ class Game {
     const turned = !def.scraper && !decal && PV.id(cur) === id;
     if (turned) this.toast('Girado 90°' + (n > 1 ? ' (' + n + ' caras)' : ''));
     else if (n > 1) this.toast((def.scraper ? 'Quitado de ' : decal ? 'Puesto en ' : 'Pintadas ') + n + ' caras');
+  }
+
+  // Cúpulas (blocks-v11.js): su superficie son escalones finos que miran a muchos lados, así que se pinta (o se quita) la
+  // pieza entera por fuera o por dentro, según de qué lado sea la cara apuntada (domeSide); agachado, toda la cúpula (las
+  // piezas de cúpula que se tocan, también en diagonal). Los motivos grandes, como una pintura más.
+  paintDome(h, id, def, f) {
+    const w = this.world, side = domeSide(h.id, f, w.shape.get(this.cellKey(h.x, h.y, h.z))), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
+    const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 3) : 1;
+    while (q.length && cells.length < max) {
+      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+      if (seen.has(k) || !w.inBounds(x, y, z) || !BLOCKS[w.get(x, y, z)].domeAt) continue;
+      seen.add(k);
+      cells.push([x, y, z]);
+      for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push([x + dx, y + dy, z + dz]);
+    }
+    const list = [];
+    for (const [x, y, z] of cells) {
+      const pid = w.get(x, y, z), code = w.shape.get(this.cellKey(x, y, z));
+      for (let g = 0; g < 6; g++) {
+        if (domeSide(pid, g, code) !== side) continue;
+        const v = this.paintNew(w.paintAt(x, y, z, g), id, def, false);
+        if (v !== null) list.push([x, y, z, g, v]);
+      }
+    }
+    const n = this.applyPaint(list);
+    if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
+    Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    const where = side === 'out' ? 'por fuera' : 'por dentro';
+    this.toast((def.scraper ? 'Quitado ' : 'Pintado ') + where + (cells.length > 1 ? ': la cúpula entera (' + cells.length + ' piezas)' : ': esta pieza (agachado, la cúpula entera)'));
+  }
+
+  // Piezas en chaflán (blocks-v11.js): la cara en diagonal son escalones finos que miran a dos lados; se pintan los dos.
+  // Agachado, toda la diagonal seguida (las piezas en chaflán que se tocan con una cara en diagonal hacia el mismo lado).
+  paintChamfer(h, id, def, f) {
+    const w = this.world, grp = (bid) => (BLOCKS[bid].chamferSides || []).find((g) => g.includes(f));
+    const g0 = grp(h.id), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
+    const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 2) : 1;
+    while (q.length && cells.length < max) {
+      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+      if (seen.has(k) || !w.inBounds(x, y, z)) continue;
+      seen.add(k);
+      const g = grp(w.get(x, y, z));
+      if (!g || g.join() !== g0.join()) continue;
+      cells.push([x, y, z]);
+      for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push([x + dx, y + dy, z + dz]);
+    }
+    const list = [];
+    for (const [x, y, z] of cells) for (const g of g0) { const v = this.paintNew(w.paintAt(x, y, z, g), id, def, false); if (v !== null) list.push([x, y, z, g, v]); }
+    const n = this.applyPaint(list);
+    if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
+    Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    if (cells.length > 1) this.toast((def.scraper ? 'Quitado de ' : 'Pintadas ') + cells.length + ' piezas en chaflán');
   }
 
   // Motivo grande pintado de una vez en varias caras (agachado o con L): cada una guarda su trozo, con el dibujo centrado
@@ -2949,6 +3015,7 @@ class Game {
     if (!isReplaceable(cur)) return;
     if (def.door) { this.placeDoor(x, y, z, def.door.base); return; }
     if (def.bigItem) { this.placeBig(x, y, z, def.bigItem); return; }
+    if (def.kit) { this.placeKit(def.kit, x, y, z); return; }
     if (def.siege) {
       const id2 = def.place({ n: h.n, look: this.lastDir, upper }), cells = siegeCells(id2, x, y, z);
       for (const [a, b, c, k] of cells) {
@@ -2987,6 +3054,7 @@ class Game {
     }
     if (pdef.canStay && !pdef.canStay(w.getFn, x, y, z, place)) return;
     this.setBlock(x, y, z, place);
+    if (pdef.shapeCarrier && this.pickShape && this.pickShape.id === place) this.setShapes([this.cellKey(x, y, z), this.pickShape.code]);
     // Crecimiento instantáneo (Opciones): el brote recién plantado se hace árbol en el acto, si cabe y le da el cielo.
     if (CONFIG.physics.treeInstant && (place === B.SAPLING || pdef.sapling) && !this.net.isClient) this.trySapling(x, y, z, place, true);
     // Simetría: el mismo bloque reflejado, orientado como si se hubiera puesto mirando en espejo.
@@ -3034,6 +3102,44 @@ class Game {
     Sound.block('place', spec.sound === 'metal' ? 'metal' : 'wood');
     this.swingT = 1;
   }
+
+  // Bóvedas y cúpulas de invernadero (blocks-v11.js): todas sus piezas de un clic (se deshace de una vez). kit.cells da
+  // [x, y, z, bloque] de cada pieza a partir de la celda donde se pone y hacia dónde se mira.
+  placeKit(kit, x, y, z) {
+    const w = this.world, f = dirFromLook(this.lastDir.x, this.lastDir.z);
+    let M = null;
+    if (kit.needsMat) {
+      // Tambores (blocks-v11.js): del material que haya en la barra justo a la derecha.
+      const mat = itemOf(this.hotbar[(this.slot + 1) % this.hotbar.length]);
+      M = kit.needsMat(mat);
+      if (!M) { this.toast('Pon a su derecha en la barra el material (sillería, ladrillo, mármol... de los que tienen piezas en chaflán)'); return; }
+    }
+    const cells = kit.cells(x, y, z, f, M);
+    for (const [a, b, c, id] of cells) {
+      if (!w.inBounds(a, b, c) || !isReplaceable(w.get(a, b, c))) { this.toast('No cabe: ' + kit.size); return; }
+      if (this.intersectsPlayer(a, b, c, id)) { this.toast('Apártate para colocarlo'); return; }
+    }
+    this.bulk((set) => { for (const [a, b, c, id] of cells) set(a, b, c, id); });
+    this.setShapes(cells.filter((q) => q[4] !== undefined).flatMap(([a, b, c, , code]) => [this.cellKey(a, b, c), code]));
+    Sound.block('place', 'glass');
+    this.swingT = 1;
+  }
+
+  // Forma de las piezas de cúpula y bóveda (blocks-v11.js, SHAPES): l = [índice de la celda, forma, ...]. Solo en las
+  // piezas; se manda a los demás jugadores. (Al deshacer vuelve la de antes: noteShape la apunta antes de cambiar el bloque.)
+  setShapes(l) {
+    const w = this.world, sent = [];
+    for (let k = 0; k + 1 < l.length; k += 2) {
+      const i = l[k], c = l[k + 1];
+      if (!(i >= 0 && i < w.data.length) || !BLOCKS[w.data[i]].shapeCarrier || !SHAPES.ok(c)) continue;
+      w.shape.set(i, c);
+      sent.push(i, c);
+      const x = i % w.sx, z = Math.floor(i / w.sx) % w.sz, y = Math.floor(i / (w.sx * w.sz));
+      this.chunks.markRange(x, y, z, x, y + 1, z);   // (y lo de encima, que puede bajar hasta tocarla: una linterna)
+    }
+    if (sent.length && this.net.active && !this.net.applying) this.net.queue({ t: 'sp', l: sent });
+  }
+  noteShape(i, list) { const c = this.world.shape.get(i); if (c !== undefined) list.push(i, c); }
 
   // Cortinas largas (blocks-v11.js): abre o cierra la cortina entera, todas las piezas de la misma clase, mirando igual,
   // que se tocan por arriba, abajo o los lados (como mucho 512).
@@ -3776,6 +3882,8 @@ class Game {
     const pv = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
     const painted = pv ? PV.id(pv) || PV.decal(pv) : 0;
     const item = painted || itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
+    // Pieza de cúpula o bóveda: también su forma, para ponerla igual (placeBlock).
+    if (!painted && BLOCKS[h.id].shapeCarrier) { const c = this.world.shape.get(this.cellKey(h.x, h.y, h.z)); this.pickShape = c === undefined ? null : { id: h.id, code: c }; }
     const i = this.hotbar.indexOf(item);
     if (i >= 0) this.selectSlot(i);
     else { this.hotbar[this.slot] = item; this.updateHotbar(); this.showBlockName(BLOCKS[item].name); }
@@ -3912,6 +4020,7 @@ class Game {
     parts.total = P.last ? t0 - P.last : t5 - t0;
     parts.espera = Math.max(0, parts.total - (t5 - t0));
     P.last = t0;
+    this.noteStutter(parts);
     for (const [k, v] of Object.entries(parts)) { P.acc[k] = (P.acc[k] || 0) + v; P.max[k] = Math.max(P.max[k] || 0, v); }
     P.n++; P.time += parts.total / 1000;   // segundos reales, no los de la física
     if (P.time >= 1) {
@@ -3919,8 +4028,132 @@ class Game {
       for (const k of Object.keys(P.acc)) P.show[k] = [P.acc[k] / P.n, P.max[k]];
       P.show.uploads = this.chunks ? this.chunks.uploads || 0 : 0;
       if (this.chunks) this.chunks.uploads = 0;
+      this.stutterSecond(P.n / P.time);
       P.acc = {}; P.max = {}; P.n = 0; P.time = 0;
+      this.flushStutters(false);
     }
+  }
+
+  // ---------- Registro de tirones (saves/tirones.txt) ----------
+  // Cada fotograma de más de STUTTER_MS se apunta solo: su hora, cuánto tardó, qué parte lo causó (las mismas que mide F3)
+  // y qué pasaba (trozos por construir, triángulos, memoria...). El fichero se escribe como mucho cada 30 s y al cerrar el
+  // juego, solo si hay tirones nuevos. No cuentan los fotogramas con la ventana escondida, los muy largos (más de 3 s: la
+  // ventana estaba parada) ni los primeros segundos tras cargar un mundo. Casi no gasta: una comparación por fotograma.
+  noteStutter(parts) {
+    const now = performance.now();
+    const S = this.stutters || (this.stutters = { list: [], frames: 0, since: Date.now(), byCause: {}, worst: null, dirty: false, lastFlush: now, first: true, heap: 0 });
+    S.frames++;
+    const mem = performance.memory ? performance.memory.usedJSHeapSize : 0, heapDrop = S.heap && mem ? S.heap - mem : 0;
+    S.heap = mem;
+    if (parts.total < STUTTER_MS || parts.total > 3000 || document.hidden || !this.world || now < (this.stutterSkipUntil || 0)) return;
+    const causes = ['logica', 'red', 'trozos', 'dibujo', 'espera'];
+    const cause = causes.reduce((a, b) => (parts[b] > parts[a] ? b : a));
+    // Si lo que más tardó es la espera y la memoria bajó de golpe, fue el navegador limpiando memoria.
+    const named = cause === 'espera' && heapDrop > 4e6 ? 'limpieza de memoria' : cause === 'logica' ? 'lógica' : cause;
+    const CM = this.chunks, p = this.player.pos, di = this.drawInfo || {};
+    const ws = S.lastStats || {};
+    const rec = { t: new Date().toLocaleTimeString('es-ES'), ms: parts.total, parts: causes.map((k) => parts[k]), cause: named,
+      why: ws.marked ? ws.marked + ' trozos marcados (agua ' + ws.liquid + ', bloques ' + ws.blocks + ', luz ' + ws.light + (ws.bulk ? ', herramientas ' + ws.bulk : '') + ')' : '',
+      open: this.openUI(),
+      pend: CM && CM.dirty ? CM.dirty.size : 0, inFlight: CM ? CM.inFlight || 0 : 0, tris: di.tris || 0, calls: di.calls || 0,
+      mem: mem ? Math.round(mem / 1048576) : null, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], menu: !document.pointerLockElement };
+    S.list.push(rec);
+    if (S.list.length > 600) S.list.shift();
+    S.byCause[named] = (S.byCause[named] || 0) + 1;
+    S.count = (S.count || 0) + 1;
+    if (!S.worst || rec.ms > S.worst.ms) S.worst = rec;
+    S.dirty = true;
+  }
+
+  // Qué ventana o menú está abierto (para el registro de tirones), o '' si se está jugando.
+  openUI() {
+    const shown = (id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); };
+    if (shown('dialog')) return 'ventana «' + ($('dlgTitle').textContent || '') + '»';
+    if (shown('inventory')) return 'inventario';
+    if (shown('mapOverlay')) return 'mapa';
+    if (shown('editor')) return 'editor';
+    if (shown('menu')) return 'menú de pausa';
+    return document.pointerLockElement ? '' : 'ratón suelto';
+  }
+
+  // Cada segundo (desde profile): lo que se ha marcado y cambiado en ese segundo (para los tirones del segundo siguiente)
+  // y, cada minuto, una línea con los fotogramas por segundo (la media, el peor segundo y cuántos tirones).
+  stutterSecond(fps) {
+    const S = this.stutters;
+    if (!S) return;
+    const CM = this.chunks, ws = this.worldStats || {};
+    S.lastStats = { marked: CM ? CM.marked || 0 : 0, liquid: ws.liquid || 0, blocks: ws.blocks || 0, light: ws.light || 0, bulk: ws.bulk || 0 };
+    if (CM) CM.marked = 0;
+    this.worldStats = { liquid: 0, blocks: 0, light: 0, bulk: 0 };
+    if (document.hidden || !this.world) return;
+    const M = S.minute || (S.minute = { start: Date.now(), secs: 0, frames: 0, worst: Infinity, count0: S.count || 0, play: 0 });
+    M.secs++; M.frames += fps; M.worst = Math.min(M.worst, fps);
+    if (!this.openUI()) M.play++;
+    if (Date.now() - M.start >= 60000) {
+      (S.minutes || (S.minutes = [])).push({ t: new Date(M.start).toLocaleTimeString('es-ES').slice(0, 5), avg: M.frames / M.secs, worst: M.worst, n: (S.count || 0) - M.count0, play: M.play / M.secs });
+      if (S.minutes.length > 240) S.minutes.shift();
+      S.minute = null;
+      S.dirty = true;
+    }
+  }
+
+  // El texto del fichero: con qué se midió, un resumen y cada tirón en una línea.
+  stutterText() {
+    const S = this.stutters, gr = CONFIG.graphics, mins = (Date.now() - S.since) / 60000, w = this.world;
+    let gpu = '?';
+    try { const gl = this.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { /* nada */ }
+    const yn = (v) => (v ? 'sí' : 'no'), pad = (s, n) => String(s).padEnd(n), num = (v, n) => String(Math.round(v)).padStart(n);
+    const L = [
+      'Registro de tirones de Juancraft: cada fotograma que tardó más de ' + STUTTER_MS + ' ms (se nota como un tirón).',
+      'Desde: ' + new Date(S.since).toLocaleString('es-ES') + ' · ' + mins.toFixed(1) + ' minutos · ' + S.frames + ' fotogramas medidos',
+      'Tarjeta gráfica: ' + gpu,
+      'Pantalla: ' + innerWidth + ' x ' + innerHeight + ' (x' + devicePixelRatio + '), resolución de dibujo ' + gr.resolution + ' · procesadores: ' + (navigator.hardwareConcurrency || '?') +
+        ' · hilos de mallas: ' + (MeshWorkers.failed ? 'ninguno' : MeshWorkers.list.length),
+      'Distancia de visión: ' + RENDER_DISTANCES[this.renderDist].name + ' · iluminación suave ' + yn(gr.smoothLighting) + ' · luz en la mano ' + yn(gr.dynamicLights) + ' · partículas ' + yn(gr.particles) +
+        ' · nubes ' + gr.clouds + ' · horizonte lejano ' + yn(gr.farTerrain) + ' · reflejos ' + yn(gr.mirrorReflections),
+      'Mundo: ' + (w ? w.sx + ' x ' + w.sy + ' x ' + w.sz : '?') + ' · navegador: ' + navigator.userAgent.replace(/^.*?\) /, ''),
+      '',
+      'RESUMEN: ' + (S.count || 0) + ' tirones' + (S.count ? ' · por causa: ' + Object.entries(S.byCause).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n).join(', ') +
+        ' · el peor: ' + Math.round(S.worst.ms) + ' ms a las ' + S.worst.t + ' (' + S.worst.cause + ')' : ''),
+      '',
+      // (Las columnas, con el mismo relleno que cada línea de abajo.)
+      pad('hora', 8) + 'ms'.padStart(6) + '  ' + pad('causa', 20) + ['lógica', 'red', 'trozos', 'dibujo', 'espera'].map((k) => k.padStart(6)).join(' ') + '   ' +
+        pad('pendientes/en hilos', 20) + 'triángulos'.padStart(11) + 'llamadas'.padStart(9) + '  ' + 'memoria' + '  posición',
+    ];
+    for (const r of S.list) {
+      L.push(pad(r.t, 8) + num(r.ms, 6) + '  ' + pad(r.cause + (r.open !== undefined ? (r.open ? ' (en ' + r.open + ')' : '') : r.menu ? ' (menú)' : ''), 20) + r.parts.map((v) => num(v, 6)).join(' ') + '   ' + pad(r.pend + '/' + r.inFlight, 20) +
+        num(r.tris / 1000, 7) + ' mil' + num(r.calls, 9) + '  ' + (r.mem === null ? '   ?' : num(r.mem, 4) + ' MB') + '  ' + r.pos.join(', ') + (r.why ? '  · ' + r.why : ''));
+    }
+    if (S.minutes && S.minutes.length) {
+      L.push('', 'Cada minuto: fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó (sin menús).');
+      for (const m of S.minutes) L.push('  ' + m.t + '   media ' + num(m.avg, 3) + ' fps   peor segundo ' + num(m.worst, 3) + ' fps   ' + num(m.n, 3) + ' tirones   jugando ' + num(m.play * 100, 3) + ' %');
+    }
+    L.push('', 'Las causas (lo que más tardó en ese fotograma, como en F3):',
+      '  trozos: construir las mallas del mundo (al moverte o al cambiar bloques). Ayuda bajar la distancia de visión.',
+      '  dibujo: la tarjeta gráfica (demasiados triángulos o llamadas). Ayuda bajar la distancia, la resolución o los reflejos.',
+      '  lógica: la simulación (agua, fuego, derrumbes, animales...).',
+      '  red: el multijugador.',
+      '  espera: el juego no hacía nada (el navegador, otro programa o la limpieza de memoria).',
+      '  limpieza de memoria: el navegador liberando memoria (la memoria baja de golpe en ese momento).',
+      'Al final de cada línea, si en el segundo de antes se marcaron trozos del mundo para rehacer: cuántos, y qué cambió',
+      '(agua o lava que corre, otros bloques, luz, herramientas de construcción).');
+    return L.join('\n') + '\n';
+  }
+
+  // Escribe el registro (como mucho cada 30 s, o ya: force, al cerrar), si hay tirones nuevos. Con servidor, en
+  // saves/tirones.txt (la primera vez de cada sesión, el anterior pasa a tirones-anterior.txt); sin él, en el navegador.
+  flushStutters(force) {
+    const S = this.stutters;
+    if (!S || !S.dirty) return;
+    const now = performance.now();
+    if (!force && now - S.lastFlush < 30000) return;
+    S.lastFlush = now; S.dirty = false;
+    const text = this.stutterText(), url = 'api/tirones' + (S.first ? '?nueva=1' : '');
+    S.first = false;
+    if (this.saveStore && this.saveStore.kind === 'server') {
+      if (force && navigator.sendBeacon) navigator.sendBeacon(url, new Blob([text], { type: 'text/plain' }));
+      else fetch(url, { method: 'POST', body: text, keepalive: true }).catch(() => {});
+    } else try { localStorage.setItem('mcrf.tirones', text); } catch (e) { /* nada */ }
   }
 
   cycleView() {
@@ -4131,7 +4364,8 @@ class Game {
     if (!s) return '';
     const f = (k) => `${s[k][0].toFixed(1)}/${s[k][1].toFixed(0)}`;
     return `\nms (media/pico): total ${f('total')}  lógica ${f('logica')}  red ${f('red')}  trozos ${f('trozos')}  dibujo ${f('dibujo')}  espera ${f('espera')}` +
-      (di ? `\nDibujado: ${di.calls} llamadas, ${Math.round(di.tris / 1000)} mil triángulos, ${s.uploads} trozos subidos/s` : '');
+      (di ? `\nDibujado: ${di.calls} llamadas, ${Math.round(di.tris / 1000)} mil triángulos, ${s.uploads} trozos subidos/s` : '') +
+      (this.stutters && this.stutters.count ? `\nTirones: ${this.stutters.count} (el último, ${Math.round(this.stutters.list[this.stutters.list.length - 1].ms)} ms por ${this.stutters.list[this.stutters.list.length - 1].cause}; se apuntan en saves/tirones.txt)` : '');
   }
 
   clockText() {
@@ -4238,6 +4472,8 @@ class Game {
         for (const [k, l] of w.wet) { const i = local(k); if (i >= 0) cb.wet.push([i, l]); }
         cb.paint = [];
         for (const [k, p] of w.paint) { const i = local(Math.floor(k / 6)); if (i >= 0) cb.paint.push([i, k % 6, p]); }
+        cb.shape = [];
+        for (const [k, c] of w.shape) { const i = local(k); if (i >= 0) cb.shape.push([i, c]); }
         this.clipboard = cb;
         this.toast(`Copiado: ${cb.sx} x ${cb.sy} x ${cb.sz}`);
         break;
@@ -4261,6 +4497,7 @@ class Game {
         const turn = (i) => { const x = i % cb.sx, z = Math.floor(i / cb.sx) % cb.sz, y = Math.floor(i / (cb.sx * cb.sz)); return (y * r.sz + x) * r.sx + (cb.sz - 1 - z); };
         r.signs = (cb.signs || []).map(([i, t]) => [turn(i), t]);
         r.wet = (cb.wet || []).map(([i, l]) => [turn(i), l]);
+        r.shape = (cb.shape || []).map(([i, c]) => [turn(i), SHAPES.rot(c)]);
         // Las caras de los lados giran con la copia (+x -> +z -> -x -> -z); arriba y abajo se quedan.
         r.paint = (cb.paint || []).map(([i, f, p]) => [turn(i), [4, 5, 2, 3, 1, 0][f], f === 2 || f === 3 ? PV.make(PV.id(p), PV.rot(p) + (f === 2 ? 1 : 3), PV.decal(p)) : PV.make(PV.id(p), PV.rot(p), PV.decal(p))]);
         this.clipboard = r;
@@ -4283,8 +4520,9 @@ class Game {
 
   // Aplica muchos cambios de golpe (sin físicas), guarda cómo deshacerlos y rehace luz y mallas.
   bulk(fill, isUndo) {
+    if (this.worldStats) this.worldStats.bulk++;
     const w = this.world, sx = w.sx, sz = w.sz;
-    const idx = [], old = [], paintOld = [];
+    const idx = [], old = [], paintOld = [], shapeOld = [];
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     const mixed = this.bulkMix;
     this.bulkMix = false;
@@ -4295,6 +4533,7 @@ class Game {
       if (prev === id) return;
       idx.push(i); old.push(prev);
       if (w.paint.size && !canPaint(id)) this.notePaint(i, paintOld);
+      if (w.shape.size) this.noteShape(i, shapeOld);
       w.set(x, y, z, id);
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
     });
@@ -4308,7 +4547,7 @@ class Game {
       }
     }
     if (!isUndo && CONFIG.building.undoSteps > 0) {
-      this.undoStack.push({ idx: Int32Array.from(idx), old: Uint16Array.from(old), paint: paintOld.length ? paintOld : null });
+      this.undoStack.push({ idx: Int32Array.from(idx), old: Uint16Array.from(old), paint: paintOld.length ? paintOld : null, shape: shapeOld.length ? shapeOld : null });
       while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
     }
     // Sombras del sol: toda la altura de las columnas tocadas (y sus vecinas).
@@ -4426,6 +4665,23 @@ class Game {
       };
     };
     sym(true, false, 'En X'); sym(false, true, 'En Z'); sym(true, true, 'En X y Z'); sym(false, false, 'Quitar');
+    // Cúpula grande sobre la selección (buildDome).
+    body.appendChild(el('div', 'optGroup', 'Cúpula grande'));
+    body.appendChild(el('p', 'dlgNote', 'Marca con Z y X el suelo de la cúpula (encima del tambor), de cualquier medida, también ovalada. Si la selección tiene altura, la cúpula llega hasta arriba; si no, la altura sale del perfil. Se hace con el bloque de la mano; con «suave», también con sus escaleras y losas. Para cúpulas grandes: hasta 11 de ancho, las de Arquitectura quedan más finas.'));
+    const drow = body.appendChild(el('div', 'row'));
+    const dk = (opts, val) => { const q = drow.appendChild(el('select', 'mc-input')); for (const [v, t] of opts) q.appendChild(el('option', '', t)).value = v; q.value = val; return q; };
+    const ds = this.domeSettings || (this.domeSettings = { prof: 'semi', plan: 'round', smooth: true });
+    const dProf = dk(Object.entries(DOME_PROFILES).map(([k, p]) => [k, 'Perfil ' + p.name]), ds.prof);
+    const dPlan = dk([['round', 'Planta redonda u ovalada'], ['oct', 'Planta octogonal']], ds.plan);
+    const smL = drow.appendChild(el('label', 'optRow'));
+    const dSmooth = smL.appendChild(el('input')); dSmooth.type = 'checkbox'; dSmooth.checked = ds.smooth;
+    smL.appendChild(el('span', '', 'Suave'));
+    const bDome = body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Hacer cúpula'));
+    bDome.onclick = () => {
+      Object.assign(ds, { prof: dProf.value, plan: dPlan.value, smooth: dSmooth.checked });
+      this.closeDialog(); this.lock();
+      this.buildDome(ds);
+    };
     // Tejado automático sobre la selección.
     body.appendChild(el('div', 'optGroup', 'Tejado'));
     body.appendChild(el('p', 'dlgNote', 'Marca con Z y X la casa hasta lo alto de los muros: el tejado se pone encima. Con un bloque normal en la mano (madera, piedra...) se cierran los hastiales del tejado a dos aguas.'));
@@ -4656,6 +4912,59 @@ class Game {
     this.toast(`${names[kind]}: ${n} bloques de ${BLOCKS[id].name}`);
   }
 
+  // Escaleras y losa del mismo material que el bloque mat (para la cúpula grande), o null.
+  familyOf(mat) {
+    const cache = this.famCache || (this.famCache = new Map());
+    if (cache.has(mat)) return cache.get(mat);
+    const t = BLOCKS[mat].tex[0];
+    const base = (d) => d && (d.item === undefined || d.item === d.id) && d.tex && d.tex[0] === t;
+    const stairs = BLOCKS.findIndex((d) => base(d) && d.stair && d.place), slab = BLOCKS.findIndex((d) => base(d) && d.slab && d.place);
+    const r = stairs > 0 || slab > 0 ? { stairs: stairs > 0 ? stairs : 0, slab: slab > 0 ? slab : 0 } : null;
+    cache.set(mat, r);
+    return r;
+  }
+
+  // Cúpula grande sobre la selección (Más herramientas): perfil de DOME_PROFILES (blocks-v11.js), planta redonda u ovalada
+  // (la elipse de la selección) u octogonal, de bloques enteros o suave (arriba de cada columna, una escalera que sube hacia
+  // el centro donde la pendiente es fuerte, o una losa donde es suave). La piel tiene un bloque de grueso y no tapa huecos:
+  // baja en cada columna hasta la altura de la vecina más baja. Solo se pone donde no hay nada; se deshace de una vez.
+  buildDome(ds) {
+    const s = this.selBounds();
+    if (!s) { this.toast('Marca antes las dos esquinas (Z y X)'); return; }
+    const w = this.world, held = itemOf(this.hotbar[this.slot]), hd = BLOCKS[held];
+    if (hd.shape !== 'cube' || !hd.solid || hd.paint) { this.toast('Pon en la mano un bloque entero (piedra, ladrillo, pizarra, cobre...)'); return; }
+    const fam = ds.smooth ? this.familyOf(held) : null;
+    const P = DOME_PROFILES[ds.prof], rx = (s.x1 - s.x0 + 1) / 2, rz = (s.z1 - s.z0 + 1) / 2, cx = s.x0 + rx, cz = s.z0 + rz;
+    const H = s.y1 > s.y0 ? s.y1 - s.y0 + 1 : P.H(Math.min(rx, rz));
+    if (rx * rz * 4 * Math.ceil(H) > CONFIG.building.toolMaxBlocks) { this.toast('Cúpula demasiado grande para las herramientas'); return; }
+    const tAt = (x, z) => { const dx = Math.abs(x - cx) / rx, dz = Math.abs(z - cz) / rz; return ds.plan === 'oct' ? Math.max(dx, dz, (dx + dz) / Math.SQRT2) : Math.hypot(dx, dz); };
+    const hAt = (x, z) => { const t = tAt(x, z); return t > 1 ? null : H * P.f(t); };
+    const h0 = (x, z) => { const v = hAt(x, z); return v === null ? 0 : v; };
+    const cells = [];
+    for (let x = s.x0; x <= s.x1; x++) for (let z = s.z0; z <= s.z1; z++) {
+      const px = x + 0.5, pz = z + 0.5, h = hAt(px, pz);
+      if (h === null) continue;
+      let lo = h - 1;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) lo = Math.min(lo, h0(px + dx, pz + dz));
+      const top = Math.floor(h + 1e-6), fr = h - top;
+      for (let k = Math.max(0, Math.floor(lo + 1e-6)); k < top; k++) cells.push([x, s.y0 + k, z, held]);
+      if (!fam) { if (fr >= 0.5) cells.push([x, s.y0 + top, z, held]); continue; }
+      if (fr >= 0.75) { cells.push([x, s.y0 + top, z, held]); continue; }
+      if (fr < 0.25) continue;
+      const gx = h0(px + 1, pz) - h0(px - 1, pz), gz = h0(px, pz + 1) - h0(px, pz - 1);
+      // Escalera solo donde la pendiente va claramente hacia un lado: en las diagonales una escalera recta queda de lado y,
+      // vista desde arriba, parece un hoyo.
+      const ax = Math.abs(gx), az = Math.abs(gz), steep = Math.max(ax, az) / 2 > 0.35 && Math.max(ax, az) > 2 * Math.min(ax, az);
+      if (steep && fam.stairs) {
+        const look = Math.abs(gx) >= Math.abs(gz) ? { x: Math.sign(gx), y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(gz) };
+        cells.push([x, s.y0 + top, z, BLOCKS[fam.stairs].place({ n: [0, 1, 0], look, upper: false })]);
+      } else if (fam.slab) cells.push([x, s.y0 + top, z, BLOCKS[fam.slab].place({ n: [0, 1, 0], look: { x: 0, y: 0, z: -1 }, upper: false })]);
+      else cells.push([x, s.y0 + top, z, held]);
+    }
+    const n = this.bulk((put) => { for (const [x, y, z, id] of cells) if (w.inBounds(x, y, z) && isReplaceable(w.get(x, y, z))) put(x, y, z, id); });
+    this.toast('Cúpula ' + P.name + ': ' + n + ' bloques' + (ds.smooth && !fam ? ' (este material no tiene escaleras ni losas: de bloques enteros)' : ''));
+  }
+
   // Campana del pueblo en (x, y, z): crea el pueblo (o le cambia el nombre si ya existe).
   // Un pueblo nuevo sale en el mapa (T) con su nombre y recibe unos aldeanos.
   registerVillage(x, y, z) {
@@ -4723,6 +5032,7 @@ class Game {
     }, true);
     this.rebuildSigns();
     if (op.paint) this.applyPaintKeys(op.paint);
+    if (op.shape) this.setShapes(op.shape);
     this.toast(op.idx.length > 1 ? `Deshecho (${op.idx.length} bloques)` : 'Deshecho');
     this.updateBuildPanel();
   }
@@ -4731,11 +5041,12 @@ class Game {
   handAction(fn) {
     this.handOp = new Map();
     this.handPaint = [];
+    this.handShape = [];
     try { fn(); } finally {
-      const m = this.handOp, paint = this.handPaint;
-      this.handOp = null; this.handPaint = null;
+      const m = this.handOp, paint = this.handPaint, shape = this.handShape;
+      this.handOp = null; this.handPaint = null; this.handShape = null;
       if (m.size && CONFIG.building.undoSteps > 0) {
-        this.undoStack.push({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()), paint: paint.length ? paint : null });
+        this.undoStack.push({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()), paint: paint.length ? paint : null, shape: shape.length ? shape : null });
         while (this.undoStack.length > CONFIG.building.undoSteps) this.undoStack.shift();
       }
     }
@@ -4768,6 +5079,7 @@ class Game {
     }
     for (const [i, l] of cb.wet || []) { const [x, y, z] = at(i); this.setWet(x, y, z, l); }
     if (cb.paint && cb.paint.length) this.applyPaint(cb.paint.map(([i, f, p]) => [...at(i), f, p]), false);
+    if (cb.shape && cb.shape.length) this.setShapes(cb.shape.flatMap(([i, c]) => { const [x, y, z] = at(i); return w.inBounds(x, y, z) ? [this.cellKey(x, y, z), c] : []; }));
   }
 
   // ---------- Capturas para revisar (tools/capturar.js) ----------
@@ -4883,6 +5195,9 @@ if (location.protocol.startsWith('http') && ['localhost', '127.0.0.1', '[::1]'].
   setInterval(beat, 5000);
   window.addEventListener('pagehide', () => { try { navigator.sendBeacon('api/adios'); } catch (e) { /* nada */ } });
 }
+
+// Al cerrar el juego se escribe lo que quede del registro de tirones.
+window.addEventListener('pagehide', () => { try { if (window.__mcrf) window.__mcrf.flushStutters(true); } catch (e) { /* nada */ } });
 
 // ---------- Arranque ----------
 (async function boot() {

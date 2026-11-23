@@ -167,6 +167,21 @@ cono, arco, remate) y plantas grandes de jardín (Naturaleza). Más motivos gran
 Cortinas largas de palacio y con bandó (Muebles): se alargan apilándolas y se ensanchan en fila, con su sobrecortina
 arriba; clic derecho abre o cierra la cortina entera, que se recoge a los lados con su alzapaño.
 
+Invernaderos de hierro y cristal, como el Palacio de Cristal del Retiro (pestaña *Invernaderos*), en hierro blanco,
+verde, negro y latón: cristalera, con zócalo, panel, en chaflán, abanico y puerta; tejados de cristal con esquinas
+automáticas, cumbrera con crestería, techo plano y canalón; alero curvo, bóvedas de 4, 6 y 8 de ancho y cúpulas
+octogonales de 5, 7 y 9 que se ponen enteras de un clic; linterna, columna de fundición, ménsula y cercha de celosía.
+
+Cúpulas y medias cúpulas (para ábsides) de 5, 7 y 9 de ancho, de un clic, en pizarra, pizarra azul imperial, escamas,
+tejas rojas, bronce, oro, cobre, cobre con verdín, zinc y sillería, con su linterna (*Arquitectura → Cúpulas*).
+
+Cúpulas para pintar (Arquitectura): semiesféricas, peraltadas, rebajadas, apuntadas y en cebolla, de 3 a 15 de ancho
+(también pares), enteras, medias y cuartos, con linternas de 1 y de 2 × 2; revestimientos de tejado en Pinturas.
+Bloques, losas y muros en chaflán en 16 materiales y tambor octogonal de un clic. Cúpula grande de cualquier medida
+(también ovalada) en Más herramientas del modo construcción.
+
+Puertas de ventana de madera, blanca, negra y de aluminio, a juego con los paneles de ventana.
+
 La pestaña Medieval se reparte por lo que es cada cosa: la nueva Arquitectura (arcos, columnas, murallas), Adornos
 (banderas, escudos, granja y oficios), Construcción, Armas, Muebles y Ciudad. Detalles en MANUAL.md.
 

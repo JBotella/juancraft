@@ -268,6 +268,17 @@ async function handleApi(req, res, pathname, query) {
     } catch (e) { console.warn('No se pudo escribir el registro de errores', e.message); }
     return send(res, 204, '');
   }
+  // Registro de tirones del juego (lo manda solo: ver noteStutter en game.js): saves/tirones.txt. Con ?nueva=1 (lo
+  // primero de cada vez que se abre el juego), el de la vez anterior pasa a tirones-anterior.txt.
+  if (pathname === '/api/tirones' && (req.method === 'POST' || req.method === 'PUT')) {
+    const text = (await readBody(req)).toString('utf8').slice(0, 300000);
+    const file = path.join(SAVES, 'tirones.txt');
+    try {
+      if (query.get('nueva') && fs.existsSync(file)) fs.renameSync(file, path.join(SAVES, 'tirones-anterior.txt'));
+      fs.writeFileSync(file, text);
+    } catch (e) { console.warn('No se pudo escribir el registro de tirones', e.message); }
+    return send(res, 204, '');
+  }
   // Capturas de pantalla (F2 en el juego): saves/capturas/captura-....png
   // Bloques creados con el editor de bloques (solo desde este PC se pueden cambiar).
   if (pathname === '/api/bloques') {

@@ -651,7 +651,7 @@ function buildBlockTables() {
     LIGHT_COLOR[i] = d && d.lightColor ? d.lightColor : 0;
     // Frenan la luz de antorchas y lámparas los bloques enteros y las piezas macizas (escaleras, losas, tejados,
     // rampas): si no, la luz de dentro de una casa sale por el tejado y la madera parece translúcida.
-    LIGHT_HALF[i] = d && !d.opaque && (d.stair || d.slab || d.vslab || d.roof || d.ridge) ? 1 : 0;
+    LIGHT_HALF[i] = d && !d.opaque && (d.stair || d.slab || d.vslab || d.roof || d.ridge || d.lightHalf) ? 1 : 0;
     LIGHT_STOP[i] = d ? (d.opaque || LIGHT_HALF[i] ? 1 : 0) : 1;
     OCCLUDES[i] = d && d.opaque && d.shape === 'cube' ? 1 : 0;
   }

@@ -79,7 +79,7 @@ async function abrirJuego({ ancho = 1280, alto = 800, partida, bloques } = {}) {
     if (!(await ev('!!window.__capturaLista'))) throw new Error('el juego no arranca en modo captura' + (errores.length ? ': ' + errores[0] : ''));
     const fotogramas = (k) => ev('new Promise((r) => { let n = 0; const f = () => (++n >= ' + k + ' ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })');
     return {
-      ev, send, errores, fotogramas, cerrar,
+      ev, send, errores, fotogramas, cerrar, carpeta: path.join(tmp, 'partidas'),
       escena: (cells, opts = {}) => ev('__mcrf.captureScene(' + JSON.stringify(Object.assign({ cells }, opts)) + ')'),
       // Abre la partida copiada (sin interfaz, de día), para mirarla con juego.ev("__mcrf.captureView(...)").
       abrirPartida: async () => {

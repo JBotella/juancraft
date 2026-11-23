@@ -53,7 +53,10 @@ const MeshWorkers = {
 };
 
 const MESH_SLOTS = ['solid', 'water', 'mirror', 'glass'];
-const WARM_PER_FRAME = 6;   // mallas que se fuerzan a subir a la tarjeta gráfica por fotograma (ver ChunkManager.warmUp)
+const WARM_PER_FRAME = 6;
+// Trozos que hay que rehacer: a menos de esto del jugador (en bloques), en el acto en el hilo principal; más lejos, en los
+// hilos de mallas (ChunkManager.updateDirty).
+const NEAR_REBUILD = 24;   // mallas que se fuerzan a subir a la tarjeta gráfica por fotograma (ver ChunkManager.warmUp)
 
 class ChunkManager {
   constructor(scene, world, materials) {
@@ -97,6 +100,7 @@ class ChunkManager {
   markChunk(cx, cy, cz) {
     if (cx < 0 || cy < 0 || cz < 0 || cx >= this.nx || cy >= this.ny || cz >= this.nz) return;
     this.dirty.add(this.key(cx, cy, cz));
+    this.marked = (this.marked || 0) + 1;   // (registro de tirones: cuántos trozos se marcan para rehacer)
   }
 
   markBlock(x, y, z) {
@@ -228,18 +232,35 @@ class ChunkManager {
       const g = (((ly + y0) * w.sz + lz + z0) * w.sx + lx + x0) * 6;
       for (let f = 0; f < 6; f++) { const p = w.paint.get(g + f); if (p) paint.push(i * 6 + f, p); }
     }
+    c.ver++;
+    c.jobs = (c.jobs || 0) + 1;   // encargos en camino de este trozo (ver updateDirty)
+    // Forma de las piezas de cúpula y bóveda (blocks-v11.js, SHAPES): [índice de la copia, forma, ...].
+    const shape = [];
+    if (w.shape.size) for (let i = 0; i < n; i++) {
+      if (!BLOCKS[data[i]].shapeCarrier) continue;
+      const lx = i % nx, lz = ((i - lx) / nx) % nz, ly = (i - lx - lz * nx) / (nx * nz);
+      const sc = w.shape.get(((ly + y0) * w.sz + lz + z0) * w.sx + lx + x0);
+      if (sc !== undefined) shape.push(i, sc);
+    }
     const msg = { key: k, ver: c.ver, mgr: this.id, cx: c.cx, cy: c.cy, cz: c.cz,
-      view: { sx: nx, sy: ny, sz: nz, ox: x0, oy: y0, oz: z0, data, light, tint, height, wet, paint } };
+      view: { sx: nx, sy: ny, sz: nz, ox: x0, oy: y0, oz: z0, data, light, tint, height, wet, paint, shape } };
     this.inFlight++;
     MeshWorkers.send(item, { key: k, ver: c.ver, mgr: this.id, msg }, [data.buffer, light.buffer, tint.buffer, height.buffer]);
   }
 
   jobDone(r) {
     this.inFlight--;
-    if (r.ver === this.chunks[r.key].ver) this.ready.push(r);
+    const c = this.chunks[r.key];
+    c.jobs = Math.max(0, (c.jobs || 0) - 1);
+    if (r.ver === c.ver) this.ready.push(r);
   }
 
-  jobLost(k) { this.inFlight--; this.lost.push(k); }
+  jobLost(k) {
+    this.inFlight--;
+    const c = this.chunks[k];
+    c.jobs = Math.max(0, (c.jobs || 0) - 1);
+    if (c.built) this.dirty.add(k); else this.lost.push(k);
+  }
 
   // Pasa a la escena las mallas recibidas, con un límite de tiempo.
   applyReady(budgetMs) {
@@ -320,6 +341,10 @@ class ChunkManager {
     }
   }
 
+  // Rehace los trozos marcados, del más cercano al más lejano. Los de cerca del jugador (NEAR_REBUILD bloques), aquí mismo y
+  // en el acto: lo que cambia a tu lado (un bloque que pones, el agua que corre) tiene que verse ya. Los demás, en los
+  // hilos de mallas (si están libres; si no, esperan al fotograma siguiente): rehacerlos aquí se comía el fotograma y
+  // dejaba mucha memoria por limpiar, y con cientos de golpe (una tormenta, un cambio grande) daba tirones de cientos de ms.
   updateDirty(pos, budgetMs) {
     const keys = Array.from(this.dirty);
     const dist = (k) => {
@@ -328,11 +353,22 @@ class ChunkManager {
       return dx * dx + dy * dy + dz * dz;
     };
     keys.sort((a, b) => dist(a) - dist(b));
-    const t0 = performance.now();
+    const t0 = performance.now(), near = NEAR_REBUILD * NEAR_REBUILD;
+    let busy = false;
     for (const k of keys) {
+      if (!MeshWorkers.failed && dist(k) > near) {
+        // Con un encargo ya en camino no se manda otro: se queda marcado y sale cuando vuelva el primero (si no, uno que
+        // cambiase sin parar, como el agua que corre, podría no dibujarse nunca: cada encargo dejaría sin valor el anterior).
+        if (busy || this.chunks[k].jobs) continue;
+        const item = MeshWorkers.free(3);
+        if (!item) { busy = true; continue; }   // los hilos van llenos: los lejanos, al fotograma siguiente
+        this.dirty.delete(k);
+        this.sendJob(k, item);
+        continue;
+      }
+      if (performance.now() - t0 > budgetMs) continue;   // los cercanos que no caben, también al siguiente
       this.dirty.delete(k);
       this.rebuild(k);
-      if (performance.now() - t0 > budgetMs) break;
     }
   }
 
