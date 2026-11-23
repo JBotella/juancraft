@@ -352,6 +352,39 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         r.formas === r.piezas && r.cajas && r.guardadas === r.piezas && !r.rota && r.vuelve && r.copiadas === r.piezas && r.pegadas === r.piezas && r.giradas === r.piezas && r.giro && r.quedan === 0, JSON.stringify(r));
     }
 
+    // ---------- Estilo andalusí (versión 11): arcos de un clic, acequia y alcorque ----------
+    {
+      const c = {};
+      for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, x = ${o.ox - 6}, y = ${o.oy + 1}, z = ${o.oz - 10};
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n);
+        g.player.pos.set(x + 2.5, y + 1, z + 8);
+        // Arco de herradura de 5, mirando a -z (a lo largo de x) y a +x (a lo largo de z): mismas piezas, formas giradas.
+        const kit = BLOCKS[id('Arco de herradura califal de piedra (5 de ancho)')].kit;
+        g.lastDir = { x: 0, y: 0, z: -1 };
+        g.placeKit(kit, x, y, z);
+        const a = kit.cells(x, y, z, 0), puestas = a.filter(([p, q, e, i, code]) => w.get(p, q, e) === i && w.shape.get(g.cellKey(p, q, e)) === code).length;
+        // Hueco abajo en el centro (por donde se pasa) y muro arriba.
+        const hueco = !w.get(x + 2, y, z), arriba = !!w.get(x + 2, y + 5, z);
+        // Cada pieza, al girarla 4 veces, vuelve a su forma.
+        const vuelta = a.every((q) => SHAPES.rot(SHAPES.rot(SHAPES.rot(SHAPES.rot(q[4])))) === q[4]);
+        // Puesto a lo largo de z: las mismas formas que las de x giradas (el arco es simétrico).
+        const b = kit.cells(x + 10, y, z, 1), giradas = b.every((q, k) => SHAPES.boxes(q[4]).length === SHAPES.boxes(a[k][4]).length);
+        g.undo();
+        // Acequia: recta sola; con vecinas a los lados, en cruz.
+        const aq = id('Acequia de piedra');
+        g.setBlock(x, y, z + 4, aq);
+        const sola = w.shapeBoxes(x, y, z + 4, aq).length;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.setBlock(x + dx, y, z + 4 + dz, aq);
+        const cruz = w.shapeBoxes(x, y, z + 4, aq).length;
+        const pinta = canPaint(aq) && g.applyPaint([[x, y, z + 4, 2, PV.make(BLOCKS.findIndex((d) => d && d.name === 'Empedrado granadino'), 0, 0)]]) === 1 && !!w.paintAt(x, y, z + 4, 2);
+        return { pinta, piezas: a.length, puestas, hueco, arriba, vuelta, giradas, sola, cruz, naranjo: id('Alcorque con naranjo') > 0, pestana: INVENTORY_TABS.some((t) => t.name === 'Andalusí') }; })()`);
+      comp('estilo andalusí: el arco se pone entero con su forma (hueco abajo, muro arriba), gira bien; la acequia sigue a sus vecinas; alcorque con naranjo',
+        r.puestas === r.piezas && r.piezas > 20 && r.hueco && r.arriba && r.vuelta && r.giradas && r.sola === 7 && r.cruz === 5 && r.naranjo && !r.pestana && r.pinta, JSON.stringify(r));
+    }
+
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------
     {
       const fs = require('fs'), path = require('path');

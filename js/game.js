@@ -2936,6 +2936,8 @@ class Game {
     // Clic derecho sobre puertas y trampillas las abre o cierra (agachado se coloca el bloque).
     const id = this.mixOn() && !this.mix.radius ? this.mixPick(this.hotbar[this.slot]) : this.hotbar[this.slot];
     const def = BLOCKS[id];
+    // Agua en la mano apuntando a una acequia (blocks-v11.js): se echa dentro del canal (no encima, que se derramaría).
+    if (def.liquidKind === 'water' && tdef.acequia) { this.setFluid(h.x, h.y, h.z, id); this.swingT = 1; return; }
     // Con una puerta en la mano, clic encima de otra puerta la apila (en vez de abrirla).
     const stackDoor = def.door && tdef.door && tdef.door.upper && h.n[1] === 1;
     // Con una cortina larga en la mano, clic debajo de otra igual la alarga (en vez de abrirla o cerrarla).

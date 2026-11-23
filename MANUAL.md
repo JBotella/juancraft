@@ -1009,6 +1009,53 @@ Si la selección tiene altura, la cúpula llega hasta arriba de ella; si es plan
 tiene un bloque de grueso, solo se pone donde no hay nada y **Ctrl+Z la quita de una vez**. Queda a escalones de medio
 bloque, como todo lo hecho con bloques: luce en cúpulas grandes; hasta 11 de ancho, las de *Arquitectura* son más finas.
 
+### Estilo andalusí (versión 11)
+
+Para construir como en la Alhambra, la Mezquita de Córdoba o el Generalife. Cada cosa está con las de su clase:
+arcos, columnas y cúpulas en *Arquitectura*; alicatados, yeserías, techos, suelos y motivos grandes en *Pinturas*;
+celosías y vidriera en *Puertas y ventanas → Ventanas y contraventanas*; la teja árabe en *Tejados*; acequia, arrayán y
+alcorque en *Naturaleza*; fuentes de taza en *Ciudad → Mobiliario de parque*; lámpara de mezquita y faroles en
+*Luces*; almohadones, mesa de taracea y tinaja en *Muebles*. (Buscando «andalusí» no salen: busca por su nombre, como
+«alicatado», «arco» o «acequia».)
+
+- **Arcos y columnas.** Los arcos se ponen **enteros de un clic**, en **yeso** o en **piedra**: apunta al sitio del pie
+  izquierdo y se extienden hacia tu derecha, de cara a ti. Deja libre el hueco (el arco trae su trozo de muro alrededor).
+  Como las cúpulas, se deshacen de una vez y sus piezas son bloques normales.
+  - **Arco de herradura califal** de 3 y de 5 de ancho, con las **dovelas rojas y blancas** de la mezquita (el de 5, con
+    alfiz).
+  - **Arco polilobulado** (5 de ancho), con las enjutas de sebka y su alfiz.
+  - **Arco nazarí de mocárabes** de 3 y de 5: el intradós cuelga en puntas, con ataurique y faja epigráfica alrededor.
+  - **Ajimez:** ventana doble con su columnita.
+  - **Tramo de arcada califal:** herradura abajo y medio punto encima, con media columna a cada lado. **Puestos en fila,
+    uno al lado de otro, forman la arcada de la mezquita** (las medias columnas se juntan en columnas enteras).
+  - **Columnas:** nazarí (fuste fino con collarines y capitel cúbico), nazaríes pareadas, y califales de mármol rosa,
+    gris y azulado. Apiladas, la basa va solo abajo y el capitel solo arriba.
+- **Cúpulas:** de **mocárabes** (entera y media, de 5, 7 y 9: por dentro, hileras de celdillas que cuelgan en puntas,
+  en yeso con filetes dorados y una fila de azul) y **de baño con lucernarios** en forma de estrella (5, 7 y 9). Se ponen
+  como las demás cúpulas (ver *Cúpulas para pintar*); la de baño se pinta por fuera o por dentro.
+- **Alicatados y yeserías** (pinturas de pared): alicatados de lazo (estrella de ocho) en verde, azul y melado, y negro y
+  verde; de ruedas de lazo; de cintas; **zócalos** de lazo y de cintas, con su cenefa de dientes arriba (para la fila de
+  abajo de la pared); ataurique, sebka, lacería en yeso, yesería policromada, **faja epigráfica** (trazos cúficos de
+  adorno, sin texto) y techo de lazo de estrella.
+- **Motivos grandes** (3 × 3): rueda de lazo de dieciséis, estrella de ocho con lacería, medallón de yesería y techo de
+  lazo de Comares.
+- **Suelos:** empedrado granadino (cantos blancos y negros), solería con olambrillas, mármol de Macael y kilim.
+- **Celosías y vidrieras:** celosía de madera, celosía de yeso calada y vidriera nazarí, en bloque y en panel.
+- **Teja árabe:** el bloque, tejados liso y suave, cumbrera, agujas, escaleras y alero. También está en el **tejado
+  automático** (*Más herramientas → Tejado*).
+- **Agua y jardín:**
+  - **Acequia** de piedra y de ladrillo: un canal que se une solo con las acequias de al lado (recta, curva, en T o en
+    cruz). Se pone a ras de suelo. Con agua en la mano,
+    apunta a una acequia: el agua cae dentro del canal (no encima) y corre por él, como el agua de siempre, unos 7 tramos
+    desde donde la echaste; para una acequia larga, echa agua cada pocos tramos. **Se pinta** como un bloque: por los lados (por
+    ejemplo, con un alicatado) y por arriba (el borde y el fondo del canal; por ejemplo, con empedrado granadino).
+  - **Fuentes de taza gallonada**, baja y alta, con su chorrito.
+  - **Seto de arrayán** (mirto), con escaleras, seto bajo y seto fino, como los otros setos.
+  - **Alcorque de piedra:** un cerco a ras de suelo con tierra; clic derecho con una planta para plantarla, como en las
+    macetas grandes: un **naranjo**, un limonero, un granado...
+- **Muebles y luces:** lámpara de mezquita (cuelga del techo), faroles moriscos de colores, azul y rojo (colgantes y de
+  pie), almohadones rojo, azul, verde y ocre, mesa baja de taracea y tinaja.
+
 ### Pinturas, papel pintado y suelos (versión 11, pestaña *Pinturas*)
 
 No son bloques: son una capa que cambia el aspecto de **una cara** de un bloque entero. El bloque sigue siendo el

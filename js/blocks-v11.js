@@ -784,7 +784,7 @@ function canPaint(id) {
     if (d.shape === 'cube') ok = !!(d.opaque && d.solid && !d.paint);
     else if (d.shape === 'boxes') ok = !!(d.stair || d.slab || d.vslab || d.roof || d.ridge || d.support || d.railKind
       || d.connect === 'wall' || d.connect === 'fence' || d.connect === 'nether_fence' || d.connect === 'balustrade'
-      || /^(Viga|Poste de madera)/.test(d.name || '') || !!d.domeAt || !!d.chamferSides);
+      || /^(Viga|Poste de madera)/.test(d.name || '') || !!d.domeAt || !!d.chamferSides || !!d.acequia);
   }
   if (ok && /seto/i.test(d.name || '')) ok = false;   // los setos (y sus escaleras, losas y muros) son plantas: no se pintan
   if (d) PAINTABLE_CACHE[id] = ok ? 1 : 2;   // (de un hueco aún sin bloque no se guarda nada)
@@ -2659,10 +2659,13 @@ const GH11 = { finishes: [] };
   // Piel de cristal de una celda. H(x, z): altura de la superficie (respecto al suelo de la celda; puede salirse de 0..1) o
   // null si ahí no hay. Cada columna baja hasta la altura de la vecina más baja (para que no queden huecos donde la curva es
   // empinada) y como poco 1/16. Las columnas iguales se juntan en cajas grandes.
-  const shellBoxes = (H, res, floor, diag = false) => {
+  // skip(x, z): columnas que se dejan sin poner (agujeros), sin que las de al lado bajen hasta el suelo por ellas.
+  const shellBoxes = (H, res, floor, diag = false, skip = null) => {
     const st = 1 / res, col = new Map(), NB4 = [[st, 0], [-st, 0], [0, st], [0, -st]], NB8 = [...NB4, [st, st], [st, -st], [-st, st], [-st, -st]];
     for (let i = 0; i < res; i++) for (let k = 0; k < res; k++) {
-      const x = (i + 0.5) * st, z = (k + 0.5) * st, h = H(x, z);
+      const x = (i + 0.5) * st, z = (k + 0.5) * st;
+      if (skip && skip(x, z)) continue;
+      const h = H(x, z);
       if (h === null) continue;
       const hq = q16(h);
       // Baja hasta la más baja de las vecinas. diag: también las de la diagonal (en lo opaco, si no, se veían rendijas de luz
@@ -2818,15 +2821,18 @@ const GH11 = { finishes: [] };
   };
   // Cúpula octogonal de D de ancho, con la superficie a H * f(t) de altura (t: 0 en el centro, 1 en el borde). Trozo
   // (gx, gy, gz): columna, fila y fila de fondo. diag: vecinas también en diagonal (shellBoxes).
-  const domeFamily = (D, H, f, diag) => {
-    const Rd = D / 2, c = (D - 1) / 2, rows = Math.ceil(H - 1e-9);
-    const dh = (x, z) => { const N = octN(x, z, Rd); return N > Rd ? null : H * f(N / Rd); };
+  // heightFamily: lo mismo con cualquier altura dh(x, z) (respecto al centro, en bloques; null fuera) y, si se quiere,
+  // agujeros (skip: los lucernarios de las cúpulas de baño, blocks-v11.js, estilo andalusí).
+  const domeFamily = (D, H, f, diag) => { const Rd = D / 2; return heightFamily(D, H, (x, z) => { const N = octN(x, z, Rd); return N > Rd ? null : H * f(N / Rd); }, diag); };
+  const heightFamily = (D, H, dh, diag, skip) => {
+    const c = (D - 1) / 2, rows = Math.ceil(H - 1e-9);
     const loc = (gx, gy, gz) => (gy * D + gz) * D + gx;
     const fam = {
       D, H, size: D * D * rows,
       geom: (l) => {
         const gx = l % D, gz = Math.floor(l / D) % D, gy = Math.floor(l / (D * D));
-        return shellBoxes((x, z) => { const h = dh(gx - c - 0.5 + x, gz - c - 0.5 + z); return h === null ? null : h - gy; }, 8, -gy, diag);
+        return shellBoxes((x, z) => { const h = dh(gx - c - 0.5 + x, gz - c - 0.5 + z); return h === null ? null : h - gy; }, 8, -gy, diag,
+          skip ? (x, z) => skip(gx - c - 0.5 + x, gz - c - 0.5 + z) : null);
       },
       rot: (l) => loc(D - 1 - Math.floor(l / D) % D, Math.floor(l / (D * D)), l % D),
       at: (l) => [(l % D) - c, (Math.floor(l / D) % D) - c],
@@ -2840,7 +2846,8 @@ const GH11 = { finishes: [] };
       }
       return fam.list;
     };
-    fam.icon = shellBoxes((x, z) => { const h = dh((x - 0.5) * D, (z - 0.5) * D); return h === null ? null : h / Math.max(D, H * 1.15); }, 16, 0);
+    fam.icon = shellBoxes((x, z) => { const h = dh((x - 0.5) * D, (z - 0.5) * D); return h === null ? null : h / Math.max(D, H * 1.15); }, 16, 0, false,
+      skip ? (x, z) => skip((x - 0.5) * D, (z - 0.5) * D) : null);
     return fam;
   };
   // Las piezas de una cúpula (entera, media o cuarto) puestas desde (x, y, z) mirando a f: [x, y, z, bloque, forma].
@@ -2853,7 +2860,7 @@ const GH11 = { finishes: [] };
     }
     return out;
   };
-  Object.assign(GH11, { vaultFamily, domeFamily, domeCells });
+  Object.assign(GH11, { vaultFamily, domeFamily, heightFamily, domeCells });
   // Las de los invernaderos: cúpulas de 5, 7 y 9 (algo peraltadas: llegan a lo alto de una celda) y bóvedas de 4, 6 y 8.
   const semi = (t) => Math.sqrt(Math.max(0, 1 - t * t));
   const GLASS_DOMES = [5, 7, 9].map((D) => domeFamily(D, Math.ceil(D / 2), semi, false));
@@ -3340,6 +3347,599 @@ DOOR11.windowDoors = [];
   }
 }
 
+// ---------- Estilo andalusí: Alhambra, Mezquita de Córdoba, Generalife ----------
+// Todo en una pestaña, Andalusí:
+// - Arcos de un clic (formas aparte, SHAPES): herradura califal con dovelas rojas y blancas (3 y 5 de ancho), polilobulado,
+//   nazarí de mocárabes (3 y 5), ajimez y tramo de arcada de la mezquita (herradura abajo y medio punto encima, entre
+//   columnas: puestos en fila hacen la arcada). En yeso blanco y en piedra (sillería).
+// - Columnas: nazarí (fuste fino con collarines y capitel cúbico), pareadas, y califales de mármol rosa, gris y azulado.
+// - Pinturas: alicatados de lazo, zócalos con cenefa, yeserías (ataurique, sebka, lacería, yesería policromada), faja
+//   epigráfica (trazos cúficos de imitación), techo de lazo; suelos (empedrado granadino, olambrillas, mármol de Macael,
+//   kilim); motivos grandes (rueda de lazo, estrella de ocho, medallón de yesería, techo de lazo).
+// - Celosías de madera y de yeso calada, y vidriera nazarí (bloque y panel).
+// - Teja árabe con todas las piezas de tejado (y en el tejado automático).
+// - Agua y jardín: acequia (se une sola con las de al lado; el agua corre por dentro), fuentes de taza gallonada,
+//   seto de arrayán y alcorque de piedra (para naranjos y demás).
+// - Muebles: lámpara de mezquita, faroles moriscos, almohadones, mesa baja de taracea y tinaja.
+// - Cúpulas de mocárabes (entera y media, 5, 7 y 9) y cúpulas de baño con lucernarios estrellados.
+const AND11 = { tab: [] };
+{
+  const T = (f) => newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = f(x, y, a); if (!c) a.px(t, x, y, [0, 0, 0], 0); else a.px(t, x, y, [c[0], c[1], c[2]], c[3] === undefined ? 255 : c[3]); } });
+  const K = {
+    green: [36, 110, 82], black: [32, 34, 36], white: [236, 232, 220], ochre: [196, 142, 52], blue: [44, 84, 150], honey: [214, 170, 92],
+    plaster: [233, 223, 200], red: [150, 54, 40], cream: [248, 242, 228], wood: [120, 78, 44], darkWood: [74, 46, 28], terracotta: [178, 98, 62],
+    bronze: [170, 118, 60], gold: [214, 176, 80],
+  };
+  const sh = (c, f) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
+  // --- Pintores (los de la demo, con el pintor del juego) ---
+  const star8 = (fill, ground, small, lazo) => (x, y, a) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), m = Math.max(dx, dy), b = dx + dy;
+    if (m < 4.6 || b < 6.5) {
+      if ((m >= 3.6 && m < 4.6 && b >= 5.5) || (b >= 5.5 && b < 6.5 && m >= 3.6)) return a.vary(lazo, 0.03);
+      if (m < 1.6 && b < 2.2) return a.vary(small, 0.04);
+      return a.vary(fill, 0.05);
+    }
+    const cx = Math.min(x + 0.5, 15.5 - x), cy = Math.min(y + 0.5, 15.5 - y), cb = cx + cy;
+    if (cb < 2.6) return a.vary(small, 0.04);
+    if (cb < 3.6) return a.vary(lazo, 0.03);
+    return a.vary(ground, 0.05);
+  };
+  const wheel = (x, y, a) => {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), k = Math.cos(Math.atan2(dy, dx) * 8);
+    if (Math.abs(r - (5.2 + k * 1.4)) < 0.7) return a.vary(K.white, 0.03);
+    if (r < 5.2 + k * 1.4) return a.vary(k > 0 ? K.green : K.ochre, 0.05);
+    return a.vary(r > 7.6 ? K.blue : K.black, 0.06);
+  };
+  const cintas = (x, y, a) => (x % 4 === 0 || y % 4 === 0 ? a.vary(K.white, 0.03) : a.vary((((x >> 2) + (y >> 2)) & 1) ? K.green : K.black, 0.05));
+  const zocalo = (pat) => (x, y, a) => {
+    if (y <= 1) return a.vary(y === 0 ? K.black : K.white, 0.03);
+    if (y <= 3) return (x + (y === 2 ? 0 : 2)) % 4 < 2 ? a.vary(K.black, 0.04) : a.vary(K.ochre, 0.05);
+    return pat(x, y, a);
+  };
+  const relief = (hf, base = K.plaster, low) => (x, y, a) => {
+    const h = hf(x, y), d = h - hf(x - 1, y - 1);
+    if (!h && low) return a.vary(sh(low, 0.95 + d * 0.05), 0.04);
+    return a.vary(sh(base, (h ? 1.05 : 0.82) + d * 0.1), 0.025);
+  };
+  const ataH = (x, y) => { const u = x / 16 * Math.PI * 2, v = y / 16 * Math.PI * 2; return Math.sin(u) * Math.cos(v) + 0.5 * Math.sin(2 * u + v) > 0.35 || Math.abs(Math.sin(u + v * 0.5)) < 0.25 ? 1 : 0; };
+  const sebkaH = (x, y) => { const p = ((x + y) % 8 + 8) % 8, q = ((x - y) % 8 + 8) % 8; return p < 2 || q < 2 ? 1 : 0; };
+  const lazoH = (x, y) => { const p = ((x + 2 * y) % 8 + 8) % 8, q = ((2 * x - y) % 8 + 8) % 8; return p < 2 || q < 2 ? 1 : 0; };
+  const kufic = (x, y, a) => {
+    if (y <= 1 || y >= 14) return a.vary(y === 1 || y === 14 ? K.white : K.ochre, 0.03);
+    const stroke = [1, 4, 5, 9, 12].includes(x) && y >= 4 && y <= 12;
+    const top = ((x === 1 || x === 9) && y === 3) || (x >= 1 && x <= 5 && y === 12) || (x >= 9 && x <= 12 && y === 12);
+    const knot = (x === 7 && (y === 6 || y === 7)) || (x === 14 && y >= 8 && y <= 12);
+    return stroke || top || knot ? a.vary(K.white, 0.03) : a.vary(K.blue, 0.05);
+  };
+  const techoLazo = (x, y, a) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), m = Math.max(dx, dy), b = dx + dy;
+    const band = (m >= 4 && m < 5 && b >= 6) || (b >= 6 && b < 7 && m >= 4) || x === 0 || y === 0;
+    if (band) return a.vary(sh(K.wood, 1.25), 0.05);
+    if (m < 4.2 || b < 6.2) return a.vary(m < 1.5 ? K.gold : sh(K.darkWood, 1.1), 0.05);
+    return a.vary(K.darkWood, 0.06);
+  };
+  const empedrado = (x, y, a) => {
+    if ((x * 3 + y * 5) % 7 === 0) return a.vary([120, 112, 96], 0.1);
+    const c = ((x + y) >> 2) & 1 ? [226, 222, 212] : [46, 46, 48];
+    return a.vary(sh(c, (x + 2 * y) % 3 === 0 ? 0.9 : 1.03), 0.08);
+  };
+  const olambrilla = (x, y, a) => {
+    const cx = Math.abs(x - 7.5), cy = Math.abs(y - 7.5);
+    if (cx < 2 && cy < 2) return a.vary(cx + cy < 1.6 ? K.blue : K.white, 0.03);
+    if (x % 8 === 7 || y % 8 === 7) return a.vary([150, 120, 100], 0.05);
+    return a.vary(sh(K.terracotta, 0.94 + (((x >> 3) + (y >> 3)) & 1) * 0.06), 0.06);
+  };
+  const macael = (x, y, a) => { const v = Math.sin(x * 0.7 + y * 0.35 + Math.sin(y * 0.6) * 1.6); return a.vary(Math.abs(v) < 0.08 || (x + y * 3) % 23 === 0 ? [184, 186, 190] : [242, 242, 238], 0.02); };
+  const kilim = (x, y, a) => {
+    const d = Math.abs(x - 7.5) + Math.abs((y % 8) - 3.5);
+    if (y % 8 === 7) return a.vary(K.black, 0.04);
+    return a.vary(d < 2 ? K.white : d < 4 ? K.blue : d < 6 ? K.red : K.ochre, 0.05);
+  };
+  const tejaArabe = (x, y, a) => {
+    const col = x % 8, row = y >> 3, ly = y % 8, curve = Math.abs(col - 3.5) / 3.5;
+    return a.vary(sh(row % 2 ? [170, 84, 50] : [182, 96, 58], 1.08 - curve * 0.35 - (ly === 7 ? 0.25 : 0) + (ly === 0 ? 0.08 : 0)), 0.06);
+  };
+  const celMadera = (x, y, a) => { const p = ((x + y) % 8 + 8) % 8, q = ((x - y) % 8 + 8) % 8; return p < 2 || q < 2 || x === 0 || x === 15 || y === 0 || y === 15 ? a.vary(sh(K.wood, p < 2 ? 1.08 : 0.92), 0.06) : null; };
+  const celYeso = (x, y, a) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), m = Math.max(dx, dy), b = dx + dy;
+    const corner = Math.min(x + 0.5, 15.5 - x) + Math.min(y + 0.5, 15.5 - y) < 2.4;
+    return ((m < 3.6 || b < 5) && m >= 1.2) || corner ? null : a.vary(sh(K.plaster, m > 4.6 && m < 5.6 ? 0.9 : 1), 0.03);
+  };
+  const vidriera = (x, y, a) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), m = Math.max(dx, dy), b = dx + dy;
+    const lead = (m >= 3.6 && m < 4.4 && b >= 5.6) || (b >= 5.6 && b < 6.4 && m >= 3.6) || x === 0 || y === 0 || x === 15 || y === 15;
+    if (lead) return [44, 44, 48, 255];
+    const c = m < 4 || b < 6 ? (m < 1.5 ? [230, 190, 60] : [60, 110, 190]) : (((x >> 3) + (y >> 3)) & 1 ? [60, 150, 90] : [180, 50, 50]);
+    return [...a.vary(c, 0.06), 200];
+  };
+  const muqarnas = (x, y, a) => {
+    // Yeso claro con filetes dorados entre celdillas y solo una fila de azul (con tanto color se perdía la forma).
+    const v = y % 8, cell = Math.floor(x / 4 + (Math.floor(y / 8) % 2) * 0.5) % 2, edge = v === 7 || x % 4 === 0;
+    if (edge) return a.vary([214, 192, 140], 0.03);
+    return a.vary(v === 0 && cell ? [80, 110, 176] : sh([244, 238, 222], 1 - v * 0.025), 0.03);
+  };
+
+  // --- Pinturas ---
+  const paints = { wall: [], floor: [], big: [] };
+  const paint = (name, f, kind = 'wall', sound = 'cloth') => {
+    const tile = T(f);
+    const id = cube(name, tile, { paint: { tile, kind, tiles: rotTiles(tile) }, place: () => null, sound: kind === 'floor' ? 'stone' : sound });
+    (kind === 'floor' ? paints.floor : paints.wall).push(id);
+    V11.paints[kind === 'floor' ? 'floor' : 'wall'].push(id);
+    return id;
+  };
+  const big = (name, fn, kind = 'wall') => {
+    const n = 3, grid = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) grid.push(newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(a, c * 16 + x, r * 16 + y)); }));
+    const icon = newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(a, Math.floor((x + 0.5) * n), Math.floor((y + 0.5) * n))); });
+    const id = cube(name, icon, { paint: { tile: icon, kind, big: n, grid }, place: () => null, sound: 'cloth' });
+    paints.big.push(id);
+    V11.paints.big.push(id);
+    return id;
+  };
+  paint('Alicatado de lazo verde', star8(K.green, K.black, K.ochre, K.white));
+  paint('Alicatado de lazo azul y melado', star8(K.blue, K.honey, K.black, K.white));
+  paint('Alicatado de lazo negro y verde', star8(K.black, K.green, K.white, K.white));
+  paint('Alicatado de ruedas de lazo', wheel);
+  paint('Alicatado de cintas', cintas);
+  paint('Zócalo de alicatado de lazo', zocalo(star8(K.green, K.black, K.ochre, K.white)));
+  paint('Zócalo de alicatado de cintas', zocalo(cintas));
+  paint('Ataurique', relief(ataH));
+  paint('Sebka', relief(sebkaH));
+  paint('Lacería en yeso', relief(lazoH, [228, 220, 204]));
+  paint('Yesería policromada', relief(ataH, [236, 226, 204], [60, 90, 150]));
+  paint('Faja epigráfica', kufic);
+  paint('Techo de lazo de estrella', techoLazo);
+  paint('Empedrado granadino', empedrado, 'floor');
+  paint('Solería con olambrillas', olambrilla, 'floor');
+  paint('Mármol de Macael', macael, 'floor');
+  paint('Kilim', kilim, 'floor');
+  // Motivos grandes (3 x 3), en 48 x 48 píxeles.
+  big('Rueda de lazo de dieciséis', (a, X, Y) => {
+    const dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy), k = Math.cos(Math.atan2(dy, dx) * 16), k8 = Math.cos(Math.atan2(dy, dx) * 8);
+    if (Math.abs(r - (16 + k * 3)) < 1.2 || Math.abs(r - (8 + k8 * 2.5)) < 1.1) return a.vary(K.white, 0.03);
+    if (r < 8 + k8 * 2.5) return a.vary(r < 3 ? K.ochre : K.green, 0.05);
+    if (r < 16 + k * 3) return a.vary(k > 0 ? K.blue : K.black, 0.05);
+    return a.vary(r > 22 ? K.ochre : K.green, 0.05);
+  });
+  big('Estrella de ocho con lacería', (a, X, Y) => {
+    const dx = Math.abs(X - 23.5), dy = Math.abs(Y - 23.5), m = Math.max(dx, dy), b = dx + dy;
+    const ring = (s) => (m >= s - 1.5 && m < s && b >= s * 1.41 - 1.5) || (b >= s * 1.41 - 2.1 && b < s * 1.41 && m >= s - 1.5);
+    if (ring(18) || ring(11) || ring(5)) return a.vary(K.white, 0.03);
+    if (m < 5 || b < 7) return a.vary(K.ochre, 0.05);
+    if (m < 11 || b < 15.5) return a.vary(K.green, 0.05);
+    if (m < 18 || b < 25.4) return a.vary(K.black, 0.05);
+    return a.vary(K.blue, 0.05);
+  });
+  big('Medallón de yesería', (a, X, Y) => {
+    const dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy);
+    const h = r < 20 ? (Math.abs(r - 19) < 1 || Math.abs(r - 8) < 1 ? 1 : ataH(X, Y)) : sebkaH(X, Y);
+    const hl = (() => { const dd = Math.hypot(dx - 1, dy - 1); return dd < 20 ? (Math.abs(dd - 19) < 1 || Math.abs(dd - 8) < 1 ? 1 : ataH(X - 1, Y - 1)) : sebkaH(X - 1, Y - 1); })();
+    return a.vary(sh(r < 8 ? [226, 214, 186] : K.plaster, (h ? 1.05 : 0.82) + (h - hl) * 0.1), 0.025);
+  });
+  big('Techo de lazo de Comares', (a, X, Y) => {
+    const dx = X - 23.5, dy = Y - 23.5, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), k = Math.cos(ang * 8);
+    if (Math.abs(r - (14 + k * 4)) < 1.2 || (Math.abs(Math.sin(ang * 8)) < 0.08 && r > 6)) return a.vary(sh(K.wood, 1.25), 0.05);
+    if (r < 5) return a.vary(K.gold, 0.06);
+    const sub = techoLazo(X & 15, Y & 15, a);
+    return r < 14 + k * 4 ? sh(sub, 0.95) : sub;
+  });
+
+  // --- Arcos (formas aparte) ---
+  // Cada arco es un dibujo de W x H bloques (16 píxeles por bloque; Y desde arriba): label(X, Y) -> 0 (hueco) o la parte:
+  // w (muro: la textura de la pieza), r y c (dovelas roja y blanca), k (filete oscuro), y (ataurique), s (sebka), f (faja),
+  // m (mocárabes), col y cap (columna y capitel: más estrechos de fondo). Se saca en cajas por filas de píxeles.
+  const tRed = T((x, y, a) => a.vary(K.red, 0.05)), tCream = T((x, y, a) => a.vary(K.cream, 0.03)), tDark = T((x, y, a) => a.vary([120, 92, 70], 0.04));
+  const tAta = T(relief(ataH)), tSebka = T(relief(sebkaH)), tFaja = T(kufic), tMuq = T(muqarnas);
+  const tMarble = T(macael), tCap = T((x, y, a) => a.vary(sh([236, 232, 222], (x + y) % 3 ? 1 : 0.9), 0.03));
+  const PART = { w: { z: [0, 16] }, r: { t: tRed, z: [0, 16] }, c: { t: tCream, z: [0, 16] }, k: { t: tDark, z: [0, 16] }, y: { t: tAta, z: [0, 16] },
+    s: { t: tSebka, z: [0, 16] }, f: { t: tFaja, z: [0, 16] }, m: { t: tMuq, z: [2, 14] }, col: { t: tMarble, z: [6, 10] }, cap: { t: tCap, z: [4, 12] } };
+  const archGeom = (W, H, label, i, j, o) => {
+    const rows = [];
+    for (let y = 0; y < 16; y++) {
+      const Y = (H - 1 - j) * 16 + (15 - y), runs = [];   // (y: desde abajo en la celda; Y: desde arriba en el dibujo)
+      let x = 0;
+      while (x < 16) {
+        const l = label(i * 16 + x, Y);
+        if (!l) { x++; continue; }
+        let x1 = x + 1;
+        while (x1 < 16 && label(i * 16 + x1, Y) === l) x1++;
+        runs.push([x, x1, l]);
+        x = x1;
+      }
+      rows.push(runs);
+    }
+    // Juntar las filas iguales seguidas.
+    const out = [], open = new Map();
+    for (let y = 0; y <= 16; y++) {
+      const runs = y < 16 ? rows[y] : [], keys = new Set(runs.map((r) => r.join()));
+      for (const [k, b] of [...open]) if (!keys.has(k)) { out.push(b); open.delete(k); }
+      for (const r of runs) { const k = r.join(); if (open.has(k)) open.get(k).y1 = y + 1; else open.set(k, { x0: r[0], x1: r[1], l: r[2], y0: y, y1: y + 1 }); }
+    }
+    return out.map(({ x0, x1, l, y0, y1 }) => {
+      const P = PART[l], [z0, z1] = P.z;
+      const b = o === 0 ? [x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16] : [z0 / 16, y0 / 16, x0 / 16, z1 / 16, y1 / 16, x1 / 16];
+      return P.t !== undefined ? { b, skip: -1, t: P.t } : { b, skip: -1 };
+    });
+  };
+  const archFamily = (W, H, label) => {
+    const fam = {
+      W, H, size: 2 * W * H,
+      geom: (l) => { const o = Math.floor(l / (W * H)), c = l % (W * H); return archGeom(W, H, label, c % W, Math.floor(c / W), o); },
+      rot: (l) => { const o = Math.floor(l / (W * H)), c = l % (W * H), i = c % W, j = Math.floor(c / W); return o === 0 ? W * H + j * W + i : j * W + (W - 1 - i); },
+      at: () => null,
+    };
+    fam.id = SHAPES.add(fam);
+    fam.cells = () => fam.list || (fam.list = Array.from({ length: W * H }, (_, c) => ({ i: c % W, j: Math.floor(c / W) })).filter((p) => (SHAPES.boxes(SHAPES.code(fam.id, p.j * W + p.i)) || []).length));
+    // Icono: el dibujo entero reducido a un bloque (de frente), por filas de 1/16.
+    const s = Math.max(W, H), icon = [];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16;) {
+      const at = (xx) => { const X = Math.floor(((xx + 0.5) / 16) * s * 16 - (s - W) * 8), Y = Math.floor(((15 - y + 0.5) / 16) * s * 16 - (s - H) * 8); return X >= 0 && Y >= 0 && X < W * 16 && Y < H * 16 ? label(X, Y) : 0; };
+      const l = at(x);
+      if (!l) { x++; continue; }
+      let x1 = x + 1;
+      while (x1 < 16 && at(x1) === l) x1++;
+      const P = PART[l];
+      icon.push(Object.assign({ b: [x / 16, y / 16, 6 / 16, x1 / 16, (y + 1) / 16, 10 / 16], skip: -1 }, P.t !== undefined ? { t: P.t } : {}));
+      x = x1;
+    }
+    fam.icon = icon;
+    return fam;
+  };
+  // Dibujos. Herradura: el círculo baja de su centro un 42 % del radio; las jambas, más estrechas que el círculo.
+  const dovela = (X, Y, cx, cy, r0, r1, n) => {
+    const dx = X + 0.5 - cx, dy = Y + 0.5 - cy, r = Math.hypot(dx, dy);
+    if (r < r0 || r >= r1) return 0;
+    if (r >= r1 - 1) return 'k';
+    const u = ((Math.atan2(-dy, dx) + Math.PI) / (2 * Math.PI)) * n;
+    return Math.floor(u) % 2 ? 'r' : 'c';
+  };
+  const horseshoeArch = (W, H, cx, cy, r, jamb, ring, n, alfiz) => (X, Y) => {
+    const dx = X + 0.5 - cx, dy = Y + 0.5 - cy, d = Math.hypot(dx, dy), low = r * 0.42;
+    if ((dy <= low && d < r) || (dy > low && Math.abs(dx) < jamb)) return 0;
+    if (dy <= low + 1) { const v = dovela(X, Y, cx, cy, r, r + ring, n); if (v) return v; }
+    if (alfiz && ((X >= 3 && X < 5) || (X >= W * 16 - 5 && X < W * 16 - 3)) && Y >= 5 && Y < cy + low + ring) return 'k';
+    if (alfiz && Y >= 5 && Y < 7 && X >= 3 && X < W * 16 - 3) return 'k';
+    return 'w';
+  };
+  const lobedArch = (X, Y) => {
+    const cx = 40, cy = 44, dx = X + 0.5 - cx, dy = Y + 0.5 - cy, d = Math.hypot(dx, dy);
+    const lobe = Math.min(...[10, 50, 90, 130, 170].map((g) => { const t = g * Math.PI / 180; return Math.hypot(dx - Math.cos(t) * 17, dy + Math.sin(t) * 17) - 9; }));
+    if ((dy <= 0 && (lobe < 0 || d < 15)) || (dy > 0 && Math.abs(dx) < 24)) return 0;
+    if (dy <= 0 && lobe < 3) return 'c';
+    if (dy <= 0 && lobe < 4) return 'k';
+    if (((X >= 3 && X < 5) || (X >= 75 && X < 77)) && Y >= 5 && Y < 46) return 'k';
+    if (Y >= 5 && Y < 7 && X >= 3 && X < 77) return 'k';
+    if (Y >= 7 && Y < 46 && X >= 5 && X < 75) return 's';
+    return 'w';
+  };
+  const nasridArch = (W, H, cx, cy, r) => (X, Y) => {
+    const dx = X + 0.5 - cx, dy = Y + 0.5 - cy, d = Math.hypot(dx, dy);
+    if ((dy <= 0 && d < r) || (dy > 0 && Math.abs(dx) < r)) {
+      // Mocárabes: tres hileras de puntas que cuelgan del intradós.
+      const ang = Math.atan2(-dy, dx);
+      for (let k = 0; k < 3; k++) {
+        const rr = r - 2 - k * 3, n = Math.max(4, Math.round(r / 2) - k * 2);
+        if (dy <= 0 && d > rr && d < rr + 3) {
+          const cell = ((ang / Math.PI) * n) % 1;
+          if (Math.abs(cell - 0.5) < 0.5 - (rr + 3 - d) * 0.12) return 'm';
+        }
+      }
+      return 0;
+    }
+    if (X < 3 || X >= W * 16 - 3 || Y < 3) return 'f';
+    if (Y < cy + 4) return 'y';
+    return 'w';
+  };
+  const ajimez = (X, Y) => {
+    if (Y >= 14 && Y < 20 && X >= 20 && X < 28) return 'cap';
+    if (Y >= 44 && X >= 20 && X < 28) return 'cap';
+    if (Y >= 20 && Y < 44 && X >= 22 && X < 26) return 'col';
+    for (const cx of [14, 34]) {
+      const dx = X + 0.5 - cx, dy = Y + 0.5 - 14, d = Math.hypot(dx, dy);
+      if (((dy <= 3.4 && d < 8) || (dy > 3.4 && Math.abs(dx) < 7)) && Y < 44) return 0;
+      if (dy <= 4.4) { const v = dovela(X, Y, cx, 14, 8, 11, 12); if (v) return v; }
+    }
+    return 'w';
+  };
+  // Tramo de la arcada de la mezquita (3 x 5): media columna a cada lado (con la de al lado hace una entera), herradura
+  // abajo y medio punto encima. Puestos en fila, forman la arcada.
+  const mosqueBay = (X, Y) => {
+    const edge = X < 3 || X >= 45;
+    if (Y >= 46 && edge) return 'col';
+    if (Y >= 40 && Y < 46 && (X < 6 || X >= 42)) return 'cap';
+    if (Y >= 46) return 0;
+    const lo = (() => { const dx = X + 0.5 - 24, dy = Y + 0.5 - 44, d = Math.hypot(dx, dy); if ((dy <= 7 && d < 17) || (dy > 7 && Math.abs(dx) < 15)) return 0; if (dy <= 8) return dovela(X, Y, 24, 44, 17, 22, 18) || null; return null; })();
+    if (lo === 0) return 0;
+    if (lo) return lo;
+    const up = (() => { const dx = X + 0.5 - 24, dy = Y + 0.5 - 22, d = Math.hypot(dx, dy); if ((dy <= 0 && d < 14) || (dy > 0 && dy < 2 && Math.abs(dx) < 14)) return 0; if (dy <= 0) return dovela(X, Y, 24, 22, 14, 18, 14) || null; return null; })();
+    if (up === 0) return 0;
+    if (up) return up;
+    return 'w';
+  };
+  const ARCHES = [
+    ['Arco de herradura califal', '3 de ancho', 3, 4, horseshoeArch(3, 4, 24, 26, 16, 13, 6, 18, false)],
+    ['Arco de herradura califal', '5 de ancho', 5, 6, horseshoeArch(5, 6, 40, 40, 26, 22, 9, 26, true)],
+    ['Arco polilobulado', '5 de ancho', 5, 6, lobedArch],
+    ['Arco nazarí de mocárabes', '3 de ancho', 3, 4, nasridArch(3, 4, 24, 22, 15)],
+    ['Arco nazarí de mocárabes', '5 de ancho', 5, 6, nasridArch(5, 6, 40, 36, 26)],
+    ['Ajimez', '', 3, 3, ajimez],
+    ['Tramo de arcada califal', '', 3, 5, mosqueBay],
+  ].map(([base, size, W, H, label]) => ({ base, size, fam: archFamily(W, H, label) }));
+  AND11.arches = [];
+  for (const [mat, matName] of [['Enlucido blanco', 'de yeso'], ['Sillería', 'de piedra']]) {
+    const src = BLOCKS[BLOCKS.findIndex((d) => d && d.name === mat)];
+    const piece = cube('Pieza de arco ' + matName, 0, { shape: 'boxes', boxes: FULL_PIECE, shapeFn: shapeCarrierFn, shapeCarrier: true, kitPiece: true, opaque: false, cullSelf: false, sound: 'stone' });
+    BLOCKS[piece].tex = src.tex.slice();
+    for (const { base, size, fam } of ARCHES) {
+      const W = fam.W, H = fam.H;
+      const id = cube(base + ' ' + matName + (size ? ' (' + size + ')' : ''), 0, {
+        shape: 'boxes', boxes: fam.icon, opaque: false, cullSelf: false, sound: 'stone',
+        kit: {
+          size: W + ' de ancho y ' + H + ' de alto (deja el hueco libre): el pie izquierdo va donde apuntas',
+          cells: (x, y, z, f) => {
+            const [rx, rz] = DIR_XZ[(f + 1) % 4], o = rx !== 0 ? 0 : 1, neg = rx + rz < 0;
+            return fam.cells().map((p) => { const ii = neg ? W - 1 - p.i : p.i; return [x + rx * p.i, y + p.j, z + rz * p.i, piece, SHAPES.code(fam.id, o * W * H + p.j * W + ii)]; })
+              .filter((q) => (SHAPES.boxes(q[4]) || []).length);
+          },
+        } });
+      BLOCKS[id].tex = src.tex.slice();
+      AND11.arches.push(id);
+    }
+  }
+
+  // --- Columnas ---
+  AND11.columns = [];
+  const B16 = (a, t) => (t === undefined ? box(a) : Object.assign(box(a), { t }));
+  // El fuste empieza encima de la basa y acaba debajo del capitel cuando los lleva (si no, sus caras coincidirían).
+  const colShapes = (shaft, collars, cap, base, baseTop, capBot) => [0, 1, 2, 3].map((m) => [...shaft.map((b) => B16([b[0], m & 1 ? 0 : baseTop, b[2], b[3], m & 2 ? 16 : capBot, b[5]])), ...collars, ...(m & 1 ? [] : base), ...(m & 2 ? [] : cap)]);
+  const column = (name, tex, shapes, opts = {}) => {
+    const n = Array.isArray(shapes[0][0]) ? shapes.length : 1, base = newIds(n);
+    for (let s = 0; s < n; s++) {
+      const sh4 = n > 1 ? shapes[s] : shapes;
+      defBlock(base + s, name, tex, { shape: 'boxes', boxes: sh4[0], opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', andColumn: true, item: base,
+        shapeFn: (get, x, y, z) => sh4[(BLOCKS[get(x, y - 1, z)].andColumn ? 1 : 0) + (BLOCKS[get(x, y + 1, z)].andColumn ? 2 : 0)],
+        ...(n > 1 ? { place: (c) => base + (Math.abs(c.look.x) > Math.abs(c.look.z) ? 1 : 0), rotate: (id) => base + ((id - base + 1) % 2) } : {}), ...opts });
+    }
+    AND11.columns.push(base);
+    return base;
+  };
+  column('Columna nazarí', tMarble, colShapes([[7, 0, 7, 9, 16, 9]], [B16([6.5, 11, 6.5, 9.5, 11.5, 9.5], tCap), B16([6.5, 11.75, 6.5, 9.5, 12.25, 9.5], tCap)],
+    [B16([5.5, 12.5, 5.5, 10.5, 15, 10.5], tCap), B16([5, 15, 5, 11, 16, 11], tCap)], [B16([6, 0, 6, 10, 1.5, 10], tCap)], 1.5, 12.5));
+  const twin = (axis) => {
+    const sw = (b) => (axis ? [b[2], b[1], b[0], b[5], b[4], b[3]] : b);
+    return colShapes([sw([3.5, 0, 7, 5.5, 16, 9]), sw([10.5, 0, 7, 12.5, 16, 9])], [B16(sw([3, 11, 6.5, 6, 11.5, 9.5]), tCap), B16(sw([10, 11, 6.5, 13, 11.5, 9.5]), tCap)],
+      [B16(sw([2.5, 12.5, 5.5, 13.5, 15, 10.5]), tCap), B16(sw([2, 15, 5, 14, 16, 11]), tCap)], [B16(sw([3, 0, 6, 6, 1.5, 10]), tCap), B16(sw([10, 0, 6, 13, 1.5, 10]), tCap)], 1.5, 12.5);
+  };
+  column('Columnas pareadas nazaríes', tMarble, [twin(false), twin(true)]);
+  for (const [nm, c] of [['rosa', [200, 146, 146]], ['gris', [150, 150, 156]], ['azulado', [130, 150, 176]]]) {
+    const t = T((x, y, a) => a.vary(sh(c, Math.abs(Math.sin(x * 0.8 + y * 0.3)) < 0.12 ? 1.18 : 1), 0.04));
+    column('Columna califal de mármol ' + nm, t, colShapes([[6.5, 0, 6.5, 9.5, 16, 9.5]], [],
+      [B16([5.5, 11, 5.5, 10.5, 13, 10.5], tCap), B16([4.5, 13, 4.5, 11.5, 15, 11.5], tCap), B16([4, 15, 4, 12, 16, 12], tCap)], [B16([5, 0, 5, 11, 2, 11], tCap)], 2, 11));
+  }
+
+  // --- Celosías y vidriera ---
+  AND11.lattices = [];
+  for (const [name, f, glass] of [['Celosía de madera', celMadera, false], ['Celosía de yeso calada', celYeso, false], ['Vidriera nazarí', vidriera, true]]) {
+    const tile = T(f);
+    const opts = glass ? { opaque: false, blocksLight: false, transparent: true, sound: 'glass' } : { opaque: false, blocksLight: false, sound: name.includes('madera') ? 'wood' : 'stone' };
+    const b = cube(name, tile, opts);
+    const p = newIds(1);
+    defConnected(p, 'Panel de ' + name[0].toLowerCase() + name.slice(1), tile, 'pane', 'pane');
+    Object.assign(BLOCKS[p], glass ? { transparent: true, sound: 'glass' } : { sound: opts.sound });
+    AND11.lattices.push(b, p);
+  }
+
+  // --- Teja árabe (con todas las piezas de los tejados; también en el tejado automático) ---
+  {
+    const tile = T(tejaArabe);
+    const mat = cube('Teja árabe', tile, { sound: 'stone' });
+    const fam = family(mat, 'teja árabe', { stairName: 'Tejado de teja árabe', slabName: 'Alero de teja árabe' });
+    const roof = (name, profile) => {
+      const base = newIds(4);
+      for (let s = 0; s < 4; s++) {
+        defBlock(base + s, name, 0, { shape: 'boxes', boxes: roofShapeBoxes(profile, s, 'straight', -1), opaque: false, cullSelf: false, item: base, roof: profile, sound: 'stone',
+          shapeFn: (get, x, y, z, id) => roofShapeAt(get, x, y, z, id), place: (c) => base + dirFromLook(c.look.x, c.look.z), rotate: (id) => base + ((id - base + 1) % 4) });
+        BLOCKS[base + s].tex = BLOCKS[mat].tex.slice();
+      }
+      BLOCKS[base].itemBoxes = roofShapeBoxes(profile, 2, 'straight', -1);
+      return base;
+    };
+    const ridge = newIds(2);
+    for (let s = 0; s < 2; s++) {
+      const boxes = Array.from({ length: 8 }, (_, k) => { const m = k / 16, y0 = k / 16, y1 = (k + 1) / 16; return { b: s === 0 ? [0, y0, m, 1, y1, 1 - m] : [m, y0, 0, 1 - m, y1, 1], skip: k ? 3 : -1 }; });
+      defBlock(ridge + s, 'Cumbrera de teja árabe', 0, { shape: 'boxes', boxes, opaque: false, cullSelf: false, item: ridge, sound: 'stone', ridge: true,
+        place: (c) => ridge + (Math.abs(c.look.x) > Math.abs(c.look.z) ? 0 : 1), rotate: (id) => ridge + ((id - ridge + 1) % 2) });
+      BLOCKS[ridge + s].tex = BLOCKS[mat].tex.slice();
+    }
+    const narrow = [0, 1, 2].map((part) => {
+      const id = newIds(1);
+      const boxes = Array.from({ length: 8 }, (_, k) => { const L = part * 8 + k, r = Math.max(0.5, Math.round(8 * (1 - L / 24) * 2) / 2) / 16; return { b: [0.5 - r, k / 8, 0.5 - r, 0.5 + r, (k + 1) / 8, 0.5 + r], skip: k ? 3 : -1 }; });
+      defBlock(id, 'Aguja estrecha de teja árabe (' + ['base', 'medio', 'punta'][part] + ')', 0, { shape: 'boxes', boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', support: true });
+      BLOCKS[id].tex = BLOCKS[mat].tex.slice();
+      return id;
+    });
+    const r = { key: 'v11_tejaArabe', name: 'teja árabe', mat, slab: fam.slab, stairs: fam.stairs,
+      steep: roof('Tejado liso de teja árabe', 'steep'), softLow: roof('Tejado suave de teja árabe (bajo)', 'softLow'), softHigh: roof('Tejado suave de teja árabe (alto)', 'softHigh'),
+      ridge, spireLow: roof('Aguja empinada de teja árabe (baja)', 'spireLow'), spireHigh: roof('Aguja empinada de teja árabe (alta)', 'spireHigh'), narrow };
+    ROOF8.push(r);
+    AND11.roof = [mat, r.steep, r.softLow, r.softHigh, r.ridge, r.spireLow, r.spireHigh, ...narrow, fam.stairs, fam.slab];
+  }
+
+  // --- Agua y jardín ---
+  AND11.garden = [];
+  // Acequia: canal de piedra con el agua dentro (las piezas con forma se mojan: el agua corre por ellas). El canal sigue
+  // hacia las acequias de al lado (recta, curva, en T, en cruz); sola o con una vecina, recta.
+  for (const [nm, matName] of [['de piedra', 'Sillería'], ['de ladrillo', 'Ladrillos']]) {
+    const src = BLOCKS[BLOCKS.findIndex((d) => d && d.name === matName)];
+    const shapes = Array.from({ length: 16 }, (_, m) => {
+      let mm = m;
+      if (mm === 0) mm = 0b0101;                                  // sola: a lo largo de z
+      else if ((mm & (mm - 1)) === 0) mm |= ((mm << 2) | (mm >> 2)) & 15;   // una vecina: sigue recta hacia el otro lado
+      const bs = [box([0, 0, 0, 16, 10, 16]), box([0, 10, 0, 5, 16, 5]), box([11, 10, 0, 16, 16, 5]), box([0, 10, 11, 5, 16, 16]), box([11, 10, 11, 16, 16, 16])];
+      // Lados: 0 (-z), 1 (+x), 2 (+z), 3 (-x): pared si no sigue por ahí.
+      if (!(mm & 1)) bs.push(box([5, 10, 0, 11, 16, 5]));
+      if (!(mm & 2)) bs.push(box([11, 10, 5, 16, 16, 11]));
+      if (!(mm & 4)) bs.push(box([5, 10, 11, 11, 16, 16]));
+      if (!(mm & 8)) bs.push(box([0, 10, 5, 5, 16, 11]));
+      return bs;
+    });
+    const id = cube('Acequia ' + nm, 0, { shape: 'boxes', boxes: shapes[0b0101], opaque: false, cullSelf: false, sound: 'stone', acequia: true,
+      shapeFn: (get, x, y, z) => { let m = 0; for (let d = 0; d < 4; d++) if (BLOCKS[get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1])].acequia) m |= 1 << d; return shapes[m]; } });
+    BLOCKS[id].tex = src.tex.slice();
+    AND11.garden.push(id);
+  }
+  // Fuentes de taza gallonada (con el agua quieta dentro y un chorrito).
+  const tStone = T((x, y, a) => a.vary(sh([222, 214, 196], x % 4 === 0 ? 0.9 : 1), 0.03)), tWater = BLOCKS[B.WATER].tex[0];
+  const gadroons = (y0, y1, r) => Array.from({ length: 8 }, (_, k) => { const t = (k / 8) * Math.PI * 2, cx = 8 + Math.cos(t) * r, cz = 8 + Math.sin(t) * r; return B16([cx - 1.6, y0, cz - 1.6, cx + 1.6, y1, cz + 1.6], tStone); });
+  const water = (y, r) => Object.assign(B16([8 - r, y - 0.5, 8 - r, 8 + r, y, 8 + r], tWater), { anim: true });
+  const fountain = (name, boxes) => { const id = cube(name, tStone, { shape: 'boxes', boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', canStay: solidBelow }); AND11.garden.push(id); return id; };
+  fountain('Fuente de taza gallonada baja', [B16([2, 0, 2, 14, 1.5, 14], tStone), ...gadroons(1.5, 5, 5.6), B16([3.5, 1.5, 3.5, 12.5, 4, 12.5], tStone), water(4.5, 4.5),
+    B16([7, 3.5, 7, 9, 6, 9], tStone), Object.assign(B16([7.6, 6, 7.6, 8.4, 9, 8.4], tWater), { anim: true })]);
+  fountain('Fuente de taza gallonada alta', [B16([5, 0, 5, 11, 2, 11], tStone), B16([6.5, 2, 6.5, 9.5, 8, 9.5], tStone), B16([5, 8, 5, 11, 9, 11], tStone), ...gadroons(9, 12, 5.4),
+    B16([3, 9, 3, 13, 11, 13], tStone), water(11.5, 4.5), Object.assign(B16([7.6, 11.5, 7.6, 8.4, 16, 8.4], tWater), { anim: true })]);
+  // Seto de arrayán (mirto): como los otros setos, con sus escaleras, seto bajo y seto fino.
+  {
+    const tile = newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = pixNoise(x, y, 77), m = pixNoise(x >> 1, y >> 1, 19); a.px(t, x, y, a.vary(a.sh([46, 98, 52], 0.72 + m * 0.3 + (n > 0.82 ? 0.2 : 0) - (n < 0.1 ? 0.25 : 0)), 0.06)); } });
+    const mat = cube('Seto de arrayán', tile, { sound: 'grass' });
+    const fam = family(mat, 'seto de arrayán', { stairName: 'Escaleras de seto de arrayán', slabName: 'Seto bajo de arrayán' });
+    const wall = newIds(1);
+    defConnected(wall, 'Seto fino de arrayán', tile, 'wall', 'hedge');
+    BLOCKS[wall].sound = 'grass';
+    V11.hedges.push(mat, fam.stairs, fam.slab, wall);
+    AND11.garden.push(mat, fam.stairs, fam.slab, wall);
+  }
+  // Alcorque de piedra: un cerco a ras de suelo con tierra; se le planta lo mismo que a las macetas grandes (un naranjo,
+  // un limonero, un granado...).
+  {
+    const tRim = T((x, y, a) => a.vary(y < 3 ? [206, 198, 182] : [176, 168, 150], 0.04));
+    const tSoil = T((x, y, a) => (Math.min(x, y, 15 - x, 15 - y) < 2 ? a.vary([206, 198, 182], 0.04) : a.vary([92, 64, 42], 0.12)));
+    const boxes = [box([0, 0, 0, 16, 2, 16]), box([0, 2, 0, 16, 4, 2]), box([0, 2, 14, 16, 4, 16]), box([0, 2, 2, 2, 4, 14]), box([14, 2, 2, 16, 4, 14])];
+    const empty = newIds(1);
+    defBlock(empty, 'Alcorque de piedra', 0, { shape: 'boxes', boxes, opaque: false, blocksLight: false, cullSelf: false, solid: true, interact: 'pot', pot: { plant: 0, empty }, sound: 'stone', canStay: solidBelow });
+    BLOCKS[empty].tex = [tRim, tRim, tSoil, tRim, tRim, tRim];
+    const potPlants = [];
+    for (const d of BLOCKS) if (d && BLOCKS[d.id] === d && d.interact === 'pot' && d.pot && d.pot.plant && (d.pot.empty || DECOR2.pot) === DECOR2.pot && !potPlants.includes(d.pot.plant)) potPlants.push(d.pot.plant);
+    const garden = [...V11.gardenPlants, ...V11.smallTrees, ...V11.bigFlowers];
+    for (const plant of [...potPlants, ...garden]) {
+      const id = newIds(1), bc = BLOCKS[plant].bigCross;
+      defBlock(id, 'Alcorque con ' + BLOCKS[plant].name.toLowerCase(), 0, { shape: 'boxes', boxes, opaque: false, blocksLight: false, cullSelf: false, solid: true,
+        item: empty, interact: 'pot', pot: { plant, empty }, sound: 'stone', canStay: solidBelow,
+        innerCross: bc ? bc.tiles.map((tile, k) => ({ tile, y0: 0.2 + k * bc.h, h: bc.h, w: bc.w, still: true })) : potCrosses11(plant, 0.25, 1.3, false) });
+      BLOCKS[id].tex = BLOCKS[empty].tex.slice();
+      V11.potted.push(id);
+    }
+    potFor.map = null;
+    AND11.garden.push(empty);
+  }
+
+  // --- Muebles ---
+  AND11.furniture = [];
+  const BR = K.bronze, GL = [230, 170, 70];
+  AND11.furniture.push(defineModel('Lámpara de mezquita', [[7.5, 13, 7.5, 8.5, 16, 8.5, BR], [6, 12, 6, 10, 13, 10, BR], [3, 9, 3, 13, 10, 13, BR], [2, 6, 2, 14, 7, 14, BR],
+    [3, 2, 3, 13, 3, 13, BR], [4, 0, 4, 12, 2, 12, BR], [3, 7, 3, 4, 9, 4, BR], [12, 7, 3, 13, 9, 4, BR], [3, 7, 12, 4, 9, 13, BR], [12, 7, 12, 13, 9, 13, BR],
+    [4, 3, 4, 5.5, 6, 5.5, GL], [10.5, 3, 4, 12, 6, 5.5, GL], [4, 3, 10.5, 5.5, 6, 12, GL], [10.5, 3, 10.5, 12, 6, 12, GL], [7, 3, 7, 9, 6, 9, GL]],
+  { round: true, hang: true, light: 14, lightColor: LIGHT_TINT.calida, sound: 'metal' }));
+  for (const [nm, cols] of [['de colores', [[60, 110, 190], [180, 50, 50], [60, 150, 90], [230, 190, 60]]], ['azul', [[50, 90, 170], [70, 120, 200], [50, 90, 170], [70, 120, 200]]], ['rojo', [[170, 40, 40], [200, 70, 50], [170, 40, 40], [200, 70, 50]]]]) {
+    const parts = (y0) => [[5, y0, 5, 11, y0 + 1, 11, BR], [5, y0 + 1, 5, 6, y0 + 7, 6, BR], [10, y0 + 1, 5, 11, y0 + 7, 6, BR], [5, y0 + 1, 10, 6, y0 + 7, 11, BR], [10, y0 + 1, 10, 11, y0 + 7, 11, BR],
+      [6, y0 + 1, 5.2, 10, y0 + 7, 5.8, cols[0]], [10.2, y0 + 1, 6, 10.8, y0 + 7, 10, cols[1]], [6, y0 + 1, 10.2, 10, y0 + 7, 10.8, cols[2]], [5.2, y0 + 1, 6, 5.8, y0 + 7, 10, cols[3]],
+      [5.5, y0 + 7, 5.5, 10.5, y0 + 8, 10.5, BR], [6.5, y0 + 8, 6.5, 9.5, y0 + 9.5, 9.5, BR], [7.5, y0 + 9.5, 7.5, 8.5, y0 + 11, 8.5, BR]];
+    AND11.furniture.push(defineModel('Farol morisco ' + nm + ' colgante', [[7.5, 14, 7.5, 8.5, 16, 8.5, BR], ...parts(3)], { round: true, hang: true, light: 13, lightColor: LIGHT_TINT.calida, sound: 'metal' }));
+    AND11.furniture.push(defineModel('Farol morisco ' + nm, parts(0), { round: true, light: 13, lightColor: LIGHT_TINT.calida, sound: 'metal', canStay: solidBelow }));
+  }
+  for (const [nm, c] of [['rojo', [168, 44, 40]], ['azul', [44, 76, 150]], ['verde', [40, 112, 76]], ['ocre', [196, 140, 52]]]) {
+    AND11.furniture.push(defineModel('Almohadón ' + nm, [[2, 0, 2, 14, 4, 14, c], [3, 4, 3, 13, 5, 13, c], [1.5, 0, 1.5, 2.5, 1, 2.5, K.gold], [13.5, 0, 1.5, 14.5, 1, 2.5, K.gold], [1.5, 0, 13.5, 2.5, 1, 14.5, K.gold], [13.5, 0, 13.5, 14.5, 1, 14.5, K.gold]],
+      { round: true, sound: 'cloth', canStay: solidBelow }));
+  }
+  {
+    const tTar = T((x, y, a) => { const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5), m = Math.max(dx, dy), b = dx + dy; return a.vary((m >= 4 && m < 5 && b >= 6) || (b >= 6 && b < 7 && m >= 4) ? [236, 226, 196] : m < 2 ? [236, 226, 196] : K.darkWood, 0.05); });
+    const tW = T((x, y, a) => a.vary(K.darkWood, 0.06));
+    const id = cube('Mesa baja de taracea', tW, { shape: 'boxes', opaque: false, blocksLight: false, cullSelf: false, sound: 'wood', canStay: solidBelow,
+      boxes: [B16([1, 5, 1, 15, 7, 15], tTar), B16([2, 0, 2, 4, 5, 4], tW), B16([12, 0, 2, 14, 5, 4], tW), B16([2, 0, 12, 4, 5, 14], tW), B16([12, 0, 12, 14, 5, 14], tW), B16([3, 3, 3, 13, 4, 13], tW)] });
+    BLOCKS[id].tex = [tW, tW, tTar, tW, tW, tW];
+    AND11.furniture.push(id);
+  }
+  AND11.furniture.push(defineModel('Tinaja', [[6, 0, 6, 10, 1, 10, K.terracotta], [4, 1, 4, 12, 3, 12, K.terracotta], [3, 3, 3, 13, 9, 13, K.terracotta], [4, 9, 4, 12, 11, 12, K.terracotta],
+    [5.5, 11, 5.5, 10.5, 13, 10.5, K.terracotta], [5, 13, 5, 11, 14, 11, sh(K.terracotta, 0.85)], [2.9, 6, 2.9, 13.1, 6.5, 13.1, sh(K.terracotta, 0.8)]], { round: true, sound: 'stone', canStay: solidBelow }));
+
+  // --- Cúpulas de mocárabes y de baño con lucernarios ---
+  // Mocárabes: una cúpula semiesférica cuyo intradós cuelga en hileras de puntas (cinco hileras de celdillas, cada una con
+  // más celdillas que la de arriba, desfasadas); por dentro, yeso con toques de azul y rojo. Entera y media (para portadas).
+  // Baño: cúpula semiesférica con lucernarios en forma de estrella de ocho (agujeros por los que se ve el cielo).
+  const semi = (t) => Math.sqrt(Math.max(0, 1 - t * t));
+  const muqDh = (D) => { const Rd = D / 2, H = Rd; return (x, z) => {
+    const N = octN(x, z, Rd); if (N > Rd) return null;
+    const t = N / Rd, base = H * semi(t);
+    if (t < 0.12 || t > 0.97) return base;
+    const k = Math.floor(t * 5), u = t * 5 - k, n = 8 * (k + 1), v = ((Math.atan2(z, x) / (2 * Math.PI)) * n + (k % 2) * 0.5 + 1000) % 1;
+    return base + 0.42 * (0.5 - Math.abs(v - 0.5)) * Math.sin(Math.PI * u) - 0.22 * u;
+  }; };
+  const starHole = (D) => { const Rd = D / 2; return (x, z) => {
+    const N = octN(x, z, Rd), t = N / Rd;
+    for (const [tr, n] of [[0.38, 6], [0.72, 10]]) {
+      const ang = Math.atan2(z, x), k = Math.round((ang / (2 * Math.PI)) * n), ca = (k / n) * 2 * Math.PI;
+      const sx = x - Math.cos(ca) * tr * Rd, sz = z - Math.sin(ca) * tr * Rd, m = Math.max(Math.abs(sx), Math.abs(sz)), b = Math.abs(sx) + Math.abs(sz);
+      if (m < 0.22 || b < 0.31) return true;
+    }
+    return t < 0.08;
+  }; };
+  const mPiece = cube('Pieza de cúpula de mocárabes', 0, { shape: 'boxes', boxes: FULL_PIECE, shapeFn: shapeCarrierFn, shapeCarrier: true, kitPiece: true, opaque: false, cullSelf: false, sound: 'stone', dome: true });
+  BLOCKS[mPiece].tex = Array(6).fill(tMuq);
+  const tBath = BLOCKS[BLOCKS.findIndex((d) => d && d.name === 'Enlucido blanco')].tex;
+  const bPiece = cube('Pieza de cúpula de baño', 0, { shape: 'boxes', boxes: FULL_PIECE, shapeFn: shapeCarrierFn, shapeCarrier: true, kitPiece: true, opaque: false, cullSelf: false, sound: 'stone', dome: true, domeAt: true });
+  BLOCKS[bPiece].tex = tBath.slice();
+  AND11.domes = [];
+  for (const D of [5, 7, 9]) {
+    const fm = GH11.heightFamily(D, D / 2, muqDh(D), true);
+    for (const [where, pre] of [['full', 'Cúpula'], ['half', 'Media cúpula']]) {
+      const icon = where === 'full' ? fm.icon : fm.icon.filter((o) => o.b[5] > 0.5).map((o) => Object.assign({}, o, { b: [o.b[0], o.b[1], Math.max(0.5, o.b[2]), o.b[3], o.b[4], o.b[5]] }));
+      const id = cube(pre + ' de mocárabes (' + D + ' de ancho)', 0, { shape: 'boxes', boxes: icon, opaque: false, cullSelf: false, sound: 'stone', dome: true,
+        kit: { size: D + ' de ancho y ' + fm.H + ' de alto: ' + (where === 'full' ? 'el borde de delante' : 'el centro del corte') + ' va donde apuntas', cells: GH11.domeCells(fm, mPiece, where) } });
+      BLOCKS[id].tex = Array(6).fill(tMuq);
+      AND11.domes.push(id);
+    }
+  }
+  for (const D of [5, 7, 9]) {
+    const Rd = D / 2, fb = GH11.heightFamily(D, Rd, (x, z) => { const N = octN(x, z, Rd); return N > Rd ? null : Rd * semi(N / Rd); }, true, starHole(D));
+    const id = cube('Cúpula de baño con lucernarios (' + D + ' de ancho)', 0, { shape: 'boxes', boxes: fb.icon, opaque: false, cullSelf: false, sound: 'stone', dome: true,
+      kit: { size: D + ' de ancho y ' + fb.H + ' de alto: el borde de delante va donde apuntas', cells: GH11.domeCells(fb, bPiece, 'full') } });
+    BLOCKS[id].tex = tBath.slice();
+    AND11.domes.push(id);
+  }
+
+  // --- Menú: cada cosa en la pestaña y el grupo de lo suyo (al final de cada grupo) ---
+  const add = (tabName, groupName, ids, before) => {
+    const t = INVENTORY_TABS.find((x) => x.name === tabName);
+    if (!t || !ids.length) return;
+    let g = t.groups.find((x) => x.name === groupName);
+    if (!g) {
+      g = { name: groupName, items: [] };
+      const i = before ? t.groups.findIndex((x) => x.name === before) : -1;
+      t.groups.splice(i >= 0 ? i : t.groups.length, 0, g);
+    }
+    g.items.push(...ids);
+    t.items = t.groups.flatMap((x) => x.items);
+  };
+  const named = (list, re) => list.filter((id) => re.test(BLOCKS[id].name));
+  add('Arquitectura', 'Arcos y bóvedas', AND11.arches);
+  add('Arquitectura', 'Columnas', AND11.columns);
+  add('Arquitectura', 'Cúpulas', AND11.domes);
+  add('Pinturas', 'Revestimientos', named(paints.wall, /^(?!Techo)/));
+  add('Pinturas', 'Techos', named(paints.wall, /^Techo/));
+  add('Pinturas', 'Suelos', paints.floor);
+  add('Pinturas', 'Motivos grandes', paints.big);
+  add('Puertas y ventanas', 'Ventanas y contraventanas', AND11.lattices);
+  add('Tejados', 'Teja árabe', AND11.roof, 'Chimeneas');
+  add('Naturaleza', 'Agua y líquidos', named(AND11.garden, /^Acequia/));
+  add('Naturaleza', 'Setos y topiaria', named(AND11.garden, /arrayán/));
+  add('Naturaleza', 'Plantas de maceta', named(AND11.garden, /^Alcorque/));
+  add('Ciudad', 'Mobiliario de parque', named(AND11.garden, /^Fuente/));
+  add('Luces', 'Lámparas y faroles', named(AND11.furniture, /^(Lámpara|Farol)/));
+  add('Muebles', 'Sillas y bancos', named(AND11.furniture, /^Almohadón/));
+  add('Muebles', 'Mesas', named(AND11.furniture, /^Mesa/));
+  add('Muebles', 'Más del interior', named(AND11.furniture, /^Tinaja/));
+}
+
 // ---------- Cosas de pared en columnas, muros y vallas ----------
 // Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
 // dibujaban siempre pegadas al borde del bloque y pedían una pared entera detrás. Ahora, como las antorchas (blocks.js):
@@ -3512,7 +4112,7 @@ const SETTLE = new Set();
     return out;
   };
   const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege', 'curtain',
-    'chimney', 'greenhouse', 'dome', 'chamferSides', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
+    'chimney', 'greenhouse', 'dome', 'chamferSides', 'acequia', 'andColumn', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
   for (let id = 1; id < BLOCKS.length; id++) {
     const def = BLOCKS[id];
     if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;

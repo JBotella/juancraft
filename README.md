@@ -182,6 +182,11 @@ Bloques, losas y muros en chaflán en 16 materiales y tambor octogonal de un cli
 
 Puertas de ventana de madera, blanca, negra y de aluminio, a juego con los paneles de ventana.
 
+Estilo andalusí, repartido por las pestañas de siempre: arcos de herradura con dovelas rojas y blancas, polilobulados y nazaríes de
+mocárabes, ajimez y arcada de la mezquita, de un clic; columnas nazaríes y califales; cúpulas de mocárabes y de baño
+con lucernarios; alicatados de lazo, zócalos, yeserías y faja epigráfica; empedrado granadino y olambrillas;
+celosías y vidrieras; teja árabe; acequia, fuentes de taza, arrayán y alcorque; lámparas de mezquita y faroles.
+
 La pestaña Medieval se reparte por lo que es cada cosa: la nueva Arquitectura (arcos, columnas, murallas), Adornos
 (banderas, escudos, granja y oficios), Construcción, Armas, Muebles y Ciudad. Detalles en MANUAL.md.
 
