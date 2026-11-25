@@ -385,17 +385,174 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         r.puestas === r.piezas && r.piezas > 20 && r.hueco && r.arriba && r.vuelta && r.giradas && r.sola === 7 && r.cruz === 5 && r.naranjo && !r.pestana && r.pinta, JSON.stringify(r));
     }
 
+    // ---------- Curvas (versión 12): torre, arco, bóveda y escalera de caracol con la herramienta ----------
+    {
+      const c = {};
+      for (let x = -24; x < 24; x++) for (let z = -24; z < 24; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy + 1}, Z = ${o.oz};
+        const sill = BLOCKS.findIndex((d) => d && d.name === 'Sillería' && d.shape === 'cube'), piece = CURVE12.pieces.get(sill);
+        g.player.pos.set(X + 0.5, Y + 20, Z + 20); g.hotbar[g.slot] = sill; g.lastDir = { x: 0, y: 0, z: -1 };
+        const cs = { th: 1, part: 'full', arch: 0, vault: 1 };
+        const count = () => { let n = 0; for (const [k] of w.shape) if (w.data[k] === piece) n++; return n; };
+        const run = (kind, a, b) => { g.sel.a = a; g.sel.b = b; g.curveTool(kind, cs); return count(); };
+        const torre = run('tower', [X - 20, Y, Z - 20], [X - 12, Y + 3, Z - 12]);
+        const arco = run('arch', [X - 8, Y, Z - 20], [X - 4, Y + 4, Z - 20]) - torre;
+        const boveda = run('vault', [X, Y + 3, Z - 20], [X + 4, Y + 3, Z - 14]) - torre - arco;
+        const total = run('spiral', [X + 10, Y, Z - 20], [X + 14, Y + 7, Z - 16]), caracol = total - torre - arco - boveda;
+        // Las piezas, con su forma (no un bloque entero).
+        let formas = 0; for (const [k, code] of w.shape) if (w.data[k] === piece && SHAPES.boxes(code).length) formas++;
+        // Al girar 4 veces vuelve cada forma; la bóveda de 5 x 7 pasa por la de 7 x 5 y la escalera por los cuatro giros.
+        let vuelta = true; for (const [, code] of w.shape) { let q = code; for (let i = 0; i < 4; i++) q = SHAPES.rot(q); if (q !== code) vuelta = false; }
+        const bv = [...w.shape.values()].find((q) => Math.floor(q / 65536) === CURVE12.vault(1, 5, 7)), otra = Math.floor(SHAPES.rot(bv) / 65536) === CURVE12.vault(1, 7, 5);
+        for (let i = 0; i < 4; i++) g.undo();
+        return { torre, arco, boveda, caracol, formas, total, vuelta, otra, quedan: w.shape.size }; })()`);
+      comp('curvas: torre, arco, bóveda y escalera de caracol se hacen con su forma, giran bien y se deshacen',
+        r.torre > 20 && r.arco > 3 && r.boveda > 20 && r.caracol > 20 && r.formas === r.total && r.vuelta && r.otra && r.quedan === 0, JSON.stringify(r));
+    }
+
+    // ---------- Laberinto y chimenea de salón (versión 12) ----------
+    {
+      const c = {};
+      for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox - 15}, Y = ${o.oy + 1}, Z = ${o.oz - 15};
+        const boj = BLOCKS.findIndex((d) => d && d.name === 'Seto de boj');
+        g.player.pos.set(X + 30, Y + 10, Z + 30); g.hotbar[g.slot] = boj;
+        g.sel.a = [X, Y, Z]; g.sel.b = [X + 14, Y, Z + 12];
+        g.mazeTool();
+        // De la entrada (x = 1, z = 0) se llega a la salida (x = W - 2, z = L - 1) por pasillos libres.
+        const W = 15, L = 13, free = (x, z) => x >= 0 && z >= 0 && x < W && z < L && w.get(X + x, Y, Z + z) !== boj;
+        const seen = new Set(['1,0']), q = [[1, 0]];
+        while (q.length) { const [x, z] = q.shift(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (z + dz); if (!seen.has(k) && free(x + dx, z + dz)) { seen.add(k); q.push([x + dx, z + dz]); } } }
+        const salida = seen.has((W - 2) + ',' + (L - 1));
+        let muros = 0; for (let x = 0; x < W; x++) for (let z = 0; z < L; z++) if (!free(x, z)) muros++;
+        g.undo();
+        // Chimenea de salón: encendida alumbra; clic derecho la apaga y otra vez la enciende.
+        const fp = BLOCKS.findIndex((d) => d && d.name === 'Chimenea de salón de mármol');
+        g.setBlock(X + 3, Y, Z + 3, fp);
+        const luz = BLOCKS[fp].light > 0;
+        g.target = { x: X + 3, y: Y, z: Z + 3, id: fp, n: [0, 0, 1] }; g.player.sneaking = false; g.hotbar[g.slot] = 0;
+        g.interact(g.target); const apagada = w.get(X + 3, Y, Z + 3) === fp + 1;
+        g.target.id = fp + 1; g.interact(g.target); const encendida = w.get(X + 3, Y, Z + 3) === fp;
+        return { salida, muros, luz, apagada, encendida }; })()`);
+      comp('versión 12: el laberinto siempre tiene salida; la chimenea de salón se apaga y se enciende con clic derecho', r.salida && r.muros > 60 && r.luz && r.apagada && r.encendida, JSON.stringify(r));
+    }
+
+    // ---------- Columnas pintables (versión 12): la columna entera de un clic; agachado, la apilada, no la cúpula de al lado ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy + 1}, Z = ${o.oz};
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n);
+        const col = id('Columna dórica'), paint = id('Revestimiento de oro');
+        for (let y = 0; y < 3; y++) g.setBlock(X, Y + y, Z, col);
+        g.lastDir = { x: 0, y: 0, z: -1 };
+        g.placeKit(BLOCKS[id('Cúpula semiesférica de 5')].kit, X + 1, Y, Z + 2);
+        g.player.sneaking = true;
+        g.paintFace({ x: X, y: Y + 1, z: Z, id: col, n: [0, 0, 1] }, paint, BLOCKS[paint]);
+        g.player.sneaking = false;
+        let tramos = 0; for (let y = 0; y < 3; y++) if ([0, 1, 4, 5, 2].every((f) => w.paintAt(X, Y + y, Z, f))) tramos++;
+        let cupula = 0; for (const [k] of w.shape) for (let f = 0; f < 6; f++) if (w.paint.get(k * 6 + f)) cupula++;
+        return { pintable: canPaint(col), tramos, cupula }; })()`);
+      comp('columnas pintables: agachado se pinta la columna apilada entera (todos sus lados y arriba) y no la cúpula de al lado', r.pintable && r.tramos === 3 && r.cupula === 0, JSON.stringify(r));
+    }
+
+    // ---------- Conductos de chimenea (versión 12): se unen, codos curvos y el humo va hacia la salida ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy + 1}, Z = ${o.oz}, get = (a, b, c) => w.get(a, b, c);
+        const D = BLOCKS.findIndex((d) => d && d.name === 'Conducto de chimenea de ladrillo');
+        const cap = BLOCKS.findIndex((d) => d && d.name === 'Remate de chimenea de tejadillo (ladrillo)');
+        const cells = [[0, 0, 0, B.CAMPFIRE], [0, 1, 0, D], [1, 1, 0, D], [2, 1, 0, D], [2, 2, 0, D], [-1, 1, 0, D], [-2, 1, 0, D], [2, 3, 0, cap]];
+        g.bulk((p) => { for (const [x, y, z, i] of cells) p(X + x, Y + y, Z + z, i); });
+        const m = (x, y) => FLUE12.maskAt(get, X + x, Y + y, Z);
+        const codo = FLUE12.boxes(m(0, 1)).length, recto = FLUE12.boxes(48).length;
+        return { abajo: m(0, 1), sube: m(2, 1), ruta: FLUE12.route(get, X, Y + 1, Z, -1), codo, recto }; })()`);
+      comp('conductos de chimenea: se unen (tramo tumbado, codo sobre la hoguera, codo de subida) y el humo va hacia la rama que sale, no la ciega',
+        r.abajo === (32 | 2 | 8) && r.sube === (8 | 16) && r.ruta === 1 && r.recto === 4 && r.codo > 4, JSON.stringify(r));
+    }
+
+    // ---------- Rueda en un bloque pintado (versión 12): pintura, bloque, pintura...; en otro sitio, otra vez la pintura ----------
+    {
+      const c = {};
+      for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, X = ${o.ox}, Y = ${o.oy}, Z = ${o.oz};
+        const paint = BLOCKS.findIndex((d) => d && d.name === 'Revestimiento de oro');
+        g.player.sneaking = false;
+        const at = (x) => { g.target = { x: X + x, y: Y, z: Z, id: g.world.get(X + x, Y, Z), n: [0, 1, 0] }; };
+        for (const x of [0, 1]) { at(x); g.paintFace(g.target, paint, BLOCKS[paint]); }
+        const out = [];
+        at(0); for (let k = 0; k < 3; k++) { g.pickBlock(); out.push(g.hotbar[g.slot]); }
+        at(1); g.pickBlock(); out.push(g.hotbar[g.slot]);
+        return { out, paint, block: itemOf(g.world.get(X, Y, Z)) }; })()`);
+      comp('rueda en un bloque pintado: el primer clic copia la pintura, el segundo el bloque, el tercero otra vez la pintura; en otro bloque, la pintura',
+        JSON.stringify(r.out) === JSON.stringify([r.paint, r.block, r.paint, r.paint]) && r.paint !== r.block, JSON.stringify(r));
+    }
+
+    // ---------- Lo que se mueve (versión 12): agujas a la hora del juego, noria con agua sí y sin agua no, campana al tocarla ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const X = o.ox, Y = o.oy + 1, Z = o.oz;
+      await ev(`(() => { const g = __mcrf, id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id));
+        const S = id('Piedra'), cells = [];
+        for (let x = -8; x <= 8; x++) for (let y = 0; y < 8; y++) cells.push([x, y, -4, S]);
+        for (let x = -7; x <= -1; x++) for (let z = -3; z <= -1; z++) cells.push([x, -1, z, B.WATER]);
+        cells.push([-4, 3, -3, id('Noria de cangilones') + 2], [4, 3, -3, id('Rueda hidráulica de madera') + 2], [0, 5, -3, id('Reloj de pared') + 0], [0, 7, -2, id('Campana')]);
+        g.bulk((p) => { for (const [x, y, z, i] of cells) p(${X} + x, ${Y} + y, ${Z} + z, i); });
+        g.player.flying = true; g.player.pos.x = ${X}; g.player.pos.y = ${Y} + 3; g.player.pos.z = ${Z} + 4; g.emitScanT = 0; })()`);
+      await juego.fotogramas(120);
+      await ev(`__mcrf.movers.ring(${X}, ${Y} + 7, ${Z} - 2)`);
+      await juego.fotogramas(30);
+      const r = await ev(`(() => { const g = __mcrf, M = g.movers, at = (x, y, z) => M.items.get(g.cellKey(${X} + x, ${Y} + y, ${Z} + z));
+        const noria = at(-4, 3, -3), wheel = at(4, 3, -3), clock = at(0, 5, -3), bell = at(0, 7, -2), h = (g.skyState().t * 24 + 6) % 24;
+        return { n: M.items.size, noria: noria && +noria.speed.toFixed(2), seca: wheel && +wheel.speed.toFixed(2), hora: clock && Math.abs(clock.parts.hour.rotation.z - ((h % 12) / 12) * Math.PI * 2) < 0.05,
+          campana: bell && bell.amp > 0.2 }; })()`);
+      comp('lo que se mueve: la noria con agua gira y la rueda sin agua no, las agujas marcan la hora del juego y la campana se balancea al tocarla',
+        r.n === 4 && r.noria > 0.05 && r.seca === 0 && r.hora && r.campana, JSON.stringify(r));
+      // Con la misma pieza en la mano, clic encima: grande, mediano, pequeño y otra vez grande (en la capa de formas).
+      const t = await ev(`(() => { const g = __mcrf, x = ${X} - 4, y = ${Y} + 3, z = ${Z} - 3, id = g.world.get(x, y, z), out = [];
+        g.hotbar[g.slot] = itemOf(id); g.player.sneaking = false;
+        for (let k = 0; k < 3; k++) { g.target = { x, y, z, id, n: [0, 0, 1] }; g.placeBlock(); out.push(g.movers.items.get(g.cellKey(x, y, z)).scale); }
+        return { out, guardado: g.world.shape.get(g.cellKey(x, y, z)), sigue: g.world.get(x, y, z) === id }; })()`);
+      comp('lo que se mueve: con la misma pieza en la mano, clic encima cambia de tamaño (mediano, pequeño, grande) sin poner otra',
+        JSON.stringify(t.out) === '[0.65,0.4,1]' && t.guardado === 0 && t.sigue, JSON.stringify(t));
+      // Reloj de torre de 2 x 2: clic derecho en una pieza enciende las cuatro; otro, las apaga.
+      const L = await ev(`(() => { const g = __mcrf, w = g.world, id = BLOCKS.findIndex((d) => d && d.name === 'Reloj de torre de 2 × 2');
+        const cells = BLOCKS[id].kit.cells(${X} + 6, ${Y} + 6, ${Z} - 3, 0);
+        g.bulk((p) => { for (const [x, y, z, i] of cells) p(x, y, z, i); });
+        const lit = () => cells.filter(([x, y, z]) => BLOCKS[w.get(x, y, z)].light === 11).length;
+        const [x, y, z] = cells[3], hit = () => ({ x, y, z, id: w.get(x, y, z), n: [0, 0, 1] });
+        g.interact(hit()); const on = lit(); g.interact(hit()); return { piezas: cells.length, on, off: lit() }; })()`);
+      comp('reloj de torre: clic derecho enciende toda la esfera y otro la apaga', L.piezas === 4 && L.on === 4 && L.off === 0, JSON.stringify(L));
+    }
+
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------
     {
       const fs = require('fs'), path = require('path');
       const r = await ev(`(async () => { const g = __mcrf; g.stutterSkipUntil = 0;
+        // (Los que se apuntan solos mientras tanto, fotogramas lentos de verdad de la prueba, no cuentan.)
+        const c0 = (g.stutters && g.stutters.count) || 0;
         const base = { logica: 1, red: 0, trozos: 2, dibujo: 3, espera: 1 };
         g.noteStutter(Object.assign({}, base, { total: 16 }));                                   // normal: no cuenta
         g.noteStutter(Object.assign({}, base, { trozos: 80, total: 90 }));                       // tirón por trozos
         g.noteStutter(Object.assign({}, base, { dibujo: 60, total: 70 }));                       // tirón por dibujo
+        const n = g.stutters.count - c0;
         g.stutters.lastFlush = -1e9; g.flushStutters(false);
         await new Promise((ok) => setTimeout(ok, 800));
-        return { n: g.stutters.count, f3: g.profileText ? 1 : 0 }; })()`);
+        return { n, f3: g.profileText ? 1 : 0 }; })()`);
       const file = path.join(juego.carpeta, 'tirones.txt'), txt = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
       comp('registro de tirones: apunta solo los fotogramas lentos (2 de 3), con su causa, y los escribe en saves/tirones.txt',
         r.n === 2 && /RESUMEN: 2 tirones/.test(txt) && /trozos 1/.test(txt) && /dibujo 1/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
