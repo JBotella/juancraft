@@ -1447,6 +1447,67 @@ function shapeCellOk(id, c) {
   ST12.add('Energía', 'Energía', [MOVE12.sails, MOVE12.fan, MOVE12.waterWheel, MOVE12.noria]);
 }
 
+// ---------- Reloj de pie alto ----------
+// Con un reloj de pie en la mano, clic encima de otro: pasa a ser uno de dos bloques de alto (Game.placeBlock): abajo la
+// caja, con zócalo y la ventana del péndulo largo, y arriba el capitel con la esfera (agujas a la hora del juego) y su
+// remate. Las dos piezas dan el reloj de pie al romperlas. De cara a z- en el estado 0, como el de un bloque.
+{
+  const named = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id));
+  const gf = named('Reloj de pie'), T = ST12.T, sh = ST12.sh;
+  const tile = (c) => T((x, y, a) => sh(c, 0.92 + a.rand() * 0.1));
+  const WD = tile([96, 62, 38]), FACE = tile([244, 240, 226]), GLASS = tile([150, 170, 180]), GOLD = tile([214, 176, 80]);
+  const lowerRef = [[[2.5, 0, 3.5, 13.5, 2, 12.5], WD], [[3, 1.5, 4, 13, 16, 12], WD], [[5, 3.5, 3.6, 11, 16, 4], GLASS], [[2.75, 1.75, 3.75, 13.25, 2.4, 12.25], GOLD]];
+  const upperRef = [[[3, 0, 4, 13, 8, 12], WD], [[5, 0, 3.6, 11, 7, 4], GLASS], [[2.5, 8, 3.5, 13.5, 15, 12.5], WD], [[4, 8.5, 3.2, 12, 14.5, 3.5], FACE],
+    [[3, 15, 4, 13, 16, 12], GOLD], [[7, 15.5, 7, 9, 16, 9], GOLD]];
+  const pv = (p, d) => { const q = rot16([p[0] * 16, p[1] * 16, p[2] * 16, p[0] * 16, p[1] * 16, p[2] * 16], d); return [q[0] / 16, q[1] / 16, q[2] / 16]; };
+  const lower = newIds(4), upper = newIds(4);
+  for (let d = 0; d < 4; d++) {
+    const mk = (ref) => ref.map(([b, t]) => { const o = box(rot16(b, d)); o.t = t; return o; });
+    defBlock(lower + d, 'Reloj de pie', WD, { shape: 'boxes', boxes: mk(lowerRef), opaque: false, blocksLight: false, cullSelf: false, sound: 'wood', item: gf,
+      canStay: BLOCKS[gf].canStay, rotate: (id) => lower + ((id - lower + 1) % 4), tallClockLower: true,
+      emitter: 'mover', mover: { kind: 'pendulum', size: 1, f: d, pivot: pv([0.5, 1.35, 3.4 / 16], d) } });
+    defBlock(upper + d, 'Reloj de pie', WD, { shape: 'boxes', boxes: mk(upperRef), opaque: false, blocksLight: false, cullSelf: false, sound: 'wood', item: gf,
+      canStay: (get, x, y, z) => !!BLOCKS[get(x, y - 1, z)].tallClockLower, rotate: (id) => upper + ((id - upper + 1) % 4),
+      emitter: 'mover', mover: { kind: 'clock', size: 0.2, f: d, pivot: pv([0.5, 11.5 / 16, 3.2 / 16], d) } });
+    BLOCKS[gf + d].tallClock = [lower + d, upper + d];
+  }
+}
+
+// ---------- Reloj de pared grande, con péndulo ----------
+// Con un reloj de pared en la mano, clic encima de otro ya colgado: pasa a ser grande, de dos bloques (Game.placeBlock):
+// arriba la caja con una esfera más grande y su copete, y debajo, colgando, la caja con la ventana del péndulo. Las dos
+// piezas dan el reloj de pared al romperlas; la de abajo se sostiene en la de arriba. (Referencia: de cara a z-, la pared
+// detrás en z+; el reloj de pared de siempre, d, está de cara a d + 2.)
+{
+  const named = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id));
+  const wc = named('Reloj de pared'), T = ST12.T, sh = ST12.sh;
+  const tile = (c) => T((x, y, a) => sh(c, 0.92 + a.rand() * 0.1));
+  const WD = tile([96, 62, 38]), GLASS = tile([150, 170, 180]), GOLD = tile([214, 176, 80]);
+  // Esfera con sus marcas, centrada donde cae en la caja (x de 3 a 13, y de 4 a 14: centro en 8, 9).
+  const FACE = T((x, y, a) => {
+    const dx = x + 0.5 - 8, dy = y + 0.5 - 7, r = Math.hypot(dx, dy), k = Math.round(Math.atan2(dy, dx) / (Math.PI / 6));
+    if (r > 4.7) return sh([214, 176, 80], 0.95);
+    const off = Math.abs(Math.atan2(dy, dx) - k * Math.PI / 6) * r;
+    if (k % 3 === 0 && r > 3.4 && off < 0.65) return [34, 30, 30];   // (con tan pocos píxeles, solo las de 12, 3, 6 y 9)
+    return sh([244, 240, 226], 0.96 + a.rand() * 0.04);
+  });
+  const upperRef = [[[2, 0, 12, 14, 14.5, 16], WD], [[3, 4, 11.6, 13, 14, 12.1], FACE], [[1.5, 14.5, 11, 14.5, 15.5, 16], WD], [[6, 15.5, 12, 10, 16, 15], GOLD],
+    [[5, 0, 11.7, 11, 3.4, 12.1], GLASS]];
+  const lowerRef = [[[2, 2, 12, 14, 16, 16], WD], [[4, 3.5, 11.7, 12, 16, 12.1], GLASS], [[3, 0.5, 12.5, 13, 2.1, 15.5], WD], [[7, 0, 13, 9, 0.6, 15], GOLD]];
+  const pv = (p, f) => { const q = rot16([p[0] * 16, p[1] * 16, p[2] * 16, p[0] * 16, p[1] * 16, p[2] * 16], f); return [q[0] / 16, q[1] / 16, q[2] / 16]; };
+  const upper = newIds(4), lower = newIds(4);
+  for (let d = 0; d < 4; d++) {
+    const f = (d + 2) % 4, mk = (ref) => ref.map(([b, t]) => { const o = box(rot16(b, f)); o.t = t; return o; }), [bx, bz] = DIR_XZ[d];
+    defBlock(upper + d, 'Reloj de pared', WD, { shape: 'boxes', boxes: mk(upperRef), opaque: false, blocksLight: false, cullSelf: false, solid: false, sound: 'wood', item: wc,
+      canStay: (get, x, y, z) => !!BLOCKS[get(x + bx, y, z + bz)].solid, rotate: (id) => upper + ((id - upper + 1) % 4), wallClockUpper: true,
+      emitter: 'mover', mover: { kind: 'clock', size: 0.3, f, pivot: pv([0.5, 9 / 16, 11.6 / 16], f) } });
+    defBlock(lower + d, 'Reloj de pared', WD, { shape: 'boxes', boxes: mk(lowerRef), opaque: false, blocksLight: false, cullSelf: false, solid: false, sound: 'wood', item: wc,
+      canStay: (get, x, y, z) => !!BLOCKS[get(x, y + 1, z)].wallClockUpper, rotate: (id) => lower + ((id - lower + 1) % 4),
+      emitter: 'mover', mover: { kind: 'pendulum', size: 1, f, pivot: pv([0.5, 1.3, 11.6 / 16], f) } });
+    BLOCKS[wc + d].bigWallClock = [upper + d, lower + d];
+  }
+}
+
 // ---------- Barandillas pintables ----------
 // Todas las barandillas (rectas, de escalera, modernista, japonesa, de metal, negra) y los barrotes de hierro se pintan
 // como las columnas: un clic pinta la pieza entera (sus barrotes miran a todos lados: pintando solo una cara saldrían

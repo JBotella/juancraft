@@ -2950,6 +2950,22 @@ class Game {
     const def = BLOCKS[id];
     // Agua en la mano apuntando a una acequia (blocks-v11.js): se echa dentro del canal (no encima, que se derramaría).
     if (def.liquidKind === 'water' && tdef.acequia) { this.setFluid(h.x, h.y, h.z, id); this.swingT = 1; return; }
+    // Con un reloj de pared en la mano, clic en otro colgado: pasa a ser grande, con la caja del péndulo debajo (blocks-v12.js).
+    if (tdef.bigWallClock && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
+      if (!w.inBounds(h.x, h.y - 1, h.z) || !isReplaceable(w.get(h.x, h.y - 1, h.z))) { this.toast('No cabe: hace falta un bloque libre debajo'); return; }
+      const [up, lo] = tdef.bigWallClock;
+      this.bulk((p) => { p(h.x, h.y, h.z, up); p(h.x, h.y - 1, h.z, lo); });
+      Sound.block('place', 'wood'); this.swingT = 1;
+      return;
+    }
+    // Con un reloj de pie en la mano, clic encima de otro de un bloque: pasa a ser alto, de dos (blocks-v12.js).
+    if (tdef.tallClock && itemOf(id) === itemOf(h.id) && h.n[1] === 1 && !this.player.sneaking) {
+      if (!w.inBounds(h.x, h.y + 1, h.z) || !isReplaceable(w.get(h.x, h.y + 1, h.z))) { this.toast('No cabe: hace falta un bloque libre encima'); return; }
+      const [lo, up] = tdef.tallClock;
+      this.bulk((p) => { p(h.x, h.y, h.z, lo); p(h.x, h.y + 1, h.z, up); });
+      Sound.block('place', 'wood'); this.swingT = 1;
+      return;
+    }
     // Con la misma pieza que se mueve en la mano (molino, noria, campana: movers.js), clic encima: el tamaño siguiente.
     if (tdef.mover && tdef.mover.sizes && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
       const k = this.cellKey(h.x, h.y, h.z), n = tdef.mover.sizes.length, next = ((w.shape.get(k) || 0) + 1) % n;

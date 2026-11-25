@@ -88,7 +88,10 @@ class Movers {
     if (this.geos.has(key)) return this.geos.get(key);
     const T = MOVE12.tiles, s = size, out = {};
     const ring = (n, R, w, h, z0, z1, t, off = 0) => Array.from({ length: n }, (_, k) => ({ boxes: [[[-w / 2, R - h / 2, z0, w / 2, R + h / 2, z1], t]], rz: (k / n) * Math.PI * 2 + off }));
-    if (kind === 'clock' || kind === 'grandfather') {
+    if (kind === 'pendulum') {
+      // Péndulo largo del reloj de pie alto (en la caja, colgando desde arriba).
+      out.pendulum = this.build([{ boxes: [[[-0.02, -0.98, -0.015, 0.02, 0, -0.005], T.bronze], [[-0.1, -1.12, -0.02, 0.1, -0.96, 0], T.bronze]] }]);
+    } else if (kind === 'clock' || kind === 'grandfather') {
       out.hour = this.build([{ boxes: [[[-0.045 * s, -0.08 * s, -0.035, 0.045 * s, 0.5 * s, -0.01], T.iron]] }]);
       out.minute = this.build([{ boxes: [[[-0.03 * s, -0.1 * s, -0.06, 0.03 * s, 0.78 * s, -0.035], T.iron], [[-0.06 * s, -0.06 * s, -0.07, 0.06 * s, 0.06 * s, -0.005], T.bronze]] }]);
       // Péndulo del reloj de pie: varilla y lenteja, colgando de su eje (más abajo, tras el cristal).
@@ -137,7 +140,7 @@ class Movers {
       const mesh = new THREE.Mesh(geo[name], mat), holder = new THREE.Group();
       holder.add(mesh);
       // El péndulo cuelga más abajo que las agujas.
-      if (name === 'pendulum') holder.position.set(0, -0.22, 0);
+      if (name === 'pendulum' && spec.kind === 'grandfather') holder.position.set(0, -0.22, 0);
       root.add(holder);
       m.parts[name] = holder;
     }
@@ -173,7 +176,7 @@ class Movers {
     const hours = (g.skyState().t * 24 + 6) % 24, wind = 0.5 + 0.9 * (g.weather ? g.weather.intensity : 0), p = g.player.pos;
     for (const m of this.items.values()) {
       const P = m.parts;
-      if (m.kind === 'clock' || m.kind === 'grandfather') {
+      if (m.kind === 'pendulum') { m.phase += dt * Math.PI * 0.8; P.pendulum.rotation.z = Math.sin(m.phase) * 0.12; } else if (m.kind === 'clock' || m.kind === 'grandfather') {
         // Agujas hacia arriba a las 12; giran como las de verdad vistas de frente (ángulo positivo en z, de cara a z-).
         P.hour.rotation.z = ((hours % 12) / 12) * Math.PI * 2;
         P.minute.rotation.z = (hours % 1) * Math.PI * 2;

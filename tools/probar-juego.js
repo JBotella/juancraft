@@ -537,6 +537,23 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         const [x, y, z] = cells[3], hit = () => ({ x, y, z, id: w.get(x, y, z), n: [0, 0, 1] });
         g.interact(hit()); const on = lit(); g.interact(hit()); return { piezas: cells.length, on, off: lit() }; })()`);
       comp('reloj de torre: clic derecho enciende toda la esfera y otro la apaga', L.piezas === 4 && L.on === 4 && L.off === 0, JSON.stringify(L));
+      // Reloj de pie: con otro en la mano, clic encima, pasa a ser alto (caja abajo y capitel con la esfera arriba).
+      const A = await ev(`(() => { const g = __mcrf, w = g.world, gf = BLOCKS.findIndex((d) => d && d.name === 'Reloj de pie' && d.id === d.item);
+        const x = ${X} + 6, y = ${Y}, z = ${Z} + 2;
+        g.bulk((p) => p(x, y, z, gf + 2));
+        g.hotbar[g.slot] = gf; g.player.sneaking = false; g.target = { x, y, z, id: gf + 2, n: [0, 1, 0] }; g.placeBlock();
+        const lo = BLOCKS[w.get(x, y, z)], up = BLOCKS[w.get(x, y + 1, z)];
+        return { abajo: !!lo.tallClockLower, arriba: up.mover && up.mover.kind, item: up.item === gf && lo.item === gf }; })()`);
+      comp('reloj de pie: con otro en la mano, clic encima lo hace alto (caja y capitel con la esfera), y da el reloj de pie al romperlo',
+        A.abajo && A.arriba === 'clock' && A.item, JSON.stringify(A));
+      // Reloj de pared: con otro en la mano, clic en él, pasa a ser grande (esfera arriba y caja del péndulo debajo).
+      const W = await ev(`(() => { const g = __mcrf, w = g.world, wc = BLOCKS.findIndex((d) => d && d.name === 'Reloj de pared' && d.id === d.item);
+        const x = ${X} + 2, y = ${Y} + 4, z = ${Z} - 3;
+        g.bulk((p) => p(x, y, z, wc + 0));
+        g.hotbar[g.slot] = wc; g.player.sneaking = false; g.target = { x, y, z, id: wc, n: [0, 0, 1] }; g.placeBlock();
+        const up = BLOCKS[w.get(x, y, z)], lo = BLOCKS[w.get(x, y - 1, z)];
+        return { arriba: !!up.wallClockUpper && up.mover.kind, abajo: lo.mover && lo.mover.kind, item: up.item === wc && lo.item === wc }; })()`);
+      comp('reloj de pared: con otro en la mano, clic en él lo hace grande (esfera arriba y péndulo debajo)', W.arriba === 'clock' && W.abajo === 'pendulum' && W.item, JSON.stringify(W));
     }
 
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------

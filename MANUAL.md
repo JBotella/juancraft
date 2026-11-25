@@ -2273,7 +2273,10 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
 70 bloques. No choca con nada: las aspas y las ruedas se atraviesan. Cada jugador la ve moverse por su cuenta.
 
 - **Relojes:** el **reloj de pared** y el **reloj de pie** (este, con su péndulo) tienen ahora las agujas a la hora del
-  juego. Nuevo: el **reloj de torre** (*Adornos*), de **1 × 1, 2 × 2, 3 × 3, 4 × 4 o 5 × 5**: una esfera de un clic
+  juego. El de pie es de un bloque (cabe en una repisa o una mesa); **con otro reloj de pie en la mano, clic
+  encima** y pasa a ser **alto**, de dos bloques: caja con zócalo y péndulo largo, y el capitel con la esfera arriba. Y el
+  de pared, **con otro reloj de pared en la mano, clic en él**: pasa a ser **grande**, con una esfera mayor y, debajo,
+  colgando, la caja con el péndulo (hace falta un bloque libre debajo). Nuevo: el **reloj de torre** (*Adornos*), de **1 × 1, 2 × 2, 3 × 3, 4 × 4 o 5 × 5**: una esfera de un clic
   contra una pared. **Clic derecho** en cualquier pieza la **ilumina** (da luz y se ve clara de noche); otro, la apaga. En los impares, la pieza del medio va donde apuntas y las agujas, en su centro; en los pares, donde apuntas
   va la de arriba a la izquierda de las cuatro del medio, y las agujas giran en la esquina donde se juntan.
 - **Campanas** (*Adornos*): **campana** y **campana grande**, con su yugo; cuélgalas de un dintel o una viga. Clic
