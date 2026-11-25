@@ -477,6 +477,9 @@ class Net {
         this.applying = true;
         try { g.applyPaintKeys(ev.l); } finally { this.applying = false; }
         break;
+      case 'bell': // alguien ha tocado una campana (movers.js)
+        if (Number.isInteger(ev.x) && Number.isInteger(ev.y) && Number.isInteger(ev.z)) g.movers.ring(ev.x, ev.y, ev.z);
+        break;
       case 'sp': // forma de las piezas de cúpula y bóveda (blocks-v11.js, SHAPES): [índice, forma, ...]
         if (!Array.isArray(ev.l)) break;
         this.applying = true;

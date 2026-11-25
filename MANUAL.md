@@ -2293,6 +2293,88 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
   aspas se acercan a la pared al encoger, para seguir tocando el eje; una noria pequeña llega menos abajo, así que el
   agua tiene que estar más cerca del eje. Se guarda en la partida y se copia con ellas.
 
+### Más cosas que se mueven
+
+- **Campanas:** cuando tocas una, la oyen también los demás jugadores. Y las que tengan un **reloj de torre** a menos de
+  32 bloques **dan la hora**: tantas campanadas como la hora (de 1 a 12) y una a las medias.
+- **Aspas y ruedas:** ya no se atraviesan: si te metes en su disco, te empujan hacia fuera. Las grandes (aspas,
+  multipala, norias, tiovivo, noria de feria) se ven moverse desde unos 160 bloques.
+- **Noria que saca agua:** la de cangilones, girando, vierte en una **acequia** que esté junto a lo alto de la rueda (a un
+  bloque o dos de ella, a la altura de arriba o uno más abajo), y caen unas gotas al verter.
+- **Piedra de molino** (*Energía*): la muela de arriba gira mientras haya a menos de 8 bloques unas aspas, un multipala,
+  una rueda hidráulica o una noria girando, y suelta un poco de harina.
+- **Relojes de torre:** con uno en la mano, clic en otro ya puesto: pasa a la medida siguiente (de 1 × 1 a 5 × 5, y vuelta),
+  con las agujas en el mismo sitio y encendido si lo estaba (si cabe).
+- **Veleta giratoria** (*Tejados → Remates*): la flecha con el gallo se vuelve hacia donde sopla el viento.
+- **Rastrillo** y **puerta de garaje** (*Puertas y ventanas → Portones y puentes*): pon las piezas en el hueco (una reja
+  o una persiana de chapa, de las medidas que quieras) y, a menos de 3 bloques, su mando: **torno de rastrillo** o
+  **pulsador de puerta de garaje**. Clic derecho en el mando: suben todas las piezas que se tocan (y se puede pasar); otro
+  clic, bajan y vuelven a cerrar.
+- **Fuente danzante** (*Ciudad*): una pila con cinco chorros de agua (uno en medio, recto, y cuatro alrededor, algo
+  abiertos) que suben y bajan a compás y se abren en gotas arriba.
+- **Tiovivo** y **noria de feria** (*Ciudad*): el tiovivo, con su toldo de gajos rojos y blancos, gira con sus caballitos subiendo y bajando; la noria de feria
+  gira con sus doce cabinas siempre derechas. Con la misma pieza en la mano, clic encima: más pequeños.
+- **Banderas:** las *ondeantes* y las *grandes* ya ondeaban (con las texturas animadas activadas, en *Opciones*).
+
+### Agua
+
+- **Corriente:** el agua que corre arrastra al nadar río abajo (y, donde cae, tira hacia abajo).
+- **Cascadas:** al pie, además de las gotas, sube una neblina blanca.
+- **Barca de remos** (*Ciudad*): ponla en el agua y clic derecho para subirte. **W** y **S**, avante y atrás; **A** y
+  **D**, girar. Solo navega por el agua. **Mayús** para bajarte: vuelve a ser un bloque donde estés. Si guardas navegando,
+  se guarda donde esté. (En red, los demás ven la barca cuando te bajas.)
+
+### Luces que se encienden solas
+
+- **Farolas** (la farola, los faroles de colores y los faroles grandes): se encienden solas en cuanto empieza a
+  ponerse el sol (también en *Siempre atardecer* y con lluvia o niebla) y se apagan cuando ya ha amanecido. (En red, las
+  cambia el anfitrión.)
+- **Velas** al aire libre: con tormenta, el viento las va apagando. Clic derecho en una apagada la enciende.
+
+### Gótico, barroco y colonial
+
+- **Gótico:** sillería gótica (con escaleras, losa y muro), pilar gótico de haz, **rosetón con vidrieras** (de 2 × 2, 3 × 3, 4 × 4 o 5 × 5, de un
+  clic; el muro alrededor va incluido) y **ventana ojival con vidriera** (1 × 2), **arbotante** (2 × 2), **gárgola**,
+  **pináculo gótico**, **bóveda estrellada** (*Pinturas → Techos*) y **sillares fingidos**.
+- **Barroco:** piedra dorada barroca, **columnas salomónicas** de mármol y doradas, **retablo dorado** (motivo grande),
+  **yesería barroca**, **pan de oro**, **hornacina** y **ménsula de volutas**.
+- **Colonial:** **cantera rosa**, **encalado añil** y **encalado ocre**, **azulejo y suelo de Talavera**, **balcón
+  cerrado de madera**, **reja voladiza**, **portón colonial tachonado** y **pie derecho con zapata**.
+- **Balcones** (*Puertas y ventanas → Ventanas y contraventanas*): **balcón cerrado de madera** (con celosía, como los de
+  Lima y Canarias), **miradores acristalados** (como las galerías de A Coruña) en blanco, verde de forja y madera, y
+  **balcón canario abierto** (de balaustres torneados).
+  - Clic en una pared: se pone de dos alturas (abajo el cuerpo, con sus ménsulas; arriba la cristalera o la celosía con
+    el tejadillo). Hace falta un bloque libre encima.
+  - Puestos en fila se unen en un **balcón corrido** (los laterales, solo en los extremos). Con el balcón en la mano,
+    **clic en un lateral** pone otro al lado, y **clic encima**, **un piso más** (de cristalera o celosía): galerías de
+    tres o más alturas. También se puede poner otro balcón en la pared justo encima (cada piso con su zócalo). El
+    tejadillo y la cornisa quedan solo arriba del todo, y las ménsulas, abajo.
+  - **Se puede entrar:** abre la pared de detrás (una puerta de dos bloques) y no se cae, porque le basta la pared de
+    debajo o de encima del hueco, o estar en fila con otro. Dentro, el suelo y el frente te sostienen (en el canario, la
+    barandilla a la cintura).
+  - Se pintan enteros de un clic (agachado: todo el balcón).
+- **Miradores poligonales** (junto a los balcones): **mirador octogonal** (medio octógono, lados a 45°) y **mirador
+  hexagonal** (medio hexágono, a 60°), de tres bloques de ancho y dos de alto, de un clic contra una pared (el del medio
+  donde apuntas). Entre lo medieval y lo modernista: base de piedra en saledizo sobre ménsulas escalonadas, cristaleras
+  con carpintería de hierro verde y una franja alta (transparente; con el vitral modernista en la mano, de vidriera de
+  colores), cornisa de piedra y tejado de cobre con verdín con
+  pináculo dorado. Con el mirador en la mano, **clic encima**: un piso más a todo lo ancho (el tejado, solo arriba del
+  todo). Se puede entrar, como en los balcones, y se pinta entero.
+- **Balcones y miradores, por partes:** con una pintura se pinta solo la parte donde haces clic: la carpintería (o la
+  madera), las molduras y remates, la piedra o el tejado (agachado, esa parte en todo el balcón o mirador seguido).
+  **El cristal** sale transparente; él y **la vidriera**, con un **cristal de color** en la mano (clic derecho, agachado
+  o no), se tiñen de ese color en todo el balcón, y se pueden volver a teñir cuantas veces quieras; con el **cristal**
+  sin color quedan transparentes, y con el **vitral modernista**, la vidriera de colores. La rasqueta quita la
+  pintura de la parte apuntada.
+- **Acueducto:** el tramo lleva ahora encima su **acequia** (de la misma piedra), que se une con las de los tramos de al
+  lado y con cualquier otra acequia: el agua corre por lo alto. Y se pinta: un clic, la pieza; agachado, todo el acueducto.
+- Las columnas y el pie derecho se apilan (la basa abajo, el capitel o la zapata arriba del todo) y se pintan enteros.
+
+### Buscador del menú
+
+- Encuentra también sin plurales («relojes» → «reloj») y por el nombre del grupo («chimeneas» saca todo el grupo).
+  Primero salen los que empiezan por lo que escribes. Al pasar el ratón por un bloque, dice en qué pestaña y grupo está.
+
 ### Jardines
 
 - **Parterre bordado** (motivo grande de suelo: volutas de boj sobre grava) y **grava de jardín** (*Pinturas → Suelos*).

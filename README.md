@@ -166,6 +166,15 @@ Con la misma pieza en la mano, clic encima: grande, mediana o pequeña. Chimenea
 codos curvos, y el humo los sigue) y remates nuevos. Barandilla recta y de escalera de cada estilo (modernista,
 japonesa, de metal, negra), columnas y barandillas que se pintan enteras de un clic, barrotes en 3D, columnas más
 gruesas, linterna de cúpula en dos piezas para pintar, y la rueda del ratón alterna pintura y bloque en lo pintado.
+Reloj de pie alto y reloj de pared grande con péndulo (con otro igual en la mano, clic en él).
+
+Campanas que dan la hora junto a un reloj de torre (y se oyen en red), aspas y ruedas que empujan y se ven de lejos,
+noria que vierte en las acequias y piedra de molino, veleta, rastrillo y puerta de garaje con su mando, fuente
+danzante, tiovivo y noria de feria. Barca de remos, corriente en el agua que corre y neblina en las cascadas. Farolas
+que se encienden solas al anochecer y velas que apaga la tormenta. Estilos gótico (rosetón y ventana ojival con
+vidrieras, arbotante, gárgola, pináculo), barroco (columnas salomónicas, retablo dorado, yesería, pan de oro) y
+colonial (cantera rosa, encalados, Talavera, balcón de madera, reja voladiza, portón tachonado). Y un buscador del
+menú que entiende plurales y grupos.
 
 ## Versión 11
 

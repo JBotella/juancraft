@@ -502,9 +502,13 @@ function meshChunk(world, cx, cy, cz) {
               mb.anim = def.animated ? true : box.anim || false;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
               // Pintura (PV en blocks-v11.js: pintura, giro y capa de encima).
-              const pv = pkb >= 0 ? world.paint.get(pkb + fi) || 0 : 0;
-              const pp = pv ? PV.p(pv) : null, dp = pv ? PV.d(pv) : null;
-              const tile = pp ? paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi) : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
+              // Balcones y miradores (blocks-v12.js): cada parte (por su color) tiene su casilla de pintura; el cristal y la
+              // vidriera, solo los tintes de cristal (y quedan transparentes). Lo demás, por caras.
+              const part = def.partPaint && box.t !== undefined ? PART_TILE.get(box.t) : undefined, slot = part !== undefined ? part : fi;
+              const pv = pkb >= 0 ? world.paint.get(pkb + slot) || 0 : 0;
+              const ppRaw = pv ? PV.p(pv) : null, isTint = !!(ppRaw && ppRaw.kind === 'glassTint'), glassPart = part >= 4;
+              const pp = ppRaw && (glassPart ? isTint : !isTint) ? ppRaw : null, dp = pv && part === undefined ? PV.d(pv) : null;
+              const tile = pp ? (isTint ? pp.tile : paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi)) : part !== undefined && PART_DEFAULT_TILE.has(box.t) ? PART_DEFAULT_TILE.get(box.t) : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
               mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
               // La capa de encima, un pelo por fuera de la cara (para que no se pelee con la de debajo).
               if (dp) mb.boxFace(x, y, z, fi, dp.tile, f.shade * sky, f.shade * Math.max(glow, blk), decalBox(box, f.dir));

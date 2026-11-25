@@ -352,6 +352,7 @@ class Game {
     this.siege = new Siege(this);
     this.ambient = new Ambient(this);
     this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
+    this.boats = new Boats(this);     // barcas (boats.js)
     this.nature = new Nature(this);
     this.collapse = new Collapse(this);
     this.targetMob = null;
@@ -480,12 +481,30 @@ class Game {
     }
     let items = this.invSub >= 0 ? tab.groups[this.invSub].items : tab.items;
     if (q) {
-      const words = q.split(/\s+/);
-      items = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].filter((id) => { const n = norm(BLOCKS[id].name); return words.every((w) => n.includes(w)); });
+      // Cada palabra, en el nombre del bloque o en el de su grupo o pestaña; sin plurales («relojes» encuentra «reloj»).
+      // Primero los que empiezan por lo buscado, luego los que lo tienen en el nombre y después los de su grupo.
+      const stem = (w) => (w.length > 4 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+      const words = q.split(/\s+/).map(stem), where = this.invWhere();
+      const score = (id) => {
+        const n = norm(BLOCKS[id].name), g = norm(where.get(id) || '');
+        if (!words.every((w) => n.includes(w) || g.includes(w))) return -1;
+        return n.startsWith(words[0]) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2;
+      };
+      items = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].map((id) => [id, score(id)]).filter((e) => e[1] >= 0).sort((a, b) => a[1] - b[1]).map((e) => e[0]);
       if (!items.length) grid.appendChild(el('div', 'saveEmpty', 'Ningún bloque se llama así.'));
     }
     for (const id of items) grid.appendChild(this.invCell(id));
     grid.scrollTop = 0;
+  }
+
+  // Dónde está cada bloque del menú: «Pestaña › Grupo» (el primero en que salga).
+  invWhere() {
+    if (!this._invWhere) {
+      const m = new Map();
+      for (const t of INVENTORY_TABS) for (const g of t.groups || []) for (const id of g.items) if (!m.has(id)) m.set(id, t.name + (g.name && g.name !== t.name ? ' › ' + g.name : ''));
+      this._invWhere = m;
+    }
+    return this._invWhere;
   }
 
   // Casilla de un bloque en el menú de bloques: al pulsarla va a la mano y se apunta en recientes.
@@ -495,7 +514,7 @@ class Game {
     const img = el('img');
     img.src = Textures.icon(id);
     cell.appendChild(img);
-    cell.addEventListener('mouseenter', () => { $('invName').textContent = BLOCKS[id].name; });
+    cell.addEventListener('mouseenter', () => { const w = this.invWhere().get(id); $('invName').textContent = BLOCKS[id].name + (w ? '  ·  ' + w : ''); });
     cell.addEventListener('mouseleave', () => { $('invName').textContent = 'Seleccionar bloque'; });
     cell.addEventListener('click', () => {
       this.hotbar[this.slot] = id;
@@ -834,6 +853,7 @@ class Game {
     this.siege.reset();
     this.ambient.reset();
     this.movers.reset();
+    this.boats.reset();
     this.nature.reset();
     this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
@@ -906,7 +926,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -965,6 +985,11 @@ class Game {
     if (Array.isArray(meta.paint)) for (let i = 0; i + 1 < meta.paint.length; i += 2) {
       const k = meta.paint[i], p = meta.paint[i + 1];
       if (canPaint(w.data[Math.floor(k / 6)]) && PV.ok(p)) w.paint.set(k, p);
+    }
+    // Barca en la que se iba navegando al guardar (versión 12): vuelve a ser un bloque donde estaba.
+    if (Array.isArray(meta.boat) && meta.boat.length === 4) {
+      const [bx, by, bz, bid] = meta.boat;
+      if (w.inBounds(bx, by, bz) && BLOCKS[bid] && BLOCKS[bid].boat) w.data[(by * w.sz + bz) * w.sx + bx] = bid;
     }
     // Forma de las piezas de cúpula y bóveda: [índice de la celda, forma, ...] (desde la versión 11).
     if (Array.isArray(meta.shape)) for (let i = 0; i + 1 < meta.shape.length; i += 2) {
@@ -2013,6 +2038,14 @@ class Game {
     const glowAdd = (k, x, y, z, c, s) => { glowN++; glowPos[k].push(x, y, z); glowCol[k].push(c[0] * s, c[1] * s, c[2] * s); };
     // Solo se miran los bloques ya anotados en los trozos de alrededor, no todas las celdas.
     const CM = this.chunks, y0 = Math.max(0, py - 12), y1 = Math.min(w.sy - 1, py + 12);
+    const storm = !!(this.weather && this.weather.raining && this.weather.intensity > 0.6), blowOut = [];
+    // Farolas: encendidas desde el atardecer (el sol ya bajo) hasta que amanece del todo; por la altura del sol, no por la
+    // luz que haya (con lluvia o niebla también). Con un margen, para que no parpadeen al cambiar.
+    const tSun = this.time.mode in FIXED_HOURS ? FIXED_HOURS[this.time.mode] : this.time.t, sunH = Math.sin(tSun * Math.PI * 2);
+    if (this.lampsNight === undefined) this.lampsNight = sunH < 0.25;
+    else if (this.lampsNight && sunH > 0.3) this.lampsNight = false;
+    else if (!this.lampsNight && sunH < 0.2) this.lampsNight = true;
+    const lamps = [];
     const visit = (x, y, z) => {
           if (y < y0 || y > y1 || Math.abs(x - px) > R || Math.abs(z - pz) > R) return;
           const id = w.get(x, y, z), def = BLOCKS[id];
@@ -2029,7 +2062,9 @@ class Game {
               glowAdd(1, x + (lo[0] + hi[0]) / 2, y + (lo[1] + hi[1]) / 2, z + (lo[2] + hi[2]) / 2, tint, def.light / 15);
             }
           }
-          if (!type || type === 'mover') return;   // (lo que se mueve, más lejos: abajo)
+          if (!type || type === 'mover' || type === 'autolamp') return;   // (lo que se mueve y las farolas, más lejos: abajo)
+          // Velas al aire libre con temporal: se apagan (de vez en cuando, no todas a la vez).
+          if (def.candleOff && storm && w.isLit(x, y + 1, z) && Math.random() < 0.12) blowOut.push([x, y, z, def.candleOff]);
           if (type === 'lava') {
             if (w.get(x, y + 1, z) !== B.AIR) return;
             lava++;
@@ -2062,11 +2097,20 @@ class Game {
     this.emitters = list;
     // Lo que se mueve (movers.js): más lejos y a todas las alturas, que las aspas de un molino se ven de lejos.
     {
-      const RM = MOVERS_RANGE;
+      const RM = MOVERS_FAR;
       for (let cy = 0; cy <= (w.sy - 1) >> 4; cy++) for (let cz = Math.max(0, pz - RM) >> 4; cz <= Math.min(w.sz - 1, pz + RM) >> 4; cz++) for (let cx = Math.max(0, px - RM) >> 4; cx <= Math.min(w.sx - 1, px + RM) >> 4; cx++)
-        { const c = CM.chunks[CM.key(cx, cy, cz)]; if (c && c.marks && c.marks.length) CM.forEachMark(c, (x, y, z) => { const d = BLOCKS[w.get(x, y, z)]; if (d.emitter === 'mover') this.movers.see(x, y, z, d); }); }
+        { const c = CM.chunks[CM.key(cx, cy, cz)]; if (c && c.marks && c.marks.length) CM.forEachMark(c, (x, y, z) => {
+          const d = BLOCKS[w.get(x, y, z)];
+          if (d.autoLamp) { if (this.lampsNight ? d.autoLamp.on : d.autoLamp.off) lamps.push([x, y, z, d.autoLamp.on || d.autoLamp.off]); return; }
+          if (d.emitter !== 'mover') return;
+          // (las pequeñas, solo cerca: agujas, campanas, péndulos)
+          if (!MOVERS_BIG.has(d.mover.kind) && (Math.abs(x - px) > MOVERS_RANGE || Math.abs(z - pz) > MOVERS_RANGE)) return;
+          this.movers.see(x, y, z, d);
+        }); }
       this.movers.endScan();
     }
+    // (En red, solo el anfitrión: manda el cambio a los demás. Sin apuntarlo en deshacer.)
+    if ((lamps.length || blowOut.length) && (!this.net.active || this.net.isHost)) this.bulk((p) => { for (const [x, y, z, i] of lamps) p(x, y, z, i); for (const [x, y, z, i] of blowOut) p(x, y, z, i); }, true);
     this.fireLevel = Math.min(1, fire);
     if (this.glows) this.glows.forEach((pts, k) => {
       const n = Math.min(1500, glowPos[k].length / 3);
@@ -2270,6 +2314,8 @@ class Game {
             const a = Math.random() * Math.PI * 2;
             P.spawn({ x: e.bx + 0.5 + (Math.random() - 0.5) * r * 2, y: e.by + 0.05, z: e.bz + 0.5 + (Math.random() - 0.5) * r * 2, vx: Math.cos(a) * 1.2, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * 1.2, life: 1.5, size: 0.14 + Math.random() * 0.08, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
           }
+          // Neblina: nubecillas blancas que se levantan del pie y se deshacen (versión 12).
+          if (!stream && Math.random() < 0.35) { const a = Math.random() * Math.PI * 2; P.spawn({ x: e.bx + 0.5 + Math.cos(a) * 0.4, y: e.by + 0.15, z: e.bz + 0.5 + Math.sin(a) * 0.4, vx: Math.cos(a) * 0.35, vy: 0.35, vz: Math.sin(a) * 0.35, life: 2.2, size: 0.45, grow: 0.5, drag: 0.4, uv: smoke, r: 0.95 * l, g: 0.97 * l, b: l, kind: 1 }); }
           e.t = 0.05;
           break;
         }
@@ -2288,6 +2334,19 @@ class Game {
           if (Math.random() < 0.7) { const c = gray(0.55); P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: e.by + 1.7, z: e.bz + 0.3 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.12, vy: 2 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.12, life: 7 + Math.random() * 2, size: 0.7, grow: 0.4, drag: 0.04, uv: smoke, r: c, g: c, b: c, kind: 1 }); }
           if (Math.random() < 0.35) P.spawn({ x: e.bx + 0.3 + Math.random() * 0.4, y: e.by + 1, z: e.bz + 0.3 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 1.2, vy: 2.5 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.2, life: 1.2, size: 0.08, grav: 2, uv: spark, r: 1, g: 1, b: 1, kind: 2 });
           e.t = 0.06 + Math.random() * 0.05;
+          break;
+        }
+        case 'dance': {
+          // Fuente danzante (blocks-v12.js): un chorro en medio y cuatro alrededor, inclinados hacia fuera, que suben y
+          // bajan a compás (desfasados).
+          const t = performance.now() / 1000, l = Math.max(0.35, this.brightnessAt(e.bx, e.by + 1, e.bz));
+          for (let k = 0; k < 5; k++) {
+            const a = (k - 1) * Math.PI / 2, side = k > 0, v = (side ? 2.4 : 3.4) + (side ? 1.8 : 2.6) * (0.5 + 0.5 * Math.sin(t * 1.3 + k * 1.25));
+            const ox = side ? Math.cos(a) * 0.3 : 0, oz = side ? Math.sin(a) * 0.3 : 0;
+            for (let i = 0; i < 4; i++) P.spawn({ x: e.bx + 0.5 + ox, y: e.by + 0.3, z: e.bz + 0.5 + oz, vx: ox * 0.9 + (Math.random() - 0.5) * 0.08, vy: v * (0.95 + Math.random() * 0.08), vz: oz * 0.9 + (Math.random() - 0.5) * 0.08,
+              life: 2, size: 0.13 + Math.random() * 0.05, grav: 9.8, uv: drop, r: l, g: l, b: l, kind: 4 });
+          }
+          e.t = 0.02;
           break;
         }
         case 'campfire': {
@@ -2346,6 +2405,21 @@ class Game {
     if (id === B.AIR) return this.setWet(x, y, z, null);
     if (d.liquidKind === 'water') return this.setWet(x, y, z, d.liquidLevel);
     return this.setBlock(x, y, z, id); // otra cosa (roca, obsidiana...) sustituye a la pieza
+  }
+
+  // Las piezas de un reloj de torre (blocks-v12.js): las del mismo reloj que se tocan con la de (x, y, z).
+  clockCells(x0, y0, z0, clock) {
+    const w = this.world, seen = new Set(), q = [[x0, y0, z0]], list = [];
+    while (q.length && list.length < 64) {
+      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+      if (seen.has(k) || !w.inBounds(x, y, z)) continue;
+      seen.add(k);
+      const d = BLOCKS[w.get(x, y, z)];
+      if (d.towerClock !== clock || d.lightSwap === undefined) continue;
+      list.push([x, y, z]);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + dx, y + dy, z + dz]);
+    }
+    return list;
   }
 
   // ---------- Sentarse ----------
@@ -2504,6 +2578,7 @@ class Game {
   paintFace(h, id, def) {
     const w = this.world, f = this.faceOfNormal(h.n), decal = this.paintIsDecal(def);
     if (!canPaint(h.id)) { this.toast('Esto no se puede pintar'); return; }
+    if (BLOCKS[h.id].partPaint) { this.paintByParts(h, id, def); return; }
     if (BLOCKS[h.id].domeAt) { this.paintDome(h, id, def, f); return; }
     if (BLOCKS[h.id].chamferSides && BLOCKS[h.id].chamferSides.some((g) => g.includes(f))) { this.paintChamfer(h, id, def, f); return; }
     const cur = w.paintAt(h.x, h.y, h.z, f);
@@ -2531,12 +2606,63 @@ class Game {
   // Cúpulas (blocks-v11.js): su superficie son escalones finos que miran a muchos lados, así que se pinta (o se quita) la
   // pieza entera por fuera o por dentro, según de qué lado sea la cara apuntada (domeSide); agachado, toda la cúpula (las
   // piezas de cúpula que se tocan, también en diagonal). Los motivos grandes, como una pintura más.
+  // La caja de la pieza de (h.x, h.y, h.z) que hay bajo la mira (la más cercana que corta el rayo de la vista), o null.
+  boxUnderCursor(h) {
+    const cam = this.camera, o = cam.position, d = new THREE.Vector3();
+    cam.getWorldDirection(d);
+    let best = null, bt = Infinity;
+    for (const bx of this.world.shapeBoxes(h.x, h.y, h.z, h.id) || BLOCKS[h.id].boxes || []) {
+      const b = bx.b, lo = [h.x + b[0], h.y + b[1], h.z + b[2]], hi = [h.x + b[3], h.y + b[4], h.z + b[5]], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
+      let t0 = -Infinity, t1 = Infinity;
+      for (let a = 0; a < 3; a++) {
+        if (Math.abs(D[a]) < 1e-9) { if (O[a] < lo[a] || O[a] > hi[a]) { t0 = Infinity; break; } continue; }
+        let ta = (lo[a] - O[a]) / D[a], tb = (hi[a] - O[a]) / D[a];
+        if (ta > tb) [ta, tb] = [tb, ta];
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      }
+      // (Casi a la vez, mejor lo macizo que el cristal: el parteluz va en el mismo plano que la cristalera.)
+      const glassy = (q) => q && q.t !== undefined && NOPAINT_TILES.has(q.t);
+      if (t0 <= t1 && t1 > 0 && (t0 < bt - 0.02 || (t0 < bt + 0.02 && glassy(best) && !glassy(bx)))) { bt = Math.min(bt, t0); best = bx; }
+    }
+    return best;
+  }
+
+  // La parte (blocks-v12.js, PART_TILE) bajo la mira en un balcón o mirador: 0 si no se sabe.
+  partUnderCursor(h) { const b = this.boxUnderCursor(h); const p = b && b.t !== undefined ? PART_TILE.get(b.t) : undefined; return p === undefined ? 0 : p; }
+
+  // Las celdas del balcón o mirador de (h.x, h.y, h.z): la suya o (all) todas las de su grupo que se tocan.
+  partCells(h, all) {
+    const w = this.world, grp = BLOCKS[h.id].paintGroup, cells = [], seen = new Set(), q = [[h.x, h.y, h.z]], max = all ? Math.floor(PAINT_FILL_MAX / 6) : 1;
+    while (q.length && cells.length < max) {
+      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+      if (seen.has(k) || !w.inBounds(x, y, z) || BLOCKS[w.get(x, y, z)].paintGroup !== grp) continue;
+      seen.add(k); cells.push([x, y, z]);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + dx, y + dy, z + dz]);
+    }
+    return cells;
+  }
+
+  // Pintar un balcón o mirador por partes: la parte donde se hace clic (agachado, en todo el balcón seguido).
+  paintByParts(h, id, def) {
+    const w = this.world, p = this.partUnderCursor(h);
+    if (p >= 4 && !def.scraper) { this.toast('El cristal se tiñe con un cristal de color en la mano (clic derecho); con cristal sin color, transparente'); return; }
+    const list = [];
+    for (const [x, y, z] of this.partCells(h, this.player.sneaking)) { const v = this.paintNew(w.paintAt(x, y, z, p), id, def, false); if (v !== null) list.push([x, y, z, p, v]); }
+    const n = this.applyPaint(list);
+    if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
+    Sound.block('place', def.scraper ? 'metal' : 'cloth');
+    const names = ['la carpintería', 'las molduras y remates', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
+    this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
+  }
+
   paintDome(h, id, def, f) {
     const w = this.world, side = domeSide(h.id, f, w.shape.get(this.cellKey(h.x, h.y, h.z))), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
     const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 3) : 1;
     // Agachado: en las cúpulas (y demás piezas con forma aparte), todas las piezas que se tocan; en lo demás que se pinta
     // así (columnas, linternas: blocks-v12.js), solo los bloques iguales (la columna apilada, no la cúpula de al lado).
-    const carrier = !!BLOCKS[h.id].shapeCarrier, same = (id) => (carrier ? BLOCKS[id].shapeCarrier && BLOCKS[id].domeAt : id === h.id);
+    // (paintGroup: piezas distintas que van juntas, como el cuerpo y la parte alta del balcón cerrado: blocks-v12.js)
+    const carrier = !!BLOCKS[h.id].shapeCarrier, grp = BLOCKS[h.id].paintGroup;
+    const same = (id) => (carrier ? BLOCKS[id].shapeCarrier && BLOCKS[id].domeAt : id === h.id || (!!grp && BLOCKS[id].paintGroup === grp));
     while (q.length && cells.length < max) {
       const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
       if (seen.has(k) || !w.inBounds(x, y, z) || !same(w.get(x, y, z))) continue;
@@ -2950,6 +3076,19 @@ class Game {
     const def = BLOCKS[id];
     // Agua en la mano apuntando a una acequia (blocks-v11.js): se echa dentro del canal (no encima, que se derramaría).
     if (def.liquidKind === 'water' && tdef.acequia) { this.setFluid(h.x, h.y, h.z, id); this.swingT = 1; return; }
+    // Con un reloj de torre en la mano, clic en otro puesto: pasa a la medida siguiente (de 1 a 5, y vuelta), con las agujas
+    // en el mismo sitio y encendido o apagado como estaba (blocks-v12.js, MOVE12.towerSets).
+    if (tdef.towerClock && MOVE12.towerClocks.includes(itemOf(id)) && !this.player.sneaking) {
+      const old = this.clockCells(h.x, h.y, h.z, tdef.towerClock), hand = old.find(([x, y, z]) => BLOCKS[w.get(x, y, z)].mover);
+      if (!hand) return;
+      const hd = BLOCKS[w.get(hand[0], hand[1], hand[2])], sets = MOVE12.towerSets, cur = sets.find((S) => S.id === tdef.towerClock);
+      const next = sets.find((S) => S.N === (cur.N % 5) + 1), lit = hd.light > 0, front = hd.mover.f;
+      const cells = BLOCKS[next.id].kit.cells(hand[0], hand[1], hand[2], (front + 2) % 4), mine = new Set(old.map(([x, y, z]) => this.cellKey(x, y, z)));
+      for (const [x, y, z] of cells) if (!w.inBounds(x, y, z) || (!mine.has(this.cellKey(x, y, z)) && !isReplaceable(w.get(x, y, z)))) { this.toast('No cabe el de ' + next.N + ' × ' + next.N); return; }
+      this.bulk((p) => { for (const [x, y, z] of old) p(x, y, z, B.AIR); for (const [x, y, z, i] of cells) p(x, y, z, lit ? BLOCKS[i].lightSwap : i); });
+      this.toast(BLOCKS[next.id].name); Sound.block('place', 'metal'); this.swingT = 1;
+      return;
+    }
     // Con un reloj de pared en la mano, clic en otro colgado: pasa a ser grande, con la caja del péndulo debajo (blocks-v12.js).
     if (tdef.bigWallClock && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
       if (!w.inBounds(h.x, h.y - 1, h.z) || !isReplaceable(w.get(h.x, h.y - 1, h.z))) { this.toast('No cabe: hace falta un bloque libre debajo'); return; }
@@ -2964,6 +3103,40 @@ class Game {
       const [lo, up] = tdef.tallClock;
       this.bulk((p) => { p(h.x, h.y, h.z, lo); p(h.x, h.y + 1, h.z, up); });
       Sound.block('place', 'wood'); this.swingT = 1;
+      return;
+    }
+    // Con un cristal en la mano, clic derecho en un balcón o mirador (blocks-v12.js): tiñe su cristal (o la vidriera, si es
+    // lo que se apunta) de ese color, en todo el balcón; el cristal sin color lo deja transparente; el vitral modernista, como era.
+    // (Agachado o no: siempre en todo el balcón.)
+    if (tdef.partPaint && GLASS_TINTS.has(itemOf(id))) {
+      const slot = this.partUnderCursor(h) === 5 ? 5 : 4, tint = GLASS_TINTS.get(itemOf(id));
+      const list = this.partCells(h, true).map(([x, y, z]) => [x, y, z, slot, tint ? PV.make(tint) : 0]);
+      if (this.applyPaint(list)) { Sound.block('place', 'glass'); this.toast((slot === 5 ? 'Vidriera' : 'Cristal') + ': ' + BLOCKS[itemOf(id)].name.toLowerCase()); }
+      this.swingT = 1;
+      return;
+    }
+    // Con un mirador poligonal en la mano, clic encima de uno (blocks-v12.js): un piso más a todo lo ancho (sus tres piezas).
+    if (tdef.bayKind && BLOCKS[itemOf(id)].bayItem && BLOCKS[itemOf(id)].bayBase === tdef.bayBase && h.n[1] === 1 && !this.player.sneaking) {
+      const [lx, lz] = DIR_XZ[(tdef.bayDir + 1) % 4], cells = [];
+      for (let c = 0; c < 3; c++) { const x = h.x + lx * (c - tdef.bayCell), z = h.z + lz * (c - tdef.bayCell); cells.push([x, h.y + 1, z, tdef.bayBase + (3 + c) * 4 + tdef.bayDir]); }
+      if (cells.some(([x, y, z]) => !w.inBounds(x, y, z) || !isReplaceable(w.get(x, y, z)))) { this.toast('No cabe: hacen falta tres bloques libres encima'); return; }
+      this.bulk((p) => { for (const [x, y, z, i] of cells) p(x, y, z, i); });
+      Sound.block('place', 'glass'); this.swingT = 1;
+      return;
+    }
+    // Con un balcón en la mano, clic en otro igual (blocks-v12.js): encima, un piso más (de parte alta); en un lateral, otro
+    // al lado con la misma orientación (abajo el cuerpo y arriba la parte alta, a la altura del de al lado).
+    if (tdef.balconyKind && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
+      const fits = (a, b, c) => w.inBounds(a, b, c) && isReplaceable(w.get(a, b, c));
+      if (h.n[1] === 1) {
+        if (!fits(h.x, h.y + 1, h.z)) { this.toast('No cabe: hace falta un bloque libre encima'); return; }
+        this.setBlock(h.x, h.y + 1, h.z, tdef.balconyUpper);
+      } else if (h.n[1] === 0 && (h.n[0] !== 0 ? h.n[0] : h.n[2]) !== 0 && dirIndex(h.n[0], h.n[2]) % 2 !== tdef.balconyDir % 2) {
+        const nx = h.x + h.n[0], nz = h.z + h.n[2], y0 = tdef.balconyKind === 'lower' ? h.y : h.y - 1;
+        if (!fits(nx, y0, nz) || !fits(nx, y0 + 1, nz)) { this.toast('No cabe: hacen falta dos bloques libres al lado'); return; }
+        this.bulk((p) => { p(nx, y0, nz, tdef.balconyLower); p(nx, y0 + 1, nz, tdef.balconyUpper); });
+      } else return;
+      Sound.block('place', soundMaterial(tdef)); this.swingT = 1;
       return;
     }
     // Con la misma pieza que se mueve en la mano (molino, noria, campana: movers.js), clic encima: el tamaño siguiente.
@@ -3079,6 +3252,16 @@ class Game {
     }
     const pdef = BLOCKS[place];
     if (pdef.solid && this.intersectsPlayer(x, y, z, place)) return;
+    // Piezas de dos bloques que crecen hacia arriba (balcón cerrado: blocks-v12.js): la de arriba va encima, si cabe.
+    if (pdef.tallUpper) {
+      const up = pdef.tallUpper;
+      if (!w.inBounds(x, y + 1, z) || !isReplaceable(w.get(x, y + 1, z))) { this.toast('No cabe: hace falta un bloque libre encima'); return; }
+      if (pdef.canStay && !pdef.canStay(w.getFn, x, y, z, place)) return;
+      this.bulk((p) => { p(x, y, z, place); p(x, y + 1, z, up); });
+      Sound.block('place', soundMaterial(pdef));
+      this.swingT = 1;
+      return;
+    }
     // Piezas de dos bloques (bandera grande): la de abajo va debajo y se comprueban las dos juntas.
     if (pdef.tallLower) {
       const low = place + pdef.tallLower;
@@ -3347,21 +3530,41 @@ class Game {
     } else if (def.interact === 'sign') {
       this.editSign(h.x, h.y, h.z);
     } else if (def.interact === 'clockLight') {
-      // Reloj de torre (blocks-v12.js): enciende o apaga la luz de toda la esfera (las piezas del mismo reloj que se tocan).
-      const w = this.world, seen = new Set(), q = [[h.x, h.y, h.z]], list = [];
-      while (q.length && list.length < 64) {
+      // Reloj de torre (blocks-v12.js): enciende o apaga la luz de toda la esfera.
+      const w = this.world, list = this.clockCells(h.x, h.y, h.z, def.towerClock);
+      this.bulk((p) => { for (const [x, y, z] of list) p(x, y, z, BLOCKS[w.get(x, y, z)].lightSwap); });
+      Sound.click();
+    } else if (def.interact === 'lift') {
+      // Torno de rastrillo o pulsador de persiana (blocks-v12.js): las piezas de ese tipo que hay cerca (a 3 bloques) y las
+      // que se tocan con ellas suben (si alguna está cerrada) o bajan. Abiertas al momento; cerradas, al acabar de bajar.
+      const w = this.world, kind = def.liftCtrl, seen = new Set(), q = [], cells = [];
+      for (let dy = -3; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = BLOCKS[w.get(h.x + dx, h.y + dy, h.z + dz)]; if (d.lift && d.lift.kind === kind) q.push([h.x + dx, h.y + dy, h.z + dz]); }
+      while (q.length && cells.length < 400) {
         const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
         if (seen.has(k) || !w.inBounds(x, y, z)) continue;
         seen.add(k);
         const d = BLOCKS[w.get(x, y, z)];
-        if (d.towerClock !== def.towerClock || d.lightSwap === undefined) continue;
-        list.push([x, y, z, d.lightSwap]);
-        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + dx, y + dy, z + dz]);
+        if (!d.lift || d.lift.kind !== kind) continue;
+        cells.push([x, y, z, d.lift.o, w.get(x, y, z)]);
+        for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + a, y + b, z + c]);
       }
-      this.bulk((p) => { for (const [x, y, z, i] of list) p(x, y, z, i); });
+      if (!cells.length) { this.toast('No hay ' + (kind === 'garaje' ? 'puerta de garaje' : 'rastrillo') + ' cerca (a menos de 3 bloques)'); return; }
+      const open = cells.some(([, , , , id]) => !BLOCKS[id].lift.open), L = MOVE12.lifts[kind];
+      const to = (o) => L.base + (open ? 2 : 0) + o;
+      if (open) this.bulk((p) => { for (const [x, y, z, o] of cells) p(x, y, z, to(o)); });
+      this.movers.liftAnim(kind, cells, open, kind === 'garaje' ? 2 : 3, open ? null : () => {
+        this.bulk((p) => { for (const [x, y, z, o] of cells) if (BLOCKS[w.get(x, y, z)].lift) p(x, y, z, to(o)); });
+      });
+      Sound.door(open);
+    } else if (def.interact === 'relight') {
+      // Vela apagada (blocks-v12.js): se enciende.
+      this.setBlock(h.x, h.y, h.z, def.relightTo);
       Sound.click();
+    } else if (def.interact === 'boat') {
+      this.boats.mount(h.x, h.y, h.z);
     } else if (def.interact === 'ringBell') {
       this.movers.ring(h.x, h.y, h.z);
+      if (this.net.active) this.net.queue({ t: 'bell', x: h.x, y: h.y, z: h.z });   // que la oigan los demás
     } else if (def.interact === 'bell') {
       Sound.elevator();
       this.registerVillage(h.x, h.y, h.z);
@@ -3982,7 +4185,7 @@ class Game {
         left: k.KeyA || k.ArrowLeft, right: k.KeyD || k.ArrowRight,
         jump: k.Space, sneak: k.ShiftLeft || k.ShiftRight, sprint: k.KeyQ || this.sprintTap,
       };
-      if (this.seat) this.updateSeat(dt, ctl); else p.update(dt, ctl, this.world);
+      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else p.update(dt, ctl, this.world);
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
       this.zooming = !!k.KeyZ && (!this.buildMode || !!this.siege.on);

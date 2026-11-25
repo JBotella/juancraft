@@ -780,7 +780,8 @@ function canPaint(id) {
   if (c) return c === 1;
   const d = BLOCKS[id];
   let ok = false;
-  if (d && !d.liquid && !d.transparent) {
+  // (Lo transparente no, salvo lo que se pinta entero, como los miradores de cristal: se pinta el marco, no el cristal.)
+  if (d && !d.liquid && (!d.transparent || d.domeAt)) {
     if (d.shape === 'cube') ok = !!(d.opaque && d.solid && !d.paint);
     else if (d.shape === 'boxes') ok = !!(d.stair || d.slab || d.vslab || d.roof || d.ridge || d.support || d.railKind
       || d.connect === 'wall' || d.connect === 'fence' || d.connect === 'nether_fence' || d.connect === 'balustrade'

@@ -1,6 +1,8 @@
 'use strict';
 
 const PC = CONFIG.player;
+// Velocidad de la corriente del agua que corre (bloques por segundo): lo que arrastra al jugador (versión 12).
+const PC_CURRENT = 1.6;
 const PLAYER_HALF = PC.width / 2;
 const PLAYER_HEIGHT = PC.height;
 const PLAYER_EYE = PC.eyeHeight;
@@ -34,16 +36,32 @@ class Player {
 
   checkLiquids(world) {
     this.inWater = this.inLava = this.onLadder = false;
+    this.flow = null;
     const p = this.pos;
+    // Corriente: el agua que corre va hacia donde su nivel es mayor (más lejos del manantial) y cae si debajo hay agua o
+    // aire. Se suma la de cada celda de agua que toca (versión 12).
+    let cx = 0, cz = 0, cy = 0;
+    const flowAt = (x, y, z, id) => {
+      const L = BLOCKS[id].liquidLevel;
+      if (L === undefined) return;
+      for (let d = 0; d < 4; d++) {
+        const [dx, dz] = DIR_XZ[d], n = BLOCKS[world.get(x + dx, y, z + dz)];
+        if (n.liquidKind === 'water' && n.liquidLevel > L) { cx += dx; cz += dz; }
+      }
+      const below = BLOCKS[world.get(x, y - 1, z)];
+      if (L > 0 && (below.liquidKind === 'water' || !below.solid)) cy -= 1;
+    };
     for (let y = Math.floor(p.y); y <= Math.floor(p.y + PLAYER_HEIGHT - 0.4); y++)
       for (let z = Math.floor(p.z - PLAYER_HALF); z <= Math.floor(p.z + PLAYER_HALF); z++)
         for (let x = Math.floor(p.x - PLAYER_HALF); x <= Math.floor(p.x + PLAYER_HALF); x++) {
           const id = world.get(x, y, z);
           const kind = BLOCKS[id].liquidKind || (world.wetAt(x, y, z) ? 'water' : null);
-          if (kind === 'water') this.inWater = true;
+          if (kind === 'water') { this.inWater = true; flowAt(x, y, z, id); }
           else if (kind === 'lava') this.inLava = true;
           else if (BLOCKS[id].climbable) this.onLadder = true;
         }
+    const n = Math.hypot(cx, cz);
+    if (n > 0 || cy) this.flow = { x: n ? cx / n : 0, z: n ? cz / n : 0, y: cy < 0 ? -1 : 0 };
   }
 
   // input: {forward, back, left, right, jump, sneak}
@@ -74,6 +92,8 @@ class Player {
     const k = Math.min(1, accel * dt);
     this.vel.x += (fx * speed - this.vel.x) * k;
     this.vel.z += (fz * speed - this.vel.z) * k;
+    // La corriente arrastra (y, donde cae, tira hacia abajo).
+    if (!this.flying && this.inWater && this.flow) { this.vel.x += this.flow.x * PC_CURRENT * k; this.vel.z += this.flow.z * PC_CURRENT * k; if (this.flow.y) this.vel.y -= 6 * dt; }
 
     if (this.flying) {
       const vy = ((input.jump ? 1 : 0) - (input.sneak ? 1 : 0)) * speed;
