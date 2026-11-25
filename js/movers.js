@@ -101,7 +101,9 @@ class Movers {
 
   // Geometría de varias piezas: cada una, cajas (en bloques, respecto al eje) giradas un ángulo alrededor de z (y, si
   // hace falta, inclinadas un poco alrededor de su largo: las palas del multipala).
-  build(parts) {
+  // eps: ensanchar cada caja un pelo distinto (para las que se solapan con caras en el mismo plano, como las tablas de un
+  // aro); sin eps, las medidas exactas (las piezas que ya están pensadas para no tocarse justo, como las aspas).
+  build(parts, eps = true) {
     const pos = [], uv = [], col = [], idx = [];
     const v = new THREE.Vector3(), M = new THREE.Matrix4(), Y = new THREE.Matrix4();
     // Cada caja, un pelo más grande que las demás (lo justo para que no se vea): las tablas giradas de un aro o de una
@@ -111,7 +113,7 @@ class Movers {
       M.makeRotationZ(rz); if (ry) M.multiply(Y.makeRotationY(ry));
       const mb = new MeshBuilder(true, 64);
       for (const [b0, t] of boxes) {
-        const e = (n++ % 17) * 0.0025, b = [b0[0] - e, b0[1] - e, b0[2] - e, b0[3] + e, b0[4] + e, b0[5] + e];
+        const e = eps ? (n++ % 17) * 0.0025 : 0, b = [b0[0] - e, b0[1] - e, b0[2] - e, b0[3] + e, b0[4] + e, b0[5] + e];
         const box = { b, skip: -1, o: [b[0], b[1], b[2]], s: [1 / Math.max(1, b[3] - b[0]), 1 / Math.max(1, b[4] - b[1]), 1 / Math.max(1, b[5] - b[2])] };
         for (let fi = 0; fi < 6; fi++) mb.boxFace(0, 0, 0, fi, t, FACES[fi].shade, 0, box);
       }
@@ -193,10 +195,12 @@ class Movers {
         [[-0.05 * s, -0.8 * s, -0.05 * s, 0.05 * s, -0.73 * s, 0.05 * s], T.iron]] }]);
     } else if (kind === 'sails') {
       // Cuatro aspas (de 5 bloques): palo, bastidor de listones a un lado y la lona.
-      const sail = [[[-0.09, 0.2, -0.09, 0.09, 5, 0.09], T.wood], [[0.09, 1, -0.05, 1.25, 5, -0.02], T.canvas]];
-      for (let y = 1; y <= 5; y += 0.5) sail.push([[0.09, y - 0.05, -0.08, 1.3, y + 0.05, 0], T.wood]);
-      sail.push([[1.2, 1, -0.08, 1.3, 5, 0], T.wood]);
-      out.spin = this.build([0, 1, 2, 3].map((k) => ({ boxes: sail, rz: (k * Math.PI) / 2 })).concat([{ boxes: [[[-0.3, -0.3, -0.25, 0.3, 0.3, 0.15], T.wood]] }]));
+      // (Ninguna cara en el mismo plano que otra: los listones acaban contra el larguero del borde, que es algo más grueso, y
+      // la lona va por dentro de los listones; si no, de lejos parpadean.)
+      const sail = [[[-0.09, 0.2, -0.09, 0.09, 5.02, 0.09], T.wood], [[0.1, 1.04, -0.055, 1.19, 4.96, -0.025], T.canvas]];
+      for (let y = 1; y <= 5; y += 0.5) sail.push([[0.06, y - 0.05, -0.075, 1.23, y + 0.05, -0.005], T.wood]);
+      sail.push([[1.2, 0.93, -0.09, 1.32, 5.07, 0.01], T.wood]);
+      out.spin = this.build([0, 1, 2, 3].map((k) => ({ boxes: sail, rz: (k * Math.PI) / 2 })).concat([{ boxes: [[[-0.3, -0.3, -0.25, 0.3, 0.3, 0.15], T.wood]] }]), false);
     } else if (kind === 'fan') {
       // Molino multipala: dieciocho palas de chapa, algo giradas, y su aro.
       const blade = [[[-0.11, 0.25, -0.01, 0.11, 1.5, 0.01], T.zinc]];
