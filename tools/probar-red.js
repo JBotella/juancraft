@@ -187,5 +187,15 @@ comp('cada animal guarda el número que tiene en el anfitrión', mobs.byRid(1007
   comp('las formas de las piezas de cúpula llegan de otro jugador y se ponen sin volver a mandarlas', !!llegada && llegada.l[1] === 70000 && llegada.applying === true && red.applying === false);
 }
 
+// Campanas (versión 12): cuando otro jugador toca una, llega 'bell' y suena aquí también.
+{
+  const Net = ejec('Net');
+  let toque = null;
+  const red = new Net({ movers: { ring: (x, y, z) => { toque = [x, y, z]; } }, world: {} });
+  red.receiveOne({ t: 'bell', x: 3, y: 40, z: -7 });
+  red.receiveOne({ t: 'bell', x: 'a', y: 40, z: -7 });
+  comp('el toque de campana de otro jugador llega y suena aquí (y lo que no son números, no)', JSON.stringify(toque) === '[3,40,-7]');
+}
+
 console.log(fallos ? '\n' + fallos + ' FALLOS' : '\nTODO BIEN');
 process.exit(fallos ? 1 : 0);

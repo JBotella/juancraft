@@ -68,7 +68,7 @@ const informe = ejec(`(function () {
       malos.push(dónde + ': le faltan caras de textura');
     // Cajas dentro del bloque y sin ejes del revés.
     if (d.shape === 'boxes') {
-      if (!Array.isArray(d.boxes) || !d.boxes.length) malos.push(dónde + ": shape 'boxes' sin cajas");
+      if (!Array.isArray(d.boxes) || (!d.boxes.length && !(d.lift && d.lift.open))) malos.push(dónde + ": shape 'boxes' sin cajas");
       else for (const caja of d.boxes) {
         const b = caja.b;
         if (!Array.isArray(b) || b.length !== 6) { malos.push(dónde + ': caja mal formada'); continue; }

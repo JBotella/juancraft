@@ -537,6 +537,20 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         const [x, y, z] = cells[3], hit = () => ({ x, y, z, id: w.get(x, y, z), n: [0, 0, 1] });
         g.interact(hit()); const on = lit(); g.interact(hit()); return { piezas: cells.length, on, off: lit() }; })()`);
       comp('reloj de torre: clic derecho enciende toda la esfera y otro la apaga', L.piezas === 4 && L.on === 4 && L.off === 0, JSON.stringify(L));
+      // Con un reloj de torre en la mano, clic en el de 2 x 2 encendido: pasa a 3 x 3, encendido.
+      const G = await ev(`(() => { const g = __mcrf, w = g.world, X = ${X} + 6, Y = ${Y} + 6, Z = ${Z} - 3;
+        const two = BLOCKS.findIndex((d) => d && d.name === 'Reloj de torre de 2 × 2'), hit = { x: X, y: Y, z: Z, id: w.get(X, Y, Z), n: [0, 0, 1] };
+        g.interact(hit);
+        g.hotbar[g.slot] = two; g.player.sneaking = false; g.target = { x: X, y: Y, z: Z, id: w.get(X, Y, Z), n: [0, 0, 1] }; g.placeBlock();
+        const d = BLOCKS[w.get(X, Y, Z)], cells = g.clockCells(X, Y, Z, d.towerClock);
+        return { nombre: BLOCKS[d.towerClock].name, piezas: cells.length, luz: cells.filter(([x, y, z]) => BLOCKS[w.get(x, y, z)].light > 0).length }; })()`);
+      comp('reloj de torre: con otro en la mano, clic pasa a la medida siguiente, encendido si lo estaba', G.nombre === 'Reloj de torre de 3 × 3' && G.piezas === 9 && G.luz === 9, JSON.stringify(G));
+      // Campanadas: con el reloj de torre cerca, la campana da las tres (tres toques) y, a las tres y media, uno.
+      await juego.fotogramas(40);
+      const C = await ev(`(() => { const g = __mcrf, M = g.movers, bell = M.items.get(g.cellKey(${X}, ${Y} + 7, ${Z} - 2));
+        M.lastHalf = undefined; M.chimes(14.9); M.chimes(15.02); const tres = bell.strokes;
+        M.chimes(15.51); const media = bell.strokes; bell.strokes = 0; return { tres, media }; })()`);
+      comp('campanadas: cerca de un reloj de torre, la campana da la hora (tres toques a las tres) y uno a las medias', C.tres === 3 && C.media === 1, JSON.stringify(C));
       // Reloj de pie: con otro en la mano, clic encima, pasa a ser alto (caja abajo y capitel con la esfera arriba).
       const A = await ev(`(() => { const g = __mcrf, w = g.world, gf = BLOCKS.findIndex((d) => d && d.name === 'Reloj de pie' && d.id === d.item);
         const x = ${X} + 6, y = ${Y}, z = ${Z} + 2;
@@ -556,6 +570,146 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('reloj de pared: con otro en la mano, clic en él lo hace grande (esfera arriba y péndulo debajo)', W.arriba === 'clock' && W.abajo === 'pendulum' && W.item, JSON.stringify(W));
     }
 
+    // ---------- Buscador del menú (versión 12): sin plurales, por grupo, y lo que empieza por lo buscado, primero ----------
+    {
+      const r = await ev(`(() => { const g = __mcrf, q = document.getElementById('invSearch'), names = () => [...document.getElementById('invGrid').children].map((c) => c.title);
+        g.openInventory(); q.value = 'relojes'; g.showInvTab(g.invTab); const a = names();
+        q.value = 'chimeneas'; g.showInvTab(g.invTab); const b = names(); g.closeInventory();
+        return { relojes: a.length, torre: a.includes('Reloj de torre de 3 × 3'), primero: a[0], chimeneas: b.includes('Remate de chimenea de tejadillo (ladrillo)') }; })()`);
+      comp('buscador del menú: «relojes» encuentra los relojes (primero los que empiezan así) y «chimeneas», lo de su grupo',
+        r.relojes >= 6 && r.torre && /^Reloj/.test(r.primero) && r.chimeneas, JSON.stringify(r));
+    }
+
+    // ---------- Tercera tanda (versión 12): rastrillo, barca, corriente, farolas y velas, muela, noria que vierte, empujón ----------
+    {
+      const c = {};
+      for (let x = -14; x < 14; x++) for (let z = -14; z < 14; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const X = o.ox, Y = o.oy + 1, Z = o.oz;
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, wait = async (n) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); };
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id)), S = id('Piedra'), out = {};
+        g.playing = true; g.player.flying = true; g.player.pos.set(${X}, ${Y} + 2, ${Z} + 6);
+        // Rastrillo de 2 x 2 en un hueco, con su torno: se abre (atravesable) y, al bajar, se cierra.
+        g.bulk((p) => { for (let x = -3; x <= 0; x++) for (let y = 0; y < 3; y++) p(${X} + x, ${Y} + y, ${Z} - 6, (x === -2 || x === -1) && y < 2 ? id('Rastrillo') : S); p(${X} + 1, ${Y} + 1, ${Z} - 5, id('Torno de rastrillo') + 2); });
+        const hitT = () => ({ x: ${X} + 1, y: ${Y} + 1, z: ${Z} - 5, id: w.get(${X} + 1, ${Y} + 1, ${Z} - 5), n: [0, 0, 1] });
+        g.interact(hitT()); out.abierto = !BLOCKS[w.get(${X} - 2, ${Y}, ${Z} - 6)].solid;
+        await wait(10); g.interact(hitT()); await wait(220); out.cerrado = !!BLOCKS[w.get(${X} - 2, ${Y}, ${Z} - 6)].solid;
+        // Farolas: de día apagadas y de noche encendidas.
+        g.bulk((p) => p(${X} + 4, ${Y}, ${Z} + 2, id('Farola')));
+        g.time.mode = 'dia'; g.emitScanT = 0; await wait(15); out.dia = BLOCKS[w.get(${X} + 4, ${Y}, ${Z} + 2)].light;
+        g.time.mode = 'atardecer'; g.emitScanT = 0; await wait(15); out.atardecer = BLOCKS[w.get(${X} + 4, ${Y}, ${Z} + 2)].light; g.time.mode = 'dia'; g.emitScanT = 0; await wait(15);
+        g.time.mode = 'noche'; g.emitScanT = 0; await wait(15); out.noche = BLOCKS[w.get(${X} + 4, ${Y}, ${Z} + 2)].light;
+        g.time.mode = 'dia'; g.emitScanT = 0; await wait(15);
+        // Vela al aire libre con tormenta: se apaga; clic derecho, se enciende.
+        g.bulk((p) => p(${X} + 6, ${Y}, ${Z} + 2, id('Vela blanco')));
+        g.weather.mode = 'tormenta'; g.weather.raining = true; g.weather.intensity = 1;
+        for (let k = 0; k < 40 && BLOCKS[w.get(${X} + 6, ${Y}, ${Z} + 2)].light; k++) { g.emitScanT = 0; await wait(3); }
+        out.vela = BLOCKS[w.get(${X} + 6, ${Y}, ${Z} + 2)].light;
+        g.weather.mode = 'despejado'; g.weather.raining = false; g.weather.intensity = 0;
+        g.interact({ x: ${X} + 6, y: ${Y}, z: ${Z} + 2, id: w.get(${X} + 6, ${Y}, ${Z} + 2), n: [0, 1, 0] }); out.velaOtraVez = BLOCKS[w.get(${X} + 6, ${Y}, ${Z} + 2)].light;
+        // Barca: en un estanque, se sube, avanza con W y, al bajarse, vuelve a ser un bloque.
+        g.bulk((p) => { for (let x = 4; x < 12; x++) for (let z = -12; z < -4; z++) p(${X} + x, ${Y} - 1, ${Z} + z, B.WATER); p(${X} + 8, ${Y} - 1, ${Z} - 5, id('Barca de remos')); });
+        g.player.flying = false; g.interact({ x: ${X} + 8, y: ${Y} - 1, z: ${Z} - 5, id: w.get(${X} + 8, ${Y} - 1, ${Z} - 5), n: [0, 1, 0] });
+        out.subido = g.boats.busy; const z0 = g.boats.active && g.boats.active.z;
+        g.keys.KeyW = true; await wait(40); g.keys.KeyW = false; out.avanza = g.boats.active ? +(z0 - g.boats.active.z).toFixed(2) : 0;
+        g.keys.ShiftLeft = true; await wait(5); g.keys.ShiftLeft = false; await wait(2);
+        let barcas = 0; for (let x = 4; x < 12; x++) for (let z = -12; z < -4; z++) if (BLOCKS[w.get(${X} + x, ${Y} - 1, ${Z} + z)].boat) barcas++;
+        out.bajado = !g.boats.busy && barcas === 1;
+        // Corriente: agua que corre, el jugador dentro, se lo lleva.
+        g.setBlock(${X} - 10, ${Y}, ${Z} + 8, B.WATER); await wait(150);
+        g.player.flying = false; g.player.pos.set(${X} - 10 + 3.5, ${Y}, ${Z} + 8.5); g.player.vel.set(0, 0, 0); await wait(30);
+        out.corriente = +(g.player.pos.x - (${X} - 10 + 3.5)).toFixed(2);
+        g.playing = false;
+        return out; })()`);
+      comp('rastrillo: el torno lo abre (se pasa) y lo cierra al bajar', r.abierto && r.cerrado, JSON.stringify(r));
+      comp('farolas: apagadas de día y encendidas al atardecer y de noche, solas', r.dia === 0 && r.atardecer === 15 && r.noche === 15, JSON.stringify(r));
+      comp('velas: al aire libre, la tormenta las apaga; clic derecho las enciende', r.vela === 0 && r.velaOtraVez > 0, JSON.stringify(r));
+      comp('barca: te subes, avanza con W y, al bajarte, vuelve a ser un bloque', r.subido && r.avanza > 0.3 && r.bajado, JSON.stringify(r));
+      comp('agua que corre: la corriente arrastra al jugador', r.corriente > 0.5, JSON.stringify(r));
+    }
+
+    // ---------- Molinos (versión 12): la muela gira con la noria al lado, la noria vierte en la acequia, las aspas empujan ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const X = o.ox, Y = o.oy + 1, Z = o.oz;
+      await ev(`(() => { const g = __mcrf, id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id)), S = id('Piedra'), AQ = BLOCKS.findIndex((d) => d && d.acequia), L = [];
+        for (let x = -8; x < 8; x++) for (let y = 0; y < 9; y++) L.push([x, y, -8, S]);
+        for (let x = -6; x < 1; x++) for (let z = -7; z < -4; z++) L.push([x, 0, z, B.WATER]);
+        L.push([-3, 4, -7, id('Noria de cangilones') + 2]);
+        for (let y = 0; y < 7; y++) L.push([-3, y, -4, S]); L.push([-3, 7, -4, AQ]);
+        L.push([5, 5, -7, id('Aspas de molino') + 2], [4, 0, -3, id('Piedra de molino')]);
+        g.bulk((p) => { for (const [x, y, z, i] of L) p(${X} + x, ${Y} + y, ${Z} + z, i); });
+        g.player.flying = true; g.player.pos.set(${X}, ${Y} + 3, ${Z} + 4); })()`);
+      await juego.fotogramas(220);
+      const r = await ev(`(() => { const g = __mcrf, M = g.movers, at = (x, y, z) => M.items.get(g.cellKey(${X} + x, ${Y} + y, ${Z} + z));
+        const muela = at(4, 0, -3), aspas = at(5, 5, -7);
+        // Mete al jugador en el disco de las aspas (delante del eje) y mira si sale empujado hacia delante.
+        const pz = aspas.root.position.z - 0.05; g.player.pos.set(${X} + 5.5, ${Y} + 5, pz); M.push(aspas, g.player.pos);
+        return { muela: +muela.speed.toFixed(2), acequia: g.world.wetAt(${X} - 3, ${Y} + 7, ${Z} - 4), empujado: +(g.player.pos.z - pz).toFixed(2) }; })()`);
+      comp('molinos: la muela gira con aspas o noria cerca, la noria vierte en la acequia de al lado y las aspas empujan hacia fuera',
+        r.muela > 0.3 && r.acequia > 0 && r.empujado > 0.5, JSON.stringify(r));
+    }
+
+    // ---------- Balcones y acueducto (versión 12) ----------
+    {
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -16; z < 8; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, wait = async (n) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); };
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.id === (d.item ?? d.id)), C = id('Piedra'), X = ${o.ox}, Y = ${o.oy} + 4, Z = ${o.oz} - 10, out = {};
+        g.bulk((p) => { for (let x = -4; x < 4; x++) for (let y = -3; y < 8; y++) p(X + x, Y + y, Z, C); });
+        g.hotbar[g.slot] = id('Mirador acristalado blanco'); g.player.sneaking = false; g.lastDir = { x: 0, y: 0, z: -1 };
+        g.target = { x: X, y: Y, z: Z, id: C, n: [0, 0, 1] }; g.placeBlock();
+        const k = (y) => BLOCKS[w.get(X, y, Z + 1)].balconyKind || '-';
+        g.setBlock(X, Y, Z, B.AIR); g.setBlock(X, Y + 1, Z, B.AIR); await wait(3);
+        out.sigue = k(Y) + '/' + k(Y + 1);
+        g.playing = true; g.player.flying = false; g.player.pos.set(X + 0.5, Y + 0.6, Z + 1.4); g.player.vel.set(0, 0, 0); await wait(30); g.playing = false;
+        out.pie = +(g.player.pos.y - Y).toFixed(2);
+        g.target = { x: X, y: Y + 1, z: Z + 1, id: w.get(X, Y + 1, Z + 1), n: [0, 1, 0] }; g.placeBlock();
+        out.pisos = [0, 1, 2].map((q) => k(Y + q)).join('/');
+        g.target = { x: X, y: Y, z: Z + 1, id: w.get(X, Y, Z + 1), n: [1, 0, 0] }; g.placeBlock();
+        out.lado = BLOCKS[w.get(X + 1, Y, Z + 1)].balconyKind + '/' + BLOCKS[w.get(X + 1, Y + 1, Z + 1)].balconyKind;
+        // Acueducto: dos tramos, el agua corre por las acequias de arriba y se pinta entero.
+        const kit = BLOCKS[id('Tramo de acueducto')].kit, A = ${o.oz} + 4;
+        g.lastDir = { x: 0, y: 0, z: -1 }; g.placeKit(kit, X - 6, ${o.oy} + 1, A); g.placeKit(kit, X - 3, ${o.oy} + 1, A);
+        g.setFluid(X - 6, ${o.oy} + 8, A, B.WATER); await wait(90);
+        let wet = 0; for (let x = -6; x < 0; x++) if (w.wetAt(X + x, ${o.oy} + 8, A)) wet++;
+        out.acequias = wet;
+        g.player.sneaking = true; g.paintFace({ x: X - 6, y: ${o.oy} + 2, z: A, id: w.get(X - 6, ${o.oy} + 2, A), n: [0, 0, 1] }, id('Pintura pompeyana'), BLOCKS[id('Pintura pompeyana')]); g.player.sneaking = false;
+        let p = 0; for (let x = -6; x < 0; x++) for (let y = 1; y < 8; y++) if ([0, 1, 2, 3, 4, 5].some((f) => w.paintAt(X + x, ${o.oy} + y, A, f))) p++;
+        out.pintado = p;
+        return out; })()`);
+      comp('balcón: se sostiene al abrir la pared de detrás, se puede estar dentro, crece un piso con clic encima y otro al lado con clic en el lateral',
+        r.sigue === 'lower/upper' && r.pie < 0.2 && r.pie > 0 && r.pisos === 'lower/upper/upper' && r.lado === 'lower/upper', JSON.stringify(r));
+      comp('acueducto: el agua corre por las acequias de arriba de un tramo a otro y se pinta entero agachado', r.acequias === 6 && r.pintado > 20, JSON.stringify(r));
+    }
+
+    // ---------- Miradores por partes (versión 12): la parte bajo la mira, y el cristal con un cristal de color ----------
+    {
+      const c = {};
+      for (let x = -10; x < 10; x++) for (let z = -14; z < 6; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy} + 3, Z = ${o.oz} - 10;
+        const C = BLOCKS.findIndex((d) => d && d.name === 'Piedra');
+        g.bulk((p) => { for (let x = -4; x < 4; x++) for (let y = -2; y < 6; y++) p(X + x, Y + y, Z, C); });
+        g.player.sneaking = false; g.lastDir = { x: 0, y: 0, z: -1 };
+        g.placeKit(BLOCKS[BLOCKS.findIndex((d) => d && d.name === 'Mirador octogonal' && d.bayItem)].kit, X, Y, Z + 1);
+        const red = V11.paints.wall.find((i) => /rojo inglés/.test(BLOCKS[i].name)), h = { x: X, y: Y, z: Z + 1, id: w.get(X, Y, Z + 1), n: [0, 0, 1] };
+        const aim = (px, py, tx, ty) => { g.camera.position.set(px, py, Z + 6); g.camera.lookAt(tx, ty, Z + 1.97); g.camera.updateMatrixWorld(); };
+        aim(X + 0.5, Y + 0.75, X + 0.5, Y + 0.75); const hierro = g.partUnderCursor(h); g.player.sneaking = true; g.paintFace(h, red, BLOCKS[red]); g.player.sneaking = false;
+        aim(X + 0.3, Y + 0.62, X + 0.3, Y + 0.62); const cristal = g.partUnderCursor(h); g.hotbar[g.slot] = COLORED.glass + 11; g.target = h; g.placeBlock();
+        const at = (s) => { const v = w.paintAt(X - 1, Y + 1, Z + 1, s); return v ? BLOCKS[PV.id(v)].name : '-'; };
+        return { hierro, cristal, s0: at(0), s2: at(2), s4: at(4) }; })()`);
+      comp('miradores por partes: se pinta solo la carpintería (en todo el mirador, agachado) y el cristal se tiñe con un cristal de color',
+        r.hierro === 0 && r.cristal === 4 && /rojo inglés/.test(r.s0) && r.s2 === '-' && /Tinte de cristal/.test(r.s4), JSON.stringify(r));
+    }
+
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------
     {
       const fs = require('fs'), path = require('path');
@@ -572,7 +726,8 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         return { n, f3: g.profileText ? 1 : 0 }; })()`);
       const file = path.join(juego.carpeta, 'tirones.txt'), txt = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
       comp('registro de tirones: apunta solo los fotogramas lentos (2 de 3), con su causa, y los escribe en saves/tirones.txt',
-        r.n === 2 && /RESUMEN: 2 tirones/.test(txt) && /trozos 1/.test(txt) && /dibujo 1/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
+        // (Los tirones de verdad que da el juego mientras se prueba también llegan al fichero: al menos los dos de la prueba.)
+        r.n === 2 && /RESUMEN: [2-9] tirones/.test(txt) && /trozos [1-9]/.test(txt) && /dibujo [1-9]/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
     }
 
     // ---------- El fuego se oye de cerca y las paredes lo apagan (versión 11) ----------
