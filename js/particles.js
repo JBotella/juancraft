@@ -153,6 +153,27 @@ class Particles {
         const a = Math.random() * Math.PI * 2;
         this.v[k] = Math.cos(a) * 0.9; this.v[k + 2] = Math.sin(a) * 0.9; this.v[k + 1] = 0.35;
         this.p[k + 1] = Math.floor(this.p[k + 1]) + 0.55;
+      } else if (cd && cd.flue) {
+        // Conducto que se une (blocks-v12.js): sube donde puede; si no, va de lado hacia la salida (FLUE12.route).
+        const bx = Math.floor(this.p[k]), by = Math.floor(this.p[k + 1]), bz = Math.floor(this.p[k + 2]);
+        const get = (a, b, c) => world.get(a, b, c), m = FLUE12.maskAt(get, bx, by, bz), e = Math.min(1, dt * 6);
+        const cx = bx + 0.5, cy = by + 0.5, cz = bz + 0.5, vx = this.v[k], vz = this.v[k + 2], moving = Math.abs(vx) + Math.abs(vz) > 0.3;
+        this.life[i] = Math.max(this.life[i], 1.5);
+        this.size[i] = Math.min(this.size[i], 0.3);
+        if ((m & 16) || (!moving && this.p[k + 1] - by < 0.5)) {
+          // Subiendo (o hasta la mitad, antes de girar): al centro del tiro.
+          this.p[k] += (cx - this.p[k]) * e; this.p[k + 2] += (cz - this.p[k + 2]) * e;
+          this.v[k] = 0; this.v[k + 2] = 0; this.v[k + 1] = Math.max(this.v[k + 1], 1.2);
+        } else {
+          const came = moving ? (Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? 1 : 3) : (vz > 0 ? 2 : 0)) : -1;
+          const d = FLUE12.route(get, bx, by, bz, came < 0 ? -1 : (came + 2) % 4);
+          if (d < 0) { this.life[i] = Math.min(this.life[i], 0.4); this.v[k] = 0; this.v[k + 1] = 0; this.v[k + 2] = 0; }
+          else {
+            this.v[k] = DIR_XZ[d][0] * 1.3; this.v[k + 2] = DIR_XZ[d][1] * 1.3; this.v[k + 1] = 0;
+            this.p[k + 1] += (cy - this.p[k + 1]) * e;
+            if (DIR_XZ[d][0]) this.p[k + 2] += (cz - this.p[k + 2]) * e; else this.p[k] += (cx - this.p[k]) * e;
+          }
+        }
       } else if (cd && cd.chimney) {
         const cx = Math.floor(this.p[k]) + 0.5, cz = Math.floor(this.p[k + 2]) + 0.5;
         this.p[k] = cx + Math.max(-0.18, Math.min(0.18, this.p[k] - cx));

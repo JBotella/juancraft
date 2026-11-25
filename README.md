@@ -146,6 +146,27 @@ js/game.js        bucle principal, entrada, ticks y ventanas de partidas
 tools/            comprobaciones fuera del navegador (no son parte del juego; ver tools/LEEME.md)
 ```
 
+## Versión 12
+
+Parte de la 11 (sus partidas se abren igual). Atlas de texturas cuatro veces más grande. Curvas en Más herramientas del
+modo construcción, con el material de la mano y de cualquier medida: torres redondas y muros curvos, arcos de medio
+punto, apuntados y rebajados, bóvedas de arista, de crucería y de cañón, y escaleras de caracol.
+
+Estilos japonés (teja kawara, torii, puente, shoji, linternas, tatami, jardín zen), modernista (trencadís, panot,
+hidráulicas, escamas vidriadas, chimeneas retorcidas, columnas inclinadas, forja, vitrales), romano (columnas dórica,
+jónica y corintia, acueducto, travertino, teja romana, pintura pompeyana y mosaicos, termas), mediterráneo (cal, piedra
+seca, zócalos, puertas de lamas, cañizo, pozo) y nórdico (madera alquitranada, tejas de madera y turba, dragones,
+galería de madera). Jardines (parterre bordado, laberinto de setos, nenúfares con flor, pérgolas) e interior
+(chimeneas de salón con fuego, hammam, relojes, espejos, lámparas de pie). Cada cosa, en la pestaña de lo suyo.
+
+Lo que se mueve: relojes de torre de 1 × 1 a 5 × 5 (que se iluminan con clic derecho) y relojes de pared y de pie
+con las agujas a la hora del juego (y péndulo), campanas que se balancean y suenan al tocarlas, aspas de molino y
+molino multipala que giran con el viento, y rueda hidráulica y noria de cangilones que giran si les llega el agua.
+Con la misma pieza en la mano, clic encima: grande, mediana o pequeña. Chimeneas que se curvan (conductos que se unen, con
+codos curvos, y el humo los sigue) y remates nuevos. Barandilla recta y de escalera de cada estilo (modernista,
+japonesa, de metal, negra), columnas y barandillas que se pintan enteras de un clic, barrotes en 3D, columnas más
+gruesas, linterna de cúpula en dos piezas para pintar, y la rueda del ratón alterna pintura y bloque en lo pintado.
+
 ## Versión 11
 
 Plantas de maceta: 40 plantas nuevas, bajas, colgantes, altas (unos dos bloques) y muy altas (unos tres: ficus,

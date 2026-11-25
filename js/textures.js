@@ -1,8 +1,8 @@
 'use strict';
 
-// Genera proceduralmente todas las texturas en un atlas de 1024x1024 (casillas de 16x16).
+// Genera proceduralmente todas las texturas en un atlas de 2048x2048 (casillas de 16x16; ATLAS_COLS en blocks.js).
 const Textures = (() => {
-  const TS = 16, COLS = ATLAS_COLS, ATLAS = TS * COLS; // atlas de 1024x1024: 4096 casillas
+  const TS = 16, COLS = ATLAS_COLS, ATLAS = TS * COLS; // atlas de 2048x2048: 16384 casillas
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = ATLAS;
   const ctx = canvas.getContext('2d');

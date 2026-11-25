@@ -1765,7 +1765,30 @@ const FOUNTAINS11 = [];
   // el del de arriba (0 en x = 16): así el pasamanos (a 14 de él) empalma a la misma altura con el de las rectas de los
   // dos rellanos, y sobre cada peldaño sube de 6 a 14: nunca más alto que el de la recta. tread: donde apoyan los
   // barrotes (el peldaño; en la recta, el zócalo). low / high: pilar en el extremo x- / x+.
+  // Otros diseños (modernista, japonesa, de metal...: blocks-v12.js, SPEAR10.looks): mientras se calcula la forma de una
+  // de ellas, LOOK es el suyo; con null, la de hierro de siempre. Cada diseño: rails (las piezas que siguen la línea:
+  // [y0, y1, medio ancho, solo en la recta]), infill (lo de entre ellas, a lo largo de un tramo), post (un pilar de 2,5 de
+  // lado, de px a px + 2,5), postTop (su altura sobre el suelo) y foot (donde apoya lo de en medio en la recta).
+  let LOOK = null;
+  SPEAR10.looks = {};
+  SPEAR10.withLook = (look, fn) => { const prev = LOOK; LOOK = look || null; try { return fn(); } finally { LOOK = prev; } };
+  const lookOf = (id) => SPEAR10.looks[BLOCKS[id].railLook] || null;
+  const lookRef = (sloped, low, high) => {
+    const L = LOOK, r = [], floor = sloped ? (u) => -16 + u : () => 0, tread = sloped ? (u) => (u < 8 ? -8 : 0) : () => L.foot;
+    const x0 = low ? 2.5 : 0, x1 = high ? 13.5 : 16;
+    const runs = sloped ? [...Array(16).keys()].map((i) => [i, i + 1]) : [[0, 16]];
+    for (const [a, b] of runs) {
+      const u0 = Math.max(a, x0), u1 = Math.min(b, x1), y = floor(a);
+      if (u1 - u0 < 0.01) continue;
+      for (const [y0, y1, w, flatOnly] of L.rails) if (!(sloped && flatOnly)) r.push([u0, y + y0, 1.5 - w, u1, y + y1, 1.5 + w]);
+    }
+    r.push(...L.infill(x0, x1, (u) => floor(Math.floor(u)), tread));
+    if (low) r.push(...L.post(0, sloped ? tread(0) : 0, floor(2.5) + L.postTop).map((b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]]));
+    if (high) r.push(...L.post(13.5, 0, floor(16) + L.postTop).map((b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]]));
+    return r;
+  };
   const refFor = (sloped, low, high) => {
+    if (LOOK) return lookRef(sloped, low, high);
     const r = [], floor = sloped ? (u) => -16 + u : () => 0, tread = sloped ? (u) => (u < 8 ? -8 : 0) : () => 3.25;
     const x0 = low ? 2.5 : 0, x1 = high ? 13.5 : 16;   // pasamanos y travesaños, cortados contra los pilares
     // Inclinada: tramos de 1 (más suave que de 2); recta, de una pieza.
@@ -1820,7 +1843,7 @@ const FOUNTAINS11 = [];
   // r: giro (de la referencia a su sitio); right: pegada al borde z+ de la referencia (si no, al z-).
   // knuckle: en el extremo x+, la curva de una esquina hacia dentro (ver knuckleRef).
   const at = (sloped, r, right, collide, low = true, high = true, knuckle = false) => {
-    const key = [+sloped, r, +right, +!!collide, +low, +high, +knuckle].join();
+    const key = (LOOK ? LOOK.name : '') + [+sloped, r, +right, +!!collide, +low, +high, +knuckle].join();
     if (!cache.has(key)) {
       const mirror = (b) => (right ? [b[0], b[1], 16 - b[5], b[3], b[4], 16 - b[2]] : b);
       const ref = knuckle ? refFor(sloped, low, high).concat(knuckleRef()) : refFor(sloped, low, high);
@@ -1837,6 +1860,7 @@ const FOUNTAINS11 = [];
   const RAILS = [[14, 15.5, 0.9], [15.5, 16.25, 1.15], [11, 12.2, 0.55], [2, 3.25, 0.65]];
   // Tramo recto del borde z-, de u0 a u1: como el de la recta.
   const leg = (u0, u1) => {
+    if (LOOK) return [...LOOK.rails.map(([y0, y1, w]) => [u0, y0, 1.5 - w, u1, y1, 1.5 + w]), ...LOOK.infill(u0, u1, () => 0, () => LOOK.foot)];
     const out = [];
     for (const [y0, y1, w] of RAILS) out.push([u0, y0, 1.5 - w, u1, y1, 1.5 + w]);
     for (let c = 1; c < 16; c += 2) if (c - 0.7 > u0 && c + 0.7 < u1) out.push([c - 0.4, 3.25, 1.1, c + 0.4, 11, 1.9], [c - 0.7, 6.6, 0.8, c + 0.7, 7.4, 2.2]);
@@ -1848,7 +1872,7 @@ const FOUNTAINS11 = [];
   // balaustre del friso en medio.
   const arc = () => {
     const r = [];
-    for (const [y0, y1, w] of RAILS) {
+    for (const [y0, y1, w] of LOOK ? LOOK.rails : RAILS) {
       const Ro = R + w, Ri = R - w;
       for (let a = 0; a < Ro - 1e-6; a += 0.5) {
         const b = Math.min(a + 0.5, Ro), z0 = cz - Math.sqrt(Ro * Ro - a * a), z1 = b < Ri ? cz - Math.sqrt(Ri * Ri - b * b) : cz;
@@ -1856,13 +1880,14 @@ const FOUNTAINS11 = [];
       }
     }
     const on = (deg) => { const t = (deg * Math.PI) / 180; return [cx + R * Math.sin(t), cz - R * Math.cos(t)]; };
+    if (LOOK) { for (const deg of LOOK.arcBars || []) { const [px, pz] = on(deg); r.push([px - 0.45, LOOK.foot, pz - 0.45, px + 0.45, LOOK.barTop, pz + 0.45]); } return r; }
     for (const deg of [22.5, 67.5]) { const [px, pz] = on(deg); r.push([px - 0.4, 3.25, pz - 0.4, px + 0.4, 11, pz + 0.4], [px - 0.7, 6.6, pz - 0.7, px + 0.7, 7.4, pz + 0.7]); }
     { const [px, pz] = on(45); r.push([px - 0.3, 12.2, pz - 0.3, px + 0.3, 14, pz + 0.3], [px - 0.6, 12.6, pz - 0.6, px + 0.6, 13.6, pz + 0.6]); }
     return r;
   };
   // Pilar en el borde z- (como los de la recta), pegado al extremo del bloque: base y moldura se cortan ahí.
-  const postAt = (px) => [[px, 1, 0.25, px + 2.5, 17, 2.75], [px - 0.25, 0, 0, px + 2.75, 1, 3], [px - 0.25, 17, 0, px + 2.75, 17.75, 3],
-    [px + 0.25, 17.75, 0.5, px + 2.25, 18.25, 2.5], [px + 0.5, 18.25, 0.75, px + 2, 19.75, 2.25]].map((b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]]);
+  const postAt = (px) => (LOOK ? LOOK.post(px, 0, LOOK.postTop) : [[px, 1, 0.25, px + 2.5, 17, 2.75], [px - 0.25, 0, 0, px + 2.75, 1, 3], [px - 0.25, 17, 0, px + 2.75, 17.75, 3],
+    [px + 0.25, 17.75, 0.5, px + 2.25, 18.25, 2.5], [px + 0.5, 18.25, 0.75, px + 2, 19.75, 2.25]]).map((b) => [Math.max(0, b[0]), b[1], b[2], Math.min(16, b[3]), b[4], b[5]]);
   // Lo que hace cada extremo suelto (sin otro borde del bloque al lado), según lo que haya alrededor (ver endMode):
   //   'go'  sigue otra barandilla (o una esquina hacia dentro que dibuja la otra): el tramo llega al final, sin pilar;
   //   'post' nada: pilar;
@@ -1879,8 +1904,8 @@ const FOUNTAINS11 = [];
   const LOW = { post: 2.5, go: 0, out: 2.5, in: 16 - cx, knuckle: 0, outP: 0, inP: 2.5, knuckleP: 0 };
   const HIGH = { post: 13.5, go: 16, out: 13.5, in: cx, knuckle: 16, outP: 16, inP: 13.5, knuckleP: 16 };
   // El pilar del rincón del bloque de al lado (x+, en su esquina z-): cuadrado de 2,5, con base, moldura y bola.
-  const cornerPost = () => [[16, 1, 0, 18.5, 17, 2.5], [16, 0, 0, 18.75, 1, 2.75], [16, 17, 0, 18.75, 17.75, 2.75],
-    [16.25, 17.75, 0.25, 18.25, 18.25, 2.25], [16.5, 18.25, 0.5, 18, 19.75, 2]];
+  const cornerPost = () => (LOOK ? LOOK.post(16, 0, LOOK.postTop).map((b) => [b[0], b[1], b[2] - 0.25, b[3], b[4], b[5] - 0.25]) : [[16, 1, 0, 18.5, 17, 2.5], [16, 0, 0, 18.75, 1, 2.75], [16, 17, 0, 18.75, 17.75, 2.75],
+    [16.25, 17.75, 0.25, 18.25, 18.25, 2.25], [16.5, 18.25, 0.5, 18, 19.75, 2]]);
   const refMask = (mask, curved, ends) => {
     const has = (e) => !!(mask & (1 << (e % 4))), r = [];
     for (let e = 0; e < 4; e++) {
@@ -1904,7 +1929,7 @@ const FOUNTAINS11 = [];
     return r;
   };
   const maskAt = (mask, curved, collide, ends) => {
-    const key = 'm' + mask + +curved + +!!collide + ',' + (collide || !ends ? '' : ends.map((x) => x ? x.join('.') : '').join('/'));
+    const key = (LOOK ? LOOK.name : '') + 'm' + mask + +curved + +!!collide + ',' + (collide || !ends ? '' : ends.map((x) => x ? x.join('.') : '').join('/'));
     if (!cache.has(key)) {
       const edges = [0, 1, 2, 3].filter((e) => mask & (1 << e));
       cache.set(key, collide ? edges.flatMap((e) => rotBoxes([[0, 0, 0, 16, 16, 3]], e)) : refMask(mask, curved, ends || null).flatMap(bands));
@@ -1918,7 +1943,7 @@ const FOUNTAINS11 = [];
   // rincón. Se dibuja desde esta (la otra, en su extremo, solo deja de poner pilar).
   const knuckleRef = () => {
     const r = [];
-    for (const [y0, y1, w] of RAILS) {
+    for (const [y0, y1, w] of LOOK ? LOOK.rails : RAILS) {
       const Ro = 1.5 + w, Ri = 1.5 - w;
       for (let a = 0; a < Ro - 1e-6; a += 0.5) {
         const b = Math.min(a + 0.5, Ro), z0 = b < Ri ? Math.sqrt(Ri * Ri - b * b) : 0, z1 = Math.sqrt(Ro * Ro - a * a);
@@ -1986,7 +2011,7 @@ const FOUNTAINS11 = [];
     return maskAt(mask, curved, false, ends);
   };
   // Las de varios bordes (railMask) con su diseño (railStyle: 'curve' o 'post').
-  SPEAR10.railMaskFn = (get, x, y, z, id, collide) => flatShape(get, x, y, z, BLOCKS[id].railMask, BLOCKS[id].railStyle !== 'post', collide);
+  SPEAR10.railMaskFn = (get, x, y, z, id, collide) => SPEAR10.withLook(lookOf(id), () => flatShape(get, x, y, z, BLOCKS[id].railMask, BLOCKS[id].railStyle !== 'post', collide));
   SPEAR10.railMaskAt = maskAt;
   const railAt = (get, x, y, z) => BLOCKS[get(x, y, z)].railKind;
   // ¿Hay pared (o más escalera) a ese lado, a la altura del peldaño o de la barandilla? (Solo a esas dos alturas: el
@@ -1997,15 +2022,15 @@ const FOUNTAINS11 = [];
   const colors = [['de hierro', T.iron], ['oxidada', T.rust], ['de fundición', T.cast], ['blanca', T.white], ['dorada', T.gold], ['verde', C.green.tex], ['negra', C.black.tex]];
   SPEAR10.stairRailings = []; SPEAR10.railings = [];
   // Cada pieza de un color (f: su nombre en femenino); las usan también los colores que van al final.
-  SPEAR10.makeStairRailing = (f, t) => {
-    const base = newIds(8);
+  SPEAR10.makeStairRailing = (f, t, o = {}) => SPEAR10.withLook(SPEAR10.looks[o.look], () => {
+    const base = o.base !== undefined ? o.base : newIds(8);
     for (let st = 0; st < 8; st++) {
-      defBlock(base + st, 'Barandilla de escalera ' + f, t, {
-        shape: 'boxes', boxes: at(true, ((st & 3) + 3) % 4, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
-        item: base, stairRailing: true, railKind: 'stair', interact: 'switch', switchTo: base + (st ^ 4),
+      defBlock(base + st, o.name || 'Barandilla de escalera ' + f, t, {
+        shape: 'boxes', boxes: at(true, ((st & 3) + 3) % 4, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: o.sound || 'metal',
+        item: base, stairRailing: true, railKind: 'stair', railLook: o.look, interact: 'switch', switchTo: base + (st ^ 4),
         place: (c) => base + dirFromLook(c.look.x, c.look.z),
         rotate: (id) => base + ((id - base) & 4) + (((id - base) & 3) + 1) % 4,
-        shapeFn: (get, x, y, z, id, collide) => {
+        shapeFn: (get, x, y, z, id, collide) => SPEAR10.withLook(lookOf(id), () => {
           const under = get(x, y - 1, z);
           let dir = (id - base) & 3;
           if (BLOCKS[under].stair) { const si = stairInfo(under); if (!si.upside) dir = si.facing; }
@@ -2022,54 +2047,54 @@ const FOUNTAINS11 = [];
           const [dx, dz] = DIR_XZ[dir];
           const low = railAt(get, x - dx, y - 1, z - dz) !== 'stair', high = railAt(get, x + dx, y + 1, z + dz) !== 'stair';
           return at(true, (dir + 3) % 4, onRight, collide, low, high);
-        },
+        }),
       });
     }
     BLOCKS[base].itemBoxes = at(true, 0, false, false);
-    SPEAR10.stairRailings.push(base);
+    if (!o.look) SPEAR10.stairRailings.push(base);
     return base;
-  };
+  });
   for (const [f, t] of colors) SPEAR10.makeStairRailing(f, t);
-  SPEAR10.makeFlatRailing = (f, t) => {
+  SPEAR10.makeFlatRailing = (f, t, o = {}) => SPEAR10.withLook(SPEAR10.looks[o.look], () => {
     const base = newIds(4);
     for (let st = 0; st < 4; st++) {
-      defBlock(base + st, 'Barandilla recta ' + f, t, {
-        shape: 'boxes', boxes: at(false, st, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
-        item: base, railKind: 'flat', railFace: st,
+      defBlock(base + st, o.name || 'Barandilla recta ' + f, t, {
+        shape: 'boxes', boxes: at(false, st, false, false), opaque: false, blocksLight: false, cullSelf: false, sound: o.sound || 'metal',
+        item: base, railKind: 'flat', railFace: st, railLook: o.look,
         place: (c) => base + dirFromLook(c.look.x, c.look.z),
         rotate: (id) => base + ((id - base + 1) % 4),
         // Su borde o, si hace esquina sola (la de dentro va por un borde perpendicular), los dos, con curva. Cada extremo,
         // según lo que haya al lado (ver endMode).
-        shapeFn: (get, x, y, z, id, collide) => {
+        shapeFn: (get, x, y, z, id, collide) => SPEAR10.withLook(lookOf(id), () => {
           const face = BLOCKS[id].railFace, r = cornerOf(get, x, y, z, face);
           return flatShape(get, x, y, z, r >= 0 ? bit2(r) : 1 << face, BLOCKS[id].railStyle !== 'post', collide);
-        },
+        }),
       });
     }
     BLOCKS[base].itemBoxes = at(false, 0, false, false);
-    SPEAR10.railings.push(base);
+    if (!o.look) SPEAR10.railings.push(base);
     return base;
-  };
+  });
   for (const [f, t] of colors) SPEAR10.makeFlatRailing(f, t);
   // Esquinas hacia fuera puestas a mano: con una recta en la mano, clic en otra igual mirando hacia un borde perpendicular
   // al suyo, y pasa a ocupar los dos, unidos por la curva (game.js). Estado: giro r de la esquina (bordes r y r + 1). Al
   // romperla da una recta.
   SPEAR10.railCorners = [];
   // item: la recta de su color (la que da al romperla).
-  SPEAR10.makeRailCorner = (f, t, item) => {
+  SPEAR10.makeRailCorner = (f, t, item) => SPEAR10.withLook(lookOf(item), () => {
     const base = newIds(4);
     for (let st = 0; st < 4; st++) {
-      defBlock(base + st, 'Barandilla recta ' + f, t, {
-        shape: 'boxes', boxes: maskAt(bit2(st), true, false), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
-        item, railKind: 'flat', railCorner: st, railMask: bit2(st), railStyle: 'curve',
+      defBlock(base + st, BLOCKS[item].railLook ? BLOCKS[item].name : 'Barandilla recta ' + f, t, {
+        shape: 'boxes', boxes: maskAt(bit2(st), true, false), opaque: false, blocksLight: false, cullSelf: false, sound: BLOCKS[item].sound || 'metal',
+        item, railKind: 'flat', railCorner: st, railMask: bit2(st), railStyle: 'curve', railLook: BLOCKS[item].railLook,
         rotate: (id) => base + ((id - base + 1) % 4),
         shapeFn: SPEAR10.railMaskFn,
       });
     }
     BLOCKS[item].railCornerBase = base;
-    SPEAR10.railCorners.push(base);
+    if (!BLOCKS[item].railLook) SPEAR10.railCorners.push(base);
     return base;
-  };
+  });
   colors.forEach(([f, t], i) => SPEAR10.makeRailCorner(f, t, SPEAR10.railings[i]));
   const tab = INVENTORY_TABS.find((x) => x.name === 'Formas'), g = tab && tab.groups && tab.groups.find((x) => x.name === 'Vallas y barrotes');
   if (g) { g.items.push(...SPEAR10.railings, ...SPEAR10.stairRailings); tab.items.push(...SPEAR10.railings, ...SPEAR10.stairRailings); }
@@ -2119,8 +2144,8 @@ const FOUNTAINS11 = [];
 // Al romperlas dan una recta. Van al final: sus números son los últimos.
 {
   const rot = (m) => ((m << 1) | (m >> 3)) & 15;   // la misma máscara girada un lado
-  SPEAR10.railings.forEach((flat) => {
-    const name = BLOCKS[flat].name, t = BLOCKS[flat].tex[0], cb = BLOCKS[flat].railCornerBase;
+  SPEAR10.addRailMasks = (flat) => SPEAR10.withLook(SPEAR10.looks[BLOCKS[flat].railLook], () => {
+    const name = BLOCKS[flat].name, t = BLOCKS[flat].tex[0], cb = BLOCKS[flat].railCornerBase, sound = BLOCKS[flat].sound || 'metal';
     const ids = { curve: {}, post: {} };
     for (let r = 0; r < 4; r++) ids.curve[(1 << r) | (1 << ((r + 1) % 4))] = cb + r;
     const base = newIds(16);
@@ -2129,8 +2154,8 @@ const FOUNTAINS11 = [];
       const id = base + k++;
       ids[style][mask] = id;
       defBlock(id, name, t, {
-        shape: 'boxes', boxes: SPEAR10.railMaskAt(mask, style === 'curve', false, 0), opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
-        item: flat, railKind: 'flat', railMask: mask, railStyle: style, shapeFn: SPEAR10.railMaskFn,
+        shape: 'boxes', boxes: SPEAR10.railMaskAt(mask, style === 'curve', false, 0), opaque: false, blocksLight: false, cullSelf: false, sound,
+        item: flat, railKind: 'flat', railMask: mask, railStyle: style, railLook: BLOCKS[flat].railLook, shapeFn: SPEAR10.railMaskFn,
       });
     };
     for (let r = 0; r < 4; r++) add((1 << r) | (1 << ((r + 1) % 4)), 'post');   // esquinas con pilar
@@ -2148,6 +2173,7 @@ const FOUNTAINS11 = [];
     }
     BLOCKS[flat].railMaskIds = ids;
   });
+  SPEAR10.railings.forEach(SPEAR10.addRailMasks);
 }
 
 // ---------- Barandilla recta con diseño de pilar ----------
@@ -2155,18 +2181,19 @@ const FOUNTAINS11 = [];
 // con las de al lado (curva hacia dentro, codo): la unión lleva pilar si cualquiera de las dos está en ese diseño. Al
 // romperla da la recta. Van al final: sus números son los últimos.
 {
-  SPEAR10.railings.forEach((flat) => {
+  SPEAR10.addRailPosts = (flat) => {
     const name = BLOCKS[flat].name, t = BLOCKS[flat].tex[0], base = newIds(4);
     for (let st = 0; st < 4; st++) {
       defBlock(base + st, name, t, {
-        shape: 'boxes', boxes: BLOCKS[flat + st].boxes, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
-        item: flat, railKind: 'flat', railFace: st, railStyle: 'post', interact: 'switch', switchTo: flat + st,
+        shape: 'boxes', boxes: BLOCKS[flat + st].boxes, opaque: false, blocksLight: false, cullSelf: false, sound: BLOCKS[flat].sound || 'metal',
+        item: flat, railKind: 'flat', railFace: st, railStyle: 'post', railLook: BLOCKS[flat].railLook, interact: 'switch', switchTo: flat + st,
         rotate: (id) => base + ((id - base + 1) % 4), shapeFn: BLOCKS[flat].shapeFn,
       });
       Object.assign(BLOCKS[flat + st], { railStyle: 'curve', interact: 'switch', switchTo: base + st });
     }
     BLOCKS[flat].railPostBase = base;
-  });
+  };
+  SPEAR10.railings.forEach(SPEAR10.addRailPosts);
 }
 
 // ---------- Banco individual de parque ----------

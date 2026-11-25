@@ -269,6 +269,14 @@ const Sound = (() => {
   }
 
   // Campanita del ascensor.
+  // Campanada: parciales desafinados como los de una campana de bronce (la grande, más grave y larga). vol: 0 a 1.
+  // size: el tamaño de la campana (en bloques, más o menos): más pequeña, más aguda.
+  function bell(big, vol = 1, size = 0) {
+    if (!ctx || mode === 'silencio' || vol <= 0) return;
+    const f = (size ? 523 / Math.max(0.4, size) : big ? 196 : 523) * (0.98 + Math.random() * 0.04), d = big ? 6 : 3.5;
+    [[0.5, 0.35, 1.2], [1, 1, 1], [1.2, 0.45, 0.8], [1.5, 0.35, 0.7], [2, 0.4, 0.6], [2.66, 0.2, 0.45], [3.2, 0.12, 0.3]].forEach(([m, g, l]) => tone(f * m, d * l, 0.09 * g * vol, 'sine', sfx, 0, 0.003));
+  }
+
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -341,7 +349,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, init, cycleMode, block, splash, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, bell, init, cycleMode, block, splash, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

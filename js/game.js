@@ -351,6 +351,7 @@ class Game {
     this.net = new Net(this);
     this.siege = new Siege(this);
     this.ambient = new Ambient(this);
+    this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
     this.nature = new Nature(this);
     this.collapse = new Collapse(this);
     this.targetMob = null;
@@ -832,6 +833,7 @@ class Game {
     this.emitters = [];
     this.siege.reset();
     this.ambient.reset();
+    this.movers.reset();
     this.nature.reset();
     this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
@@ -967,7 +969,7 @@ class Game {
     // Forma de las piezas de cúpula y bóveda: [índice de la celda, forma, ...] (desde la versión 11).
     if (Array.isArray(meta.shape)) for (let i = 0; i + 1 < meta.shape.length; i += 2) {
       const k = meta.shape[i], c = meta.shape[i + 1];
-      if (BLOCKS[w.data[k]] && BLOCKS[w.data[k]].shapeCarrier && SHAPES.ok(c)) w.shape.set(k, c);
+      if (shapeCellOk(w.data[k], c)) w.shape.set(k, c);
     }
     // Agua dentro de las piezas: [índice, nivel, índice, nivel...]. Las partidas anteriores la deducen.
     if (Array.isArray(meta.wet)) for (let i = 0; i + 1 < meta.wet.length; i += 2) { if (WETTABLE[w.data[meta.wet[i]]]) w.wet.set(meta.wet[i], meta.wet[i + 1]); }
@@ -2027,7 +2029,7 @@ class Game {
               glowAdd(1, x + (lo[0] + hi[0]) / 2, y + (lo[1] + hi[1]) / 2, z + (lo[2] + hi[2]) / 2, tint, def.light / 15);
             }
           }
-          if (!type) return;
+          if (!type || type === 'mover') return;   // (lo que se mueve, más lejos: abajo)
           if (type === 'lava') {
             if (w.get(x, y + 1, z) !== B.AIR) return;
             lava++;
@@ -2058,6 +2060,13 @@ class Game {
     for (let cy = y0 >> 4; cy <= y1 >> 4; cy++) for (let cz = Math.max(0, pz - R) >> 4; cz <= Math.min(w.sz - 1, pz + R) >> 4; cz++) for (let cx = Math.max(0, px - R) >> 4; cx <= Math.min(w.sx - 1, px + R) >> 4; cx++)
       CM.forEachMark(CM.chunks[CM.key(cx, cy, cz)], visit);
     this.emitters = list;
+    // Lo que se mueve (movers.js): más lejos y a todas las alturas, que las aspas de un molino se ven de lejos.
+    {
+      const RM = MOVERS_RANGE;
+      for (let cy = 0; cy <= (w.sy - 1) >> 4; cy++) for (let cz = Math.max(0, pz - RM) >> 4; cz <= Math.min(w.sz - 1, pz + RM) >> 4; cz++) for (let cx = Math.max(0, px - RM) >> 4; cx <= Math.min(w.sx - 1, px + RM) >> 4; cx++)
+        { const c = CM.chunks[CM.key(cx, cy, cz)]; if (c && c.marks && c.marks.length) CM.forEachMark(c, (x, y, z) => { const d = BLOCKS[w.get(x, y, z)]; if (d.emitter === 'mover') this.movers.see(x, y, z, d); }); }
+      this.movers.endScan();
+    }
     this.fireLevel = Math.min(1, fire);
     if (this.glows) this.glows.forEach((pts, k) => {
       const n = Math.min(1500, glowPos[k].length / 3);
@@ -2525,9 +2534,12 @@ class Game {
   paintDome(h, id, def, f) {
     const w = this.world, side = domeSide(h.id, f, w.shape.get(this.cellKey(h.x, h.y, h.z))), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
     const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 3) : 1;
+    // Agachado: en las cúpulas (y demás piezas con forma aparte), todas las piezas que se tocan; en lo demás que se pinta
+    // así (columnas, linternas: blocks-v12.js), solo los bloques iguales (la columna apilada, no la cúpula de al lado).
+    const carrier = !!BLOCKS[h.id].shapeCarrier, same = (id) => (carrier ? BLOCKS[id].shapeCarrier && BLOCKS[id].domeAt : id === h.id);
     while (q.length && cells.length < max) {
       const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
-      if (seen.has(k) || !w.inBounds(x, y, z) || !BLOCKS[w.get(x, y, z)].domeAt) continue;
+      if (seen.has(k) || !w.inBounds(x, y, z) || !same(w.get(x, y, z))) continue;
       seen.add(k);
       cells.push([x, y, z]);
       for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push([x + dx, y + dy, z + dz]);
@@ -2938,6 +2950,15 @@ class Game {
     const def = BLOCKS[id];
     // Agua en la mano apuntando a una acequia (blocks-v11.js): se echa dentro del canal (no encima, que se derramaría).
     if (def.liquidKind === 'water' && tdef.acequia) { this.setFluid(h.x, h.y, h.z, id); this.swingT = 1; return; }
+    // Con la misma pieza que se mueve en la mano (molino, noria, campana: movers.js), clic encima: el tamaño siguiente.
+    if (tdef.mover && tdef.mover.sizes && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
+      const k = this.cellKey(h.x, h.y, h.z), n = tdef.mover.sizes.length, next = ((w.shape.get(k) || 0) + 1) % n;
+      this.setShapes([k, next]);
+      this.movers.refresh(h.x, h.y, h.z);
+      this.toast('Tamaño: ' + (n === 3 ? ['grande', 'mediano', 'pequeño'] : ['grande', 'pequeño'])[next]);
+      Sound.click(); this.swingT = 1;
+      return;
+    }
     // Con una puerta en la mano, clic encima de otra puerta la apila (en vez de abrirla).
     const stackDoor = def.door && tdef.door && tdef.door.upper && h.n[1] === 1;
     // Con una cortina larga en la mano, clic debajo de otra igual la alarga (en vez de abrirla o cerrarla).
@@ -3133,7 +3154,7 @@ class Game {
     const w = this.world, sent = [];
     for (let k = 0; k + 1 < l.length; k += 2) {
       const i = l[k], c = l[k + 1];
-      if (!(i >= 0 && i < w.data.length) || !BLOCKS[w.data[i]].shapeCarrier || !SHAPES.ok(c)) continue;
+      if (!(i >= 0 && i < w.data.length) || !shapeCellOk(w.data[i], c)) continue;
       w.shape.set(i, c);
       sent.push(i, c);
       const x = i % w.sx, z = Math.floor(i / w.sx) % w.sz, y = Math.floor(i / (w.sx * w.sz));
@@ -3309,6 +3330,22 @@ class Game {
       Sound.block('place', 'wood');
     } else if (def.interact === 'sign') {
       this.editSign(h.x, h.y, h.z);
+    } else if (def.interact === 'clockLight') {
+      // Reloj de torre (blocks-v12.js): enciende o apaga la luz de toda la esfera (las piezas del mismo reloj que se tocan).
+      const w = this.world, seen = new Set(), q = [[h.x, h.y, h.z]], list = [];
+      while (q.length && list.length < 64) {
+        const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+        if (seen.has(k) || !w.inBounds(x, y, z)) continue;
+        seen.add(k);
+        const d = BLOCKS[w.get(x, y, z)];
+        if (d.towerClock !== def.towerClock || d.lightSwap === undefined) continue;
+        list.push([x, y, z, d.lightSwap]);
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + dx, y + dy, z + dz]);
+      }
+      this.bulk((p) => { for (const [x, y, z, i] of list) p(x, y, z, i); });
+      Sound.click();
+    } else if (def.interact === 'ringBell') {
+      this.movers.ring(h.x, h.y, h.z);
     } else if (def.interact === 'bell') {
       Sound.elevator();
       this.registerVillage(h.x, h.y, h.z);
@@ -3357,8 +3394,9 @@ class Game {
       else this.setBlock(h.x, h.y, h.z, base + d + (def.gate.open ? 0 : 4));
       Sound.door(!def.gate.open);
     } else if (def.interact === 'campfire') {
-      const lit = h.id === B.CAMPFIRE;
-      this.setBlock(h.x, h.y, h.z, lit ? B.CAMPFIRE + 1 : B.CAMPFIRE);
+      // (fireToggle: las chimeneas de salón de blocks-v12.js, con su encendida y su apagada; si no, la hoguera.)
+      const cf = def.fireToggle || { lit: B.CAMPFIRE, out: B.CAMPFIRE + 1 }, lit = h.id === cf.lit;
+      this.setBlock(h.x, h.y, h.z, lit ? cf.out : cf.lit);
       if (lit) Sound.fizz(); else Sound.pop();
     } else if (def.interact === 'tnt') {
       if (this.guestBlocked('danger')) return;
@@ -3882,7 +3920,12 @@ class Game {
     const main = BLOCKS[h.id].ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : null;
     if (BLOCKS[h.id].ghost && !main) return;
     const pv = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
-    const painted = pv ? PV.id(pv) || PV.decal(pv) : 0;
+    let painted = pv ? PV.id(pv) || PV.decal(pv) : 0;
+    // En un bloque pintado: el primer clic copia la pintura; otro clic en la misma cara, con esa pintura ya en la mano,
+    // copia el bloque (y otro, otra vez la pintura). Apuntando a otro sitio, se empieza por la pintura.
+    const spot = h.n ? this.cellKey(h.x, h.y, h.z) + ':' + this.faceOfNormal(h.n) : '';
+    if (painted && this.lastPickSpot === spot && this.hotbar[this.slot] === painted) painted = 0;
+    this.lastPickSpot = spot;
     const item = painted || itemOf(main ? this.world.get(main[0], main[1], main[2]) : h.id);
     // Pieza de cúpula o bóveda: también su forma, para ponerla igual (placeBlock).
     if (!painted && BLOCKS[h.id].shapeCarrier) { const c = this.world.shape.get(this.cellKey(h.x, h.y, h.z)); this.pickShape = c === undefined ? null : { id: h.id, code: c }; }
@@ -3999,6 +4042,7 @@ class Game {
     this.updateEffects(dt);
     this.siege.update(dt);
     this.ambient.update(dt);
+    this.movers.update(dt);
     this.nature.update(dt, eye);
     if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player, this.net.active ? this.net.others() : []);
     // Con el mapa abierto en multijugador, los demás se mueven: se redibuja dos veces por segundo.
@@ -4684,6 +4728,28 @@ class Game {
       this.closeDialog(); this.lock();
       this.buildDome(ds);
     };
+    // Curvas (blocks-v12.js, CURVE12): torres y muros curvos, arcos, bóvedas y escaleras de caracol (curveTool).
+    body.appendChild(el('div', 'optGroup', 'Curvas'));
+    body.appendChild(el('p', 'dlgNote', 'Con la selección (Z y X) y el material de la mano (piedra, sillería, ladrillo, mármol, enlucido, toba, arenisca, madera...). Torre o muro curvo: un círculo del ancho de la selección y de su alto (media: la mitad de allá; cuarto: la de allá a la derecha). Arco: marca el hueco entero (luz y alto); se rellena lo de encima de la curva. Bóveda: marca el suelo de la bóveda (lo alto de los muros). Escalera de caracol: un cuadrado de 3, 5, 7 o 9 de lado y el alto que quieras.'));
+    const crow = body.appendChild(el('div', 'row'));
+    const ck = (opts, val) => { const q = crow.appendChild(el('select', 'mc-input')); for (const [v, t] of opts) q.appendChild(el('option', '', t)).value = v; q.value = val; return q; };
+    const cs = this.curveSettings || (this.curveSettings = { th: 1, part: 'full', arch: 0, vault: 0 });
+    const cTh = ck([['1', 'Grueso 1'], ['2', 'Grueso 2'], ['3', 'Grueso 3']], String(cs.th));
+    const cPart = ck([['full', 'Círculo entero'], ['half', 'Medio (el de allá)'], ['quarter', 'Cuarto (allá a la derecha)']], cs.part);
+    const cArch = ck([['0', 'Arco de medio punto'], ['1', 'Arco apuntado'], ['2', 'Arco rebajado']], String(cs.arch));
+    const cVault = ck([['0', 'Bóveda de arista'], ['1', 'Bóveda de crucería'], ['2', 'Bóveda de cañón']], String(cs.vault));
+    const cbRow = body.appendChild(el('div', 'row'));
+    const cb = (label, kind) => {
+      const b = cbRow.appendChild(el('button', 'mc-btn', label));
+      b.onclick = () => { Object.assign(cs, { th: +cTh.value, part: cPart.value, arch: +cArch.value, vault: +cVault.value }); this.closeDialog(); this.lock(); this.curveTool(kind, cs); };
+    };
+    cb('Torre o muro curvo', 'tower'); cb('Arco', 'arch'); cb('Bóveda', 'vault'); cb('Escalera de caracol', 'spiral');
+    // Jardín: laberinto de setos (mazeTool).
+    body.appendChild(el('div', 'optGroup', 'Jardín'));
+    body.appendChild(el('p', 'dlgNote', 'Laberinto: marca con Z y X el suelo (y el alto, si quieres muros más altos que uno) y lleva en la mano el seto (o el bloque) de los muros. Cada vez sale uno distinto, con la entrada y la salida en lados opuestos.'));
+    const mzRow = body.appendChild(el('div', 'row'));
+    const bMaze = mzRow.appendChild(el('button', 'mc-btn', 'Hacer laberinto'));
+    bMaze.onclick = () => { this.closeDialog(); this.lock(); this.mazeTool(); };
     // Tejado automático sobre la selección.
     body.appendChild(el('div', 'optGroup', 'Tejado'));
     body.appendChild(el('p', 'dlgNote', 'Marca con Z y X la casa hasta lo alto de los muros: el tejado se pone encima. Con un bloque normal en la mano (madera, piedra...) se cierran los hastiales del tejado a dos aguas.'));
@@ -4912,6 +4978,91 @@ class Game {
     const n = this.bulk((put) => { for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) if (test(x, y, z)) put(x, y, z, id); });
     const names = { replace: 'Reemplazado', walls: 'Muros', box: 'Caja hueca', cyl: 'Cilindro', ring: 'Anillo', sphere: 'Esfera', dome: 'Cúpula' };
     this.toast(`${names[kind]}: ${n} bloques de ${BLOCKS[id].name}`);
+  }
+
+  // Curvas sobre la selección (Más herramientas; blocks-v12.js, CURVE12) con la pieza del material de la mano: torre o
+  // muro curvo (círculo del ancho de la selección; entero, medio o cuarto según hacia dónde se mira), arco (lo de encima
+  // del intradós; a lo largo del lado largo de la selección), bóveda (desde el suelo de la selección) o escalera de caracol.
+  // Solo se pone donde no hay nada; se deshace de una vez.
+  curveTool(kind, cs) {
+    const s = this.selBounds();
+    if (!s) { this.toast('Marca antes las dos esquinas (Z y X)'); return; }
+    const w = this.world, held = itemOf(this.hotbar[this.slot]), piece = CURVE12.pieces.get(held);
+    if (!piece) { this.toast('Pon en la mano un material de piedra, sillería, ladrillo, mármol, enlucido, arenisca o madera'); return; }
+    const W = s.x1 - s.x0 + 1, L = s.z1 - s.z0 + 1, H = s.y1 - s.y0 + 1, cells = [];
+    const add = (x, y, z, fam, l) => { const code = SHAPES.code(fam, l); if ((SHAPES.boxes(code) || []).length) cells.push([x, y, z, code]); };
+    if (kind === 'tower') {
+      const D = Math.min(W, L);
+      if (D < 2 || D > 48) { this.toast('La torre, de 2 a 48 de ancho'); return; }
+      const th = Math.min(cs.th, Math.max(1, Math.floor(D / 2))), fam = CURVE12.tower(D, th), c = (D - 1) / 2;
+      const ox = s.x0 + Math.floor((W - D) / 2), oz = s.z0 + Math.floor((L - D) / 2), f = dirFromLook(this.lastDir.x, this.lastDir.z);
+      const [fx, fz] = DIR_XZ[f], [rx, rz] = DIR_XZ[(f + 1) % 4];
+      for (let gz = 0; gz < D; gz++) for (let gx = 0; gx < D; gx++) {
+        const ax = gx - c, az = gz - c;
+        if (cs.part !== 'full' && ax * fx + az * fz < 0) continue;
+        if (cs.part === 'quarter' && ax * rx + az * rz < 0) continue;
+        for (let y = s.y0; y <= s.y1; y++) add(ox + gx, y, oz + gz, fam, gz * D + gx);
+      }
+    } else if (kind === 'arch') {
+      const o = W >= L ? 0 : 1, span = o ? L : W, depth = o ? W : L;
+      if (span < 2 || span > 24 || H > 32) { this.toast('La luz del arco, de 2 a 24, y el alto, hasta 32'); return; }
+      const fam = CURVE12.arch(cs.arch, span, H);
+      for (let u = 0; u < span; u++) for (let j = 0; j < H; j++) for (let d = 0; d < depth; d++)
+        add(o ? s.x0 + d : s.x0 + u, s.y0 + j, o ? s.z0 + u : s.z0 + d, fam, o * span * H + j * span + u);
+    } else if (kind === 'vault') {
+      if (W < 2 || L < 2 || W > 24 || L > 24) { this.toast('La bóveda, de 2 a 24 por cada lado'); return; }
+      const fam = CURVE12.vault(cs.vault, W, L), F = SHAPES.fam(SHAPES.code(fam, 0));
+      for (let gy = 0; gy < F.rows; gy++) for (let gz = 0; gz < L; gz++) for (let gx = 0; gx < W; gx++) add(s.x0 + gx, s.y0 + gy, s.z0 + gz, fam, (gy * L + gz) * W + gx);
+    } else {
+      const R = Math.min(4, Math.floor((Math.min(W, L) - 1) / 2));
+      if (R < 1) { this.toast('La escalera de caracol, en un cuadrado de 3, 5, 7 o 9 de lado'); return; }
+      const D = 2 * R + 1, fam = CURVE12.spiral(R, 0), ox = s.x0 + Math.floor((W - D) / 2), oz = s.z0 + Math.floor((L - D) / 2);
+      for (let y = s.y0; y <= s.y1; y++) { const gy = (y - s.y0) % 4; for (let gz = 0; gz < D; gz++) for (let gx = 0; gx < D; gx++) add(ox + gx, y, oz + gz, fam, (gy * D + gz) * D + gx); }
+    }
+    if (cells.length > CONFIG.building.toolMaxBlocks) { this.toast('Demasiado grande para las herramientas'); return; }
+    const put = cells.filter(([x, y, z]) => w.inBounds(x, y, z) && isReplaceable(w.get(x, y, z)));
+    if (!put.length) { this.toast('No hay sitio libre en la selección'); return; }
+    this.bulk((p) => { for (const [x, y, z] of put) p(x, y, z, piece); });
+    this.setShapes(put.flatMap(([x, y, z, code]) => [this.cellKey(x, y, z), code]));
+    const names = { tower: 'Torre', arch: 'Arco', vault: 'Bóveda', spiral: 'Escalera de caracol' };
+    this.toast(names[kind] + ': ' + put.length + ' piezas de ' + BLOCKS[held].name.toLowerCase());
+  }
+
+  // Laberinto de setos sobre la selección (Más herramientas → Jardín): pasillos de un bloque entre muros de un bloque
+  // (recorrido en profundidad al azar: siempre tiene salida y ningún rincón queda aislado), del bloque de la mano y del
+  // alto de la selección (si es plana, 2). Entrada y salida en lados opuestos. Solo donde no hay nada; se deshace de una vez.
+  mazeTool() {
+    const s = this.selBounds();
+    if (!s) { this.toast('Marca antes las dos esquinas (Z y X)'); return; }
+    const held = itemOf(this.hotbar[this.slot]), hd = BLOCKS[held];
+    if (!hd.solid || hd.paint || hd.door || hd.kit) { this.toast('Pon en la mano el seto (o el bloque) de los muros'); return; }
+    let W = s.x1 - s.x0 + 1, L = s.z1 - s.z0 + 1;
+    if (W % 2 === 0) W--;
+    if (L % 2 === 0) L--;
+    if (W < 5 || L < 5) { this.toast('El laberinto, de 5 x 5 como poco'); return; }
+    const H = s.y1 > s.y0 ? s.y1 - s.y0 + 1 : 2, cw = (W - 1) / 2, cl = (L - 1) / 2;
+    if (W * L * H > CONFIG.building.toolMaxBlocks) { this.toast('Laberinto demasiado grande para las herramientas'); return; }
+    const open = new Uint8Array(W * L), seen = new Uint8Array(cw * cl), stack = [[0, 0]];
+    seen[0] = 1; open[1 * W + 1] = 1;
+    while (stack.length) {
+      const [cx, cz] = stack[stack.length - 1];
+      const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [cx + dx, cz + dz, dx, dz]).filter(([nx, nz]) => nx >= 0 && nz >= 0 && nx < cw && nz < cl && !seen[nz * cw + nx]);
+      if (!next.length) { stack.pop(); continue; }
+      const [nx, nz, dx, dz] = next[Math.floor(Math.random() * next.length)];
+      seen[nz * cw + nx] = 1;
+      open[(2 * cz + 1 + dz) * W + (2 * cx + 1 + dx)] = 1;
+      open[(2 * nz + 1) * W + (2 * nx + 1)] = 1;
+      stack.push([nx, nz]);
+    }
+    open[1] = 1; open[(L - 1) * W + (W - 2)] = 1;   // entrada y salida
+    const w = this.world;
+    const n = this.bulk((put) => {
+      for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) if (!open[z * W + x]) for (let y = 0; y < H; y++) {
+        const X = s.x0 + x, Y = s.y0 + y, Z = s.z0 + z;
+        if (w.inBounds(X, Y, Z) && isReplaceable(w.get(X, Y, Z))) put(X, Y, Z, held);
+      }
+    });
+    this.toast('Laberinto de ' + W + ' x ' + L + ': ' + n + ' bloques de ' + hd.name.toLowerCase());
   }
 
   // Escaleras y losa del mismo material que el bloque mat (para la cúpula grande), o null.

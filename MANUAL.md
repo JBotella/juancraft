@@ -108,7 +108,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | Clic derecho | Colocar bloque (mantener pulsado para repetir) |
 | Clic derecho en puerta o trampilla | Abrirla o cerrarla (agachado, coloca el bloque en vez de abrir) |
 | Clic derecho en otros bloques | Hoguera: encender/apagar · TNT: encender · cama: dormir · cartel: escribir · cuadro: cambiar dibujo · maceta: plantar · botón/palanca: accionar |
-| Clic central (rueda) | Copiar a la mano el bloque al que apuntas |
+| Clic central (rueda) | Copiar a la mano el bloque al que apuntas. Si está pintado, el primer clic copia la pintura y otro clic en la misma cara, el bloque (y otro, la pintura otra vez). Agachado, siempre el bloque |
 | Rueda del ratón / 1 a 9 | Elegir bloque de la barra inferior |
 | B o E | Menú con todos los bloques |
 | F | Cambiar la distancia de visión |
@@ -2144,6 +2144,169 @@ En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el 
 
 Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
 **trozos** o **dibujo**, el procesador; si es **red**, el multijugador.
+
+## Novedades de la versión 12
+
+La versión 12 parte de la 11: las partidas, las construcciones guardadas y los bloques del editor de la 11 se abren igual.
+
+### Más sitio para texturas
+
+El atlas de texturas (la imagen donde están todas las casillas de 16 × 16 píxeles) pasa de 64 × 64 casillas (4.096) a
+128 × 128 (16.384). Usa unos 12 MB más de memoria de la tarjeta gráfica y no se nota en los fotogramas. Se ve todo igual.
+
+### Curvas: torres, muros curvos, arcos, bóvedas y escaleras de caracol (*Más herramientas → Curvas*)
+
+En el modo construcción (G), con **Tab** (*Más herramientas*), apartado **Curvas**. Se hacen sobre la selección (Z y X)
+con el **material de la mano**: sillería, piedra lisa, piedra, roca, ladrillos de piedra, ladrillos, ladrillo viejo,
+mármol blanco y negro, ladrillos de mármol, piedra de catedral (normal, lisa y oscura), ladrillos de toba, toba pulida,
+enlucido blanco, crema y ocre, arenisca (normal, cortada y roja cortada), cuarzo liso, adobe blanco, ladrillos de
+piedra negra, granito, andesita y diorita pulidos, madera de roble, abeto y roble oscuro, hormigón blanco y hierro.
+
+- **Torre o muro curvo:** un círculo del ancho de la selección (de 2 a 48) y de su alto, con el **grueso** elegido (1, 2
+  o 3 bloques). Con **medio** se hace solo la mitad de allá (hacia donde miras: un ábside, un muro curvo) y con **cuarto**,
+  la de allá a la derecha (una esquina redondeada). La curva es lisa, a 1/16 de bloque, no a escalones de bloque.
+- **Arco:** marca el hueco entero, de su ancho (la luz, de 2 a 24) y su alto (hasta 32), entre dos muros: se rellena lo
+  de encima de la curva y el hueco queda libre. **De medio punto**, **apuntado** o **rebajado**. Si el hueco es más bajo
+  que el arco, se achata para caber. El grueso es el de la selección (de 1 o más bloques).
+- **Bóveda:** marca el suelo de la bóveda (lo alto de los muros o los pilares), de 2 a 24 por cada lado. **De arista**
+  (dos cañones que se cruzan, románica), **de crucería** (apuntada, gótica, con nervios por las diagonales y los bordes)
+  o **de cañón** (a lo largo del lado largo).
+- **Escalera de caracol:** marca un cuadrado de 3, 5, 7 o 9 de lado y el alto que quieras: un poste en medio y dieciséis
+  peldaños por vuelta (cuatro bloques de alto por vuelta). Los peldaños son de un cuarto de bloque: se suben andando.
+
+Todo se pone solo donde no hay nada y **Ctrl+Z lo quita de una vez**. Las piezas son bloques normales (se rompen una a
+una, se copian, se giran, se pegan y se guardan con su forma) y **se pintan por fuera o por dentro**, como las cúpulas.
+
+### Estilos: japonés, modernista, romano, mediterráneo y nórdico
+
+Cada cosa está en la pestaña de lo suyo (pinturas en *Pinturas*, tejados en *Tejados*, puertas en *Puertas y ventanas*,
+etc.). Los conjuntos «de un clic» (torii, puente, acueducto, galería) se ponen de cara a ti, con el borde izquierdo donde
+apuntas: deja el sitio libre.
+
+- **Japonés:**
+  - Tejado de **teja japonesa** (kawara) con todas las piezas y un **alero curvo** que se levanta hacia el borde.
+  - **Torii** y **puente arqueado** (7 de largo y 3 de ancho) de un clic, en *Puertas y ventanas → Portones y puentes*,
+    y **barandilla japonesa roja** (*Formas*).
+  - **Shoji:** bloque, panel y puerta (papel que deja pasar la luz).
+  - **Linternas de piedra:** la alta y la baja (yukimi).
+  - **Pinturas:** tatami y arena rastrillada (suelos), papel washi, seigaiha y asanoha (papel pintado), tablas de
+    hinoki, y el biombo de grullas y nubes (motivo grande).
+  - **Muebles y jardín:** mesa baja, zabuton (cojines), biombo dorado, bonsái y piedra de jardín zen.
+- **Modernista:**
+  - **Trencadís** en cuatro paletas (pinturas: con las curvas, salen las fachadas onduladas).
+  - **Suelos:** baldosa de panot y baldosas hidráulicas; **rosetón de trencadís** (motivo grande).
+  - **Tejado de escamas vidriadas** y **cruz de cuatro brazos** (*Tejados → Remates*).
+  - **Chimeneas retorcidas** (se apilan) y **remate de yelmo** (el humo sale por los lados).
+  - **Columna inclinada:** se inclina hacia donde miras y, apilada, sigue inclinándose hasta cuatro tramos.
+  - **Barandilla de forja modernista**, **vitral** (bloque y panel), **puerta modernista** y **banco ondulado de
+    trencadís** (*Ciudad*).
+- **Romano:**
+  - **Columnas dórica, jónica y corintia** (apiladas, basa abajo y capitel arriba).
+  - **Tramo de acueducto** de un clic: puestos en fila, el acueducto de dos pisos de arcos.
+  - **Travertino**, **ladrillo romano** y **opus reticulatum**, con escaleras, losas y muros; **teja romana**.
+  - **Pinturas:** pintura pompeyana; opus sectile y mosaico de nudos (suelos); mosaicos de delfines y de Medusa
+    (motivos grandes).
+  - **Termas:** hipocausto y labrum. **Objetos:** ánfora, triclinio, trípode de bronce con fuego y busto.
+- **Mediterráneo:**
+  - **Cal blanca** y **piedra seca**, con escaleras, losas y muros (el pretil de los tejados planos).
+  - **Pinturas:** encalado, zócalo azul y zócalo ocre encalados, azulejo de mar; suelos de baldosa de barro y
+    chokláki (guijarros en ondas).
+  - **Puertas de lamas** azul y verde; **maceta de pared con geranios**; **cañizo** (sombrajos y pérgolas: abajo o
+    arriba del bloque); **pozo encalado**. Para las cúpulas azules de las islas, una cúpula para pintar con pintura azul.
+- **Nórdico:**
+  - **Madera alquitranada**, con escaleras, losas y muros.
+  - Tejados de **tejas de madera** y de **turba** (con su hierba), con todas las piezas.
+  - **Cabeza de dragón tallada** (*Tejados → Remates*), **puerta tallada**, **talla de lacería nórdica** y **nudo
+    nórdico** (motivo grande).
+  - **Tramo de galería de madera** de un clic (arquitos sobre postes; en fila, la galería).
+  - **Alfombra de piel**, **banco tallado**, **escudo pintado** y **piedra rúnica**.
+
+### Retoques
+
+- **Barrotes de hierro** y **barandilla de forja modernista** en 3D: barrotes de verdad con pasamanos arriba y abajo (en
+  la modernista, con las curvas de forja hechas de piezas). Se unen igual que antes con los de al lado y con los bloques.
+- **Columnas más gruesas:** las romanas, de medio bloque de fuste, con la basa y el capitel a juego; las nazaríes y las
+  califales, también más anchas.
+- **Cúpulas:** en *Arquitectura* quedan las cúpulas para pintar (de todos los perfiles y medidas), las de mocárabes y
+  las de baño. Las de cada material ya no salen en el menú: con una cúpula para pintar y un revestimiento de tejado
+  (*Pinturas → Tejados*: pizarra, pizarra azul imperial, escamas, tejas, bronce, oro, cobre, verdín, zinc) se hace lo
+  mismo, por fuera y por dentro a la vez si se quiere. (Las que ya estén puestas en una partida siguen igual.)
+- **Linterna de cúpula en dos piezas:** **cuerpo** (pilares, arcos y cornisa) y **tejadillo**, que se apilan y bajan
+  solas hasta tocar la cúpula. Cada una se pinta entera de un clic, así que el cuerpo y el tejadillo pueden ir de
+  colores distintos (por ejemplo, cuerpo de piedra y tejadillo de oro). La grande de 2 × 2 se pinta también por pisos:
+  abajo el cuerpo, arriba el tejadillo.
+
+- **Columnas pintables:** la nazarí, las pareadas, las califales, las romanas, la inclinada y las de fundición. Como
+  las cúpulas, un clic pinta la columna entera (todos sus lados, sin rayas) y, agachado, toda la columna apilada (solo
+  la columna: no se pasa a una cúpula o una pared de al lado). Las de basa, fuste y capitel por piezas ya se pintaban.
+- **Valla y barandilla de cada estilo:** la modernista, la japonesa, la de metal y la negra de antes van por el centro
+  del bloque y se unen con las de al lado: son vallas, y ahora se llaman **verja de forja modernista**, **valla japonesa
+  roja**, **valla de metal** y **valla negra**. De cada estilo hay además una **barandilla recta** y una **barandilla de
+  escalera** que funcionan como las de hierro: la recta va al borde del bloque hacia el que miras, hace esquinas (con
+  curva o, con clic derecho, con pilar), en U y cerradas; la de escalera sigue la escalera, va al lado que da al vacío
+  (clic derecho: al otro) y empalma con la recta del rellano a la misma altura. Modernista con barrotes y eses de forja,
+  japonesa con pasamanos grueso, travesaños y pilares con remate, y las de metal y negra lisa, de barrotes. En el menú,
+  detrás de su valla.
+- **Barandillas pintables:** todas (rectas, de escalera, modernista, japonesa, de metal, negra) y los barrotes de
+  hierro. Un clic pinta la pieza entera; agachado, toda la barandilla seguida.
+
+### Chimeneas que se curvan
+
+- **Conducto de chimenea** (*Tejados → Chimeneas*), de ladrillo, piedra, ladrillo de toba, piedra de catedral,
+  trencadís y blanco. Se une solo con los conductos de al lado, también tumbado, así que el tiro no tiene que ir recto
+  del fuego a la salida: sube, gira, va de lado por debajo del tejado y vuelve a subir donde quieras.
+  - Donde solo gira (de subir a ir de lado, o al revés) hace un **codo curvo**; dos codos seguidos, un **desvío en S**.
+  - Se abre por abajo hacia el fuego o la chimenea de debajo, y por arriba hacia otra chimenea o un remate. Sin
+    conductos al lado es un tiro recto, como la chimenea de siempre.
+  - **El humo sigue el conducto:** sube donde puede y, si no, va de lado hacia donde el conducto lleva a una salida
+    (si hay ramas, por la que sale, no por la que acaba cerrada). Sale por el remate.
+  - Dos conductos pegados se unen: para dos tiros separados uno al lado del otro, usa la chimenea de siempre.
+  - Se pinta entero de un clic (agachado: todo el conducto seguido).
+- **Remates nuevos**, en ladrillo, piedra, ladrillo de toba y piedra de catedral: **de tejadillo** (a dos aguas de
+  pizarra), **de capuchón** (pirámide escalonada, como en La Mancha), **alpujarreño** (laja de pizarra sobre piedras),
+  **de cornisa** y **con cañón de barro**. Y de chapa: **en H** y **de caperuza**. Los de tejadillo, capuchón,
+  alpujarreño, H y caperuza echan el humo por los lados; los de cornisa y cañón, hacia arriba.
+
+### Lo que se mueve
+
+La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se dibuja aparte y se anima hasta a unos
+70 bloques. No choca con nada: las aspas y las ruedas se atraviesan. Cada jugador la ve moverse por su cuenta.
+
+- **Relojes:** el **reloj de pared** y el **reloj de pie** (este, con su péndulo) tienen ahora las agujas a la hora del
+  juego. Nuevo: el **reloj de torre** (*Adornos*), de **1 × 1, 2 × 2, 3 × 3, 4 × 4 o 5 × 5**: una esfera de un clic
+  contra una pared. **Clic derecho** en cualquier pieza la **ilumina** (da luz y se ve clara de noche); otro, la apaga. En los impares, la pieza del medio va donde apuntas y las agujas, en su centro; en los pares, donde apuntas
+  va la de arriba a la izquierda de las cuatro del medio, y las agujas giran en la esquina donde se juntan.
+- **Campanas** (*Adornos*): **campana** y **campana grande**, con su yugo; cuélgalas de un dintel o una viga. Clic
+  derecho: se balancean y suenan cada vez que llegan a lo alto, cada vez menos hasta pararse. La grande, más grave, se
+  oye más lejos y cuelga hasta el bloque de abajo.
+- **Molinos** (*Energía*): **aspas de molino** (cuatro aspas de lona de cinco bloques, como las de La Mancha) y
+  **molino multipala** (de chapa). Se ponen en la pared (o en el frente de una torre), con el eje hacia fuera; giran
+  siempre, y más deprisa con temporal.
+- **Norias** (*Energía*): **rueda hidráulica de madera** (con palas, 5 bloques de alto) y **noria de cangilones**
+  (con cántaros de barro, 7 de alto). En una pared, con la rueda delante; giran si hay agua debajo, donde llegan las
+  palas o los cántaros, y se paran poco a poco si se la quitas.
+- **Tamaño:** las aspas, el multipala, las norias y las campanas salen grandes; **con la misma pieza en la mano, clic
+  encima** pasa a mediano, a pequeño y otra vez a grande (las campanas pequeñas suenan más agudas). Las ruedas y las
+  aspas se acercan a la pared al encoger, para seguir tocando el eje; una noria pequeña llega menos abajo, así que el
+  agua tiene que estar más cerca del eje. Se guarda en la partida y se copia con ellas.
+
+### Jardines
+
+- **Parterre bordado** (motivo grande de suelo: volutas de boj sobre grava) y **grava de jardín** (*Pinturas → Suelos*).
+- **Laberinto de setos** (*Más herramientas → Jardín*): marca el suelo con Z y X (y el alto, si quieres muros de más de
+  dos) y lleva en la mano el seto. Cada vez sale uno distinto, siempre con salida; entrada y salida en lados opuestos.
+- **Estanque:** **nenúfares con flor** rosa y blanca (*Naturaleza → Agua y líquidos*). El borde redondo, con *Curvas*:
+  una torre de un bloque de alto alrededor del agua.
+- **Pérgolas** de madera y blanca (*Formas → Vigas y postes*): el emparrado de arriba, sobre postes o columnas.
+
+### Interior
+
+- **Chimeneas de salón** de mármol y de piedra (*Luces*): la boca hacia ti; clic derecho la enciende o la apaga, como
+  la hoguera. Encendida alumbra, crepita y echa humo por un conducto puesto encima.
+- **Hammam:** banco de mármol, pila de abluciones (en la pared) y suelo de mármol del hammam; de techo, la cúpula de
+  baño con lucernarios.
+- **Relojes** de pared y de pie, **espejos** de marco dorado y veneciano (*Adornos*), y **lámparas de pie** de bronce y
+  blanca (*Luces*).
 
 ## Novedades de la versión 11
 

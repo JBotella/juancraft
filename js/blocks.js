@@ -79,7 +79,7 @@ const BLOCKS = [];
 // Registro de texturas nuevas: newTile(pintor, fotogramas) reserva casillas del atlas y devuelve
 // el índice. pintor(api, casilla, fotograma) dibuja cada una al construir el atlas. Las animadas
 // ocupan casillas seguidas en la misma fila (el shader avanza de casilla con el tiempo).
-const ATLAS_COLS = 64;
+const ATLAS_COLS = 128;   // casillas por lado del atlas de texturas (versión 12: antes 64, 4096 casillas; ahora 16384)
 const EXTRA_TILES = [];
 let NEXT_TILE = 128;
 function newTile(painter, frames = 1) {
