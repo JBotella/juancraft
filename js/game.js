@@ -5533,7 +5533,7 @@ class Game {
 
   render() {
     this.renderer.clear();
-    if (this.chunks) this.chunks.updateOcclusion(this.camera.position);
+    if (this.chunks) { this.chunks.updateOcclusion(this.camera.position); this.chunks.sortGlass(this.camera.position); }
     this.renderer.render(this.scene, this.camera);
     // Para F3: lo que ha costado dibujar el mundo (la mano, que se dibuja después, no cuenta).
     const ri = this.renderer.info.render;

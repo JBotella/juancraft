@@ -2026,7 +2026,17 @@ STY12.bays = [];
   // Entre lo medieval y lo modernista: base de piedra en saledizo con ménsulas escalonadas (como las ventanas voladas de
   // los castillos), carpintería de hierro verde, una franja de vidriera de colores arriba y tejado apuntado de cobre con
   // verdín, con su pináculo dorado.
-  const vitral = newTile((a, t) => { const C = [[180, 40, 50], [40, 90, 170], [220, 170, 50], [50, 140, 80]]; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, x % 5 === 0 || y % 5 === 0 ? [36, 40, 38] : C[((x / 5) | 0) + ((y / 5) | 0) * 3 & 3], x % 5 === 0 || y % 5 === 0 ? 255 : 200); });
+  // Cuatro paños por bloque, de colores suaves y translúcidos, con plomo fino. El plomo va solo en 0 y 8 (no en 15): al
+  // repetirse, una sola línea en cada junta (con plomo en 0 y en 15 salían dos pegadas, una raya negra gruesa). Cada paño,
+  // con un brillo en su borde de arriba a la izquierda y algo más oscuro en el de abajo a la derecha, como vidrio.
+  const vitral = newTile((a, t) => {
+    const C = [[230, 184, 96], [104, 168, 178], [214, 134, 124], [164, 200, 132]];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (x % 8 === 0 || y % 8 === 0) { a.px(t, x, y, [62, 56, 48], 255); continue; }
+      const u = x % 8, v = y % 8, c = C[(x >> 3) + (y >> 3) * 2], f = u === 1 || v === 1 ? 1.14 : u === 7 || v === 7 ? 0.88 : 1;
+      a.px(t, x, y, c.map((q) => Math.min(255, Math.round(q * f))), 165);
+    }
+  });
   NOPAINT_TILES.add(glass); NOPAINT_TILES.add(vitral);
   const IR = [44, 74, 60], ST = [196, 188, 170], STk = [168, 160, 142], CU = [78, 142, 120], CUk = [60, 116, 98], GOLD = [210, 170, 70], F = IR;
   // Cada capa, un pelo más alta y más baja que la anterior: dos capas no dejan caras en el mismo plano (parpadearían).

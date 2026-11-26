@@ -675,6 +675,25 @@ const escenas = {
     r.forEach((p, i) => { for (let dx = 0; dx < 2; dx++) for (let y = 1; y < 4; y++) { const x = -8 + i * 2 + dx; c[x + ',' + y + ',0'] = PIEDRA; c[x + ',0,0'] = PIEDRA; c[x + ',0,-1'] = PIEDRA; paint.push([x, y, 0, 5, p]); } });
     return [c, 'arriba', paint];
   },
+  // Versión 12: miradores poligonales contra una pared que mira a z- (z = 0), con el hueco abierto detrás (y = 2 y 3) y el
+  // suelo de dentro a y = 1. De derecha a izquierda (x de 14 a -10): dos octogonales juntos, dos hexagonales juntos, un
+  // hexagonal contra una pared de lado (x = -1) y uno octogonal ancho de cinco (lado, tres centros, lado).
+  // capturar.js miradores12 --vistas=0 --objetivo=8,3,-1 --desde=0,0.3,1 --distancia=9
+  miradores12: () => {
+    const c = {}, bay = (n) => BLOCKS.find((d) => d && d.name === n && d.bayItem).bayBase;
+    const O = bay('Mirador octogonal'), H = bay('Mirador hexagonal');
+    for (let x = -14; x < 17; x++) { for (let y = 0; y < 6; y++) c[x + ',' + y + ',0'] = PIEDRA; for (let z = 1; z < 6; z++) c[x + ',1,' + z] = PIEDRA; }
+    const put = (base, x0, cells) => cells.forEach((k, i) => { const x = x0 - i; c[x + ',2,-1'] = base + k * 4 + 2; c[x + ',3,-1'] = base + (3 + k) * 4 + 2; delete c[x + ',2,0']; delete c[x + ',3,0']; });
+    put(O, 14, [0, 1, 2]); put(O, 11, [0, 1, 2]);
+    put(H, 6, [0, 1, 2]); put(H, 3, [0, 1, 2]);
+    for (let y = 1; y < 5; y++) for (let z = -3; z < 0; z++) c['-1,' + y + ',' + z] = PIEDRA;
+    put(H, -2, [0, 1, 2]);
+    put(O, -6, [0, 1, 1, 1, 2]);
+    // Los dos octogonales, con la piedra (parte 2) azul por fuera y roja por dentro (la de dentro, en el sitio de la capa).
+    const paint = [], v = id('Pintura azul Francia') + id('Pintura rojo inglés') * 4194304;
+    for (let x = 9; x <= 14; x++) for (const y of [2, 3]) paint.push([x, y, -1, 2, v]);
+    return [c, 'arriba', paint];
+  },
   techos11b: () => {
     const c = {}, paint = [];
     const t = ['Techo de lamas de madera', 'Techo de cañizo', 'Techo de chapa estampada', 'Bovedilla de ladrillo', 'Casetones octogonales', 'Techo de escayola con florón'].map(id);

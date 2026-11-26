@@ -52,6 +52,21 @@ const MeshWorkers = {
   },
 };
 
+// Hasta dónde (bloques) se reordenan las caras de cristal de lejos a cerca (ChunkManager.sortGlass).
+const GLASS_SORT_DIST = 40;
+// Lo que hace falta para reordenar el cristal de un trozo: el centro de cada cara (cuatro vértices seguidos y seis índices:
+// tri6 de mesher.js, que empieza siempre por el primero) y una copia de los índices que se queda (los de la malla se sueltan
+// en cuanto suben a la tarjeta).
+function glassSortable(g, data) {
+  const idx = data.idx, pos = data.pos, n = (idx.length / 6) | 0, cen = new Float32Array(n * 3);
+  for (let q = 0; q < n; q++) {
+    const v = idx[q * 6] * 3;
+    for (let a = 0; a < 3; a++) cen[q * 3 + a] = (pos[v + a] + pos[v + 3 + a] + pos[v + 6 + a] + pos[v + 9 + a]) / 4;
+  }
+  const out = idx.slice(), attr = new THREE.BufferAttribute(out, 1);
+  g.setIndex(attr);
+  g.userData.glassSort = { n, cen, src: idx.slice(), out, attr, order: new Uint32Array(n), d: new Float32Array(n), qx: NaN, qy: NaN, qz: NaN };
+}
 const MESH_SLOTS = ['solid', 'water', 'mirror', 'glass'];
 const WARM_PER_FRAME = 6;
 // Trozos que hay que rehacer: a menos de esto del jugador (en bloques), en el acto en el hilo principal; más lejos, en los
@@ -160,12 +175,14 @@ class ChunkManager {
       old.geometry.dispose();
       if (!data) { this.scene.remove(old); c[slot] = null; return; }
       old.geometry = geometryFromBuffers(data, true);
+      if (slot === 'glass') glassSortable(old.geometry, data);
       for (const ch of old.children) ch.geometry = old.geometry;
       if (old.visible) this.warmUp(old);
       return;
     }
     if (!data) return;
     const m = new THREE.Mesh(geometryFromBuffers(data, true), material);
+    if (slot === 'glass') glassSortable(m.geometry, data);
     m.matrixAutoUpdate = false;
     m.visible = c.visible && c.occ;
     if (slot === 'water' || slot === 'glass') m.renderOrder = 1;
@@ -179,6 +196,27 @@ class ChunkManager {
     this.scene.add(m);
     c[slot] = m;
     if (m.visible) this.warmUp(m);
+  }
+
+  // Cristal de lejos a cerca: lo transparente no escribe profundidad, así que si un cristal de detrás se dibuja después
+  // del de delante, se pinta encima y parece que el de delante no está. En los trozos cercanos, cada vez que la cámara se
+  // mueve un poco, se reordenan sus caras de cristal (de un trozo a otro ya los ordena three.js, por trozos).
+  sortGlass(cam) {
+    const qx = Math.round(cam.x * 4), qy = Math.round(cam.y * 4), qz = Math.round(cam.z * 4);
+    for (const c of this.chunks) {
+      const m = c.glass;
+      if (!m || !m.visible) continue;
+      const g = m.geometry, s = g.userData.glassSort, bs = g.boundingSphere;
+      if (!s || s.n < 2) continue;
+      if (bs.center.distanceToSquared(cam) > (GLASS_SORT_DIST + bs.radius) ** 2) continue;
+      if (s.qx === qx && s.qy === qy && s.qz === qz) continue;
+      s.qx = qx; s.qy = qy; s.qz = qz;
+      const { cen, src, out, order, d, n } = s;
+      for (let q = 0; q < n; q++) { const dx = cen[q * 3] - cam.x, dy = cen[q * 3 + 1] - cam.y, dz = cen[q * 3 + 2] - cam.z; d[q] = dx * dx + dy * dy + dz * dz; order[q] = q; }
+      order.sort((a, b) => d[b] - d[a]);
+      for (let i = 0; i < n; i++) { const q = order[i] * 6, o = i * 6; for (let k = 0; k < 6; k++) out[o + k] = src[q + k]; }
+      s.attr.needsUpdate = true;
+    }
   }
 
   // Pone en la escena el resultado de mallar el trozo k. r[slot]: toBuffers() o null.

@@ -56,6 +56,8 @@ function decalBox(box, dir) {
 
 // Cuánto se meten hacia dentro las coordenadas de textura de las piezas (en casillas: 1/16 = un píxel).
 const UV_INSET = 0.004;
+// Cuánto (en bloques) se encoge el cristal de balcones y miradores para quedar detrás de su carpintería (mesher, cajas).
+const GLASS_INSET = 0.004;
 const BOX_U = new Float64Array(4), BOX_V = new Float64Array(4);
 const CROSS_ORDER = [[0, 1, 2, 3], [1, 0, 3, 2]];
 
@@ -153,11 +155,15 @@ class MeshBuilder {
     const s = box.s, ox = o ? o[0] : 0, oy = o ? o[1] : 0, oz = o ? o[2] : 0;
     const sx = s ? s[0] : 1, sy = s ? s[1] : 1, sz = s ? s[2] : 1;
     const LU = BOX_U, LV = BOX_V;
+    // box.proj (opcional): la textura de los cantos, como la de esa cara (los cantos de un cristal fino: el color de la
+    // cara grande en ese borde, no otra tira del dibujo).
+    // (Las dos caras grandes, cada una la suya.)
+    const uf = box.proj !== undefined && fi >> 1 !== box.proj >> 1 ? box.proj : fi;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
       const px = ((k[0] ? b[3] : b[0]) - ox) * sx, py = ((k[1] ? b[4] : b[1]) - oy) * sy, pz = ((k[2] ? b[5] : b[2]) - oz) * sz;
       // Coordenadas de textura según la posición dentro del bloque (el trozo de textura que le toca a la pieza).
-      switch (fi) {
+      switch (uf) {
         case 0: LU[i] = 1 - pz; LV[i] = py; break;
         case 1: LU[i] = pz; LV[i] = py; break;
         case 2: LU[i] = px; LV[i] = 1 - pz; break;
@@ -514,7 +520,18 @@ function meshChunk(world, cx, cy, cz) {
               const ppRaw = pv ? PV.p(pv) : null, isTint = !!(ppRaw && ppRaw.kind === 'glassTint'), glassPart = part >= 4;
               const pp = ppRaw && (glassPart ? isTint : !isTint) ? ppRaw : null, dp = pv && part === undefined ? PV.d(pv) : null;
               const tile = pp ? (isTint ? pp.tile : paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi)) : part !== undefined && PART_DEFAULT_TILE.has(box.t) ? PART_DEFAULT_TILE.get(box.t) : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
-              mb.boxFace(x, y, z, fi, tile, f.shade * sky, f.shade * Math.max(glow, blk), box);
+              // Cristal y vidriera de balcones y miradores (finos; en las diagonales, escalones de medio píxel): los cantos, con
+              // la textura de la cara grande, que si no cada escalón sacaba una tira distinta del dibujo (rayas con la vidriera).
+              // (Y la misma sombra: con la de su lado, las diagonales salían estriadas, claro y oscuro en cada escalón.)
+              // Y la caja, un pelo más pequeña (GLASS_INSET): donde coincide con la carpintería (los escalones de las diagonales
+              // de los poligonales), el cristal queda detrás y gana siempre la madera, sin parpadeos.
+              if (glassPart && box.proj === undefined) {
+                const b = box.b, E = GLASS_INSET;
+                box.proj = b[3] - b[0] < b[5] - b[2] ? 0 : 4;
+                box.gs = Object.assign({}, box, { b: [b[0] + E, b[1] + E, b[2] + E, b[3] - E, b[4] - E, b[5] - E] });
+              }
+              const sh = glassPart && fi >> 1 !== box.proj >> 1 ? FACES[box.proj].shade : f.shade;
+              mb.boxFace(x, y, z, fi, tile, sh * sky, sh * Math.max(glow, blk), glassPart ? box.gs : box);
               // La capa de encima, un pelo por fuera de la cara (para que no se pelee con la de debajo).
               if (dp) mb.boxFace(x, y, z, fi, dp.tile, f.shade * sky, f.shade * Math.max(glow, blk), decalBox(box, f.dir));
             }
