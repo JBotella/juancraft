@@ -808,7 +808,8 @@ const PV = {
   // ¿Es válido? (la pintura, si hay, es una pintura; la capa, si hay, es una capa)
   ok: (v) => {
     const p = PV.id(v), d = PV.decal(v), P = BLOCKS[p], D = BLOCKS[d];
-    return v > 0 && (!p || !!(P && P.paint && P.paint.kind !== 'decal')) && (!d || !!(D && D.paint && D.paint.kind === 'decal'));
+    // (En balcones y miradores, en el sitio de la capa va la pintura de dentro, o 65535: sin pintar por dentro; blocks-v12.js.)
+    return v > 0 && (!p || !!(P && P.paint && P.paint.kind !== 'decal')) && (!d || d === 65535 || !!(D && D.paint));
   },
 };
 

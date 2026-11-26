@@ -2357,11 +2357,19 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
   hexagonal** (medio hexágono, a 60°), de tres bloques de ancho y dos de alto, de un clic contra una pared (el del medio
   donde apuntas). Entre lo medieval y lo modernista: base de piedra en saledizo sobre ménsulas escalonadas, cristaleras
   con carpintería de hierro verde y una franja alta (transparente; con el vitral modernista en la mano, de vidriera de
-  colores), cornisa de piedra y tejado de cobre con verdín con
-  pináculo dorado. Con el mirador en la mano, **clic encima**: un piso más a todo lo ancho (el tejado, solo arriba del
-  todo). Se puede entrar, como en los balcones, y se pinta entero.
+  colores), cornisa de piedra y tejado de cobre con verdín (sube medio bloque por encima, como las ménsulas bajan medio por debajo;
+  sin remate, para que le pongas el que quieras). Con el mirador (o
+  una de sus piezas) en la mano, **clic encima**: un piso más a todo lo ancho (el tejado, solo arriba del todo). Se
+  puede entrar, como en los balcones, y se pinta entero. La ventana llega hasta arriba del bloque y contra la pared lleva
+  jambas de piedra a los lados: dos miradores juntos, o uno junto a una pared o al borde del hueco, no dejan ranuras.
+- **Piezas sueltas de los miradores poligonales:** cada uno trae en el menú, detrás, sus tres piezas (**lado
+  izquierdo**, **centro** y **lado derecho**, vistos desde la calle), de dos de alto. Para uno **más ancho**: un lado,
+  tantos centros como quieras y el otro lado (los centros seguidos se juntan en un frente recto). Con la **rueda** (clic
+  central) en una pieza ya puesta, se copia esa pieza.
 - **Balcones y miradores, por partes:** con una pintura se pinta solo la parte donde haces clic: la carpintería (o la
   madera), las molduras y remates, la piedra o el tejado (agachado, esa parte en todo el balcón o mirador seguido).
+  **Por dentro y por fuera, aparte:** si haces clic en una cara de dentro (el suelo, la cara de dentro del antepecho, el
+  techo...), se pinta solo por dentro; en una de fuera, solo por fuera.
   **El cristal** sale transparente; él y **la vidriera**, con un **cristal de color** en la mano (clic derecho, agachado
   o no), se tiñen de ese color en todo el balcón, y se pueden volver a teñir cuantas veces quieras; con el **cristal**
   sin color quedan transparentes, y con el **vitral modernista**, la vidriera de colores. La rasqueta quita la

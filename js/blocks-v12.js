@@ -1847,6 +1847,41 @@ const STY12 = {};
 // galerías de A Coruña) en blanco, verde de forja y madera, y balcón canario abierto, de balaustres torneados.
 // Casillas que no se pintan aunque se pinte la pieza (el cristal y las vidrieras de balcones y miradores: mesher.js).
 const NOPAINT_TILES = new Set();
+// Dentro y fuera: en balcones y miradores, cada parte se pinta por separado por dentro (las caras que miran al hueco del
+// balcón o del mirador, o hacia la casa) y por fuera. withInner marca en cada caja ya girada (inner: un bit por cara,
+// como FACES de mesher.js) las caras de dentro; inside(X, Y, Z) dice, en dieciseisavos y sin girar, si un punto está
+// dentro. La pintura de dentro va en la capa de encima del valor de la parte (PV.decal: en estas piezas no hay capas;
+// INNER_NONE = sin pintar por dentro aunque fuera lo esté; 0 = como fuera, lo de antes).
+const INNER_NONE = 65535;
+// covered(p, X, Y, Z): si el punto queda tapado por otra caja de la misma capa (los escalones de las diagonales de los
+// miradores): en las caras de los lados se miran varios puntos y cuenta lo que se ve de la cara, no su centro.
+function withInner(parts, d, inside, covered) {
+  const out = rotParts(parts, d), rp = (x, z) => { const r = rot16([x, 0, z, x, 0, z], d); return [r[0], r[2]]; };
+  const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const map = DIRS.map(([dx, dy, dz]) => {
+    if (dy) return dy > 0 ? 2 : 3;
+    const a = rp(8, 8), b = rp(8 + dx, 8 + dz), v = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
+    return DIRS.findIndex((q) => q[1] === 0 && q[0] === v[0] && q[2] === v[1]);
+  });
+  parts.forEach((p, i) => {
+    const c = [(p[0] + p[3]) / 2, (p[1] + p[4]) / 2, (p[2] + p[5]) / 2], h = [(p[3] - p[0]) / 2 + 0.05, (p[4] - p[1]) / 2 + 0.05, (p[5] - p[2]) / 2 + 0.05];
+    let m = 0;
+    DIRS.forEach((q, f) => {
+      const P = [c[0] + q[0] * h[0], c[1] + q[1] * h[1], c[2] + q[2] * h[2]];
+      let yes = inside(P[0], P[1], P[2]);
+      if (covered && !q[1]) {
+        const a = q[0] ? 2 : 0, lo = p[a], hi = p[a + 3];
+        let n = 0, k = 0;
+        const N = Math.max(8, Math.ceil((hi - lo) / 0.2));
+        for (let i = 0; i < N; i++) { const S = P.slice(); S[a] = lo + ((i + 0.5) / N) * (hi - lo); if (covered(p, S[0], S[1], S[2])) continue; n++; if (inside(S[0], S[1], S[2])) k++; }
+        if (n) yes = k * 2 >= n;
+      }
+      if (yes) m |= 1 << map[f];
+    });
+    out[i].inner = m;
+  });
+  return out;
+}
 STY12.balconies = [];
 {
   const leftOf = [0, 1, 2, 3].map((d) => { const b = rot16([0, 0, 7, 0.5, 16, 9], d); return b[3] <= 1 ? 3 : b[0] >= 15 ? 1 : b[5] <= 1 ? 0 : 2; });
@@ -1858,7 +1893,9 @@ STY12.balconies = [];
     const group = 'balcon:' + name, { corbels, roof, cont = [], hL = 16, hU = 12 } = o;
     // Formas: [orientación][lados unidos][con algo encima (arriba) o debajo (abajo)].
     const shapes = (parts, kind, opt, alt) => [0, 1, 2, 3].map((d) => [0, 1, 2, 3].map((m) => [0, 1].map((v) =>
-      rotParts(separateParts([...parts, ...(v ? alt : opt), ...(m & 1 ? [] : sides[kind](0, v)), ...(m & 2 ? [] : sides[kind](15, v))]), d))));
+      withInner(separateParts([...parts, ...(v ? alt : opt), ...(m & 1 ? [] : sides[kind](0, v)), ...(m & 2 ? [] : sides[kind](15, v))]), d,
+        // (Dentro: detrás del frente, por encima del suelo y, arriba del todo, por debajo de la cornisa.)
+        (X, Y, Z) => X > 0 && X < 16 && Z < 14.3 && Y > 0 && Y < (kind === 'upper' && !v ? 11 : 16)))));
     const LOW = shapes(lower, 'lower', corbels, []), UP = shapes(upper, 'upper', roof, cont);
     const colRef = (kind, m) => { const h = kind === 'lower' ? hL : hU, y0 = kind === 'lower' ? 1.5 : 0, out = kind === 'lower' ? [[0, 0, 0, 16, 1.5, 15.5]] : [];
       if (h > y0) { out.push([0, y0, 13.5, 16, h, 15.5]); if (!(m & 1)) out.push([0, y0, 0, 1, h, 15.5]); if (!(m & 2)) out.push([15, y0, 0, 16, h, 15.5]); } return out; };
@@ -1994,15 +2031,31 @@ STY12.bays = [];
   const IR = [44, 74, 60], ST = [196, 188, 170], STk = [168, 160, 142], CU = [78, 142, 120], CUk = [60, 116, 98], GOLD = [210, 170, 70], F = IR;
   // Cada capa, un pelo más alta y más baja que la anterior: dos capas no dejan caras en el mismo plano (parpadearían).
   // (y también un pelo más estrecha en horizontal: ni de lado coinciden)
-  const L = (layers) => layers.flatMap((arr, i) => arr.map((b) => { const e = i * 0.003; return [b[0] + e, b[1] - i * 0.004, b[2] + e, b[3] - e, b[4] + i * 0.004, b[5] - e, b[6]]; }));
+  // (Salvo en los bordes de la pieza, X = 0 y 16, y entre las filas de medio píxel (en Z, solo en el frente): ahí cada
+  // capa llega justo y toca lo de al lado, sin rendija por la que se vea lo de dentro.)
+  const L = (layers) => layers.flatMap((arr, i) => arr.map((b) => { const e = i * 0.003; return [b[0] <= 0 ? b[0] : b[0] + e, b[1] - i * 0.004, b[2], b[3] >= 16 ? b[3] : b[3] - e, b[4] + i * 0.004, b[5] >= 15.99 ? b[5] - e : b[5], b[6], b[7]]; }));
+  // Piezas sueltas (STY12.bayPieces): cada una de las tres, de dos de alto, para componer miradores más anchos (un extremo,
+  // tantas del medio como se quiera y el otro extremo). Sus ids, al final del archivo (para no mover los de después).
+  STY12.bayPieces = [];
   const bay = (name, k) => {
     const a = 16 - 16 * k, n = Math.hypot(1, k), xl = (z) => a + k * z, xr = (z) => 48 - a - k * z;
-    const dist = (X, Z) => Math.min((X - xl(Z)) / n, (xr(Z) - X) / n, 16 - Z);   // a lo de fuera (negativa: fuera)
-    const inside = (X, Z) => Z >= 0 && dist(X, Z) > 0, band = (t) => (X, Z) => inside(X, Z) && dist(X, Z) < t;
-    const grown = (e) => (X, Z) => Z >= 0 && dist(X, Z) > -e, inset = (e) => (X, Z) => Z >= 0 && dist(X, Z) > e;
-    // Parteluces: en las cuatro esquinas del polígono y en medio de cada lado.
-    const pts = [[a, 0.5], [16, 15.5], [32, 15.5], [48 - a, 0.5], [24, 15.5], [(a + 16) / 2, 8], [48 - (a + 16) / 2, 8]];
-    const post = (X, Z) => inside(X, Z) && pts.some(([px, pz]) => Math.abs(X - px) < 1 && Math.abs(Z - pz) < 1);
+    // La geometría de una pieza: dL y dR quitan la diagonal de ese lado (una pieza del medio junto a otra del medio: el
+    // mirador sigue recto, más ancho).
+    const geo = (dL, dR) => {
+      const dist = (X, Z) => Math.min(dL ? 99 : (X - xl(Z)) / n, dR ? 99 : (xr(Z) - X) / n, 16 - Z);   // a lo de fuera (negativa: fuera)
+      const inside = (X, Z) => Z >= 0 && dist(X, Z) > 0, band = (t) => (X, Z) => inside(X, Z) && dist(X, Z) < t;
+      const grown = (e) => (X, Z) => Z >= 0 && dist(X, Z) > -e, inset = (e) => (X, Z) => Z >= 0 && dist(X, Z) > e;
+      // Parteluces: en las cuatro esquinas del polígono y en medio de cada lado.
+      const pts = [[a, 0.5], [16, 15.5], [32, 15.5], [48 - a, 0.5], [24, 15.5], [(a + 16) / 2, 8], [48 - (a + 16) / 2, 8]];
+      const post = (X, Z) => inside(X, Z) && pts.some(([px, pz]) => Math.abs(X - px) < 1 && Math.abs(Z - pz) < 1);
+      // Jamba: junto a la pared, lo que queda fuera entre el borde de la pieza y la diagonal (en los extremos: así no queda
+      // una ranura abierta ni con otro mirador al lado ni contra el borde del hueco de la pared o una pared de lado).
+      const jamb = (X, Z) => Z >= 0 && Z < 1.6 && dist(X, Z) <= 0;
+      return { dist, inside, band, grown, inset, post, jamb };
+    };
+    // m (solo en la del medio): bit 1, que a su izquierda (X = 0 de la pieza) sigue otra del medio; bit 2, a la derecha.
+    // Por ese lado, sin diagonal. Los extremos llevan siempre su jamba.
+    const G = (c, m) => (c === 1 ? geo(m & 1, m & 2) : geo(0, 0)), hasJamb = (c) => c !== 1;
     // Cajas de una capa (de y0 a y1) en la pieza c: filas de medio píxel a lo largo de Z, tramos seguidos en X, y las
     // filas iguales seguidas, juntas. (Medio píxel: en las diagonales, los escalones se tocan y la cristalera, los
     // travesaños y el zócalo se ven seguidos.)
@@ -2019,33 +2072,54 @@ STY12.bays = [];
       for (let z = 0; z <= rows.length; z++) {
         const runs = z < rows.length ? rows[z] : [], keys = new Set(runs.map((r) => r.join()));
         for (const [key, b] of [...open]) if (!keys.has(key)) { out.push(b); open.delete(key); }
-        for (const r of runs) { const key = r.join(); if (open.has(key)) open.get(key)[5] = (z + 1) * R; else open.set(key, [r[0] * R, y0, z * R, r[1] * R, y1, (z + 1) * R, t]); }
+        for (const r of runs) { const key = r.join(); if (open.has(key)) open.get(key)[5] = (z + 1) * R; else open.set(key, [r[0] * R, y0, z * R, r[1] * R, y1, (z + 1) * R, t, (X, Z) => Z >= 0 && Z < z1 && pred(16 * c + X, Z)]); }
       }
       return out;
     };
+    // (La jamba va sin el pelo de L, para que llegue justo al borde de la pieza y toque la del mirador de al lado.)
     // Abajo: las ménsulas (el polígono, cada vez más metido hacia la pared), el suelo, el antepecho de piedra con su
     // albardilla y la cristalera con sus parteluces de hierro.
-    const lowerParts = (c, v) => L([...(v ? [] : [rast(c, inset(7.5), -7.5, -5.5, STk), rast(c, inset(5), -5.5, -3.5, ST), rast(c, inset(2.5), -3.5, -1.5, ST), rast(c, grown(0.5), -1.5, 0, STk, 17)]),
-      rast(c, inside, 0, 1.5, ST), rast(c, band(1.6), 1.5, 7, ST), rast(c, (X, Z) => grown(0.4)(X, Z) && dist(X, Z) < 2.1, 7, 7.8, STk, 17), rast(c, band(0.8), 7.8, 16, glass),
-      rast(c, band(1.1), 12, 12.5, IR), rast(c, post, 7.8, 16, IR)]);
+    const lowerParts = (c, v, m = 0) => {
+      const { inside, band, grown, inset, post, jamb, dist } = G(c, m);
+      return [...L([...(v ? [] : [rast(c, inset(7.5), -7.5, -5.5, STk), rast(c, inset(5), -5.5, -3.5, ST), rast(c, inset(2.5), -3.5, -1.5, ST), rast(c, grown(0.5), -1.5, 0, STk, 17)]),
+        rast(c, inside, 0, 1.5, ST), rast(c, band(1.6), 1.5, 7, ST), rast(c, (X, Z) => grown(0.4)(X, Z) && dist(X, Z) < 0.8, 7, 7.8, STk, 17), rast(c, (X, Z) => dist(X, Z) >= 0.8 && dist(X, Z) < 2.1, 7, 7.8, STk), rast(c, band(0.8), 7.8, 16, glass),
+        rast(c, band(1.1), 12, 12.5, IR), rast(c, post, 7.8, 16, IR)]),
+        ...(hasJamb(c) ? [...rast(c, jamb, v ? 0 : -1.5, 16, ST)] : [])];
+    };
     // Arriba: con otro piso encima, la cristalera hasta arriba; si no, la vidriera, la cornisa de piedra y el tejado
-    // apuntado de cobre (escalonado hasta casi juntarse), con el pináculo en la pieza del medio.
-    const upperParts = (c, v) => v ? L([rast(c, band(0.8), 0, 16, glass), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 9, 9.5, IR), rast(c, post, 0, 16, IR)])
-      : L([rast(c, band(0.8), 0, 6.5, glass), rast(c, band(0.8), 6.5, 10.3, vitral), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 6.2, 6.6, IR), rast(c, post, 0, 10.5, IR),
-        rast(c, (X, Z) => grown(0.6)(X, Z) && dist(X, Z) < 1.8, 10.5, 11.3, STk, 17), rast(c, grown(1.0), 11.3, 12.2, CUk, 17), rast(c, inset(1.5), 12.2, 13, CU), rast(c, inset(3), 13, 13.8, CU),
-        rast(c, inset(4.5), 13.8, 14.6, CU), rast(c, inset(6), 14.6, 15.4, CU), rast(c, inset(7.5), 15.4, 16, CUk),
-        c === 1 ? [[7.4, 16, 2.6, 8.6, 18.5, 3.8, GOLD], [7, 18.5, 2.2, 9, 19.6, 4.2, GOLD]] : []]);
-    const colParts = (c, kind) => kind === 'lower' ? [...rast(c, inside, 0, 1.5, ST), ...rast(c, band(1.2), 1.5, 16, ST)] : rast(c, band(1.2), 0, 12, ST);
+    // apuntado de cobre (escalonado, hasta medio bloque más arriba; sin remate: se le puede poner uno encima).
+    const upperParts = (c, v, m = 0) => {
+      const { band, grown, inset, post, jamb, dist } = G(c, m), J = hasJamb(c);
+      if (v) return [...L([rast(c, band(0.8), 0, 16, glass), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 9, 9.5, IR), rast(c, post, 0, 16, IR)]), ...(J ? rast(c, jamb, 0, 16, ST) : [])];
+      // La ventana llega hasta arriba de la pieza (la cristalera, la vidriera, la cornisa y el alero) y el tejado va entero
+      // encima, medio bloque más (como las ménsulas bajan medio por debajo): en el hueco de la pared no queda nada abierto.
+      return [...L([rast(c, band(0.8), 0, 9, glass), rast(c, band(0.8), 9, 13.8, vitral), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 8.7, 9.1, IR), rast(c, post, 0, 14, IR),
+        rast(c, (X, Z) => grown(0.6)(X, Z) && dist(X, Z) < 0.8, 14, 15, STk, 17), rast(c, (X, Z) => dist(X, Z) >= 0.8 && dist(X, Z) < 1.8, 14, 15, STk), rast(c, grown(1.0), 15, 16, CUk, 17),
+        ...[1, 2, 3, 4, 5, 6].map((i) => rast(c, inset(1.3 * i), 16 + (i - 1) * 4 / 3, 16 + i * 4 / 3, i === 6 ? CUk : CU))]),
+        ...(J ? rast(c, jamb, 0, 16, ST) : [])];
+    };
+    const colParts = (c, kind, m) => { const { inside, band } = G(c, m); return kind === 'lower' ? [...rast(c, inside, 0, 1.5, ST), ...rast(c, band(1.2), 1.5, 16, ST)] : rast(c, band(1.2), 0, 12, ST); };
     const base = newIds(24), group = 'bay:' + name, item = newIds(1);
-    const S = {};
     for (const kind of ['lower', 'upper']) for (let c = 0; c < 3; c++) for (let d = 0; d < 4; d++) {
       const id = base + ((kind === 'lower' ? 0 : 3) + c) * 4 + d;
-      const shapes = [0, 1].map((v) => rotParts(kind === 'lower' ? lowerParts(c, v) : upperParts(c, v), d));
-      const col = colParts(c, kind).map((b) => box(rot16(b.slice(0, 6), d)));
-      if (!shapes[0].length) continue;
-      defBlock(id, name, colorTile(ST), { shape: 'boxes', boxes: shapes[0], opaque: false, blocksLight: false, cullSelf: false, solid: true, transparent: true, sound: 'glass',
+      // shapes[m][v]: v, si hay otro piso del mirador debajo (abajo) o encima (arriba).
+      // (Dentro: en el polígono, pasada la cristalera o el antepecho, y en el alto de la pieza; o hacia la casa.)
+      const inn = (m) => { const g = G(c, m); return (X, Y, Z) => Y > 0.2 && Y < 16 && (Z < 0 || (g.inside(16 * c + X, Z) && g.dist(16 * c + X, Z) > 0.3)); };
+      // (Tapado: en la rejilla de medio píxel con la que se hizo la capa, como en rast.)
+      const snap = (v) => (Math.floor(v / R) + 0.5) * R, cov = (p, X, Y, Z) => !!p[7] && p[7](snap(X), snap(Z));   // (también lo de la pieza de al lado: X fuera de 0-16)
+      const shapes = [0, 1, 2, 3].map((m) => [0, 1].map((v) => withInner(kind === 'lower' ? lowerParts(c, v, m) : upperParts(c, v, m), d, inn(m), cov)));
+      const cols = [0, 1, 2, 3].map((m) => colParts(c, kind, m).map((b) => box(rot16(b.slice(0, 6), d))));
+      if (!shapes[0][0].length) continue;
+      // Lo de al lado: a la izquierda de la pieza (su X = 0), en -DIR_XZ[d + 1]; a la derecha, en +.
+      const [lx, lz] = DIR_XZ[(d + 1) % 4];
+      const mid = (b) => b.bayBase === base && b.bayDir === d && b.bayKind === kind && b.bayCell === 1;
+      defBlock(id, name, colorTile(ST), { shape: 'boxes', boxes: shapes[0][0], opaque: false, blocksLight: false, cullSelf: false, solid: true, transparent: true, sound: 'glass',
         item, kitPiece: true, domeAt: true, paintGroup: group, bayKind: kind, bayCell: c, bayDir: d, bayBase: base,
-        shapeFn: (get, x, y, z, i, collide) => (collide ? col : shapes[BLOCKS[get(x, kind === 'lower' ? y - 1 : y + 1, z)].paintGroup === group ? 1 : 0]) });
+        shapeFn: (get, x, y, z, i, collide) => {
+          const nb = (s) => BLOCKS[get(x + lx * s, y, z + lz * s)];
+          const m = c === 1 ? (mid(nb(-1)) ? 1 : 0) + (mid(nb(1)) ? 2 : 0) : 0;
+          return collide ? cols[m] : shapes[m][BLOCKS[get(x, kind === 'lower' ? y - 1 : y + 1, z)].paintGroup === group ? 1 : 0];
+        } });
       PAINTABLE_CACHE[id] = 0;
     }
     // El mirador del menú: de un clic, tres de ancho y dos de alto; el del medio, donde apuntas.
@@ -2056,6 +2130,7 @@ STY12.bays = [];
     // Icono: el mirador entero (las tres piezas de abajo, a un tercio de ancho).
     BLOCKS[item].itemBoxes = rotParts([0, 1, 2].flatMap((c) => lowerParts(c, 1).map((b) => [(b[0] + 16 * c) / 3, b[1], b[2] / 3 + 5, (b[3] + 16 * c) / 3, b[4], b[5] / 3 + 5, b[6]])), 2);
     STY12.bays.push(item);
+    STY12.bayPieces.push({ name, base, item, lowerParts });
     return item;
   };
   bay('Mirador octogonal', 1);
@@ -2234,6 +2309,30 @@ const HANGING = new Set();
       }
       return bs;
     };
+  }
+}
+
+// ---------- Miradores poligonales: piezas sueltas ----------
+// Cada pieza del mirador (lado izquierdo, centro y lado derecho, vistos desde la calle), suelta y de dos de alto: para
+// componer uno más ancho (un lado, tantos centros como se quiera y el otro lado; los centros seguidos se juntan en uno
+// recto) o para rehacer un trozo. Con la rueda (clic central) en una pieza puesta, se copia esa pieza. (Ids aquí, al
+// final: los de antes no se mueven y las partidas guardadas siguen igual.)
+{
+  const SIDE = ['lado izquierdo', 'centro', 'lado derecho'];
+  for (const { name, base, item, lowerParts } of STY12.bayPieces) {
+    const ids = [0, 1, 2].map((c) => {
+      const id = newIds(1);
+      defBlock(id, name + ': ' + SIDE[c], colorTile([196, 188, 170]), { shape: 'boxes', boxes: rotParts(lowerParts(c, 1), 0), opaque: false, cullSelf: false, sound: 'glass',
+        kit: { size: '1 de ancho y 2 de alto, contra una pared (deja el sitio libre)', cells: (x, y, z, f) => [[x, y, z, base + c * 4 + f], [x, y + 1, z, base + (3 + c) * 4 + f]] },
+        bayPiece: c, bayBase: base });
+      BLOCKS[id].itemBoxes = rotParts(lowerParts(c, 1), 2);
+      for (const row of [0, 3]) for (let d = 0; d < 4; d++) if (BLOCKS[base + (row + c) * 4 + d]) BLOCKS[base + (row + c) * 4 + d].item = id;
+      return id;
+    });
+    for (const t of INVENTORY_TABS) for (const g of t.groups || []) {
+      const k = g.items.indexOf(item);
+      if (k >= 0) { g.items.splice(k + 1, 0, ...ids); t.items = t.groups.flatMap((x) => x.items); }
+    }
   }
 }
 

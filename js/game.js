@@ -2613,16 +2613,17 @@ class Game {
     let best = null, bt = Infinity;
     for (const bx of this.world.shapeBoxes(h.x, h.y, h.z, h.id) || BLOCKS[h.id].boxes || []) {
       const b = bx.b, lo = [h.x + b[0], h.y + b[1], h.z + b[2]], hi = [h.x + b[3], h.y + b[4], h.z + b[5]], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
-      let t0 = -Infinity, t1 = Infinity;
+      let t0 = -Infinity, t1 = Infinity, ax = 0;
       for (let a = 0; a < 3; a++) {
         if (Math.abs(D[a]) < 1e-9) { if (O[a] < lo[a] || O[a] > hi[a]) { t0 = Infinity; break; } continue; }
         let ta = (lo[a] - O[a]) / D[a], tb = (hi[a] - O[a]) / D[a];
         if (ta > tb) [ta, tb] = [tb, ta];
-        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+        if (ta > t0) { t0 = ta; ax = a; }
+        t1 = Math.min(t1, tb);
       }
       // (Casi a la vez, mejor lo macizo que el cristal: el parteluz va en el mismo plano que la cristalera.)
       const glassy = (q) => q && q.t !== undefined && NOPAINT_TILES.has(q.t);
-      if (t0 <= t1 && t1 > 0 && (t0 < bt - 0.02 || (t0 < bt + 0.02 && glassy(best) && !glassy(bx)))) { bt = Math.min(bt, t0); best = bx; }
+      if (t0 <= t1 && t1 > 0 && (t0 < bt - 0.02 || (t0 < bt + 0.02 && glassy(best) && !glassy(bx)))) { bt = Math.min(bt, t0); best = bx; this.boxFace = [D[ax] > 0 ? 1 : 0, D[ax] > 0 ? 3 : 2, D[ax] > 0 ? 5 : 4][ax]; }
     }
     return best;
   }
@@ -2643,16 +2644,30 @@ class Game {
   }
 
   // Pintar un balcón o mirador por partes: la parte donde se hace clic (agachado, en todo el balcón seguido).
+  // Por dentro y por fuera, aparte: según la cara apuntada (box.inner, blocks-v12.js), la pintura de dentro (en el sitio de
+  // la capa) o la de fuera. (Capas de desgaste, aquí no.)
   paintByParts(h, id, def) {
     const w = this.world, p = this.partUnderCursor(h);
     if (p >= 4 && !def.scraper) { this.toast('El cristal se tiñe con un cristal de color en la mano (clic derecho); con cristal sin color, transparente'); return; }
+    if (this.paintIsDecal(def)) { this.toast('En balcones y miradores no se ponen capas de desgaste'); return; }
+    const bx = this.boxUnderCursor(h), inner = p < 4 && !!(bx && bx.inner && (bx.inner >> this.boxFace) & 1);
+    const innerNew = (cur) => {
+      const di = PV.decal(cur), P = di && di !== INNER_NONE ? PV.p(di) : null;
+      if (def.scraper) { const has = P || (!di && PV.p(cur)); return has && (P || PV.p(cur)).kind === def.scraper ? PV.make(PV.id(cur), PV.rot(cur), INNER_NONE, PV.sub(cur)) : null; }
+      return di === id ? null : PV.make(PV.id(cur), PV.rot(cur), id, PV.sub(cur));
+    };
     const list = [];
-    for (const [x, y, z] of this.partCells(h, this.player.sneaking)) { const v = this.paintNew(w.paintAt(x, y, z, p), id, def, false); if (v !== null) list.push([x, y, z, p, v]); }
+    for (const [x, y, z] of this.partCells(h, this.player.sneaking)) { const cur = w.paintAt(x, y, z, p);
+      let v = inner ? innerNew(cur) : this.paintNew(cur, id, def, false);
+      // Lo de fuera no cambia lo de dentro: si dentro iba como fuera, se queda con lo que tenía (o sin pintar).
+      if (v !== null && !inner && p < 4 && !PV.decal(v)) v = PV.make(PV.id(v), PV.rot(v), PV.id(cur) && PV.p(cur) ? PV.id(cur) : INNER_NONE, PV.sub(v));
+      if (v !== null) list.push([x, y, z, p, v]);
+    }
     const n = this.applyPaint(list);
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
     const names = ['la carpintería', 'las molduras y remates', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
-    this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
+    this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (p < 4 ? (inner ? ' por dentro' : ' por fuera') : '') + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
   }
 
   paintDome(h, id, def, f) {
@@ -3115,11 +3130,17 @@ class Game {
       this.swingT = 1;
       return;
     }
-    // Con un mirador poligonal en la mano, clic encima de uno (blocks-v12.js): un piso más a todo lo ancho (sus tres piezas).
-    if (tdef.bayKind && BLOCKS[itemOf(id)].bayItem && BLOCKS[itemOf(id)].bayBase === tdef.bayBase && h.n[1] === 1 && !this.player.sneaking) {
+    // Con un mirador poligonal (o una de sus piezas sueltas) en la mano, clic encima de uno (blocks-v12.js): un piso más a
+    // todo lo ancho (todas sus piezas seguidas en esa fila, aunque sea más ancho de tres).
+    const hb = BLOCKS[itemOf(id)];
+    if (tdef.bayKind && (hb.bayItem || hb.bayPiece !== undefined) && hb.bayBase === tdef.bayBase && h.n[1] === 1 && !this.player.sneaking) {
       const [lx, lz] = DIR_XZ[(tdef.bayDir + 1) % 4], cells = [];
-      for (let c = 0; c < 3; c++) { const x = h.x + lx * (c - tdef.bayCell), z = h.z + lz * (c - tdef.bayCell); cells.push([x, h.y + 1, z, tdef.bayBase + (3 + c) * 4 + tdef.bayDir]); }
-      if (cells.some(([x, y, z]) => !w.inBounds(x, y, z) || !isReplaceable(w.get(x, y, z)))) { this.toast('No cabe: hacen falta tres bloques libres encima'); return; }
+      const same = (s) => { const b = BLOCKS[w.get(h.x + lx * s, h.y, h.z + lz * s)]; return b.bayBase === tdef.bayBase && b.bayDir === tdef.bayDir && b.bayKind === tdef.bayKind; };
+      let s0 = 0, s1 = 0;
+      while (s0 > -64 && same(s0 - 1)) s0--;
+      while (s1 < 64 && same(s1 + 1)) s1++;
+      for (let s = s0; s <= s1; s++) { const x = h.x + lx * s, z = h.z + lz * s, b = BLOCKS[w.get(x, h.y, z)]; cells.push([x, h.y + 1, z, tdef.bayBase + (3 + b.bayCell) * 4 + tdef.bayDir]); }
+      if (cells.some(([x, y, z]) => !w.inBounds(x, y, z) || !isReplaceable(w.get(x, y, z)))) { this.toast('No cabe: hacen falta ' + cells.length + ' bloques libres encima'); return; }
       this.bulk((p) => { for (const [x, y, z, i] of cells) p(x, y, z, i); });
       Sound.block('place', 'glass'); this.swingT = 1;
       return;
@@ -4139,7 +4160,7 @@ class Game {
     const main = BLOCKS[h.id].ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : null;
     if (BLOCKS[h.id].ghost && !main) return;
     const pv = !main && h.n && !this.player.sneaking ? this.world.paintAt(h.x, h.y, h.z, this.faceOfNormal(h.n)) : 0;
-    let painted = pv ? PV.id(pv) || PV.decal(pv) : 0;
+    let painted = pv ? PV.id(pv) || (PV.decal(pv) !== INNER_NONE ? PV.decal(pv) : 0) : 0;
     // En un bloque pintado: el primer clic copia la pintura; otro clic en la misma cara, con esa pintura ya en la mano,
     // copia el bloque (y otro, otra vez la pintura). Apuntando a otro sitio, se empieza por la pintura.
     const spot = h.n ? this.cellKey(h.x, h.y, h.z) + ':' + this.faceOfNormal(h.n) : '';

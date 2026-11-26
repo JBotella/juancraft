@@ -497,7 +497,9 @@ function meshChunk(world, cx, cy, cz) {
                 const fx = x + f.dir[0], fy = y + f.dir[1], fz = z + f.dir[2];
                 blk = !LIGHT_STOP[id] ? blkAt(x, y, z) : LIGHT_HALF[world.get(fx, fy, fz)] ? halfFaceLight(x, y, z, fx, fy, fz, box.b[1] + box.b[4] >= 1 || def.roof || def.ridge) : blkAt(fx, fy, fz);
               }
-              const mb = def.transparent ? (def.liquid ? water : glass) : def.mirror ? mirror : solid;
+              // (Balcones y miradores con cristal: solo el cristal va en la malla transparente; lo macizo, en la normal, que si no a
+              // veces se ve por delante lo de detrás.)
+              const mb = def.transparent && !(def.partPaint && box.t !== undefined && !NOPAINT_TILES.has(box.t)) ? (def.liquid ? water : glass) : def.mirror ? mirror : solid;
               // box.anim: solo esta caja va animada (el chorro de una fuente: su casilla tiene los fotogramas).
               mb.anim = def.animated ? true : box.anim || false;
               // box.t: casilla propia de esta caja (muebles y comida de varios colores).
@@ -505,7 +507,10 @@ function meshChunk(world, cx, cy, cz) {
               // Balcones y miradores (blocks-v12.js): cada parte (por su color) tiene su casilla de pintura; el cristal y la
               // vidriera, solo los tintes de cristal (y quedan transparentes). Lo demás, por caras.
               const part = def.partPaint && box.t !== undefined ? PART_TILE.get(box.t) : undefined, slot = part !== undefined ? part : fi;
-              const pv = pkb >= 0 ? world.paint.get(pkb + slot) || 0 : 0;
+              const pv0 = pkb >= 0 ? world.paint.get(pkb + slot) || 0 : 0;
+              // Por dentro (box.inner), la pintura de dentro, que va en el sitio de la capa (INNER_NONE: sin pintar; 0: como fuera).
+              let pv = pv0;
+              if (pv0 && part !== undefined && part < 4 && box.inner && (box.inner >> fi) & 1) { const di = PV.decal(pv0); pv = di === INNER_NONE ? 0 : di && PV.p(di) ? di : pv0; }
               const ppRaw = pv ? PV.p(pv) : null, isTint = !!(ppRaw && ppRaw.kind === 'glassTint'), glassPart = part >= 4;
               const pp = ppRaw && (glassPart ? isTint : !isTint) ? ppRaw : null, dp = pv && part === undefined ? PV.d(pv) : null;
               const tile = pp ? (isTint ? pp.tile : paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi)) : part !== undefined && PART_DEFAULT_TILE.has(box.t) ? PART_DEFAULT_TILE.get(box.t) : box.t !== undefined ? box.t : box.wall ? wallTile(world, x, y, z, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : tex[fi];
