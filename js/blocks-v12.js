@@ -1165,6 +1165,9 @@ const FLUE12 = {};
     if (!m) return m | UP | DOWN;
     if (above.chimney) m |= UP;
     if (below.chimney || below.emitter) m |= DOWN;
+    // El final de un tramo tumbado (un solo conducto al lado y nada arriba ni abajo): abierto también por la punta, como un
+    // tubo recto (como el suelto, que se abre arriba y abajo). Así se ve el hueco mientras se va trazando el recorrido.
+    if (m === 1 || m === 2 || m === 4 || m === 8) m |= 1 << ((Math.log2(m) + 2) % 4);
     return m;
   };
   // Voxeles de 1/16: macizo o no, según la máscara; luego se juntan en cajas.
