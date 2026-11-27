@@ -690,7 +690,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     }
 
     // ---------- Miradores por partes (versión 12): la parte bajo la mira, y el cristal con un cristal de color ----------
-    {
+    for (const MIR of ['Mirador octogonal', 'Mirador hexagonal']) {
       const c = {};
       for (let x = -10; x < 10; x++) for (let z = -14; z < 6; z++) c[x + ',0,' + z] = PIEDRA;
       const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
@@ -699,15 +699,48 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         const C = BLOCKS.findIndex((d) => d && d.name === 'Piedra');
         g.bulk((p) => { for (let x = -4; x < 4; x++) for (let y = -2; y < 6; y++) p(X + x, Y + y, Z, C); });
         g.player.sneaking = false; g.lastDir = { x: 0, y: 0, z: -1 };
-        g.placeKit(BLOCKS[BLOCKS.findIndex((d) => d && d.name === 'Mirador octogonal' && d.bayItem)].kit, X, Y, Z + 1);
+        g.placeKit(BLOCKS[BLOCKS.findIndex((d) => d && d.name === '${MIR}' && d.bayItem)].kit, X, Y, Z + 1);
         const red = V11.paints.wall.find((i) => /rojo inglés/.test(BLOCKS[i].name)), h = { x: X, y: Y, z: Z + 1, id: w.get(X, Y, Z + 1), n: [0, 0, 1] };
         const aim = (px, py, tx, ty) => { g.camera.position.set(px, py, Z + 6); g.camera.lookAt(tx, ty, Z + 1.97); g.camera.updateMatrixWorld(); };
         aim(X + 0.5, Y + 0.75, X + 0.5, Y + 0.75); const hierro = g.partUnderCursor(h); g.player.sneaking = true; g.paintFace(h, red, BLOCKS[red]); g.player.sneaking = false;
         aim(X + 0.3, Y + 0.62, X + 0.3, Y + 0.62); const cristal = g.partUnderCursor(h); g.hotbar[g.slot] = COLORED.glass + 11; g.target = h; g.placeBlock();
         const at = (s) => { const v = w.paintAt(X - 1, Y + 1, Z + 1, s); return v ? BLOCKS[PV.id(v)].name : '-'; };
         return { hierro, cristal, s0: at(0), s2: at(2), s4: at(4) }; })()`);
-      comp('miradores por partes: se pinta solo la carpintería (en todo el mirador, agachado) y el cristal se tiñe con un cristal de color',
+      comp(MIR + ' por partes: se pinta solo la carpintería (en todo el mirador, agachado) y el cristal se tiñe con un cristal de color',
         r.hierro === 0 && r.cristal === 4 && /rojo inglés/.test(r.s0) && r.s2 === '-' && /Tinte de cristal/.test(r.s4), JSON.stringify(r));
+    }
+
+    // ---------- Ctrl + clic (versión 12): como agachado, también volando (ahí Mayús es bajar) ----------
+    {
+      const c = {};
+      for (let x = -4; x < 4; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+      for (let x = -1; x < 2; x++) for (let y = 1; y < 4; y++) c[x + ',' + y + ',-2'] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy}, Z = ${o.oz} - 2;
+        const paint = V11.paints.wall[0];
+        g.player.flying = true; g.player.sneaking = false; g.keys.ControlLeft = true;
+        g.hotbar[g.slot] = paint; g.target = { x: X, y: Y + 2, z: Z, id: w.get(X, Y + 2, Z), n: [0, 0, 1] };
+        g.doMouseAction(2); g.keys.ControlLeft = false;
+        let n = 0; for (let x = -1; x < 2; x++) for (let y = 1; y < 4; y++) if (w.paintAt(X + x, Y + y, Z, 4)) n++;
+        return { caras: n, agachadoDespues: g.player.sneaking }; })()`);
+      comp('Ctrl + clic volando hace lo de agachado: pinta toda la pared seguida (9 caras)', r.caras === 9 && !r.agachadoDespues, JSON.stringify(r));
+    }
+
+    // ---------- Chapados (versión 12): agachado, solo por el mismo material ----------
+    {
+      const c = {};
+      for (let x = -4; x < 4; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy}, Z = ${o.oz} - 2;
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n);
+        const T = id('Tierra'), L = id('Ladrillos'), ch = id('Chapado de sillería gótica');
+        g.bulk((p) => { for (let x = -2; x < 3; x++) { for (let y = 1; y < 3; y++) p(X + x, Y + y, Z, T); for (let y = 3; y < 5; y++) p(X + x, Y + y, Z, L); } });
+        g.player.sneaking = true; g.paintFace({ x: X, y: Y + 1, z: Z, id: T, n: [0, 0, 1] }, ch, BLOCKS[ch]); g.player.sneaking = false;
+        let t = 0, l = 0; for (let x = -2; x < 3; x++) for (let y = 1; y < 5; y++) if (w.paintAt(X + x, Y + y, Z, 4)) (y < 3 ? t++ : l++);
+        return { chapados: STY12.cladding.length, tierra: t, ladrillo: l }; })()`);
+      comp('chapado agachado: toda la tierra (10 caras) y nada del ladrillo de encima', r.tierra === 10 && r.ladrillo === 0 && r.chapados > 60, JSON.stringify(r));
     }
 
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------

@@ -135,16 +135,16 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     await clic(ROSA, [21, 0, 21], [0, 1, 0], true);
     const trozos = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}, s = new Set(); for (let x = 20; x < 23; x++) for (let z = 20; z < 23; z++) { const v = w.paintAt(o[0] + x, o[1], o[2] + z, 2); if (PV.id(v) === ${ROSA}) s.add(paintTileAt(PV.p(v), v, o[0] + x, o[1], o[2] + z, 2)); } return s.size; })()`);
     comp('un motivo grande de 3 x 3 pone un trozo distinto en cada una de las nueve caras', trozos === 9, trozos);
-    comp('el motivo queda centrado en lo pintado: el trozo del centro, en la cara del centro', (await ev(`PV.sub(__mcrf.world.paintAt(${W(21, 0, 21).join(',')}, 2))`)) === 5);
+    comp('el motivo queda centrado en lo pintado: el trozo del centro, en la cara del centro', (await ev(`PV.bigIdx(PV.sub(__mcrf.world.paintAt(${W(21, 0, 21).join(',')}, 2)))`)) === 5);
     // Un clic (sin agacharse) pone el motivo entero centrado en la cara apuntada; en una esquina, solo los trozos que caben.
     const PERSA = id('Alfombra persa');
     await ev(`(() => { const g = __mcrf, o = ${JSON.stringify(W(0, 0, 0))}; for (let x = 26; x < 29; x++) for (let z = 26; z < 29; z++) g.setBlock(o[0] + x, o[1], o[2] + z, ${PIEDRA}); })()`);
     await clic(PERSA, [27, 0, 27], [0, 1, 0]);
-    const unClic = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}, subs = []; for (let z = 26; z < 29; z++) for (let x = 26; x < 29; x++) { const v = w.paintAt(o[0] + x, o[1], o[2] + z, 2); subs.push(PV.id(v) === ${PERSA} ? PV.sub(v) : 0); } return subs; })()`);
+    const unClic = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}, subs = []; for (let z = 26; z < 29; z++) for (let x = 26; x < 29; x++) { const v = w.paintAt(o[0] + x, o[1], o[2] + z, 2); subs.push(PV.id(v) === ${PERSA} ? PV.bigIdx(PV.sub(v)) : 0); } return subs; })()`);
     comp('un clic pone el motivo de 3 x 3 entero, con el trozo del centro en la cara apuntada', JSON.stringify(unClic) === '[1,2,3,4,5,6,7,8,9]', JSON.stringify(unClic));
     await clic(PERSA, [26, 0, 26], [0, 1, 0]);
-    const esquina = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}; return PV.sub(w.paintAt(o[0] + 26, o[1], o[2] + 26, 2)); })()`);
-    comp('otro clic en una esquina lo vuelve a centrar ahí (solo caben 4 trozos: la esquina lleva el del centro)', esquina === 5, esquina);
+    const esquina = await ev(`(() => { const w = __mcrf.world, o = ${JSON.stringify(W(0, 0, 0))}; let n = 0; for (let z = 22; z < 33; z++) for (let x = 22; x < 33; x++) if (PV.id(w.paintAt(o[0] + x, o[1], o[2] + z, 2)) === ${PERSA}) n++; return [PV.bigN(PV.sub(w.paintAt(o[0] + 27, o[1], o[2] + 27, 2))), n]; })()`);
+    comp('otro clic en él (versión 12) lo cambia de tamaño, en el mismo sitio: de 3 x 3 a 4 x 4 (lo que quepa en ese suelo)', esquina[0] === 4 && esquina[1] >= 9, JSON.stringify(esquina));
     // 6g. Más cosas que se pintan: tejado, columna, viga, muro, valla, barandilla y balaustrada (y no el cristal).
     const pintables = await ev(`(() => { const n = ['Tejado liso de pizarra', 'Rampa de piedra 45°', 'Cumbrera de pizarra', 'Fuste de columna', 'Viga de madera', 'Muro de piedra', 'Valla de madera', 'Barandilla recta de hierro', 'Balaustrada de piedra'];
       const id = (x) => BLOCKS.findIndex((b) => b && b.name === x); return { si: n.filter((x) => !canPaint(id(x))), cristal: canPaint(id('Panel de cristal')) || canPaint(id('Cristal')) }; })()`);
