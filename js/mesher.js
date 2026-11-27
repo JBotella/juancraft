@@ -388,7 +388,7 @@ function meshChunk(world, cx, cy, cz) {
   };
   const smooth = CONFIG.graphics.smoothLighting, ctm = CONFIG.graphics.connectedTextures;
   const sy = world.sy, heightMap = world.heightMap, lightArr = world.light;
-  const cSky = new Float32Array(9), cBlk = new Float32Array(9), cOcc = new Uint8Array(9), vals = new Float32Array(8);
+  const cSky = new Float32Array(9), cBlk = new Float32Array(9), cOcc = new Uint8Array(9), cLb = new Uint8Array(9), vals = new Float32Array(8);
   // Líquido que ocupa una celda: el bloque de líquido o el agua que rellena un bloque con forma sumergido.
   const liquidIn = (x, y, z) => {
     const d = BLOCKS[world.get(x, y, z)];
@@ -582,11 +582,15 @@ function meshChunk(world, cx, cy, cz) {
               const pz = nz + (t1 === 2 ? o1 : 0) + (t2 === 2 ? o2 : 0);
               const ci = (o1 + 1) * 3 + o2 + 1;
               // Lectura directa de los arrays (mucho más rápida que world.get/isLit/lightAt).
-              if (px < 0 || pz < 0 || px >= sx || pz >= sz || py >= sy) { cOcc[ci] = 0; cSky[ci] = 1; cBlk[ci] = 0; }
-              else if (py < 0) { cOcc[ci] = 1; cSky[ci] = SHADOW; cBlk[ci] = 0; }
+              if (px < 0 || pz < 0 || px >= sx || pz >= sz || py >= sy) { cOcc[ci] = 0; cLb[ci] = 0; cSky[ci] = 1; cBlk[ci] = 0; }
+              else if (py < 0) { cOcc[ci] = 1; cLb[ci] = 1; cSky[ci] = SHADOW; cBlk[ci] = 0; }
               else {
                 const pi = (py * sz + pz) * sx + px;
                 cOcc[ci] = OCCLUDES[data[pi]];
+                // (Para mezclar la luz, también tapan las piezas que la frenan del todo sin ser bloques enteros: los conductos de
+                // chimenea, blocks-v12.js. Si no, la luz de detrás de uno (la de encima de la hoguera) se colaba en la esquina de
+                // la cara de al lado. La sombra de los rincones, la de siempre: cOcc.)
+                cLb[ci] = OCCLUDES[data[pi]] || (LIGHT_STOP[data[pi]] && !LIGHT_HALF[data[pi]]) ? 1 : 0;
                 cSky[ci] = py > heightMap[pz * sx + px] ? 1 : SHADOW;
                 cBlk[ci] = BLOCK_BRIGHT[LIGHT_HALF[data[pi]] ? world.lightAt(px, py, pz) : lightArr[pi]];
               }
@@ -598,9 +602,10 @@ function meshChunk(world, cx, cy, cz) {
               const o1 = cOcc[i1], o2 = cOcc[i2], oc = cOcc[ic];
               const ao = o1 && o2 ? 0 : 3 - o1 - o2 - oc;
               let ss = cSky[4], sb = cBlk[4], n = 1;
-              if (!o1) { ss += cSky[i1]; sb += cBlk[i1]; n++; }
-              if (!o2) { ss += cSky[i2]; sb += cBlk[i2]; n++; }
-              if (!oc && !(o1 && o2)) { ss += cSky[ic]; sb += cBlk[ic]; n++; }
+              const l1 = cLb[i1], l2 = cLb[i2], lc = cLb[ic];
+              if (!l1) { ss += cSky[i1]; sb += cBlk[i1]; n++; }
+              if (!l2) { ss += cSky[i2]; sb += cBlk[i2]; n++; }
+              if (!lc && !(l1 && l2)) { ss += cSky[ic]; sb += cBlk[ic]; n++; }
               const k = f.shade * AO_CURVE[ao];
               vals[i * 2] = k * ss / n;
               vals[i * 2 + 1] = k * Math.max(glow, sb / n);

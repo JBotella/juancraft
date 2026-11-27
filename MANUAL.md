@@ -1706,6 +1706,13 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 - **Cómo se usa cada pieza:** en el menú, clic derecho en una pieza: sale una tarjeta con dónde está y cómo se
   usa (se va al pasar a otra pieza, o con otro clic derecho). Con una pieza en la mano, **F6** abre esa misma ayuda (F6 o Esc la cierran; si cambias de pieza, cambia con ella).
   Y al cambiar de pieza sale una línea corta encima de la barra (se quita en *Opciones*: «Al cambiar de pieza, cómo se usa»).
+- **Esculturas** (*Adornos › Esculturas*). De interior: busto clásico, jarrón alto de porcelana, figura sedente,
+  cabeza de caballo de bronce y escultura abstracta en espiral. De calle: estatua sobre pedestal (3 de alto), estatua
+  ecuestre (2 x 2, 3 de alto), obelisco, columna con figura (4 de alto) y león tumbado (2 de largo). De jardín: cupido,
+  ninfa con cántaro, enanito, garza de bronce, bola armilar y figura de seto recortada. Al ponerla mira hacia ti; con otra igual en la mano, clic en ella la gira
+  un cuarto de vuelta. Al romper una pieza se quita entera. Se pintan **por partes**, como los miradores: cada material
+  (la figura, el pedestal; en el enanito, la ropa, el gorro, la barba y la cara) aparte, la parte donde haces clic;
+  agachado (o Ctrl), en toda la escultura.
 - **Explosivos** (*Armas → Explosivos*, con la TNT). Clic derecho: se enciende la mecha (chispas y humo) y estalla al
   acabarla; el fuego, otra explosión, un cañonazo o el detonador también los encienden. Respetan *La TNT explota* y los
   permisos del anfitrión.
@@ -2441,7 +2448,8 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
 
 - **Parterre bordado** (motivo grande de suelo: volutas de boj sobre grava) y **grava de jardín** (*Pinturas → Suelos*).
 - **Laberinto de setos** (*Más herramientas → Jardín*): marca el suelo con Z y X (y el alto, si quieres muros de más de
-  dos) y lleva en la mano el seto. Cada vez sale uno distinto, siempre con salida; entrada y salida en lados opuestos.
+  dos) y lleva en la mano el seto. Cada vez sale uno distinto, siempre con salida; entrada y salida en lados opuestos. Al
+  lado del botón se elige el **ancho del camino**: 1 o 2 bloques (los muros, siempre de 1; se recuerda).
 - **Estanque:** **nenúfares con flor** rosa y blanca (*Naturaleza → Agua y líquidos*). El borde redondo, con *Curvas*:
   una torre de un bloque de alto alrededor del agua.
 - **Pérgolas** de madera y blanca (*Formas → Vigas y postes*): el emparrado de arriba, sobre postes o columnas.

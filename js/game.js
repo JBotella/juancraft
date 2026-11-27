@@ -2720,8 +2720,8 @@ class Game {
   // Por dentro y por fuera, aparte: según la cara apuntada (box.inner, blocks-v12.js), la pintura de dentro (en el sitio de
   // la capa) o la de fuera. (Capas de desgaste, aquí no.)
   paintByParts(h, id, def) {
-    const w = this.world, p = this.partUnderCursor(h);
-    if (p >= 4 && !def.scraper) { this.toast('El cristal se tiñe con un cristal de color en la mano (clic derecho); con cristal sin color, transparente'); return; }
+    const w = this.world, p = this.partUnderCursor(h), sculpt = BLOCKS[h.id].sculptParts;
+    if (p >= 4 && !def.scraper && !sculpt) { this.toast('El cristal se tiñe con un cristal de color en la mano (clic derecho); con cristal sin color, transparente'); return; }
     if (this.paintIsDecal(def)) { this.toast('En balcones y miradores no se ponen capas de desgaste'); return; }
     const bx = this.boxUnderCursor(h), inner = p < 4 && !!(bx && bx.inner && (bx.inner >> this.boxFace) & 1);
     const innerNew = (cur) => {
@@ -2740,6 +2740,8 @@ class Game {
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
     const names = ['la carpintería', 'las molduras, remates y jambas', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
+    // (Esculturas, blocks-v12.js: el nombre de cada parte, el suyo.)
+    if (sculpt) { this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + (sculpt[p] || 'esta parte') + (this.player.sneaking ? ' de toda la escultura' : ' de esta pieza (agachado, de toda la escultura)')); return; }
     this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (p < 4 ? (inner ? ' por dentro' : ' por fuera') : '') + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
   }
 
@@ -3150,6 +3152,13 @@ class Game {
     if (this.target && this.guestBlocked('build')) return;
     const h = this.target;
     if (!h || (h.id === B.BEDROCK && !CONFIG.building.bedrockBreakable)) return;
+    // Escultura (blocks-v12.js, SCULPT12): se quita entera.
+    if (BLOCKS[h.id].sculpt) {
+      const cells = this.sculptCells(h.x, h.y, h.z);
+      this.bulk((p) => { for (const [x, y, z] of cells) p(x, y, z, B.AIR); });
+      Sound.block('break', soundMaterial(BLOCKS[h.id])); this.breakParticles(h.x, h.y, h.z, h.id); this.swingT = 1;
+      return;
+    }
     this.setBlock(h.x, h.y, h.z, B.AIR);
     for (const m of this.mirrors(h.x, h.y, h.z)) if (itemOf(this.world.get(m.x, h.y, m.z)) === itemOf(h.id)) this.setBlock(m.x, h.y, m.z, B.AIR);
     Sound.block('break', soundMaterial(BLOCKS[h.id]));
@@ -3203,7 +3212,7 @@ class Game {
     // Con un cristal en la mano, clic derecho en un balcón o mirador (blocks-v12.js): tiñe su cristal (o la vidriera, si es
     // lo que se apunta) de ese color, en todo el balcón; el cristal sin color lo deja transparente; el vitral modernista, como era.
     // (Agachado o no: siempre en todo el balcón.)
-    if (tdef.partPaint && GLASS_TINTS.has(itemOf(id))) {
+    if (tdef.partPaint && !tdef.sculpt && GLASS_TINTS.has(itemOf(id))) {
       const slot = this.partUnderCursor(h) === 5 ? 5 : 4, tint = GLASS_TINTS.get(itemOf(id));
       const list = this.partCells(h, true).map(([x, y, z]) => [x, y, z, slot, tint ? PV.make(tint) : 0]);
       if (this.applyPaint(list)) { Sound.block('place', 'glass'); this.toast((slot === 5 ? 'Vidriera' : 'Cristal') + ': ' + BLOCKS[itemOf(id)].name.toLowerCase()); }
@@ -3241,6 +3250,19 @@ class Game {
       return;
     }
     // Con la misma pieza que se mueve en la mano (molino, noria, campana: movers.js), clic encima: el tamaño siguiente.
+    // Escultura: con otra igual en la mano, clic en ella la gira un cuarto de vuelta (en el mismo sitio).
+    if (tdef.sculpt && itemOf(id) === tdef.sculpt.item && !this.player.sneaking) {
+      const sc = tdef.sculpt, rots = tdef.sculptRots, now = rots[sc.r], next = rots[(sc.r + 1) % 4];
+      const ox = h.x - sc.cx, oy = h.y - sc.cy, oz = h.z - sc.cz;
+      // (Con el mismo centro: lo que cambia es el ancho y el fondo si no es cuadrada.)
+      const nx = ox + Math.floor((now.W - 1) / 2) - Math.floor((next.W - 1) / 2), nz = oz + Math.floor((now.D - 1) / 2) - Math.floor((next.D - 1) / 2);
+      const old = this.sculptCells(h.x, h.y, h.z), mine = new Set(old.map(([x, y, z]) => this.cellKey(x, y, z)));
+      const cells = next.cells.map(([cx, cy, cz, i]) => [nx + cx, oy + cy, nz + cz, i]);
+      if (cells.some(([x, y, z]) => !w.inBounds(x, y, z) || (!mine.has(this.cellKey(x, y, z)) && !isReplaceable(w.get(x, y, z))))) { this.toast('No cabe girada'); return; }
+      this.bulk((p) => { for (const [x, y, z] of old) p(x, y, z, B.AIR); for (const [x, y, z, i] of cells) p(x, y, z, i); });
+      Sound.block('place', soundMaterial(tdef)); this.swingT = 1;
+      return;
+    }
     // Batería de fuegos artificiales: con otra en la mano, clic en ella cambia cuántos tiros lanza.
     if (tdef.firework && tdef.firework.counts && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
       const k = this.cellKey(h.x, h.y, h.z), cc = tdef.firework.counts, cur = w.shape.has(k) ? w.shape.get(k) : 0, next = (cur + 1) % cc.length;
@@ -4242,6 +4264,12 @@ class Game {
       return;
     }
     this.ticker.schedule(this.cellKey(x, y, z), 1 + Math.random() * 2);
+  }
+
+  // Las piezas de la escultura de (x, y, z): desde su rincón (sculpt: celda y giro), las de su giro que sigan puestas.
+  sculptCells(x, y, z) {
+    const w = this.world, d = BLOCKS[w.get(x, y, z)], sc = d.sculpt, R = d.sculptRots[sc.r], ox = x - sc.cx, oy = y - sc.cy, oz = z - sc.cz;
+    return R.cells.map(([cx, cy, cz, i]) => [ox + cx, oy + cy, oz + cz, i]).filter(([a, b, c, i]) => w.inBounds(a, b, c) && w.get(a, b, c) === i);
   }
 
   // ---------- Fuegos artificiales (versión 12, blocks-v12.js: BOOM12.fireworks) ----------
@@ -5353,6 +5381,11 @@ class Game {
     body.appendChild(el('div', 'optGroup', 'Jardín'));
     body.appendChild(el('p', 'dlgNote', 'Laberinto: marca con Z y X el suelo (y el alto, si quieres muros más altos que uno) y lleva en la mano el seto (o el bloque) de los muros. Cada vez sale uno distinto, con la entrada y la salida en lados opuestos.'));
     const mzRow = body.appendChild(el('div', 'row'));
+    // (Versión 12: el ancho de los pasillos, 1 o 2; se recuerda.)
+    const sMw = mzRow.appendChild(el('select', 'mc-input'));
+    for (const [v, t] of [['1', 'Camino de 1 de ancho'], ['2', 'Camino de 2 de ancho']]) sMw.appendChild(el('option', '', t)).value = v;
+    sMw.value = String(this.mazeWidth || 1);
+    sMw.onchange = () => { this.mazeWidth = +sMw.value; };
     const bMaze = mzRow.appendChild(el('button', 'mc-btn', 'Hacer laberinto'));
     bMaze.onclick = () => { this.closeDialog(); this.lock(); this.mazeTool(); };
     // Tejado automático sobre la selección.
@@ -5641,12 +5674,14 @@ class Game {
     if (!s) { this.toast('Marca antes las dos esquinas (Z y X)'); return; }
     const held = itemOf(this.hotbar[this.slot]), hd = BLOCKS[held];
     if (!hd.solid || hd.paint || hd.door || hd.kit) { this.toast('Pon en la mano el seto (o el bloque) de los muros'); return; }
-    let W = s.x1 - s.x0 + 1, L = s.z1 - s.z0 + 1;
-    if (W % 2 === 0) W--;
-    if (L % 2 === 0) L--;
-    if (W < 5 || L < 5) { this.toast('El laberinto, de 5 x 5 como poco'); return; }
-    const H = s.y1 > s.y0 ? s.y1 - s.y0 + 1 : 2, cw = (W - 1) / 2, cl = (L - 1) / 2;
-    if (W * L * H > CONFIG.building.toolMaxBlocks) { this.toast('Laberinto demasiado grande para las herramientas'); return; }
+    // Pasillos de p de ancho (1 o 2: Más herramientas) entre muros de uno: cw x cl casillas de pasillo; el laberinto se hace
+    // en la rejilla de siempre (W x L, un hueco por casilla) y luego cada fila y columna de pasillo se ensancha a p.
+    const p = this.mazeWidth === 2 ? 2 : 1, SW = s.x1 - s.x0 + 1, SL = s.z1 - s.z0 + 1;
+    const cw = Math.floor((SW - 1) / (p + 1)), cl = Math.floor((SL - 1) / (p + 1));
+    if (cw < 2 || cl < 2) { this.toast('El laberinto, de ' + (2 * p + 3) + ' x ' + (2 * p + 3) + ' como poco'); return; }
+    const W = 2 * cw + 1, L = 2 * cl + 1, PW = cw * (p + 1) + 1, PL = cl * (p + 1) + 1;
+    const H = s.y1 > s.y0 ? s.y1 - s.y0 + 1 : 2;
+    if (PW * PL * H > CONFIG.building.toolMaxBlocks) { this.toast('Laberinto demasiado grande para las herramientas'); return; }
     const open = new Uint8Array(W * L), seen = new Uint8Array(cw * cl), stack = [[0, 0]];
     seen[0] = 1; open[1 * W + 1] = 1;
     while (stack.length) {
@@ -5661,13 +5696,15 @@ class Game {
     }
     open[1] = 1; open[(L - 1) * W + (W - 2)] = 1;   // entrada y salida
     const w = this.world;
+    // (De la rejilla a los bloques: las filas y columnas pares son muro, de 1; las impares, pasillo, de p.)
+    const cellOf = (i) => (i % (p + 1) === 0 ? 2 * (i / (p + 1)) : 2 * Math.floor(i / (p + 1)) + 1);
     const n = this.bulk((put) => {
-      for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) if (!open[z * W + x]) for (let y = 0; y < H; y++) {
+      for (let z = 0; z < PL; z++) for (let x = 0; x < PW; x++) if (!open[cellOf(z) * W + cellOf(x)]) for (let y = 0; y < H; y++) {
         const X = s.x0 + x, Y = s.y0 + y, Z = s.z0 + z;
         if (w.inBounds(X, Y, Z) && isReplaceable(w.get(X, Y, Z))) put(X, Y, Z, held);
       }
     });
-    this.toast('Laberinto de ' + W + ' x ' + L + ': ' + n + ' bloques de ' + hd.name.toLowerCase());
+    this.toast('Laberinto de ' + PW + ' x ' + PL + (p > 1 ? ', camino de ' + p : '') + ': ' + n + ' bloques de ' + hd.name.toLowerCase());
   }
 
   // Escaleras y losa del mismo material que el bloque mat (para la cúpula grande), o null.

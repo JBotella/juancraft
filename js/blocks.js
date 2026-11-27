@@ -652,7 +652,9 @@ function buildBlockTables() {
     // Frenan la luz de antorchas y lámparas los bloques enteros y las piezas macizas (escaleras, losas, tejados,
     // rampas): si no, la luz de dentro de una casa sale por el tejado y la madera parece translúcida.
     LIGHT_HALF[i] = d && !d.opaque && (d.stair || d.slab || d.vslab || d.roof || d.ridge || d.lightHalf) ? 1 : 0;
-    LIGHT_STOP[i] = d ? (d.opaque || LIGHT_HALF[i] ? 1 : 0) : 1;
+    // (lightStop: frena la luz del todo, como un bloque macizo, y sin la de sus vecinas dentro (no es LIGHT_HALF): las
+    // chimeneas y sus conductos, blocks-v12.js. Cada cara, la luz del lado hacia el que mira.)
+    LIGHT_STOP[i] = d ? (d.opaque || LIGHT_HALF[i] || d.lightStop ? 1 : 0) : 1;
     OCCLUDES[i] = d && d.opaque && d.shape === 'cube' ? 1 : 0;
   }
 }

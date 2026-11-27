@@ -1,4 +1,6 @@
 'use strict';
+// Marca de este arranque, para los archivos del hilo de mallas (ver más abajo).
+const MESH_WORKER_STAMP = Date.now().toString(36);
 
 // Hilos que construyen mallas en segundo plano. Si no se pueden crear (juego abierto como archivo, sin
 // servidor) o fallan, todo se hace en el hilo principal como antes.
@@ -11,7 +13,10 @@ const MeshWorkers = {
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
     try {
       for (let i = 0; i < n; i++) {
-        const w = new Worker('js/mesh-worker.js');
+        // (Con una marca nueva en cada arranque: el navegador no le da al hilo copias viejas de sus archivos de la caché, que
+        // Ctrl+F5 no siempre renueva; si no, el hilo dibujaba con las piezas de antes de un cambio. mesh-worker.js la pasa a
+        // sus importScripts.)
+        const w = new Worker('js/mesh-worker.js?v=' + MESH_WORKER_STAMP);
         const item = { w, busy: 0, jobs: new Set() };
         w.onmessage = (e) => this.done(item, e.data);
         w.onerror = (e) => { e.preventDefault(); console.warn('Hilo de mallas parado:', e.message); this.fail(); };

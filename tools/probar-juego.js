@@ -430,6 +430,14 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         const salida = seen.has((W - 2) + ',' + (L - 1));
         let muros = 0; for (let x = 0; x < W; x++) for (let z = 0; z < L; z++) if (!free(x, z)) muros++;
         g.undo();
+        // Con el camino de 2 de ancho (selección de 16 x 13: 5 x 4 casillas, 16 x 13): también sale, y ninguna fila de pasillo
+        // queda de 1 (la entrada, dos huecos seguidos).
+        g.mazeWidth = 2; g.sel.b = [X + 15, Y, Z + 12]; g.mazeTool(); g.mazeWidth = 1;
+        const W2 = 16, L2 = 13, free2 = (x, z) => x >= 0 && z >= 0 && x < W2 && z < L2 && w.get(X + x, Y, Z + z) !== boj;
+        const seen2 = new Set(['1,0']), q2 = [[1, 0]];
+        while (q2.length) { const [x, z] = q2.shift(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (z + dz); if (!seen2.has(k) && free2(x + dx, z + dz)) { seen2.add(k); q2.push([x + dx, z + dz]); } } }
+        const salida2 = seen2.has((W2 - 2) + ',' + (L2 - 1)) && seen2.has((W2 - 3) + ',' + (L2 - 1)), entrada2 = free2(1, 0) && free2(2, 0) && !free2(3, 0);
+        g.undo();
         // Chimenea de salón: encendida alumbra; clic derecho la apaga y otra vez la enciende.
         const fp = BLOCKS.findIndex((d) => d && d.name === 'Chimenea de salón de mármol');
         g.setBlock(X + 3, Y, Z + 3, fp);
@@ -437,8 +445,8 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         g.target = { x: X + 3, y: Y, z: Z + 3, id: fp, n: [0, 0, 1] }; g.player.sneaking = false; g.hotbar[g.slot] = 0;
         g.interact(g.target); const apagada = w.get(X + 3, Y, Z + 3) === fp + 1;
         g.target.id = fp + 1; g.interact(g.target); const encendida = w.get(X + 3, Y, Z + 3) === fp;
-        return { salida, muros, luz, apagada, encendida }; })()`);
-      comp('versión 12: el laberinto siempre tiene salida; la chimenea de salón se apaga y se enciende con clic derecho', r.salida && r.muros > 60 && r.luz && r.apagada && r.encendida, JSON.stringify(r));
+        return { salida, muros, salida2, entrada2, luz, apagada, encendida }; })()`);
+      comp('versión 12: el laberinto siempre tiene salida (también con el camino de 2 de ancho); la chimenea de salón se apaga y se enciende con clic derecho', r.salida && r.muros > 60 && r.salida2 && r.entrada2 && r.luz && r.apagada && r.encendida, JSON.stringify(r));
     }
 
     // ---------- Columnas pintables (versión 12): la columna entera de un clic; agachado, la apilada, no la cúpula de al lado ----------

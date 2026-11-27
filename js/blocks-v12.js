@@ -2804,3 +2804,224 @@ const BOOM12 = { radii: [2, 3, 4, 5, 6, 8, 10, 12, 16] };
   BOOM12.ids.push(base);
   ST12.add('Armas', 'Explosivos', [base]);
 }
+
+// Chimeneas, conductos y remates: frenan la luz del todo, como la piedra (lightStop; no como las escaleras, LIGHT_HALF, que
+// se quedan con la luz de sus vecinas: aquí, la de encima de la hoguera, que luego se veía en las caras de alrededor). Si
+// no, la de la hoguera subía por dentro del tiro y salía por los lados, y el muro de alrededor se veía iluminado sin luz a
+// la vista. Por fuera, cada cara con la luz del lado hacia el que mira. (Las tablas, en buildBlockTables: blocks-user.js
+// la vuelve a llamar al final.)
+for (const d of BLOCKS) if (d && d.chimney && !d.light) d.lightStop = true;
+buildBlockTables();
+
+// ---------- Esculturas ----------
+// Esculturas de interior, de calle y de jardín. Cada una se describe con formas (cajas, elipsoides, cilindros, «palos»
+// entre dos puntos, piezas de torno y aros) en dieciseisavos sobre todo lo que ocupa (W x H x D bloques), se rellena en
+// una rejilla y se trocea en bloques: una pieza por bloque y por cada uno de los cuatro lados hacia los que mira.
+// Al ponerla mira hacia quien la pone; con otra igual en la mano, clic en ella la gira un cuarto de vuelta. Al romper una
+// pieza se quita entera (Game.breakBlock). Se pinta por partes. En el menú: Adornos › Esculturas. (Ids al final del archivo.)
+const SCULPT12 = { items: [] };
+{
+  const named = (n) => { const i = BLOCKS.findIndex((d) => d && d.name === n); if (i < 0) throw new Error('no existe: ' + n); return BLOCKS[i].tex[2]; };
+  const hash = (x, y, s) => { const q = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return q - Math.floor(q); };
+  const P = (fn) => newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(x, y)); });
+  const T = {
+    marble: named('Mármol blanco'), stone: named('Piedra de catedral'), granite: named('Granito pulido'),
+    bronze: P((x, y) => { const p = hash(x, y, 3); return p > 0.9 ? [70, 120, 100] : [Math.round(138 + p * 30), Math.round(96 + p * 20), Math.round(48 + p * 12)]; }),
+    darkBronze: P((x, y) => { const p = hash(x, y, 4); return p > 0.93 ? [60, 100, 84] : [Math.round(96 + p * 22), Math.round(68 + p * 14), Math.round(38 + p * 10)]; }),
+    gold: colorTile([214, 172, 64]), red: colorTile([196, 40, 36]), blue: colorTile([52, 78, 170]), white: colorTile([236, 234, 226]),
+    skin: colorTile([232, 186, 150]), brown: colorTile([104, 68, 40]), black: colorTile([30, 30, 34]), boots: colorTile([88, 58, 34]), band: colorTile([50, 76, 168]),
+    china: P((x, y) => ((y + 1) % 8 < 2 ? [40, 66, 160] : (x + y) % 7 === 0 ? [60, 90, 180] : [240, 240, 236])), terracotta: colorTile([186, 96, 60]),
+    leaves: BLOCKS[B.LEAVES].tex[0],
+  };
+  // Pintar por partes (como los miradores: PART_TILE, Game.paintByParts): cada material, su parte (0 a 3: la 4 y la 5 son
+  // el cristal y la vidriera). En una misma figura, cada material en una distinta.
+  for (const [p, ts] of [[0, [T.marble, T.china, T.darkBronze, T.leaves, T.blue, T.boots]], [1, [T.stone, T.granite, T.terracotta, T.red, T.band]], [2, [T.bronze, T.white]], [3, [T.gold, T.skin, T.brown]]])
+    for (const t of ts) PART_TILE.set(t, p);
+  // La rejilla de una figura de W x H x D bloques: m (1, 2...) en cada dieciseisavo; primitivas para rellenarla.
+  const figure = (W, H, D, build) => {
+    const X = W * 16, Y = H * 16, Z = D * 16, g = new Uint8Array(X * Y * Z);
+    const set = (x, y, z, m) => { if (x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z) g[(y * Z + z) * X + x] = m; };
+    const each = (x0, y0, z0, x1, y1, z1, f, m) => {
+      for (let y = Math.max(0, Math.floor(y0)); y < Math.min(Y, Math.ceil(y1)); y++) for (let z = Math.max(0, Math.floor(z0)); z < Math.min(Z, Math.ceil(z1)); z++)
+        for (let x = Math.max(0, Math.floor(x0)); x < Math.min(X, Math.ceil(x1)); x++) if (f(x + 0.5, y + 0.5, z + 0.5)) set(x, y, z, m);
+    };
+    const F = {
+      box: (x0, y0, z0, x1, y1, z1, m) => each(x0, y0, z0, x1, y1, z1, () => true, m),
+      ell: (cx, cy, cz, rx, ry, rz, m) => each(cx - rx, cy - ry, cz - rz, cx + rx, cy + ry, cz + rz, (x, y, z) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1, m),
+      cyl: (cx, cz, y0, y1, r, m) => each(cx - r, y0, cz - r, cx + r, y1, cz + r, (x, y, z) => (x - cx) ** 2 + (z - cz) ** 2 <= r * r, m),
+      // Palo redondeado del punto a al b, de radio r.
+      seg: (ax, ay, az, bx, by, bz, r, m) => {
+        const dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz || 1;
+        each(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.min(az, bz) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, Math.max(az, bz) + r, (x, y, z) => {
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / L2));
+          return (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2 + (z - az - dz * t) ** 2 <= r * r;
+        }, m);
+      },
+      // Pieza de torno: radio rf(y) alrededor del eje vertical (cx, cz); m puede ser una función de la altura.
+      lathe: (cx, cz, y0, y1, rf, m) => { for (let y = Math.floor(y0); y < Math.ceil(y1); y++) { const r = rf(y + 0.5); if (r > 0) each(cx - r, y, cz - r, cx + r, y + 1, cz + r, (x, _, z) => (x - cx) ** 2 + (z - cz) ** 2 <= r * r, typeof m === 'function' ? m(y + 0.5) : m); } },
+      // Aro de radio R y grueso r, en el plano perpendicular a axis ('y': tumbado; 'x' o 'z': de pie).
+      ring: (cx, cy, cz, R, r, axis, m) => each(cx - R - r, cy - R - r, cz - R - r, cx + R + r, cy + R + r, cz + R + r, (x, y, z) => {
+        const p = [x - cx, y - cy, z - cz], a = axis === 'x' ? [p[1], p[2], p[0]] : axis === 'y' ? [p[0], p[2], p[1]] : [p[0], p[1], p[2]];
+        return (Math.hypot(a[0], a[1]) - R) ** 2 + a[2] ** 2 <= r * r;
+      }, m),
+    };
+    build(F);
+    return { W, H, D, X, Y, Z, g };
+  };
+  // La figura girada r cuartos de vuelta (de mirar hacia z- a mirar hacia el lado r de DIR_XZ).
+  const turn = (f, r) => {
+    let { W, D, X, Z, g } = f;
+    for (let k = 0; k < r; k++) {
+      const g2 = new Uint8Array(g.length), X2 = Z, Z2 = X;
+      for (let y = 0; y < f.Y; y++) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) { const m = g[(y * Z + z) * X + x]; if (m) g2[(y * Z2 + x) * X2 + (Z - 1 - z)] = m; }
+      g = g2; [W, D, X, Z] = [D, W, X2, Z2];
+    }
+    return { W, H: f.H, D, X, Y: f.Y, Z, g };
+  };
+  // Cajas (en dieciseisavos, desde el rincón de la celda cx, cy, cz) de lo que cae en esa celda: los huecos iguales seguidos,
+  // juntos (como FLUE12.boxes). tiles[m - 1]: la casilla de cada material.
+  const cellBoxes = (f, cx, cy, cz, tiles, scale = 1, all = false) => {
+    const x0 = all ? 0 : cx * 16, y0 = all ? 0 : cy * 16, z0 = all ? 0 : cz * 16, nx = all ? f.X : 16, ny = all ? f.Y : 16, nz = all ? f.Z : 16;
+    const at = (x, y, z) => f.g[((y0 + y) * f.Z + (z0 + z)) * f.X + (x0 + x)], done = new Uint8Array(nx * ny * nz), di = (x, y, z) => (y * nz + z) * nx + x, out = [];
+    for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+      const m = at(x, y, z);
+      if (!m || done[di(x, y, z)]) continue;
+      const ok = (a, b, c) => at(a, b, c) === m && !done[di(a, b, c)];
+      let x1 = x; while (x1 + 1 < nx && ok(x1 + 1, y, z)) x1++;
+      const row = (b, c) => { for (let a = x; a <= x1; a++) if (!ok(a, b, c)) return false; return true; };
+      let z1 = z; while (z1 + 1 < nz && row(y, z1 + 1)) z1++;
+      const slab = (b) => { for (let c = z; c <= z1; c++) if (!row(b, c)) return false; return true; };
+      let y1 = y; while (y1 + 1 < ny && slab(y1 + 1)) y1++;
+      for (let b = y; b <= y1; b++) for (let c = z; c <= z1; c++) for (let a = x; a <= x1; a++) done[di(a, b, c)] = 1;
+      out.push(Object.assign(box([x * scale, y * scale, z * scale, (x1 + 1) * scale, (y1 + 1) * scale, (z1 + 1) * scale]), { t: tiles[m - 1] }));
+    }
+    return out;
+  };
+  // Una escultura: sus piezas (todas las celdas con algo, en los cuatro giros) y lo del menú (la figura entera en pequeño).
+  const sculpture = (name, W, H, D, tiles, build, sound = 'stone', names = []) => {
+    const parts = {};
+    tiles.forEach((t, i) => { const p = PART_TILE.get(t); if (parts[p] === undefined) parts[p] = names[i] || 'esta parte'; });
+    const base = figure(W, H, D, build), item = newIds(1), group = 'escultura:' + name, rots = [];
+    for (let r = 0; r < 4; r++) {
+      const f = turn(base, r), cells = [];
+      for (let cy = 0; cy < H; cy++) for (let cz = 0; cz < f.D; cz++) for (let cx = 0; cx < f.W; cx++) {
+        const boxes = cellBoxes(f, cx, cy, cz, tiles);
+        if (!boxes.length) continue;
+        const id = newIds(1);
+        defBlock(id, name, tiles[0], { shape: 'boxes', boxes, opaque: false, cullSelf: false, solid: true, sound, item, domeAt: true, paintGroup: group,
+          partPaint: true, sculptParts: parts, sculpt: { item, r, cx, cy, cz } });
+        cells.push([cx, cy, cz, id]);
+      }
+      rots.push({ W: f.W, D: f.D, cells });
+    }
+    // En el menú y en la mano: mirando hacia delante (el giro 2), entera y reducida a un bloque.
+    const s = 1 / Math.max(W, H, D), front = turn(base, 2);
+    const icon = cellBoxes(front, 0, 0, 0, tiles, s, true).map((b) => { b.b = b.b.map((v, i) => (i % 3 === 0 ? v + (1 - front.W * s) / 2 : i % 3 === 2 ? v + (1 - front.D * s) / 2 : v)); return b; });
+    defBlock(item, name, tiles[0], { shape: 'boxes', boxes: icon, itemBoxes: icon, opaque: false, cullSelf: false, solid: true, sound, domeAt: true, paintGroup: group,
+      kit: { size: (W === D ? W + ' x ' + D : W + ' x ' + D) + ' y ' + H + ' de alto', cells: (x, y, z, look) => {
+        const R = rots[(look + 2) % 4], ox = x - Math.floor((R.W - 1) / 2), oz = z - Math.floor((R.D - 1) / 2);
+        return R.cells.map(([cx, cy, cz, id]) => [ox + cx, y + cy, oz + cz, id]);
+      } } });
+    BLOCKS[item].sculptRots = rots;
+    for (const R of rots) for (const [, , , id] of R.cells) BLOCKS[id].sculptRots = rots;
+    SCULPT12.items.push(item);
+    return item;
+  };
+  const M = 1, S2 = 2, S3 = 3;   // (los materiales de cada figura: tiles[0], [1], [2]...)
+  const interior = [], street = [], garden = [];
+  // --- Interior ---
+  interior.push(sculpture('Busto clásico', 1, 1, 1, [T.marble], (F) => {
+    F.box(4, 0, 4, 12, 2, 12, M); F.cyl(8, 8, 2, 5, 2.4, M);
+    F.ell(8, 7, 8.6, 6, 2.8, 3.2, M); F.ell(8, 8.5, 8.4, 4.5, 2.6, 2.8, M);
+    F.cyl(8, 8.4, 8, 10.5, 1.5, M); F.ell(8, 12, 8, 2.7, 3.2, 2.9, M); F.ell(8, 13.4, 8.6, 2.9, 2.3, 2.9, M);
+    F.box(7.5, 11.2, 4.6, 8.5, 12.6, 5.6, M);
+  }));
+  interior.push(sculpture('Jarrón alto de porcelana', 1, 2, 1, [T.china, T.band], (F) => {
+    F.lathe(8, 8, 0, 30, (y) => (y < 1.5 ? 3.2 : y < 3 ? 2.6 : y < 14 ? 2.6 + 3.2 * Math.sin(((y - 3) / 11) * Math.PI * 0.6) : y < 24 ? 5.4 - ((y - 14) / 10) * 3.2 : y < 28 ? 2.2 : 3), (y) => (y < 1.5 || y > 28 ? S2 : M));
+  }, 'stone', ['la porcelana', 'el pie y la boca']));
+  interior.push(sculpture('Figura sedente', 1, 1, 1, [T.marble], (F) => {
+    F.box(3, 0, 3, 13, 4, 13, M);
+    F.box(5, 4, 4, 11, 6.5, 10, M); F.box(5.2, 1.5, 3, 7.4, 6, 4.5, M); F.box(8.6, 1.5, 3, 10.8, 6, 4.5, M);
+    F.ell(8, 9.5, 9, 3, 3.6, 2.4, M); F.cyl(8, 9, 12, 13, 1, M); F.ell(8, 14.2, 8.8, 1.9, 2.1, 1.9, M);
+    F.seg(5.3, 11.5, 9, 6, 7, 6.5, 0.9, M); F.seg(10.7, 11.5, 9, 10, 7, 6.5, 0.9, M);
+  }));
+  interior.push(sculpture('Cabeza de caballo de bronce', 1, 1, 1, [T.bronze, T.granite], (F) => {
+    F.box(4, 0, 4, 12, 2, 12, S2);
+    F.seg(8, 2, 9.5, 8, 9.5, 8, 2.4, M); F.seg(8, 10.5, 7.8, 8, 6.5, 3, 1.9, M); F.ell(8, 11, 8.5, 2, 2.2, 2.4, M);
+    F.box(6.6, 12.5, 8, 7.4, 14.5, 9, M); F.box(8.6, 12.5, 8, 9.4, 14.5, 9, M); F.box(7.4, 4, 10, 8.6, 12.5, 11.6, M);
+  }, 'metal', ['el bronce', 'la peana']));
+  interior.push(sculpture('Escultura abstracta en espiral', 1, 2, 1, [T.bronze, T.granite], (F) => {
+    F.box(4, 0, 4, 12, 2, 12, S2);
+    let p = null;
+    for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 5, r = 4.5 * (1 - 0.6 * t), q = [8 + Math.cos(a) * r, 2.5 + t * 27, 8 + Math.sin(a) * r]; if (p) F.seg(...p, ...q, 1.2 - 0.4 * t, M); p = q; }
+  }, 'metal', ['el bronce', 'la peana']));
+  // --- Calle y plazas ---
+  street.push(sculpture('Estatua sobre pedestal', 1, 3, 1, [T.marble, T.stone], (F) => {
+    F.box(1.5, 0, 1.5, 14.5, 2, 14.5, S2); F.box(2.5, 2, 2.5, 13.5, 13, 13.5, S2); F.box(1.5, 13, 1.5, 14.5, 15, 14.5, S2);
+    F.lathe(8, 8, 15, 31, (y) => 4 - (y - 15) * 0.05, M);   // la túnica
+    F.ell(8, 34, 8, 3.6, 4.6, 2.6, M); F.cyl(8, 8, 37, 39.5, 1.4, M); F.ell(8, 41.5, 8, 2.2, 2.6, 2.3, M); F.ell(8, 42.8, 8.6, 2.4, 1.8, 2.3, M);
+    F.seg(11.6, 36.5, 8, 12.6, 28, 8.4, 1.3, M); F.seg(4.4, 36.5, 8, 2.6, 44, 6.5, 1.3, M);   // un brazo abajo y el otro en alto
+    F.seg(11.6, 36.5, 8.5, 9, 31, 11, 1, M);   // el pliegue del manto
+  }, 'stone', ['la figura', 'el pedestal']));
+  street.push(sculpture('Estatua ecuestre', 2, 3, 2, [T.darkBronze, T.stone], (F) => {
+    F.box(3, 0, 2, 29, 9, 30, S2); F.box(2, 9, 1, 30, 11, 31, S2);
+    F.ell(16, 21, 16, 4.6, 4.4, 9, M);   // el cuerpo del caballo (mira hacia z-)
+    for (const [x, z, lift] of [[13, 10, 3], [19, 10, 0], [13, 22, 0], [19, 22, 0]]) F.seg(x, 18, z, x, 11 + lift, z - lift, 1.4, M);   // una pata delantera, levantada
+    F.seg(16, 22, 9, 16, 30, 4.5, 2.6, M); F.seg(16, 30.5, 4.5, 16, 27, 0.8, 2, M); F.box(15.2, 31, 5, 16.8, 33, 6.5, M);
+    F.seg(16, 22, 24.5, 16, 14, 28, 1.1, M);
+    F.ell(16, 30, 15.5, 3, 4, 2.3, M); F.cyl(16, 15.5, 33.5, 35, 1.1, M); F.ell(16, 36.5, 15.5, 1.9, 2.3, 2, M);
+    F.seg(13.5, 26.5, 15.5, 12.5, 21, 12, 1.2, M); F.seg(18.5, 26.5, 15.5, 19.5, 21, 12, 1.2, M);   // las piernas del jinete
+    F.seg(18.5, 32.5, 15, 21, 38, 10, 1, M); F.seg(13.5, 32.5, 15, 13, 28, 12, 1, M);   // un brazo en alto
+  }, 'metal', ['el bronce', 'el pedestal']));
+  street.push(sculpture('Obelisco', 1, 3, 1, [T.granite, T.gold], (F) => {
+    F.box(1.5, 0, 1.5, 14.5, 3, 14.5, M); F.box(2.5, 3, 2.5, 13.5, 6, 13.5, M);
+    for (let y = 6; y < 42; y++) { const h = 4.5 - ((y - 6) / 36) * 1.6; F.box(8 - h, y, 8 - h, 8 + h, y + 1, 8 + h, M); }
+    for (let y = 42; y < 48; y++) { const h = 2.9 * (1 - (y - 42) / 6); if (h > 0.2) F.box(8 - h, y, 8 - h, 8 + h, y + 1, 8 + h, S2); }
+  }, 'stone', ['la piedra', 'la punta']));
+  street.push(sculpture('Columna con figura', 1, 4, 1, [T.marble, T.bronze], (F) => {
+    F.box(2, 0, 2, 14, 3, 14, M); F.lathe(8, 8, 3, 46, (y) => 3.6 - (y - 3) * 0.012, M); F.box(2.5, 46, 2.5, 13.5, 48.5, 13.5, M);
+    F.cyl(8, 8, 48.5, 50, 2.6, S2); F.lathe(8, 8, 50, 58, (y) => 2.4 - (y - 50) * 0.05, S2); F.ell(8, 59.5, 8, 2.3, 2.6, 1.8, S2);
+    F.ell(8, 62.6, 8, 1.4, 1.5, 1.4, S2); F.seg(10.2, 60, 8, 12, 63.5, 7, 0.8, S2); F.seg(5.8, 60, 8, 4, 63.5, 7, 0.8, S2);
+  }, 'stone', ['la columna', 'la figura']));
+  street.push(sculpture('León tumbado', 1, 1, 2, [T.stone], (F) => {
+    F.box(1, 0, 1, 15, 3, 31, M);
+    F.ell(8, 7, 19, 4.4, 4, 9.5, M); F.ell(8, 10, 9, 4.6, 4.6, 3.2, M); F.ell(8, 10, 7, 3.3, 3.4, 3.2, M);
+    F.box(6.4, 7.5, 3, 9.6, 9.8, 4.6, M); F.box(5, 3, 2.5, 7.2, 5.2, 11, M); F.box(8.8, 3, 2.5, 11, 5.2, 11, M);
+    F.ell(4.6, 5.2, 24, 1.8, 2.2, 4, M); F.ell(11.4, 5.2, 24, 1.8, 2.2, 4, M); F.seg(8, 5, 28, 11.5, 3.6, 30.5, 0.9, M);
+  }));
+  // --- Jardín ---
+  garden.push(sculpture('Cupido de jardín', 1, 1, 1, [T.marble], (F) => {
+    F.lathe(8, 8, 0, 5, (y) => 4 - y * 0.2, M);
+    F.seg(7, 5, 8, 7, 8, 8, 1, M); F.seg(9, 5, 8, 9.5, 8, 7.5, 1, M); F.ell(8, 9.5, 8, 2.3, 2.6, 1.9, M); F.ell(8, 13.5, 8, 2, 2, 2, M);
+    F.box(3.2, 8.5, 9.6, 6.2, 13.5, 10.4, M); F.box(9.8, 8.5, 9.6, 12.8, 13.5, 10.4, M); F.seg(10, 11, 7.5, 12, 9.5, 5, 0.6, M);
+  }));
+  garden.push(sculpture('Ninfa con cántaro', 1, 2, 1, [T.marble], (F) => {
+    F.box(3, 0, 3, 13, 4, 13, M); F.lathe(8, 8, 4, 20, (y) => 4.2 - (y - 4) * 0.1, M);
+    F.ell(8, 22.5, 8, 2.6, 3.4, 2, M); F.cyl(8, 8, 25, 26.5, 1, M); F.ell(8, 28, 8, 1.9, 2.2, 2, M); F.ell(8, 28.8, 8.8, 2, 1.6, 2, M);
+    F.seg(10.3, 24.5, 8, 11.6, 29.5, 8, 0.9, M); F.ell(11.6, 31, 8, 1.9, 2.1, 1.9, M); F.seg(5.7, 24.5, 8, 5.5, 18, 8.5, 0.9, M);
+  }));
+  garden.push(sculpture('Enanito de jardín', 1, 1, 1, [T.blue, T.red, T.white, T.skin, T.boots], (F) => {
+    F.box(5.5, 0, 6, 7.8, 1.6, 10, 5); F.box(8.2, 0, 6, 10.5, 1.6, 10, 5);
+    F.lathe(8, 8, 1.6, 7.5, (y) => 3.4 - y * 0.08, M); F.cyl(8, 8, 5, 5.8, 3.2, 5);
+    F.ell(8, 9.2, 8, 2.6, 2.4, 2.6, 4); F.ell(8, 7.6, 6.2, 2.3, 2.6, 1.5, 3); F.box(7.6, 9, 5, 8.4, 10, 5.6, 4);
+    F.lathe(8, 8, 10.4, 16, (y) => 3.1 * (1 - (y - 10.4) / 5.6), 2);
+  }, 'stone', ['la ropa y las botas', 'el gorro', 'la barba', 'la cara']));
+  garden.push(sculpture('Garza de bronce', 1, 2, 1, [T.bronze, T.granite], (F) => {
+    F.box(5, 0, 5, 11, 1, 11, S2);
+    F.seg(7, 1, 8.5, 7.3, 11.5, 8.8, 0.6, M); F.seg(9, 1, 8.5, 8.6, 11.5, 8.8, 0.6, M);
+    F.ell(8, 14, 9.5, 2.2, 2.4, 4, M); F.seg(8, 15.5, 7, 8, 20, 6.4, 0.9, M); F.seg(8, 20, 6.4, 8, 23.6, 6, 0.8, M);
+    F.ell(8, 24, 5.4, 1.2, 1.1, 1.5, M); F.seg(8, 24, 4.2, 8, 23.6, 1.2, 0.35, M); F.seg(8, 13, 13, 8, 11.5, 15, 0.8, M);
+  }, 'metal', ['el bronce', 'la peana']));
+  garden.push(sculpture('Bola armilar', 1, 2, 1, [T.bronze, T.stone], (F) => {
+    F.lathe(8, 8, 0, 12, (y) => (y < 2 ? 4.5 : y < 10 ? 2.2 : 3.4), S2); F.cyl(8, 8, 12, 15, 0.8, M);
+    F.ring(8, 22, 8, 6, 0.7, 'y', M); F.ring(8, 22, 8, 6, 0.7, 'z', M); F.ring(8, 22, 8, 6, 0.7, 'x', M); F.ell(8, 22, 8, 1.6, 1.6, 1.6, M);
+    F.seg(8, 15, 8, 8, 29, 8, 0.4, M);
+  }, 'metal', ['los aros', 'el pie']));
+  const topiary = sculpture('Figura de seto recortada', 1, 2, 1, [T.leaves, T.terracotta, T.brown], (F) => {
+    F.lathe(8, 8, 0, 5, (y) => 3.6 + y * 0.15, 2); F.cyl(8, 8, 5, 23, 0.9, 3);
+    F.ell(8, 9.5, 8, 3.6, 3.4, 3.6, M); F.ell(8, 17.5, 8, 4.6, 4.4, 4.6, M); F.ell(8, 26, 8, 3, 3, 3, M); F.cyl(8, 8, 28.5, 31, 0.7, M);
+  }, 'grass', ['el seto', 'la maceta', 'el tronco']);
+  // Son adornos: en Adornos › Esculturas, junto a los cuadros (las de interior, las de calle y las de jardín).
+  ST12.add('Adornos', 'Esculturas', [...interior, ...street, ...garden, topiary], 'Adornos');
+  SCULPT12.groups = { interior, street, garden: [...garden, topiary] };
+}
