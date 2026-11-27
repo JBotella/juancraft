@@ -133,7 +133,7 @@ const CONFIG = {
     clouds: '3d',           // Nubes: '3d' (con volumen), 'planas' (como el clásico) o 'ninguna'.
     farTerrain: true,       // Horizonte lejano: el terreno simplificado se ve más allá de la distancia de visión.
     morningFog: true,       // Bruma suave al amanecer.
-    maxParticles: 3000,     // Máximo de partículas a la vez.
+    maxParticles: 6000,     // Máximo de partículas a la vez (versión 12: 6000, para los fuegos artificiales).
     mirrorReflections: true, // El cristal espejo refleja el entorno (false = solo brilla, más rápido).
     mirrorResolution: 128,   // Calidad del reflejo (64, 128 o 256; más = más nítido y más lento).
     fireflies: true,         // Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales.
@@ -161,6 +161,7 @@ const CONFIG = {
     renderDistance: 'Normal',  // Distancia inicial: 'Lejana', 'Normal', 'Corta' o 'Mínima'.
     loadLastSave: true,        // Al abrir el juego, cargar la última partida guardada.
     minimap: false,            // Mostrar un minimapa en la esquina (también en Opciones).
+    handHints: true,           // Al cambiar de pieza, una línea con cómo se usa encima de la barra rápida (F6: la ayuda entera).
   },
 };
 

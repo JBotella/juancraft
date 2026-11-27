@@ -124,6 +124,7 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | Clic izquierdo en un animal | Darle un golpe (se pone rojo y huye) |
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
 | F4 | Muestra u oculta el minimapa |
+| F6 | Cómo se usa lo que llevas en la mano (otra vez F6, o Esc, la cierra) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
@@ -500,9 +501,18 @@ efectos y música, solo efectos o silencio. Los volúmenes están en `config.js`
 - **Nubes:** en 3D (con volumen, por defecto), planas como el clásico o ninguna (*Opciones → Gráficos*).
 - **Niebla al amanecer:** una bruma suave al salir el sol que se va en un par de minutos (solo con el
   ciclo de día y noche; se puede quitar en *Opciones*).
-- **Horizonte lejano:** más allá de la distancia de visión se ve el terreno simplificado (montañas, costas,
-  lagos) hasta 4 veces más lejos, casi sin coste. Se actualiza solo cada poco si construyes. Se quita en
-  *Opciones → Vista*.
+- **Horizonte lejano:** más allá de la distancia de visión se ve el mundo simplificado hasta 4 veces más lejos,
+  como columnas de bloques gruesos (de 2 × 2; en mundos de más de 512 × 512, de 4 × 4): con techo plano y paredes
+  rectas, así que una torre sigue siendo una torre, una muralla una muralla y un acantilado una pared. El techo, del
+  color de lo que hay arriba; las paredes, del material que hay a cada altura (una torre de piedra con tejado rojo se
+  ve de piedra); los árboles, con su copa flotando y el suelo debajo. Lo que no tiene: arcos, ventanas ni huecos (de
+  lejos un puente se ve macizo). Se va haciendo poco a poco, sin tirones, y al construir solo se rehace la zona tocada.
+  La niebla empieza más lejos, para que lo lejano se vea con su color. Lo que sobresale (murallas, torres, peñas)
+  va columna a columna, con su grosor de verdad: no engorda al pasar de los bloques a lo lejano. Y con el **zoom** (Z),
+  lo que miras se dibuja con los bloques de verdad hasta 4 veces la distancia de visión (se va haciendo de cerca a
+  lejos; al soltar el zoom, vuelve a ser como era). Se quita en *Opciones → Vista*.
+- **Distancia Total:** todo el mundo con los bloques de verdad, hasta el mar (F o *Opciones*). Tarda en hacerse entero
+  y pesa: en mundos grandes, mucho.
 - **Luciérnagas:** de noche, en pantanos, bosques, llanuras, jungla y cerezales (ver *Novedades de la versión 10*).
   Se quitan en *Opciones → Gráficos*; la calidad *Baja* las apaga.
 - **Hojas y pétalos que caen** de los árboles (pétalos rosas en el cerezal), más con viento y tormenta, y
@@ -1451,7 +1461,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `smoothLighting` | true | Iluminación suave (esquinas sombreadas). `false` = aspecto clásico y algo más rápido. |
 | `animatedTextures` | true | Agua, lava y fuego animados. |
 | `particles` | true | Partículas (humo, llamas, trocitos...). Desactívalo si el equipo va justo. |
-| `maxParticles` | 3000 | Máximo de partículas a la vez. |
+| `maxParticles` | 6000 | Máximo de partículas a la vez (los fuegos artificiales usan muchas). |
 | `mirrorReflections` | true | El cristal espejo refleja el entorno. Con `false` solo brilla (más rápido). |
 | `mirrorResolution` | 128 | Nitidez del reflejo: 64, 128 o 256 (más nítido = más lento). |
 | `fireflies` | true | Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales. |
@@ -1479,7 +1489,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | Parámetro | Por defecto | Qué hace |
 |---|---|---|
 | `autosaveMinutes` | 3 | Minutos entre autoguardados. 0 = desactivado (tendrás que guardar a mano). |
-| `renderDistance` | `'Normal'` | Distancia de visión inicial: `'Lejana'` (256), `'Normal'` (128), `'Corta'` (64) o `'Mínima'` (32). Durante el juego se cambia con F. |
+| `renderDistance` | `'Normal'` | Distancia de visión inicial: `'Total'` (todo el mundo con los bloques de verdad: pesa, y en mundos grandes, mucho), `'Lejana'` (256), `'Normal'` (128), `'Corta'` (64) o `'Mínima'` (32). Durante el juego se cambia con F. |
 | `loadLastSave` | true | Al abrir, cargar la última partida. Con `false` se crea un mundo nuevo cada vez. |
 | `minimap` | false | Minimapa en la esquina superior derecha. |
 
@@ -1683,6 +1693,45 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 - **Personaje** (menú de pausa): sigue el modelo de Minecraft, con una skin pintada de 64x64. Eliges complexión (esbelta o ancha), piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
 - **C** o **F5**: primera persona, tercera por detrás, tercera de frente. En modo construcción la C sigue copiando; ahí usa F5.
 - **Alt + rueda** o *Opciones > Vista*: distancia de la cámara. La cámara no atraviesa paredes.
+- **Chapados** (*Pinturas → Chapados*): la piedra y el ladrillo de cada material (sillería, sillería gótica, piedra de
+  catedral, toba, mármol, ladrillo romano...) como pintura, con la misma textura que el bloque. Sirven para vestir
+  cualquier cara, o la piedra de un mirador o una cúpula, y que quede igual que el material de al lado. Se quitan con la
+  rasqueta. Agachado (o con Ctrl), se chapa toda la superficie seguida, pero solo del mismo material: no pasa al de al lado.
+- **Motivos grandes de otro tamaño:** con el mismo motivo en la mano, clic en uno ya puesto: cambia de tamaño (de 1 x 1
+  a 6 x 6, y vuelta a empezar), en el mismo sitio. El tamaño elegido se queda para los siguientes de ese motivo (también
+  agachado, rellenando una pared).
+- **Cuadros del museo** (*Adornos → Cuadros*): 16 dibujos de 1 bloque y 8 de 2 x 2 (faro, molinos, puerto, trigal, lago
+  con luna, pueblo nevado, bosque en otoño, pirámides, cerezo, abstractos, bodegón, dama con sombrero, canal, puente,
+  volcán...). Clic derecho cambia el dibujo.
+- **Cómo se usa cada pieza:** en el menú, clic derecho en una pieza: sale una tarjeta con dónde está y cómo se
+  usa (se va al pasar a otra pieza, o con otro clic derecho). Con una pieza en la mano, **F6** abre esa misma ayuda (F6 o Esc la cierran; si cambias de pieza, cambia con ella).
+  Y al cambiar de pieza sale una línea corta encima de la barra (se quita en *Opciones*: «Al cambiar de pieza, cómo se usa»).
+- **Explosivos** (*Armas → Explosivos*, con la TNT). Clic derecho: se enciende la mecha (chispas y humo) y estalla al
+  acabarla; el fuego, otra explosión, un cañonazo o el detonador también los encienden. Respetan *La TNT explota* y los
+  permisos del anfitrión.
+  - *Barril de pólvora*: deprisa (2 s), radio 3,5, y deja fuego alrededor.
+  - *Cartuchos de dinamita*: la más fuerte de mecha (radio 5), con 4 s para alejarse.
+  - *Bomba de mecha*: la clásica, redonda y negra (radio 4).
+  - *Bomba incendiaria*: rompe poco y prende fuego en 5 bloques alrededor.
+  - *Mina*: a ras de suelo; estalla al pisarla (volando, no).
+  - *Carga perforadora*: abre un pozo hacia abajo, hasta 14 de hondo.
+  - *Carga de demolición regulable*: con otra en la mano, clic en ella cambia el radio (2, 3, 4, 5, 6, 8, 10, 12 o
+    16 bloques) y se ve un momento hasta dónde llega. Mecha de 5 s.
+  - *Súper TNT*: enorme y calibrable. Con otra en la mano, clic en ella cambia el radio (8, 12, 16, 24, 32, 48 o 64
+    bloques) y se ve un momento hasta dónde llega. Mecha de 8 s con cuenta atrás; la explosión hace temblar la vista
+    (todas las explosiones lo hacen un poco). Las de 48 y 64 pueden tardar un momento en romperlo todo.
+  - *Petardo de fiesta*: fogonazo de colores y ruido, sin romper nada.
+  - *Carga de corte* (demolición controlada): se pega a un lado de un pilar o un muro y corta solo una rebanada de dos de
+    alto; lo de encima, sin apoyo, se viene abajo (con *Derrumbes* activados). Con otra en la mano, clic en ella: el
+    grueso que corta (radio 1, 2, 3 o 4). Con varias y el detonador, una demolición entera.
+  - *Fuegos artificiales*: cohete (forma al azar), de palmera dorada, de anillo, crepitante, y la batería, que lanza tiros
+    seguidos: con otra en la mano, clic en ella elige cuántos (12, 24, 48 o 96: de unos 6 segundos a unos 46). Clic
+    derecho (o el detonador): sube con su estela y estalla en el cielo; se gasta. **Varios a la vez:** ponlos pegados (en
+    fila o en montón) y enciende uno, y salen todos; o el detonador, todos los de 24 bloques. Los ven también los demás
+    jugadores. De noche lucen más.
+  - *Detonador*: clic derecho enciende todas las cargas y la TNT en 24 bloques, de la más cercana a la más lejana.
+- **Ctrl + clic:** lo mismo que agachado y clic (pintar toda la superficie seguida, copiar el bloque sin su pintura,
+  pintar toda la cúpula o el balcón...), también **volando**, donde Mayús sirve para bajar.
 - **Z** (mantener): zoom. Debajo del punto de mira sale **a qué distancia está lo que apuntas** y
   qué es (un bloque o un animal), como un telémetro. Mide bastante más lejos que el alcance de la
   mano: hasta donde alcanza la vista (con el horizonte lejano y distancia Lejana, unos 1000 bloques), o hasta
@@ -2310,8 +2359,13 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
   o una persiana de chapa, de las medidas que quieras) y, a menos de 3 bloques, su mando: **torno de rastrillo** o
   **pulsador de puerta de garaje**. Clic derecho en el mando: suben todas las piezas que se tocan (y se puede pasar); otro
   clic, bajan y vuelven a cerrar.
-- **Fuente danzante** (*Ciudad*): una pila con cinco chorros de agua (uno en medio, recto, y cuatro alrededor, algo
-  abiertos) que suben y bajan a compás y se abren en gotas arriba.
+- **Fuente danzante** (*Ciudad*): una pila con un chorro recto en medio y ocho en arco alrededor, con el agua de los
+  surtidores regulables. Baila un programa que cambia cada 6 segundos: pulso (todos a la vez), ola (la altura da la
+  vuelta), cruce (hacia dentro, por encima del centro), estallido (de nada a lejos) y alternos (lados y esquinas por
+  turnos). Los arcos salen fuera de la pila y caen hasta unos 2,5 bloques: déjale sitio alrededor. Varias en una plaza
+  bailan a la vez.
+  **Clic derecho** en ella: el siguiente modo: *automático* (el programa), cada uno de los cinco bailes suelto, *fija*
+  (baja, media o alta: los chorros quietos) y *parada*. Se guarda con la partida y se ve igual en multijugador.
 - **Tiovivo** y **noria de feria** (*Ciudad*): el tiovivo, con su toldo de gajos rojos y blancos, gira con sus caballitos subiendo y bajando; la noria de feria
   gira con sus doce cabinas siempre derechas. Con la misma pieza en la mano, clic encima: más pequeños.
 - **Banderas:** las *ondeantes* y las *grandes* ya ondeaban (con las texturas animadas activadas, en *Opciones*).
@@ -2367,7 +2421,7 @@ La parte fija es el bloque; la que se mueve (agujas, campana, aspas, rueda) se d
   tantos centros como quieras y el otro lado (los centros seguidos se juntan en un frente recto). Con la **rueda** (clic
   central) en una pieza ya puesta, se copia esa pieza.
 - **Balcones y miradores, por partes:** con una pintura se pinta solo la parte donde haces clic: la carpintería (o la
-  madera), las molduras y remates, la piedra o el tejado (agachado, esa parte en todo el balcón o mirador seguido).
+  madera), las molduras y remates (y las jambas de los poligonales), la piedra o el tejado (agachado, esa parte en todo el balcón o mirador seguido).
   **Por dentro y por fuera, aparte:** si haces clic en una cara de dentro (el suelo, la cara de dentro del antepecho, el
   techo...), se pinta solo por dentro; en una de fuera, solo por fuera.
   **El cristal** sale transparente; él y **la vidriera**, con un **cristal de color** en la mano (clic derecho, agachado

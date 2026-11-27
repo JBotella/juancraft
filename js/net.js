@@ -477,6 +477,9 @@ class Net {
         this.applying = true;
         try { g.applyPaintKeys(ev.l); } finally { this.applying = false; }
         break;
+      case 'fw': // alguien ha lanzado un fuego artificial (game.js: fireworkFx)
+        if (Number.isFinite(ev.x) && Number.isFinite(ev.y) && Number.isFinite(ev.z) && ['sphere', 'willow', 'ring', 'crackle'].includes(ev.b)) g.fireworkFx(ev.x, ev.y, ev.z, ev.b, ev.s | 0, Math.min(40, Math.max(5, +ev.h || 20)));
+        break;
       case 'bell': // alguien ha tocado una campana (movers.js)
         if (Number.isInteger(ev.x) && Number.isInteger(ev.y) && Number.isInteger(ev.z)) g.movers.ring(ev.x, ev.y, ev.z);
         break;

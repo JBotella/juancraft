@@ -2,6 +2,8 @@
 
 const SKY_COLOR = 0x9fc6ff;
 const RENDER_DISTANCES = [
+  // Total: todo el mundo con los bloques de verdad (pesa: en mundos grandes, mucho).
+  { name: 'Total', d: 2048 },
   { name: 'Lejana', d: 256 }, { name: 'Normal', d: 128 }, { name: 'Corta', d: 64 }, { name: 'Mínima', d: 32 },
 ];
 const DEFAULT_HOTBAR = [B.STONE, B.COBBLE, B.BRICK, B.DIRT, B.PLANKS, B.LOG, B.LEAVES, B.GLASS, STAIR_BASE];
@@ -389,7 +391,7 @@ class Game {
     this.hotbar = DEFAULT_HOTBAR.slice();
     this.slot = 0;
     const rd = RENDER_DISTANCES.findIndex((r) => r.name === CONFIG.game.renderDistance);
-    this.renderDist = rd >= 0 ? rd : 1;
+    this.renderDist = rd >= 0 ? rd : RENDER_DISTANCES.findIndex((r) => r.name === 'Normal');
     this.keys = {};
     this.mouse = [false, false, false];
     this.mouseTimer = 0;
@@ -514,14 +516,24 @@ class Game {
     const img = el('img');
     img.src = Textures.icon(id);
     cell.appendChild(img);
-    cell.addEventListener('mouseenter', () => { const w = this.invWhere().get(id); $('invName').textContent = BLOCKS[id].name + (w ? '  ·  ' + w : ''); });
-    cell.addEventListener('mouseleave', () => { $('invName').textContent = 'Seleccionar bloque'; });
+    cell.addEventListener('mouseenter', () => {
+      const w = this.invWhere().get(id);
+      $('invName').textContent = BLOCKS[id].name + (w ? '  ·  ' + w : '');
+    });
+    // (Versión 12: clic derecho, la tarjeta «Cómo se usa» junto a la casilla (help.js); se va al salir de ella.)
+    cell.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (ItemHelp.card().classList.contains('near')) { ItemHelp.hide(); return; }
+      ItemHelp.showAt(ItemHelp.of(id, this.invWhere().get(id)), cell.getBoundingClientRect());
+    });
+    cell.addEventListener('mouseleave', () => { $('invName').textContent = 'Seleccionar bloque'; ItemHelp.hide(); });
     cell.addEventListener('click', () => {
       this.hotbar[this.slot] = id;
       this.recent = [id, ...(this.recent || []).filter((r) => r !== id)].slice(0, 12);
       try { localStorage.setItem('mcrf.recientes', JSON.stringify(this.recent)); } catch (e) { /* sin almacenamiento */ }
       this.updateHotbar();
       this.closeInventory();
+      this.showHandHint();
     });
     return cell;
   }
@@ -538,6 +550,29 @@ class Game {
     this.slot = (i + 9) % 9;
     this.updateHotbar();
     this.showBlockName(BLOCKS[this.hotbar[this.slot]].name);
+    this.showHandHint();
+  }
+
+  // Versión 12 (help.js): la línea corta de cómo se usa lo que llevas en la mano, encima de la barra (si está en Opciones);
+  // con la ayuda abierta (F6), la ficha entera de la nueva.
+  showHandHint() {
+    const id = this.hotbar[this.slot];
+    const el = $('handHint');
+    if (ItemHelp.pinned()) { if (el) el.classList.remove('show'); ItemHelp.showPinned(ItemHelp.of(id, this.invWhere().get(itemOf(id)))); return; }
+    if (!el || !CONFIG.game.handHints || !id) return;
+    const h = ItemHelp.of(id);
+    el.textContent = (h.hint ? h.hint + '  ·  ' : '') + 'F6: cómo se usa';
+    el.classList.add('show');
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  // F6: la ayuda entera de lo que llevas en la mano (otra vez F6, o al salir del juego, se cierra).
+  toggleHandHelp() {
+    if (ItemHelp.pinned()) { ItemHelp.hide(); return; }
+    const id = this.hotbar[this.slot];
+    if (!id) { this.toast('No llevas nada en la mano'); return; }
+    ItemHelp.showPinned(ItemHelp.of(id, this.invWhere().get(itemOf(id))));
   }
 
   showBlockName(text) {
@@ -627,6 +662,7 @@ class Game {
 
   closeInventory() {
     this.inventoryOpen = false;
+    ItemHelp.hide();
     $('inventory').classList.add('hidden');
     this.lock();
   }
@@ -634,12 +670,15 @@ class Game {
   applyRenderDistance() {
     const d = RENDER_DISTANCES[this.renderDist].d;
     // Con horizonte lejano la niebla se aleja: los bloques llegan hasta d y el terreno simplificado sigue hasta far.
-    const far = CONFIG.graphics.farTerrain ? Math.min(1100, Math.max(320, d * 4)) : d;
-    this.fogNear = far === d ? d * 0.45 : d * 0.85; this.fogFar = far;
+    // (Total: todo el mundo de verdad, sin horizonte ni casi niebla: hasta el borde.)
+    const total = RENDER_DISTANCES[this.renderDist].name === 'Total';
+    const far = total ? Math.max(this.world ? Math.hypot(this.world.sx, this.world.sz) : 1100, 600) : CONFIG.graphics.farTerrain ? Math.min(1100, Math.max(320, d * 4)) : d;
+    // (Con horizonte, la niebla empieza a casi la mitad de lo que se ve: lo lejano, con su color, no blanqueado.)
+    this.fogNear = total ? far * 0.7 : far === d ? d * 0.45 : Math.max(d * 0.85, far * 0.45); this.fogFar = far;
     this.scene.fog.near = this.fogNear;
     this.scene.fog.far = this.fogFar;
     if (this.chunks) this.chunks.updateVisibility(this.player.pos, d);
-    if (this.env) this.env.setHorizon(!!CONFIG.graphics.farTerrain, d);
+    if (this.env) this.env.setHorizon(!!CONFIG.graphics.farTerrain && !total, d);
   }
 
   bindEvents() {
@@ -682,6 +721,7 @@ class Game {
         this.hideMenu();
       } else {
         this.playing = false;
+        ItemHelp.hide();
         this.keys = {};
         this.mouse = [false, false, false];
         if (!this.inventoryOpen && !this.signEditing && !this.mapOpen && !this.chatOpen) this.showMenu();
@@ -752,6 +792,8 @@ class Game {
         return;
       }
       if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
+      if (e.code === 'F6') { e.preventDefault(); if (!e.repeat) this.toggleHandHelp(); return; }
+      if (e.code === 'Escape' && ItemHelp.pinned()) { e.preventDefault(); ItemHelp.hide(); return; }
       if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F5'].includes(e.code)) e.preventDefault();
       this.keys[e.code] = true;
@@ -1441,6 +1483,7 @@ class Game {
     const newH = w.heightMap[col];
     this.chunks.markBlock(x, y, z);
     this.horizonDirty = true;
+    if (this.env && this.env.markHorizonAt) this.env.markHorizonAt(x, z);
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -1531,6 +1574,12 @@ class Game {
       this.fireTick(x, y, z);
     } else if (id === B.TNT_LIT) {
       this.explode(x, y, z);
+    } else if (def.explosive && this.armed && this.armed.has(key)) {
+      // (Si algo de al lado ha hecho que se mire antes de tiempo: a esperar lo que le quede de mecha.)
+      const a = this.armed.get(key);
+      if (this.ticker.time < a.at - 0.02) { if (!def.canStay || def.canStay(w.getFn, x, y, z, id)) this.ticker.schedule(key, a.at - this.ticker.time); else this.setBlock(x, y, z, B.AIR); return; }
+      this.armed.delete(key);
+      this.blastAt(x, y, z, def);
     } else if (def.power && def.power.kind === 'button' && def.power.on && def.canStay(w.getFn, x, y, z, id)) {
       // Botón pulsado: se suelta pasado su tiempo.
       const until = this.buttonTimers.get(key) || 0;
@@ -1947,7 +1996,7 @@ class Game {
     switch (key) {
       case 'renderDistance': {
         const i = RENDER_DISTANCES.findIndex((r) => r.name === CONFIG.game.renderDistance);
-        this.renderDist = i >= 0 ? i : 1;
+        this.renderDist = i >= 0 ? i : RENDER_DISTANCES.findIndex((r) => r.name === 'Normal');
         this.applyRenderDistance();
         break;
       }
@@ -2555,24 +2604,47 @@ class Game {
   // Pone un motivo grande (n x n) entero con un clic: en uno de 3 x 3, la cara apuntada es el centro; en uno de 2 x 2, el
   // trozo de arriba a la izquierda. Las caras de alrededor que no se pueden pintar (hueco, bloque delante) se saltan. Otro
   // clic en otro sitio lo vuelve a poner centrado ahí. La capa de encima de cada cara se queda.
+  // Versión 12: clic con el mismo motivo en la mano sobre uno ya puesto: cambia de tamaño (1 x 1 a 6 x 6, y vuelta a
+  // empezar), en el mismo sitio. El tamaño elegido se recuerda para los siguientes de ese motivo (también agachado).
+  bigN(id) { return (this.bigSizes && this.bigSizes[id]) || BLOCKS[id].paint.big; }
   paintBigAt(h, id, def, f) {
-    const w = this.world, n = def.paint.big, [U, V] = FACE_UV_AXES[f], lo = -Math.floor((n - 1) / 2), nrm = FACES[f].dir;
+    const w = this.world, [U, V] = FACE_UV_AXES[f], nrm = FACES[f].dir, cur = w.paintAt(h.x, h.y, h.z, f);
+    let n = this.bigN(id), start = null, clear = [];
+    if (PV.id(cur) === id) {
+      const reg = this.paintRegion(h.x, h.y, h.z, f, (v) => PV.id(v), id);
+      if (reg.length <= 49) {
+        const was = PV.bigN(PV.sub(cur)) || def.paint.big;
+        n = (was % 6) + 1;
+        this.bigSizes = this.bigSizes || {};
+        this.bigSizes[id] = n;
+        // (Centrado donde estaba: el centro de lo que ocupaba, en el plano de la cara.)
+        const uv = reg.map(([x, y, z]) => { const d = [x - h.x, y - h.y, z - h.z]; return [d[0] * U[0] + d[1] * U[1] + d[2] * U[2], d[0] * V[0] + d[1] * V[1] + d[2] * V[2]]; });
+        start = [0, 1].map((i) => Math.round((Math.min(...uv.map((q) => q[i])) + Math.max(...uv.map((q) => q[i]))) / 2 - (n - 1) / 2));
+        clear = reg;
+      }
+    }
+    if (!start) start = [-Math.floor((n - 1) / 2), -Math.floor((n - 1) / 2)];
     const all = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const du = lo + i, dv = lo + j;
+      const du = start[0] + i, dv = start[1] + j;
       all.push([h.x + U[0] * du + V[0] * dv, h.y + U[1] * du + V[1] * dv, h.z + U[2] * du + V[2] * dv]);
     }
-    const subs = bigSubs(all, f, n), list = [];
+    const subs = bigSubs(all, f, n), out = new Map();
+    // (Lo que ocupaba antes, sin el motivo; lo nuevo, encima. La capa de encima de cada cara se queda.)
+    for (const [x, y, z] of clear) { const d = PV.decal(w.paintAt(x, y, z, f)); out.set(x + ',' + y + ',' + z, [x, y, z, f, d ? PV.make(0, 0, d) : 0]); }
+    let fit = 0;
     all.forEach(([x, y, z], k) => {
       if (!w.inBounds(x, y, z) || !canPaint(w.get(x, y, z))) return;
       const front = BLOCKS[w.get(x + nrm[0], y + nrm[1], z + nrm[2])];
       if (front.opaque && front.shape === 'cube') return;
-      list.push([x, y, z, f, PV.make(id, 0, PV.decal(w.paintAt(x, y, z, f)), subs[k])]);
+      fit++;
+      out.set(x + ',' + y + ',' + z, [x, y, z, f, PV.make(id, 0, PV.decal(w.paintAt(x, y, z, f)), PV.bigCode(subs[k], n))]);
     });
-    const c = this.applyPaint(list);
+    const c = this.applyPaint([...out.values()]);
     if (!c) return;
     Sound.block('place', 'cloth');
-    if (list.length < n * n) this.toast(BLOCKS[id].name + ': caben ' + list.length + ' de sus ' + n * n + ' trozos aquí');
+    if (clear.length) this.toast(BLOCKS[id].name + ': ' + n + ' × ' + n + (fit < n * n ? ' (caben ' + fit + ' de sus ' + n * n + ' trozos)' : ''));
+    else if (fit < n * n) this.toast(BLOCKS[id].name + ': caben ' + fit + ' de sus ' + n * n + ' trozos aquí');
   }
 
   paintFace(h, id, def) {
@@ -2591,7 +2663,8 @@ class Game {
     if (def.paint && def.paint.big && !this.player.sneaking) { this.paintBigAt(h, id, def, f); return; }
     if (this.paintNew(cur, id, def, true) === null) return;
     const part = this.paintPart(def);
-    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur)) : [[h.x, h.y, h.z]];
+    // (Los chapados, agachado, solo por el mismo material: no pasan al de al lado.)
+    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur), def.cladding ? h.id : -1) : [[h.x, h.y, h.z]];
     const list = [];
     for (const [x, y, z] of cells) { const v = this.paintNew(w.paintAt(x, y, z, f), id, def, true); if (v !== null) list.push([x, y, z, f, v]); }
     if (cells.length > 1) this.centerBig(list, def);
@@ -2666,7 +2739,7 @@ class Game {
     const n = this.applyPaint(list);
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
-    const names = ['la carpintería', 'las molduras y remates', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
+    const names = ['la carpintería', 'las molduras, remates y jambas', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
     this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (p < 4 ? (inner ? ' por dentro' : ' por fuera') : '') + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
   }
 
@@ -2728,8 +2801,9 @@ class Game {
   // en lo pintado (bigSubs, blocks-v11.js). list: [[x, y, z, cara, valor], ...], todas de la misma cara.
   centerBig(list, def) {
     if (!def.paint || !def.paint.big || !list.length) return;
-    const subs = bigSubs(list.map((q) => q.slice(0, 3)), list[0][3], def.paint.big);
-    list.forEach((q, i) => { q[4] = PV.make(PV.id(q[4]), 0, PV.decal(q[4]), subs[i]); });
+    const id = PV.id(list[0][4]), n = this.bigN(id);
+    const subs = bigSubs(list.map((q) => q.slice(0, 3)), list[0][3], n);
+    list.forEach((q, i) => { q[4] = PV.make(PV.id(q[4]), 0, PV.decal(q[4]), PV.bigCode(subs[i], n)); });
   }
 
   // Herramientas de construcción (L con una pintura, capa o herramienta de quitar en la mano): lo mismo en todas las caras
@@ -2756,7 +2830,7 @@ class Game {
   // vale match (la pintura con su giro, o la capa; 0: sin nada). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
   // En las escaleras sigue los peldaños: de una escalera pasa también a otra que esté un bloque más adelante o más atrás
   // (en la dirección de la cara), así se pintan todas las huellas, o todas las tabicas, de un tramo.
-  paintRegion(x0, y0, z0, f, part, match) {
+  paintRegion(x0, y0, z0, f, part, match, only = -1) {
     const w = this.world, n = FACES[f].dir, axes = [0, 1, 2].filter((a) => !n[a]);
     // Empezando en una escalera solo se pasa a escaleras, y empezando en otra cosa, no se entra en ellas (si no, se
     // pintaría también la cara de arriba de la piedra que hay bajo cada peldaño, que no se ve).
@@ -2768,7 +2842,7 @@ class Game {
       const k = (y * w.sz + z) * w.sx + x;
       if (seen.has(k) || isStairLike(w.data[k]) !== onStairs || (step && !onStairs)) continue;
       seen.add(k);
-      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match) continue;
+      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match || (only >= 0 && w.data[k] !== only)) continue;
       const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
       if (front.opaque && front.shape === 'cube') continue;
       out.push([x, y, z]);
@@ -2980,10 +3054,16 @@ class Game {
 
   // ---------- Acciones ----------
   doMouseAction(button) {
-    if (button === 0) this.handAction(() => this.breakBlock());
-    else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { const n = this.pasteClipboard(...this.pasteOrigin()); Sound.block('place', 'stone'); this.swingT = 1; this.toast(`${this.stamp.name}: ${n} bloques`); } }
-    else if (button === 2) this.handAction(() => this.placeBlock());
-    else if (button === 1) this.pickBlock();
+    // Ctrl + clic: como agachado (pintar toda la superficie, copiar el bloque y no su pintura...), también volando, que
+    // ahí Mayús es bajar y no cuenta como agacharse.
+    const ctrl = !!(this.keys.ControlLeft || this.keys.ControlRight), prev = this.player.sneaking;
+    if (ctrl) this.player.sneaking = true;
+    try {
+      if (button === 0) this.handAction(() => this.breakBlock());
+      else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { const n = this.pasteClipboard(...this.pasteOrigin()); Sound.block('place', 'stone'); this.swingT = 1; this.toast(`${this.stamp.name}: ${n} bloques`); } }
+      else if (button === 2) this.handAction(() => this.placeBlock());
+      else if (button === 1) this.pickBlock();
+    } finally { if (ctrl) this.player.sneaking = prev; }
   }
 
   // ¿Puede el invitado cambiar bloques? (lo decide el anfitrión al abrir la partida)
@@ -3161,6 +3241,23 @@ class Game {
       return;
     }
     // Con la misma pieza que se mueve en la mano (molino, noria, campana: movers.js), clic encima: el tamaño siguiente.
+    // Batería de fuegos artificiales: con otra en la mano, clic en ella cambia cuántos tiros lanza.
+    if (tdef.firework && tdef.firework.counts && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
+      const k = this.cellKey(h.x, h.y, h.z), cc = tdef.firework.counts, cur = w.shape.has(k) ? w.shape.get(k) : 0, next = (cur + 1) % cc.length;
+      this.setShapes([k, next]);
+      this.toast('Batería: ' + cc[next] + ' tiros (unos ' + Math.round(cc[next] * 0.48) + ' segundos)');
+      Sound.click(); this.swingT = 1;
+      return;
+    }
+    // Carga de demolición: con otra en la mano, clic en ella cambia el radio (y se ve un momento hasta dónde llega).
+    if (tdef.explosive && tdef.explosive.radii && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
+      const k = this.cellKey(h.x, h.y, h.z), rr = tdef.explosive.radii, cur = w.shape.has(k) ? w.shape.get(k) : rr.indexOf(tdef.explosive.r), next = (cur + 1) % rr.length;
+      this.setShapes([k, next]);
+      this.showBlastRadius(h.x, h.y, h.z, rr[next]);
+      this.toast('Radio de la explosión: ' + rr[next] + ' bloques');
+      Sound.click(); this.swingT = 1;
+      return;
+    }
     if (tdef.mover && tdef.mover.sizes && itemOf(id) === itemOf(h.id) && !this.player.sneaking) {
       const k = this.cellKey(h.x, h.y, h.z), n = tdef.mover.sizes.length, next = ((w.shape.get(k) || 0) + 1) % n;
       this.setShapes([k, next]);
@@ -3262,7 +3359,7 @@ class Game {
       this.swingT = 1;
       return;
     }
-    if (def.bigPainting) { this.placeBigPainting(x, y, z, h.n); return; }
+    if (def.bigPainting) { this.placeBigPainting(x, y, z, h.n, def.bigPainting); return; }
     if (def.bed) { this.placeBed(x, y, z); return; }
     let place = def.place ? def.place({ n: h.n, look: this.lastDir, upper, target: h.id }) : id;
     if (place === null || place === undefined) return;
@@ -3583,6 +3680,12 @@ class Game {
       Sound.click();
     } else if (def.interact === 'boat') {
       this.boats.mount(h.x, h.y, h.z);
+    } else if (def.interact === 'danceMode') {
+      // Fuente danzante: el siguiente modo (movers.js).
+      const k = this.cellKey(h.x, h.y, h.z), modes = def.mover.modes, next = ((this.world.shape.get(k) || 0) + 1) % modes.length;
+      this.setShapes([k, next]);
+      this.toast('Fuente: ' + modes[next]);
+      Sound.click();
     } else if (def.interact === 'ringBell') {
       this.movers.ring(h.x, h.y, h.z);
       if (this.net.active) this.net.queue({ t: 'bell', x: h.x, y: h.y, z: h.z });   // que la oigan los demás
@@ -3638,6 +3741,31 @@ class Game {
       const cf = def.fireToggle || { lit: B.CAMPFIRE, out: B.CAMPFIRE + 1 }, lit = h.id === cf.lit;
       this.setBlock(h.x, h.y, h.z, lit ? cf.out : cf.lit);
       if (lit) Sound.fizz(); else Sound.pop();
+    } else if (def.interact === 'firework') {
+      if (this.guestBlocked('danger')) return;
+      this.launchFirework(h.x, h.y, h.z);
+    } else if (def.interact === 'explosive' || def.interact === 'detonator') {
+      if (this.guestBlocked('danger')) return;
+      if (!CONFIG.physics.tntExplodes) { this.toast('Las explosiones están desactivadas (Opciones: La TNT explota)'); return; }
+      if (def.interact === 'explosive') { this.armExplosive(h.x, h.y, h.z, def.explosive.fuse); return; }
+      // Detonador: las cargas (y la TNT) en 24 bloques, de cerca a lejos.
+      const w = this.world, R = 24, list = [];
+      for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+        const tx = h.x + dx, ty = h.y + dy, tz = h.z + dz;
+        if (!w.inBounds(tx, ty, tz)) continue;
+        const t = w.get(tx, ty, tz);
+        if (t === B.TNT || BLOCKS[t].explosive || BLOCKS[t].firework) list.push([Math.hypot(dx, dy, dz), tx, ty, tz, t]);
+      }
+      if (!list.length) { this.toast('No hay cargas en 24 bloques'); return; }
+      list.sort((a, b) => a[0] - b[0]);
+      for (const [d, tx, ty, tz, t] of list) {
+        const f = 0.4 + d * 0.06;
+        if (t === B.TNT) this.igniteTnt(tx, ty, tz, f);
+        else if (BLOCKS[t].firework) setTimeout(() => { if (BLOCKS[this.world.get(tx, ty, tz)].firework) this.launchFirework(tx, ty, tz, true); }, f * 1000);
+        else this.armExplosive(tx, ty, tz, f, true);
+      }
+      this.toast('Detonador: ' + list.length + (list.length === 1 ? ' carga' : ' cargas'));
+      Sound.click();
     } else if (def.interact === 'tnt') {
       if (this.guestBlocked('danger')) return;
       if (!CONFIG.physics.tntExplodes) return false; // sin explosiones: el clic coloca bloques
@@ -3782,7 +3910,9 @@ class Game {
     return false;
   }
 
-  placeBigPainting(x, y, z, n) {
+  placeBigPainting(x, y, z, n, bp) {
+    // (bp.base y bp.arts: de qué juego de cuadros; sin ellos, los de la galería.)
+    const BASE = bp && bp.base !== undefined ? bp.base : ART7.big, ARTS = bp && bp.arts ? bp.arts : ART7.bigArts;
     if (n[1] !== 0) { this.toast('Los cuadros grandes se cuelgan en una pared'); return; }
     const w = this.world, d = dirIndex(-n[0], -n[2]), [rx, rz] = DIR_XZ[(d + 1) % 4], [wx, wz] = DIR_XZ[d];
     const cells = [0, 1, 2, 3].map((p) => [x + rx * (p & 1), y + (p >> 1), z + rz * (p & 1)]);
@@ -3792,8 +3922,8 @@ class Game {
         return;
       }
     }
-    const art = (Math.random() * ART7.bigArts) | 0;
-    cells.forEach(([a, b, c], p) => this.setBlock(a, b, c, ART7.big + art * 16 + p * 4 + d));
+    const art = (Math.random() * ARTS) | 0;
+    cells.forEach(([a, b, c], p) => this.setBlock(a, b, c, BASE + art * 16 + p * 4 + d));
     Sound.block('place', 'wood');
     this.swingT = 1;
   }
@@ -3802,9 +3932,9 @@ class Game {
   cycleBigPainting(h) {
     const w = this.world, bp = BLOCKS[h.id].bigPainting, d = bp.dir, [rx, rz] = DIR_XZ[(d + 1) % 4];
     const ox = h.x - rx * (bp.piece & 1), oy = h.y - (bp.piece >> 1), oz = h.z - rz * (bp.piece & 1);
-    const art = (bp.art + 1) % ART7.bigArts;
+    const BASE = bp.base !== undefined ? bp.base : ART7.big, art = (bp.art + 1) % (bp.arts || ART7.bigArts);
     const cells = [0, 1, 2, 3].map((p) => [ox + rx * (p & 1), oy + (p >> 1), oz + rz * (p & 1), p]);
-    for (const [a, b, c, p] of cells) this.setBlock(a, b, c, ART7.big + art * 16 + p * 4 + d);
+    for (const [a, b, c, p] of cells) this.setBlock(a, b, c, BASE + art * 16 + p * 4 + d);
     Sound.block('place', 'wood');
   }
 
@@ -4091,6 +4221,7 @@ class Game {
       const t = w.get(tx, ty, tz), td = BLOCKS[t];
       const touching = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) === 1;
       if (t === B.TNT) { if (P.tntExplodes && touching && Math.random() < 0.5) this.igniteTnt(tx, ty, tz, 3); continue; }
+      if (td.explosive) { if (P.tntExplodes && touching && Math.random() < 0.5) this.armExplosive(tx, ty, tz, td.explosive.fuse); continue; }
       if (td.flammable && touching && P.fireBurnsBlocks && Math.random() < 0.18) { this.setBlock(tx, ty, tz, B.FIRE); continue; }
       if (t === B.AIR && Math.random() < 0.06 && flammableNear(tx, ty, tz)) this.setBlock(tx, ty, tz, B.FIRE);
     }
@@ -4113,6 +4244,213 @@ class Game {
     this.ticker.schedule(this.cellKey(x, y, z), 1 + Math.random() * 2);
   }
 
+  // ---------- Fuegos artificiales (versión 12, blocks-v12.js: BOOM12.fireworks) ----------
+  // Lanza el de (x, y, z): se gasta (la batería, al acabar sus tiros) y los cohetes suben y estallan (fireworkFx: también
+  // en las pantallas de los demás jugadores, net.js: 'fw').
+  launchFirework(x, y, z, alone) {
+    const w = this.world, def = BLOCKS[w.get(x, y, z)], F = def.firework;
+    if (!F) return;
+    // Los fuegos pegados a este (también en cadena: una fila o un montón de cajas), a la vez.
+    if (!alone) {
+      const seen = new Set([this.cellKey(x, y, z)]), q = [[x, y, z]], group = [];
+      while (q.length && group.length < 64) {
+        const [a, b, c] = q.pop();
+        group.push([a, b, c]);
+        for (const [dx, dy, dz] of DIRS6) {
+          const nx = a + dx, ny = b + dy, nz = c + dz, k = this.cellKey(nx, ny, nz);
+          if (!w.inBounds(nx, ny, nz) || seen.has(k) || !BLOCKS[w.get(nx, ny, nz)].firework) continue;
+          seen.add(k); q.push([nx, ny, nz]);
+        }
+      }
+      for (const [a, b, c] of group) this.launchFirework(a, b, c, true);
+      if (group.length > 1) this.toast('Fuegos artificiales: ' + group.length + ' a la vez');
+      return;
+    }
+    const shots = F.counts ? F.counts[w.shape.get(this.cellKey(x, y, z)) || 0] || F.shots : F.shots;
+    this.setBlock(x, y, z, B.AIR);
+    for (let i = 0; i < shots; i++) setTimeout(() => {
+      const burst = F.burst === 'mix' ? ['sphere', 'willow', 'ring', 'crackle', 'sphere'][(Math.random() * 5) | 0] : F.burst;
+      const seed = (Math.random() * 1e6) | 0, h = 18 + Math.random() * 14 + (shots > 1 ? (i % 3) * 3 : 0);
+      this.fireworkFx(x, y, z, burst, seed, h);
+      if (this.net.active) this.net.queue({ t: 'fw', x, y, z, b: burst, s: seed, h: Math.round(h) });
+    }, i * 380 + Math.random() * 200);
+    Sound.fizz();
+  }
+  fireworkFx(x, y, z, burst, seed, h) {
+    this.rockets = this.rockets || [];
+    let s = seed || 1;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const pal = [[1, 0.25, 0.25], [0.3, 1, 0.4], [0.35, 0.55, 1], [1, 0.9, 0.3], [1, 0.4, 1], [0.4, 1, 1], [1, 0.6, 0.2], [1, 1, 1]];
+    const c1 = pal[(rnd() * pal.length) | 0], c2 = pal[(rnd() * pal.length) | 0];
+    this.rockets.push({ x: x + 0.5, y: y + 0.6, z: z + 0.5, vx: (rnd() - 0.5) * 1.2, vz: (rnd() - 0.5) * 1.2, top: y + h, burst, c1, c2, rnd, trail: 0 });
+    const p = this.player.pos;
+    if (Math.hypot(p.x - x, p.y - y, p.z - z) < 60) Sound.fizz();
+  }
+  updateFireworks(dt) {
+    if (!this.rockets || !this.rockets.length) return;
+    const P = this.particles, spark = Particles.wholeTile(T_FLAME), smoke = Particles.wholeTile(T_SMOKE), on = CONFIG.graphics.particles;
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.x += r.vx * dt; r.z += r.vz * dt; r.y += 24 * dt;
+      r.trail -= dt;
+      if (on && r.trail <= 0) {
+        r.trail = 0.02;
+        P.spawn({ x: r.x, y: r.y, z: r.z, vx: (Math.random() - 0.5) * 0.6, vy: -1.5, vz: (Math.random() - 0.5) * 0.6, life: 0.5, size: 0.12, grav: 2, uv: spark, r: 1, g: 0.85, b: 0.5, kind: 2 });
+        if (Math.random() < 0.3) P.spawn({ x: r.x, y: r.y - 0.3, z: r.z, vx: 0, vy: 0, vz: 0, life: 1.2, size: 0.3, grow: 0.6, drag: 1, uv: smoke, r: 0.7, g: 0.7, b: 0.7, kind: 1 });
+      }
+      if (r.y < r.top) continue;
+      this.rockets.splice(i, 1);
+      const p = this.player.pos, dist = Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z);
+      Sound.explosion(dist + 14);
+      if (!on) continue;
+      const add = (vx, vy, vz, c, life, size, grav, drag) => P.spawn({ x: r.x, y: r.y, z: r.z, vx, vy, vz, life, size, grav, drag, uv: spark, r: c[0], g: c[1], b: c[2], kind: 2 });
+      const dirs = (n, f) => { for (let k = 0; k < n; k++) { const u = r.rnd() * 2 - 1, a = r.rnd() * Math.PI * 2, q = Math.sqrt(1 - u * u); f(Math.cos(a) * q, u, Math.sin(a) * q, k); } };
+      if (r.burst === 'sphere') dirs(150, (a, b, c, k) => { const s = 9 + r.rnd() * 2; add(a * s, b * s, c * s, k % 2 ? r.c1 : r.c2, 2.4 + r.rnd() * 0.9, 0.42, 1.6, 1.1); });
+      else if (r.burst === 'willow') dirs(130, (a, b, c) => { const s = 6 + r.rnd() * 2; add(a * s, b * s + 1, c * s, [1, 0.78 + r.rnd() * 0.15, 0.35], 4.5 + r.rnd() * 1.5, 0.34, 2.2, 1.5); });
+      else if (r.burst === 'ring') {
+        const tx = r.rnd() * 1.2 - 0.6, tz = r.rnd() * 1.2 - 0.6;
+        for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2, s = 10; const vx = Math.cos(a) * s, vz = Math.sin(a) * s; add(vx, vx * tx + vz * tz, vz, r.c1, 2.5 + r.rnd() * 0.5, 0.44, 1.3, 1.1); }
+        dirs(30, (a, b, c) => add(a * 3, b * 3, c * 3, r.c2, 1.8, 0.36, 1.3, 1.3));
+      } else dirs(110, (a, b, c) => { const s = 7 + r.rnd() * 4; add(a * s, b * s, c * s, [1, 1, 0.9], 1.2 + r.rnd() * 1.6, 0.24, 2, 1.4); });
+    }
+  }
+
+  // ---------- Explosivos (versión 12, blocks-v12.js: BOOM12) ----------
+  // Enciende el explosivo de (x, y, z): estalla a los fuse segundos (processTick). quiet: sin el siseo (el detonador, en
+  // cadena). Mientras arde, chispas y humo arriba (updateArmed).
+  armExplosive(x, y, z, fuse, quiet) {
+    const k = this.cellKey(x, y, z), d = BLOCKS[this.world.get(x, y, z)];
+    if (!d.explosive) return;
+    this.armed = this.armed || new Map();
+    if (this.armed.has(k)) return;
+    this.armed.set(k, { x, y, z, at: this.ticker.time + fuse });
+    this.ticker.schedule(k, fuse);
+    if (!quiet) Sound.fizz();
+  }
+  updateArmed(dt) {
+    if (!this.armed || !this.armed.size) return;
+    this.armedT = (this.armedT || 0) - dt;
+    if (this.armedT > 0) return;
+    this.armedT = 0.07;
+    const w = this.world, spark = Particles.wholeTile(T_FLAME), smoke = Particles.wholeTile(T_SMOKE);
+    for (const [k, a] of this.armed) {
+      if (!BLOCKS[w.get(a.x, a.y, a.z)].explosive) { this.armed.delete(k); continue; }
+      const E = BLOCKS[w.get(a.x, a.y, a.z)].explosive;
+      if (E.super) {
+        const left = Math.ceil(a.at - this.ticker.time), p = this.player.pos;
+        if (left !== a.shown && left > 0 && Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) < 200) { a.shown = left; this.toast('¡Súper TNT! ' + left + '…'); Sound.click(); }
+      }
+      if (!CONFIG.graphics.particles) continue;
+      const top = a.y + (BLOCKS[w.get(a.x, a.y, a.z)].explosive.mine ? 0.2 : 0.85);
+      this.particles.spawn({ x: a.x + 0.5, y: top, z: a.z + 0.5, vx: (Math.random() - 0.5) * 1.5, vy: 1 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.5, life: 0.35, size: 0.12, grav: 4, uv: spark, r: 1, g: 0.9, b: 0.5, kind: 2 });
+      if (Math.random() < 0.4) this.particles.spawn({ x: a.x + 0.5, y: top + 0.1, z: a.z + 0.5, vx: 0, vy: 0.6, vz: 0, life: 1, size: 0.25, grow: 0.5, drag: 1, uv: smoke, r: 0.8, g: 0.8, b: 0.8, kind: 1 });
+    }
+  }
+  // Minas: estallan al pisarlas.
+  checkMines() {
+    const p = this.player.pos, w = this.world, x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z);
+    if (!w.inBounds(x, y, z) || this.player.flying) return;
+    const d = BLOCKS[w.get(x, y, z)];
+    if (!d.explosive || !d.explosive.mine || (this.armed && this.armed.has(this.cellKey(x, y, z)))) return;
+    if (!CONFIG.physics.tntExplodes) return;
+    Sound.click();
+    this.armExplosive(x, y, z, d.explosive.fuse, true);
+  }
+  // Una esfera de alambre un momento: hasta dónde llega la carga de demolición.
+  showBlastRadius(x, y, z, r) {
+    const drop = (q) => { this.scene.remove(q); q.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); };
+    if (this.blastPreview) drop(this.blastPreview);
+    // (Tres círculos: uno tumbado y dos de pie; una esfera de alambre entera lía más que ayuda.)
+    const m = new THREE.Group(), mat = new THREE.LineBasicMaterial({ color: 0xff5030, transparent: true, opacity: 0.85, depthTest: false }), pts = [];
+    for (let i = 0; i < 96; i++) { const a = (i / 96) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
+    const ring = new THREE.BufferGeometry().setFromPoints(pts);
+    for (const [rx, rz] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const l = new THREE.LineLoop(ring.clone(), mat); l.rotation.set(rx, 0, rz); l.renderOrder = 10; m.add(l); }
+    ring.dispose();
+    m.position.set(x + 0.5, y + 0.5, z + 0.5);
+    this.scene.add(m);
+    this.blastPreview = m;
+    clearTimeout(this.blastPreviewT);
+    this.blastPreviewT = setTimeout(() => { if (this.blastPreview === m) { drop(m); this.blastPreview = null; } }, 2500);
+  }
+  // La explosión de un explosivo de BOOM12 (def.explosive: kind, r, fire, depth...).
+  blastAt(x, y, z, def) {
+    const w = this.world, E = def.explosive, k = this.cellKey(x, y, z);
+    let r = E.r;
+    if (E.radii) r = E.radii[w.shape.has(k) ? w.shape.get(k) : E.radii.indexOf(E.r)] || E.r;
+    const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquid);
+    // (Lo roto, como números de celda: con la súper TNT pueden ser más de un millón. Lo que estalla en cadena, después.)
+    let cells = new Int32Array(1024), nc = 0;
+    const chain = [];
+    const take = (tx, ty, tz) => {
+      if (!w.inBounds(tx, ty, tz)) return;
+      const i = this.cellKey(tx, ty, tz), t = w.data[i];
+      if (t === B.AIR || BLOCKS[t].liquid || t === B.BEDROCK || t === B.OBSIDIAN || t === B.TNT_LIT || i === k) return;
+      if (t === B.TNT || BLOCKS[t].explosive) { chain.push([tx, ty, tz, t]); return; }
+      if (nc === cells.length) { const c2 = new Int32Array(cells.length * 2); c2.set(cells); cells = c2; }
+      cells[nc++] = i;
+    };
+    if (E.kind !== 'show' && !wet) {
+      if (E.kind === 'cut') {
+        // La rebanada (dos de alto: la de la carga y la de encima), centrada dentro de lo que tiene detrás (a r de la cara).
+        const [ddx, ddz] = DIR_XZ[E.dir], ox = x + ddx * r, oz = z + ddz * r, Rc = Math.ceil(r);
+        for (let dy = 0; dy <= 1; dy++) for (let dz = -Rc; dz <= Rc; dz++) for (let dx = -Rc; dx <= Rc; dx++) if (Math.hypot(dx, dz) <= r + 0.5) take(ox + dx, y + dy, oz + dz);
+      } else if (E.kind === 'drill') {
+        // Un pozo hacia abajo (y un poco de boca arriba).
+        const R = Math.ceil(E.r);
+        for (let dy = 1; dy >= -E.depth; dy--) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (Math.hypot(dx, dz) <= E.r * (0.85 + Math.random() * 0.2) && (dx || dz || dy)) take(x + dx, y + dy, z + dz);
+      } else {
+        const R = Math.ceil(r);
+        for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (Math.sqrt(dx * dx + dy * dy + dz * dz) <= r * (0.75 + Math.random() * 0.3)) take(x + dx, y + dy, z + dz);
+      }
+    }
+    // Lo roto: de uno en uno si son pocos (como la TNT: lo de alrededor se entera, cae la arena...); muchos, de una vez.
+    const sx = w.sx, sz = w.sz, at = (i) => [i % sx, Math.floor(i / (sx * sz)), Math.floor(i / sx) % sz];
+    if (nc > 700) this.bulk((q) => { q(x, y, z, B.AIR); for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); q(a, b, c, B.AIR); } });
+    else {
+      this.collapse.startViolent();
+      this.setBlock(x, y, z, B.AIR);
+      for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); this.setBlock(a, b, c, B.AIR); }
+      this.collapse.endViolent();
+    }
+    for (const [a, b, c, t] of chain) { const f = 0.3 + Math.random() * 0.6 + Math.hypot(a - x, b - y, c - z) * 0.02; if (t === B.TNT) this.igniteTnt(a, b, c, f); else this.armExplosive(a, b, c, f, true); }
+    // Fuego: el barril, un poco; la incendiaria, mucho y más lejos.
+    if (E.fire && CONFIG.physics.fireSpreads !== false && !wet) {
+      const rf = E.kind === 'fire' ? E.fire : r + 1, prob = E.kind === 'fire' ? 0.5 : E.fire, F = Math.ceil(rf);
+      for (let dy = -F; dy <= F; dy++) for (let dz = -F; dz <= F; dz++) for (let dx = -F; dx <= F; dx++) {
+        if (Math.sqrt(dx * dx + dy * dy + dz * dz) > rf || Math.random() > prob) continue;
+        const tx = x + dx, ty = y + dy, tz = z + dz;
+        if (w.inBounds(tx, ty, tz) && w.get(tx, ty, tz) === B.AIR && BLOCKS[w.get(tx, ty - 1, tz)].solid) this.setBlock(tx, ty, tz, B.FIRE);
+      }
+    }
+    // Humo, fogonazo (el petardo: chispas de colores hacia arriba) y ruido.
+    if (CONFIG.graphics.particles) {
+      const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), n = E.kind === 'show' ? 0 : Math.min(E.super ? 420 : 160, 20 + r * 12);
+      if (E.super) for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * Math.PI * 2, s = 6 + r * 0.5;
+        this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s, vy: 0.3, vz: Math.sin(a) * s, life: 2 + Math.random(), size: 1.2 + r * 0.03, grow: 1, drag: 0.8, uv: smoke, r: 0.75, g: 0.72, b: 0.7, kind: 1 });
+      }
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, s = Math.random() * (2 + r);
+        this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s, vy: Math.random() * (2 + r * 0.6), vz: Math.sin(a) * s, life: 1.5 + Math.random() * (1 + r * 0.1), size: 0.8 + Math.random() * (0.4 + r * 0.08), grow: 0.6, drag: 1.5, uv: smoke, r: 0.85, g: 0.85, b: 0.85, kind: 1 });
+        if (i % 3 === 0) this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s * 1.5, vy: Math.random() * 4, vz: Math.sin(a) * s * 1.5, life: 0.4, size: 0.7 + r * 0.05, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
+      }
+      if (E.kind === 'show') {
+        const cols = [[1, 0.3, 0.3], [0.3, 1, 0.4], [0.4, 0.6, 1], [1, 0.9, 0.3], [1, 0.4, 1]];
+        for (let i = 0; i < 90; i++) {
+          const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.3, s = 3 + Math.random() * 3, c = cols[i % cols.length];
+          this.particles.spawn({ x: cx, y: cy + 0.3, z: cz, vx: Math.cos(a) * Math.cos(e) * s, vy: 5 + Math.sin(e) * s, vz: Math.sin(a) * Math.cos(e) * s, life: 1 + Math.random() * 0.6, size: 0.18, grav: 5, uv: flame, r: c[0], g: c[1], b: c[2], kind: 2 });
+        }
+      }
+    }
+    const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    Sound.explosion(E.kind === 'show' ? dist + 8 : dist);
+    if (E.kind !== 'show') { const amp = Math.min(0.6, 0.04 + r * 0.025) * Math.max(0, 1 - dist / (r * 6 + 10)); if (amp > (this.shakeAmp || 0) * (this.shakeT || 0)) { this.shakeAmp = amp; this.shakeT = Math.min(2.5, 0.4 + r * 0.04); this.shakeDur = this.shakeT; } }
+    if (E.kind !== 'show' && dist < r * 2 && dist > 0.01) {
+      const kk = (1 - dist / (r * 2)) * Math.min(24, 10 + r * 1.5);
+      p.vel.x += (dx / dist) * kk; p.vel.y += (dy / dist) * kk * 0.6 + kk * 0.3; p.vel.z += (dz / dist) * kk;
+    }
+  }
+
   // Explosión de TNT: rompe una esfera irregular, enciende otras TNT, empuja al jugador.
   explode(x, y, z) {
     const w = this.world, r = CONFIG.physics.tntPower;
@@ -4131,6 +4469,7 @@ class Game {
         const t = w.get(tx, ty, tz);
         if (t === B.AIR || BLOCKS[t].liquid || t === B.BEDROCK || t === B.OBSIDIAN || t === B.TNT_LIT) continue;
         if (t === B.TNT) { this.igniteTnt(tx, ty, tz, 0.4 + Math.random() * 0.8); continue; }
+        if (BLOCKS[t].explosive) { this.armExplosive(tx, ty, tz, 0.3 + Math.random() * 0.6, true); continue; }
         this.setBlock(tx, ty, tz, B.AIR);
       }
     }
@@ -4245,6 +4584,24 @@ class Game {
     else { for (const key of this.ticker.due(3000)) this.processTick(key); this.collapse.update(dt); }
     this.net.update(dt);
     const tf2 = performance.now();
+    {
+      const d = RENDER_DISTANCES[this.renderDist].d;
+      if (this.zooming && d < 1000) {
+        const cam = this.camera, dir = new THREE.Vector3();
+        cam.getWorldDirection(dir);
+        // (con el ángulo del zoom ya cerrado, no el de mientras se cierra: si no, al principio cogería de más)
+        const L = Math.hypot(dir.x, dir.z) || 1, half = (CONFIG.player.fov / CONFIG.view.zoomFactor * cam.aspect / 2) * Math.PI / 180 * 1.3;
+        this.chunks.setCone({ x: dir.x / L, z: dir.z / L, cos: Math.cos(Math.min(1.2, half)), far: Math.min(d * CONFIG.view.zoomFactor, Math.max(this.fogFar, d)) });
+        this.zoomConeT = (this.zoomConeT || 0) - dt;
+        if (this.zoomConeT <= 0) { this.zoomConeT = 0.25; this.chunks.updateVisibility(p.pos, d); if (this.env) this.env.setHorizonInner(this.chunks.coneReady(p.pos, d)); }
+      } else if (this.chunks.cone) {
+        this.chunks.setCone(null); this.chunks.updateVisibility(p.pos, d);
+        if (this.env) this.env.setHorizonInner(d);
+      }
+    }
+    this.updateArmed(dt);
+    this.updateFireworks(dt);
+    if (this.playing) this.checkMines();
     this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
 
     this.visTimer -= dt;
@@ -4262,6 +4619,13 @@ class Game {
     this.camera.getWorldDirection(dir);
     this.updateThirdPerson(dt, eye, dir);
     this.siege.aimCamera(dt);
+    // Temblor de la vista tras una explosión (blastAt): se va apagando.
+    if (this.shakeT > 0) {
+      this.shakeT -= dt;
+      const a = this.shakeAmp * Math.max(0, this.shakeT / this.shakeDur);
+      this.camera.position.x += (Math.random() - 0.5) * a; this.camera.position.y += (Math.random() - 0.5) * a; this.camera.position.z += (Math.random() - 0.5) * a;
+      this.camera.updateMatrixWorld();
+    }
     this.target = raycast(this.world, eye, dir, CONFIG.building.reach);
     this.lastEye = eye;
     this.lastDir = dir;
@@ -4550,7 +4914,7 @@ class Game {
     }
     // El horizonte lejano se rehace cada 20 s como mucho si ha cambiado algo.
     this.horizonT -= dt;
-    if (this.horizonDirty && this.horizonT <= 0) { this.horizonDirty = false; this.horizonT = 20; this.env.rebuildHorizon(); }
+    if (this.horizonDirty && this.horizonT <= 0) { this.horizonDirty = false; this.horizonT = 5; this.env.rebuildHorizon(); }
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();
@@ -4825,6 +5189,7 @@ class Game {
     });
     if (!idx.length) return 0;
     this.horizonDirty = true;
+    if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {
         const l = [];

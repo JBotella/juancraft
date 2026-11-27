@@ -356,9 +356,31 @@ class ChunkManager {
 
   // Reconstruye los chunks pendientes más cercanos dentro de un presupuesto de tiempo.
   // Solo los que están dentro de la distancia de visión: los lejanos esperan a que te acerques.
+  // Zoom (versión 12): con el zoom se dibujan de verdad, más lejos que la distancia de visión, los trozos que caen en lo que
+  // se mira (cone: dirección x, z en el suelo, coseno del medio ángulo y hasta dónde). null, sin zoom.
+  setCone(cone) { this.cone = cone; }
+  inCone(c, pos) {
+    const K = this.cone, dx = c.cx * CHUNK + 8 - pos.x, dz = c.cz * CHUNK + 8 - pos.z, d = Math.hypot(dx, dz);
+    // (el trozo entero: su centro, con un margen de medio trozo)
+    return d < CHUNK * 2 || (dx * K.x + dz * K.z) / d >= K.cos - CHUNK / d;
+  }
+  // Hasta dónde están ya hechos todos los trozos del cono (para que el horizonte lejano se retire solo hasta ahí).
+  coneReady(pos, distance) {
+    const K = this.cone;
+    if (!K) return distance;
+    let r = K.far;
+    for (const c of this.chunks) {
+      if (c.built) continue;
+      const d = Math.hypot(c.cx * CHUNK + 8 - pos.x, c.cz * CHUNK + 8 - pos.z);
+      if (d <= distance || d >= r || !this.inCone(c, pos)) continue;
+      r = d;
+    }
+    return Math.max(distance, r - CHUNK);
+  }
+
   update(pos, budgetMs, distance = Infinity) {
     this.coolDown();   // las del fotograma anterior ya se han dibujado (y subido) una vez
-    const lim = (distance + CHUNK * 1.5) ** 2;
+    const lim = (distance + CHUNK * 1.5) ** 2, far = this.cone ? (this.cone.far + CHUNK * 1.5) ** 2 : lim;
     const t0 = performance.now();
     if (this.dirty.size) this.updateDirty(pos, budgetMs);
     if (this.ready.length || this.lost.length) this.applyReady(budgetMs);
@@ -368,11 +390,15 @@ class ChunkManager {
         this.pending.sort((a, b) => this.distXZ(a, pos) - this.distXZ(b, pos));
         this.pendingSortT = t0;
       }
-      while (this.pending.length && performance.now() - t0 < budgetMs) {
-        if (this.distXZ(this.pending[0], pos) > lim) break; // el resto está aún más lejos
+      // (Más allá de la distancia de visión, solo los del cono del zoom: los demás se saltan, sin sacarlos de la lista.)
+      let i = 0;
+      while (i < this.pending.length && performance.now() - t0 < budgetMs) {
+        const d2 = this.distXZ(this.pending[i], pos);
+        if (d2 > far) break; // el resto está aún más lejos
+        if (d2 > lim && !this.inCone(this.chunks[this.pending[i]], pos)) { i++; continue; }
         const item = MeshWorkers.free(3);
         if (!item && !MeshWorkers.failed) break; // los hilos van llenos: al siguiente fotograma
-        const k = this.pending.shift();
+        const k = this.pending.splice(i, 1)[0];
         if (this.chunks[k].built) continue;
         if (item) this.sendJob(k, item); else this.rebuild(k);
       }
@@ -420,10 +446,10 @@ class ChunkManager {
   }
 
   updateVisibility(pos, distance) {
-    const lim = distance + CHUNK * 1.5;
+    const lim = distance + CHUNK * 1.5, far = this.cone ? this.cone.far + CHUNK * 1.5 : lim;
     for (const c of this.chunks) {
-      const dx = c.cx * CHUNK + 8 - pos.x, dz = c.cz * CHUNK + 8 - pos.z;
-      const v = dx * dx + dz * dz < lim * lim;
+      const dx = c.cx * CHUNK + 8 - pos.x, dz = c.cz * CHUNK + 8 - pos.z, d2 = dx * dx + dz * dz;
+      const v = d2 < lim * lim || (d2 < far * far && this.inCone(c, pos));
       if (v === c.visible) continue;
       c.visible = v;
       this.showChunk(c, v && c.occ);
@@ -631,49 +657,220 @@ function createEnvironment(world) {
   let cloudDrift = 0;
   group.add(clouds3d);
 
-  // Horizonte lejano: el terreno visto desde lejos, una casilla cada HS bloques con el color del mapa.
-  // Solo se dibuja más allá de la distancia de visión (los bloques de verdad tapan lo de cerca).
-  const HS = 4, hw = Math.ceil(sx / HS) + 1, hd = Math.ceil(sz / HS) + 1;
+  // Horizonte lejano (versión 12): el mundo visto desde lejos como columnas de bloques gruesos. Cada trozo de HC x HC
+  // bloques (2 x 2; en mundos de más de 512 x 512, 4 x 4) es una columna maciza hasta lo más alto que tenga, con techo plano
+  // y paredes rectas: una torre sigue siendo una torre (cuadrada) y un acantilado, una pared. El techo, del color medio de
+  // la textura de lo que hay arriba (WorldMap.tileColor); las paredes, del de lo que hay a esa altura en la columna (por
+  // tramos de 6 bloques: una torre de piedra con tejado rojo se ve de piedra), cada cara un poco más oscura según hacia
+  // dónde mire, como los bloques. (Colores medios y no texturas: a esa distancia un bloque son dos o tres píxeles; con la
+  // textura entera parpadearía.) Va por trozos de HT x HT bloques, cada uno su malla; se hacen poco a poco (unos ms por
+  // fotograma, del más cercano al más lejano), y al construir solo se rehacen los trozos tocados. Solo se dibuja más allá
+  // de la distancia de visión (los bloques de verdad tapan lo de cerca).
+  const HC = sx * sz <= 512 * 512 * 1.01 ? 2 : 4, HT = 32, htx = Math.ceil(sx / HT), htz = Math.ceil(sz / HT);
   const hUniforms = { uCam: { value: new THREE.Vector3() }, uInner: { value: 1e9 } };
-  const hMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const hMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   hMat.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = hUniforms.uCam; sh.uniforms.uInner = hUniforms.uInner;
     sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWXZ = position.xz;');
     sh.fragmentShader = 'uniform vec3 uCam;\nuniform float uInner;\nvarying vec2 vWXZ;\n' +
       sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (distance(vWXZ, uCam.xz) < uInner) discard;');
   };
-  const hGeo = new THREE.BufferGeometry();
-  hGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(hw * hd * 3), 3));
-  hGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(hw * hd * 3), 3));
-  {
-    const idx = new Uint32Array((hw - 1) * (hd - 1) * 6);
-    let k = 0;
-    for (let j = 0; j < hd - 1; j++) for (let i = 0; i < hw - 1; i++) {
-      const a = j * hw + i, b = a + 1, c = a + hw, d = c + 1;
-      idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
-    }
-    hGeo.setIndex(new THREE.BufferAttribute(idx, 1));
-  }
-  disposables.push(hGeo, hMat);
-  const horizon = new THREE.Mesh(hGeo, hMat);
-  horizon.frustumCulled = false;
+  disposables.push(hMat);
+  const horizon = new THREE.Group();
   horizon.visible = false;
   group.add(horizon);
-  let horizonBuilt = false;
-  // Calcula alturas y colores de toda la malla (unas decenas de ms en un mundo de 512 x 512).
-  function rebuildHorizon() {
-    const pos = hGeo.attributes.position.array, col = hGeo.attributes.color.array;
-    for (let j = 0; j < hd; j++) for (let i = 0; i < hw; i++) {
-      const x = Math.min(sx - 1, i * HS), z = Math.min(sz - 1, j * HS), k = (j * hw + i) * 3;
-      const top = WorldMap.topAt(world, x, z), c = WorldMap.columnColor(world, x, z);
-      // Un poco por debajo de la superficie, para que los bloques de verdad queden siempre delante.
-      pos[k] = i * HS; pos[k + 1] = top.y + 1 - 0.8; pos[k + 2] = j * HS;
-      col[k] = Math.min(1, c[0] / 255); col[k + 1] = Math.min(1, c[1] / 255); col[k + 2] = Math.min(1, c[2] / 255);
+  const hTiles = new Array(htx * htz).fill(null), hDirty = new Set(), hTouched = new Set(), hCells = new Map();
+  let horizonBuilt = false, hTileMs = 0;
+  // Sombra de cada cara de pared (lados de DIR_XZ: z-, x+, z+, x-) y una pizca de variación por trozo (que no quede liso).
+  const H_SIDE = [0.8, 0.64, 0.8, 0.64];
+  const hJit = (i, j) => 0.955 + (((i * 73856093) ^ (j * 19349663)) >>> 0) % 10 * 0.009;
+  const waterRGB = (depth) => { const k = Math.max(0.45, 1 - depth * 0.05); return [40 * k, 80 * k, 200 * k + 20]; };
+  // Hojas (1) y troncos (2): los árboles no son columnas macizas (saldrían pilares marrones). Las copas van flotando a su
+  // altura, el suelo se ve debajo y los troncos no se dibujan (de lejos no se ven).
+  const H_TREE = new Uint8Array(BLOCKS.length);
+  for (const d of BLOCKS) if (d && d.name) H_TREE[d.id] = /^Hojas/.test(d.name) ? 1 : /^Tronco/.test(d.name) ? 2 : 0;
+  const idAt = (x, y, z) => world.data[(y * sz + z) * sx + x];
+  // Lo que hay en el trozo (i, j): el suelo (su altura: lo más alto que no sea árbol, la columna donde está y el color de
+  // arriba, la media de las columnas que llegan a lo alto) y, si lo hay, la copa (de dónde a dónde y su color). null si se
+  // sale del mundo.
+  function hCell(i, j) {
+    if (i < 0 || j < 0 || i * HC >= sx || j * HC >= sz) return null;
+    const key = j * htx * HT + i;
+    let c = hCells.get(key);
+    if (c) return c;
+    let top = -1, cx = i * HC, cz = j * HC, ct = -1, cb = 1e9, lr = 0, lg = 0, lb = 0, ln = 0;
+    const tops = [];
+    for (let z = j * HC; z < Math.min(sz, j * HC + HC); z++) for (let x = i * HC; x < Math.min(sx, i * HC + HC); x++) {
+      let t = WorldMap.topAt(world, x, z);
+      if (t.id !== B.AIR && H_TREE[t.id]) {
+        // Copa: de arriba hacia abajo mientras haya hojas (o aire entre ellas); luego, el tronco hasta el suelo.
+        if (H_TREE[t.id] === 1) {
+          const col = WorldMap.tileColor(BLOCKS[t.id].tex[2]);
+          lr += col[0]; lg += col[1]; lb += col[2]; ln++;
+          ct = Math.max(ct, t.y + 1);
+          let y = t.y;
+          while (y > 0 && H_TREE[idAt(x, y - 1, z)] === 1) y--;
+          cb = Math.min(cb, y);
+        }
+        let y = t.y;
+        while (y > 0 && (H_TREE[idAt(x, y, z)] || idAt(x, y, z) === B.AIR)) y--;
+        t = { id: idAt(x, y, z), y };
+      }
+      tops.push([x, z, t]);
+      if (t.id !== B.AIR && t.y > top) { top = t.y; cx = x; cz = z; }
     }
-    hGeo.attributes.position.needsUpdate = true;
-    hGeo.attributes.color.needsUpdate = true;
-    hGeo.computeBoundingSphere();
+    // Cada columna: su altura y el color de arriba. Las que sobresalen más de 2 bloques de la más baja del trozo
+    // (una muralla, una torre, una peña) van aparte, de 1 x 1 (subs): así no engordan al doble de lejos. El trozo, a la
+    // altura de las demás.
+    const cols = [];
+    for (const [x, z, t] of tops) {
+      if (t.id === B.AIR) continue;
+      const def = BLOCKS[t.id], wat = def.liquidKind === 'water';
+      const rgb = wat ? waterRGB(t.y - world.heightMap[z * sx + x]) : WorldMap.tileColor(def.tex[2]);
+      cols.push({ x, z, h: t.y + (wat ? 0.875 : 1), col: [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255], wat });
+    }
+    const low = cols.length ? Math.min(...cols.map((q) => q.h)) : 0;
+    const subs = cols.filter((q) => !q.wat && q.h > low + 2), rest = cols.filter((q) => !subs.includes(q));
+    const hb = rest.length ? Math.max(...rest.map((q) => q.h)) : 0;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const q of rest) if (q.h >= hb - 1) { r += q.col[0]; g += q.col[1]; b += q.col[2]; n++; }
+    const hi = rest.find((q) => q.h === hb) || { x: cx, z: cz };
+    c = { h: hb, x: hi.x, z: hi.z, col: n ? [r / n, g / n, b / n] : [0.1, 0.1, 0.1], subs };
+    if (ln && ct > c.h) c.canopy = { t: ct, b: Math.max(cb, c.h), col: [lr / ln / 255, lg / ln / 255, lb / ln / 255] };
+    hCells.set(key, c);
+    return c;
+  }
+  function drawnH(x, z) {
+    const c = hCell(Math.floor(x / HC), Math.floor(z / HC));
+    if (!c) return -1;
+    const s = c.subs.find((q) => q.x === x && q.z === z);
+    return s ? s.h : c.h;
+  }
+  // Color de la pared del trozo c a la altura y: lo primero que haya en su columna de ahí hacia abajo (6 bloques como
+  // mucho); si nada, el de arriba.
+  function hSide(c, y) {
+    for (let yy = Math.min(world.sy - 1, y); yy >= Math.max(0, y - 6); yy--) {
+      const id = world.data[(yy * sz + c.z) * sx + c.x];
+      if (id === B.AIR || H_TREE[id]) continue;
+      const def = BLOCKS[id];
+      if (def.shape === 'cross') continue;
+      const col = def.liquidKind === 'water' ? waterRGB(4) : WorldMap.tileColor(def.tex[0]);
+      return [col[0] / 255, col[1] / 255, col[2] / 255];
+    }
+    return c.col;
+  }
+  function hBuildTile(ti, tj) {
+    const pos = [], col = [], idx = [];
+    const quad = (pts, rgb, k) => {
+      const base = pos.length / 3;
+      for (const p of pts) { pos.push(p[0], p[1], p[2]); col.push(rgb[0] * k, rgb[1] * k, rgb[2] * k); }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const n = HT / HC;
+    for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
+      const i = ti * n + ii, j = tj * n + jj, c = hCell(i, j);
+      if (!c) continue;
+      const x0 = i * HC, x1 = Math.min(sx, x0 + HC), z0 = j * HC, z1 = Math.min(sz, z0 + HC), y = c.h - 0.04, jit = hJit(i, j);
+      // Techo: con los de su derecha de la misma altura y el mismo color, una sola pieza (lo hace el primero de la fila).
+      const same = (o) => o && o.h === c.h && o.col[0] === c.col[0] && o.col[1] === c.col[1] && o.col[2] === c.col[2];
+      if (!(ii > 0 && same(hCell(i - 1, j)))) {
+        let e = ii;
+        while (e + 1 < n && same(hCell(ti * n + e + 1, j))) e++;
+        // (sin variación: juntos en filas, cada fila con la suya haría rayas)
+        quad([[x0, y, z0], [Math.min(sx, (ti * n + e + 1) * HC), y, z0], [Math.min(sx, (ti * n + e + 1) * HC), y, z1], [x0, y, z1]], c.col, 1);
+      }
+      for (let d = 0; d < 4; d++) {
+        const [dx, dz] = DIR_XZ[d], nb = hCell(i + dx, j + dz), hn = nb ? nb.h - 0.04 : Math.min(y, world.waterLevel);
+        if (hn >= y - 0.01) continue;
+        // La pared, por tramos de 6 bloques (cada uno con el material que haya a su altura).
+        for (let ya = hn; ya < y - 0.01; ya += 6) {
+          const yb = Math.min(y, ya + 6), rgb = hSide(c, Math.floor((ya + yb) / 2)), k = H_SIDE[d] * jit;
+          if (d === 0) quad([[x0, ya, z0], [x1, ya, z0], [x1, yb, z0], [x0, yb, z0]], rgb, k);
+          else if (d === 1) quad([[x1, ya, z0], [x1, ya, z1], [x1, yb, z1], [x1, yb, z0]], rgb, k);
+          else if (d === 2) quad([[x0, ya, z1], [x1, ya, z1], [x1, yb, z1], [x0, yb, z1]], rgb, k);
+          else quad([[x0, ya, z0], [x0, ya, z1], [x0, yb, z1], [x0, yb, z0]], rgb, k);
+        }
+      }
+      // Las columnas que van aparte (1 x 1): techo y paredes desde lo que se dibuje a su lado (o el trozo) hasta arriba.
+      for (const s of c.subs) {
+        const sy = s.h - 0.04, sx0 = s.x, sx1 = s.x + 1, sz0 = s.z, sz1 = s.z + 1;
+        quad([[sx0, sy, sz0], [sx1, sy, sz0], [sx1, sy, sz1], [sx0, sy, sz1]], s.col, jit);
+        for (let d = 0; d < 4; d++) {
+          const [dx, dz] = DIR_XZ[d], nh = drawnH(s.x + dx, s.z + dz), from = Math.max(nh < 0 ? c.h : nh, c.h) - 0.04;
+          if (from >= sy - 0.01) continue;
+          for (let ya = from; ya < sy - 0.01; ya += 6) {
+            const yb = Math.min(sy, ya + 6), rgb = hSide(s, Math.floor((ya + yb) / 2)), k = H_SIDE[d] * jit;
+            if (d === 0) quad([[sx0, ya, sz0], [sx1, ya, sz0], [sx1, yb, sz0], [sx0, yb, sz0]], rgb, k);
+            else if (d === 1) quad([[sx1, ya, sz0], [sx1, ya, sz1], [sx1, yb, sz1], [sx1, yb, sz0]], rgb, k);
+            else if (d === 2) quad([[sx0, ya, sz1], [sx1, ya, sz1], [sx1, yb, sz1], [sx0, yb, sz1]], rgb, k);
+            else quad([[sx0, ya, sz0], [sx0, ya, sz1], [sx0, yb, sz1], [sx0, yb, sz0]], rgb, k);
+          }
+        }
+      }
+      // La copa: una caja flotando, con sus lados donde no la tape la de al lado (que llegue igual de alto y de bajo).
+      const cp = c.canopy;
+      if (cp) {
+        const t = cp.t - 0.04, b0 = cp.b;
+        quad([[x0, t, z0], [x1, t, z0], [x1, t, z1], [x0, t, z1]], cp.col, jit);
+        if (b0 > y + 0.05) quad([[x0, b0, z0], [x1, b0, z0], [x1, b0, z1], [x0, b0, z1]], cp.col, 0.5 * jit);
+        for (let d = 0; d < 4; d++) {
+          const [dx, dz] = DIR_XZ[d], nb = hCell(i + dx, j + dz), nc = nb && nb.canopy;
+          if (nc && nc.t >= cp.t && nc.b <= cp.b) continue;
+          const k = H_SIDE[d] * 0.92 * jit, ya = b0, yb = t;
+          if (d === 0) quad([[x0, ya, z0], [x1, ya, z0], [x1, yb, z0], [x0, yb, z0]], cp.col, k);
+          else if (d === 1) quad([[x1, ya, z0], [x1, ya, z1], [x1, yb, z1], [x1, yb, z0]], cp.col, k);
+          else if (d === 2) quad([[x0, ya, z1], [x1, ya, z1], [x1, yb, z1], [x0, yb, z1]], cp.col, k);
+          else quad([[x0, ya, z0], [x0, ya, z1], [x0, yb, z1], [x0, yb, z0]], cp.col, k);
+        }
+      }
+    }
+    const t = tj * htx + ti, old = hTiles[t];
+    if (old) { horizon.remove(old); old.geometry.dispose(); }
+    if (!idx.length) { hTiles[t] = null; return; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, hMat);
+    m.frustumCulled = true;
+    horizon.add(m);
+    hTiles[t] = m;
+  }
+  // Todo de nuevo (al encender, o si no se sabe qué ha cambiado).
+  function rebuildHorizon() {
+    hCells.clear(); hTouched.clear();
+    for (let t = 0; t < htx * htz; t++) hDirty.add(t);
     horizonBuilt = true;
+  }
+  // Solo los trozos tocados (y los de al lado, por sus paredes): se olvida lo que había en ellos y se rehacen.
+  function rebuildTouched() {
+    for (const t of hTouched) {
+      const ti = t % htx, tj = Math.floor(t / htx), n = HT / HC;
+      for (let j = tj * n - 1; j <= tj * n + n; j++) for (let i = ti * n - 1; i <= ti * n + n; i++) hCells.delete(j * htx * HT + i);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = ti + di, b2 = tj + dj; if (a >= 0 && b2 >= 0 && a < htx && b2 < htz) hDirty.add(b2 * htx + a); }
+    }
+    hTouched.clear();
+  }
+  // Unos ms por fotograma: los trozos pendientes, del más cercano a la cámara al más lejano.
+  function hWork(cam, budget) {
+    if (!hDirty.size) return;
+    const t0 = performance.now(), list = [...hDirty].map((t) => [t, Math.hypot((t % htx + 0.5) * HT - cam.x, (Math.floor(t / htx) + 0.5) * HT - cam.z)]).sort((p, q) => p[1] - q[1]);
+    const n = HT / HC;
+    for (const [t] of list) {
+      const ti = t % htx, tj = Math.floor(t / htx);
+      // Lo que hay en sus trozos (y en el borde de alrededor, por las paredes), sin pasarse del tiempo: si no da, sigue en
+      // el fotograma siguiente (lo calculado se queda en hCells).
+      for (let j = tj * n - 1; j <= tj * n + n; j++) for (let i = ti * n - 1; i <= ti * n + n; i++) {
+        hCell(i, j);
+        if (performance.now() - t0 > budget) return;
+      }
+      const tt = performance.now();
+      hBuildTile(ti, tj);
+      hTileMs = Math.max(hTileMs, performance.now() - tt);
+      hDirty.delete(t);
+      if (performance.now() - t0 > budget) break;
+    }
   }
 
   // Sol, luna y estrellas: siguen a la cámara para parecer infinitamente lejos.
@@ -732,11 +929,16 @@ function createEnvironment(world) {
       hUniforms.uInner.value = inner;
       if (on && !horizonBuilt) rebuildHorizon();
     },
-    rebuildHorizon() { if (horizon.visible) rebuildHorizon(); else horizonBuilt = false; },
+    // Lo que ha cambiado: si se sabe dónde (markHorizonAt), solo esos trozos; si no, todo.
+    rebuildHorizon() { if (!horizon.visible) { horizonBuilt = false; return; } if (hTouched.size) rebuildTouched(); else rebuildHorizon(); },
+    setHorizonInner(inner) { hUniforms.uInner.value = inner; },
+    markHorizonAt(x, z) { if (x >= 0 && z >= 0 && x < sx && z < sz) hTouched.add(Math.floor(z / HT) * htx + Math.floor(x / HT)); },
+    // (Para las pruebas: cuántos trozos quedan por hacer y cuántos hay hechos.)
+    horizonStats(reset) { const s = { pending: hDirty.size, tiles: hTiles.filter(Boolean).length, cell: HC, tileMs: Math.round(hTileMs) }; if (reset) hTileMs = 0; return s; },
     // st: estado del cielo calculado por el juego (luz del día, ángulo del sol, estrellas).
     update(dt, st, cam) {
       hUniforms.uCam.value.copy(cam);
-      if (horizon.visible) hMat.color.copy(st.light).multiplyScalar(0.92);
+      if (horizon.visible) { hMat.color.copy(st.light).multiplyScalar(0.92); hWork(cam, 4); }
       cloudTex.offset.x += dt * 0.0012;
       cloudMat.color.setScalar(0.22 + 0.78 * st.daylight);
       // Tipo de nubes según las opciones: '3d', 'planas' o 'ninguna'.

@@ -609,6 +609,7 @@ class Siege {
   breakCell(x, y, z, id) {
     const g = this.g;
     if (id === B.TNT) { g.igniteTnt(x, y, z, 0.2 + Math.random() * 0.5); return; }
+    if (BLOCKS[id].explosive) { g.armExplosive(x, y, z, 0.2 + Math.random() * 0.5, true); return; }   // (los explosivos de la versión 12)
     // Lo que rompe un arma cuenta como destrucción violenta (derrumbes realistas).
     g.collapse.startViolent();
     g.setBlock(x, y, z, B.AIR);

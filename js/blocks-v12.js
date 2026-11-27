@@ -1296,7 +1296,10 @@ function shapeCellOk(id, c) {
   const d = BLOCKS[id];
   if (!d) return false;
   if (d.shapeCarrier) return SHAPES.ok(c);
-  return !!(d.mover && d.mover.sizes && Number.isInteger(c) && c >= 0 && c < d.mover.sizes.length);
+  // (La fuente danzante guarda ahí su modo: mover.modes.)
+  // (Y la carga de demolición, su radio: explosive.radii.)
+  const n = d.mover ? (d.mover.sizes || d.mover.modes || []).length : d.explosive && d.explosive.radii ? d.explosive.radii.length : d.firework && d.firework.counts ? d.firework.counts.length : 0;
+  return !!(n && Number.isInteger(c) && c >= 0 && c < n);
 }
 {
   const T = ST12.T, sh = ST12.sh;
@@ -1590,7 +1593,9 @@ function shapeCellOk(id, c) {
     shape: 'boxes', boxes: [B16([0, 0, 0, 16, 1, 16], stone), B16([0, 1, 0, 16, 5, 1.5], stone), B16([0, 1, 14.5, 16, 5, 16], stone), B16([0, 1, 1.5, 1.5, 5, 14.5], stone),
       B16([14.5, 1, 1.5, 16, 5, 14.5], stone), B16([1.5, 1, 1.5, 14.5, 4, 14.5], wat), B16([7, 4, 7, 9, 4.5, 9], t.iron)],
     // (Los chorros, dibujados y animados: movers.js, dance.)
-    opaque: false, cullSelf: false, sound: 'stone', emitter: 'mover', mover: { kind: 'dance', size: 1, f: 0, pivot: [0.5, 4 / 16, 0.5] },
+    // Clic derecho: el siguiente modo (Game.interact: danceMode; se guarda en world.shape, como el tamaño de lo que se mueve).
+    opaque: false, cullSelf: false, sound: 'stone', emitter: 'mover', interact: 'danceMode',
+    mover: { kind: 'dance', size: 1, f: 0, pivot: [0.5, 4 / 16, 0.5], modes: ['automático (cambia sola de baile)', 'pulso', 'ola', 'cruce', 'estallido', 'alternos', 'fija baja', 'fija media', 'fija alta', 'parada'] },
   });
 
   // --- Tiovivo y noria de feria --- (el bloque, la base; lo demás, movers.js)
@@ -2039,6 +2044,8 @@ STY12.bays = [];
   });
   NOPAINT_TILES.add(glass); NOPAINT_TILES.add(vitral);
   const IR = [44, 74, 60], ST = [196, 188, 170], STk = [168, 160, 142], CU = [78, 142, 120], CUk = [60, 116, 98], GOLD = [210, 170, 70], F = IR;
+  // La jamba: la misma piedra, pero su propio color (un pelo distinto): así se pinta aparte de la base (PART_TILE: parte 1).
+  const JB = [197, 189, 171];
   // Cada capa, un pelo más alta y más baja que la anterior: dos capas no dejan caras en el mismo plano (parpadearían).
   // (y también un pelo más estrecha en horizontal: ni de lado coinciden)
   // (Salvo en los bordes de la pieza, X = 0 y 16, y entre las filas de medio píxel (en Z, solo en el frente): ahí cada
@@ -2091,30 +2098,33 @@ STY12.bays = [];
     // albardilla y la cristalera con sus parteluces de hierro.
     const lowerParts = (c, v, m = 0) => {
       const { inside, band, grown, inset, post, jamb, dist } = G(c, m);
-      return [...L([...(v ? [] : [rast(c, inset(7.5), -7.5, -5.5, STk), rast(c, inset(5), -5.5, -3.5, ST), rast(c, inset(2.5), -3.5, -1.5, ST), rast(c, grown(0.5), -1.5, 0, STk, 17)]),
-        rast(c, inside, 0, 1.5, ST), rast(c, band(1.6), 1.5, 7, ST), rast(c, (X, Z) => grown(0.4)(X, Z) && dist(X, Z) < 0.8, 7, 7.8, STk, 17), rast(c, (X, Z) => dist(X, Z) >= 0.8 && dist(X, Z) < 2.1, 7, 7.8, STk), rast(c, band(0.8), 7.8, 16, glass),
+      return [...L([...(v ? [] : [rast(c, inset(7.5), -7.5, -5.5, STk), rast(c, inset(5), -5.5, -3.5, ST), rast(c, inset(2.5), -3.5, -1.5, ST), rast(c, grown(0.5), -1.5, -0.1, STk, 17)]),
+        // (El suelo, a ras del de la casa: su cara de arriba en Y = 0, sin escalón al entrar; una losa propia, la de dentro (se
+        // pinta por dentro, aparte de las ménsulas, que acaban justo debajo). Sin ménsulas (otro piso debajo), baja más.)
+        rast(c, inside, v ? -1.5 : -0.3, 0, ST), rast(c, band(1.6), 0, 7, ST), rast(c, (X, Z) => grown(0.4)(X, Z) && dist(X, Z) < 0.8, 7, 7.8, STk, 17), rast(c, (X, Z) => dist(X, Z) >= 0.8 && dist(X, Z) < 2.1, 7, 7.8, STk), rast(c, band(0.8), 7.8, 16, glass),
         rast(c, band(1.1), 12, 12.5, IR), rast(c, post, 7.8, 16, IR)]),
-        ...(hasJamb(c) ? [...rast(c, jamb, v ? 0 : -1.5, 16, ST)] : [])];
+        ...(hasJamb(c) ? [...rast(c, jamb, v ? 0 : -1.5, 16, JB)] : [])];
     };
     // Arriba: con otro piso encima, la cristalera hasta arriba; si no, la vidriera, la cornisa de piedra y el tejado
     // apuntado de cobre (escalonado, hasta medio bloque más arriba; sin remate: se le puede poner uno encima).
     const upperParts = (c, v, m = 0) => {
       const { band, grown, inset, post, jamb, dist } = G(c, m), J = hasJamb(c);
-      if (v) return [...L([rast(c, band(0.8), 0, 16, glass), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 9, 9.5, IR), rast(c, post, 0, 16, IR)]), ...(J ? rast(c, jamb, 0, 16, ST) : [])];
+      if (v) return [...L([rast(c, band(0.8), 0, 16, glass), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 9, 9.5, IR), rast(c, post, 0, 16, IR)]), ...(J ? rast(c, jamb, 0, 16, JB) : [])];
       // La ventana llega hasta arriba de la pieza (la cristalera, la vidriera, la cornisa y el alero) y el tejado va entero
       // encima, medio bloque más (como las ménsulas bajan medio por debajo): en el hueco de la pared no queda nada abierto.
       return [...L([rast(c, band(0.8), 0, 9, glass), rast(c, band(0.8), 9, 13.8, vitral), rast(c, band(1.1), 3, 3.5, IR), rast(c, band(1.1), 8.7, 9.1, IR), rast(c, post, 0, 14, IR),
         rast(c, (X, Z) => grown(0.6)(X, Z) && dist(X, Z) < 0.8, 14, 15, STk, 17), rast(c, (X, Z) => dist(X, Z) >= 0.8 && dist(X, Z) < 1.8, 14, 15, STk), rast(c, grown(1.0), 15, 16, CUk, 17),
         ...[1, 2, 3, 4, 5, 6].map((i) => rast(c, inset(1.3 * i), 16 + (i - 1) * 4 / 3, 16 + i * 4 / 3, i === 6 ? CUk : CU))]),
-        ...(J ? rast(c, jamb, 0, 16, ST) : [])];
+        ...(J ? rast(c, jamb, 0, 16, JB) : [])];
     };
-    const colParts = (c, kind, m) => { const { inside, band } = G(c, m); return kind === 'lower' ? [...rast(c, inside, 0, 1.5, ST), ...rast(c, band(1.2), 1.5, 16, ST)] : rast(c, band(1.2), 0, 12, ST); };
+    // (Al chocar, el suelo va justo por debajo de la pieza: se entra andando sin escalón, también con el techo a dos de alto.)
+    const colParts = (c, kind, m) => { const { inside, band } = G(c, m); return kind === 'lower' ? [...rast(c, inside, -0.8, 0, ST), ...rast(c, band(1.2), 0, 16, ST)] : rast(c, band(1.2), 0, 12, ST); };
     const base = newIds(24), group = 'bay:' + name, item = newIds(1);
     for (const kind of ['lower', 'upper']) for (let c = 0; c < 3; c++) for (let d = 0; d < 4; d++) {
       const id = base + ((kind === 'lower' ? 0 : 3) + c) * 4 + d;
       // shapes[m][v]: v, si hay otro piso del mirador debajo (abajo) o encima (arriba).
       // (Dentro: en el polígono, pasada la cristalera o el antepecho, y en el alto de la pieza; o hacia la casa.)
-      const inn = (m) => { const g = G(c, m); return (X, Y, Z) => Y > 0.2 && Y < 16 && (Z < 0 || (g.inside(16 * c + X, Z) && g.dist(16 * c + X, Z) > 0.3)); };
+      const inn = (m) => { const g = G(c, m); return (X, Y, Z) => Y > 0 && Y < 16 && (Z < 0 || (g.inside(16 * c + X, Z) && g.dist(16 * c + X, Z) > 0.3)); };
       // (Tapado: en la rejilla de medio píxel con la que se hizo la capa, como en rast.)
       const snap = (v) => (Math.floor(v / R) + 0.5) * R, cov = (p, X, Y, Z) => !!p[7] && p[7](snap(X), snap(Z));   // (también lo de la pieza de al lado: X fuera de 0-16)
       const shapes = [0, 1, 2, 3].map((m) => [0, 1].map((v) => withInner(kind === 'lower' ? lowerParts(c, v, m) : upperParts(c, v, m), d, inn(m), cov)));
@@ -2167,7 +2177,7 @@ const PART_DEFAULT_TILE = new Map();   // casilla de una parte -> la que se dibu
   const part = (c, p) => PART_TILE.set(typeof c === 'number' ? c : colorTile(c), p);
   // Cerrado, canario y miradores de madera; miradores blanco y verde; miradores poligonales.
   for (const c of [[110, 70, 40], [96, 64, 40], [236, 234, 228], [52, 92, 70], [44, 74, 60]]) part(c, 0);
-  for (const c of [[74, 46, 28], [66, 42, 26], [200, 198, 192], [36, 66, 50], [210, 170, 70]]) part(c, 1);
+  for (const c of [[74, 46, 28], [66, 42, 26], [200, 198, 192], [36, 66, 50], [210, 170, 70], [197, 189, 171]]) part(c, 1);
   for (const c of [[140, 96, 58], [196, 188, 170], [168, 160, 142]]) part(c, 2);
   for (const c of [[78, 142, 120], [60, 116, 98]]) part(c, 3);
   for (const t of NOPAINT_TILES) part(t, BLOCKS.some((d) => d && d.bayItem) && t === [...NOPAINT_TILES].pop() ? 5 : 4);
@@ -2185,6 +2195,25 @@ const PART_DEFAULT_TILE = new Map();   // casilla de una parte -> la que se dibu
   for (let i = 0; i < 16; i++) GLASS_TINTS.set(COLORED.pane + i, GLASS_TINTS.get(COLORED.glass + i));
   // Las piezas que se pintan por partes.
   for (const d of BLOCKS) if (d && (d.balconyKind || d.bayKind)) d.partPaint = true;
+}
+
+// ---------- Chapados: la piedra y el ladrillo de cada material, como pintura ----------
+// Un chapado de cada material de piedra y ladrillo (Construcción → Piedra y roca y Ladrillo): una pintura con la misma
+// textura que el bloque, para vestir cualquier cara (de un bloque, de la piedra de un mirador, de una cúpula...) y que
+// quede igual que el material de al lado. Se quita con la rasqueta, como las demás pinturas de pared. En Pinturas →
+// Chapados, en el mismo orden que los materiales.
+{
+  const t = INVENTORY_TABS.find((x) => x.name === 'Construcción'), ids = [];
+  for (const g of t.groups) if (['Piedra y roca', 'Ladrillo'].includes(g.name)) for (const id of g.items) {
+    const d = BLOCKS[id];
+    if (d.shape !== 'cube' || !d.opaque || !d.solid || d.paint) continue;
+    const tile = d.tex[0], name = 'Chapado de ' + d.name[0].toLowerCase() + d.name.slice(1);
+    const pid = cube(name, tile, { paint: { tile, kind: 'wall', tiles: rotTiles(tile) }, cladding: true, place: () => null, sound: 'stone' });
+    V11.paints.wall.push(pid);
+    ids.push(pid);
+  }
+  ST12.add('Pinturas', 'Chapados', ids, 'Techos');
+  STY12.cladding = ids;
 }
 
 // ---------- Barandillas pintables ----------
@@ -2408,3 +2437,367 @@ const SETTLE = new Set();
 }
 
 buildBlockTables();
+
+// ---------- Motivos grandes de otros tamaños ----------
+// Cada motivo grande, también de 1 x 1 a 6 x 6 (su dibujo, ampliado o reducido): Game.paintBigAt, con el mismo motivo en
+// la mano, clic en él cambia de tamaño. paint.grids[n]: las casillas del de n x n (el suyo, el de siempre).
+for (const d of BLOCKS) {
+  if (!d || !d.paint || !d.paint.big || d.paint.grids) continue;
+  const P = d.paint, N = P.big, src = P.grid;
+  P.grids = { [N]: src };
+  for (let n = 1; n <= 6; n++) {
+    if (n === N) continue;
+    const g = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) g.push(newTile((a, t) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const X = Math.floor(((c * 16 + x + 0.5) * N) / n), Y = Math.floor(((r * 16 + y + 0.5) * N) / n);
+        const q = a.getPx(src[(Y >> 4) * N + (X >> 4)], X & 15, Y & 15);
+        a.px(t, x, y, [q[0], q[1], q[2]], q[3] === undefined ? 255 : q[3]);
+      }
+    }));
+    P.grids[n] = g;
+  }
+}
+
+// ---------- Cuadros del museo ----------
+// Más cuadros: 16 dibujos de 1 bloque ("Cuadro del museo") y 8 de 2 x 2 ("Cuadro grande del museo"). Como los de la
+// galería: se cuelgan en una pared, clic derecho cambia el dibujo (los grandes, enteros). En Adornos → Cuadros.
+// (Ids al final del archivo: los de antes no se mueven.)
+{
+  const lerp = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * Math.min(1, Math.max(0, t)));
+  const sky = (v, top, bottom) => lerp(top, bottom, v);
+  const inR = (u, v, x0, y0, x1, y1) => u >= x0 && u < x1 && v >= y0 && v < y1;
+  const hash = (x, y, s) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const S = {
+    lighthouse: (u, v) => {
+      if (inR(u, v, 0.58, 0.18, 0.72, 0.72)) return Math.floor(v * 10) % 2 ? [200, 40, 40] : [240, 238, 230];
+      if (inR(u, v, 0.56, 0.12, 0.74, 0.18)) return [250, 230, 120];
+      if (inR(u, v, 0.6, 0.06, 0.7, 0.12)) return [60, 60, 70];
+      if (v > 0.68 && u > 0.42 && v > 0.68 + (0.9 - u) * 0.05) return lerp([110, 100, 90], [70, 64, 60], v);
+      if (v > 0.7) return lerp([50, 110, 170], [30, 70, 120], (v - 0.7) * 3);
+      return sky(v, [90, 150, 220], [200, 225, 245]);
+    },
+    windmills: (u, v) => {
+      const mill = (cx) => {
+        if (inR(u, v, cx - 0.06, 0.38, cx + 0.06, 0.7)) return [150, 110, 80];
+        const dx = u - cx, dy = v - 0.36;
+        if (Math.hypot(dx, dy) < 0.26 && (Math.abs(dx - dy) < 0.03 || Math.abs(dx + dy) < 0.03)) return [240, 235, 220];
+        return null;
+      };
+      const m = mill(0.32) || mill(0.78);
+      if (m) return m;
+      if (v > 0.68) return Math.floor((u + v * 2) * 8) % 2 ? [230, 90, 110] : [250, 210, 60];
+      return sky(v, [110, 170, 230], [220, 235, 250]);
+    },
+    harbor: (u, v) => {
+      for (const [x0, c] of [[0.1, [200, 60, 50]], [0.42, [60, 120, 200]], [0.72, [240, 200, 60]]]) {
+        if (inR(u, v, x0, 0.58, x0 + 0.2, 0.66) && v < 0.58 + (1 - Math.abs(u - x0 - 0.1) / 0.1) * 0.08) return [90, 60, 40];
+        if (Math.abs(u - (x0 + 0.1)) < 0.01 && v > 0.3 && v < 0.58) return [80, 60, 40];
+        if (v > 0.32 && v < 0.56 && u > x0 + 0.11 && u < x0 + 0.11 + (v - 0.3) * 0.5) return c;
+      }
+      if (v > 0.62) return lerp([60, 120, 170], [30, 70, 120], (v - 0.62) * 2.5 + hash(Math.floor(u * 16), Math.floor(v * 16), 3) * 0.2);
+      return sky(v, [130, 180, 235], [235, 220, 200]);
+    },
+    wheatField: (u, v) => {
+      for (const [bx, by] of [[0.3, 0.2], [0.5, 0.28], [0.7, 0.16], [0.82, 0.3]]) if (Math.abs(u - bx) < 0.04 && Math.abs(v - by) < 0.012 + Math.abs(u - bx) * 0.3) return [25, 25, 30];
+      if (v > 0.45) return lerp([240, 200, 60], [190, 140, 30], (v - 0.45) * 2 + hash(Math.floor(u * 16), Math.floor(v * 16), 5) * 0.3);
+      return sky(v, [30, 60, 150], [80, 120, 200]);
+    },
+    moonLake: (u, v) => {
+      if (Math.hypot(u - 0.65, v - 0.22) < 0.09) return [245, 240, 210];
+      if (v > 0.6 && Math.abs(u - 0.65) < 0.07 - (v - 0.6) * 0.1 && Math.floor(v * 20) % 2) return [220, 215, 180];
+      if (v > 0.55 && v < 0.6) return [20, 30, 25];
+      if (v > 0.45 && v < 0.6 && v > 0.45 + Math.abs(Math.sin(u * 9)) * 0.1) return [20, 35, 30];
+      if (v > 0.6) return [20, 30, 60];
+      if (hash(Math.floor(u * 16), Math.floor(v * 16), 9) > 0.93) return [230, 230, 250];
+      return sky(v, [10, 15, 40], [40, 50, 100]);
+    },
+    snowyVillage: (u, v) => {
+      for (const [x0, w, h] of [[0.08, 0.26, 0.2], [0.4, 0.22, 0.26], [0.7, 0.24, 0.18]]) {
+        const base = 0.78, top = base - h;
+        if (inR(u, v, x0, top, x0 + w, base)) return inR(u, v, x0 + w * 0.4, top + h * 0.35, x0 + w * 0.6, top + h * 0.6) ? [250, 200, 90] : [150, 110, 80];
+        if (v < top && v > top - w * 0.45 && Math.abs(u - (x0 + w / 2)) < (v - (top - w * 0.45)) * 1.1) return v < top - w * 0.3 ? [250, 250, 255] : [170, 50, 40];
+      }
+      if (v > 0.76) return [235, 240, 250];
+      if (hash(Math.floor(u * 16), Math.floor(v * 16), 2) > 0.88) return [255, 255, 255];
+      return sky(v, [110, 120, 140], [190, 195, 210]);
+    },
+    autumnForest: (u, v) => {
+      for (let i = 0; i < 5; i++) {
+        const cx = 0.1 + i * 0.2, cy = 0.35 + (i % 2) * 0.08;
+        if (Math.abs(u - cx) < 0.025 && v > cy) return [70, 45, 30];
+        if (Math.hypot(u - cx, (v - cy) * 1.2) < 0.13) return [[220, 110, 30], [190, 50, 30], [240, 180, 40]][i % 3];
+      }
+      if (v > 0.75) return lerp([170, 100, 40], [120, 70, 30], (v - 0.75) * 4);
+      return sky(v, [150, 190, 220], [230, 220, 190]);
+    },
+    desert: (u, v) => {
+      if (Math.hypot(u - 0.22, v - 0.22) < 0.08) return [255, 230, 150];
+      if (v > 0.65 - (0.3 - Math.abs(u - 0.62)) && v < 0.65 && Math.abs(u - 0.62) < 0.3) return u < 0.62 ? [220, 180, 110] : [180, 140, 80];
+      if (v > 0.65 - (0.14 - Math.abs(u - 0.2)) && v < 0.65 && Math.abs(u - 0.2) < 0.14) return u < 0.2 ? [215, 175, 105] : [175, 135, 75];
+      if (v > 0.64) return lerp([235, 200, 130], [210, 170, 100], (v - 0.64) * 3);
+      return sky(v, [240, 160, 80], [250, 220, 150]);
+    },
+    cherry: (u, v) => {
+      if (Math.abs(u - 0.4 - (0.7 - v) * 0.15) < 0.03 && v > 0.4) return [80, 50, 50];
+      if (Math.hypot(u - 0.45, (v - 0.32) * 1.3) < 0.3 && hash(Math.floor(u * 16), Math.floor(v * 16), 4) > 0.15) return hash(Math.floor(u * 32), Math.floor(v * 32), 1) > 0.5 ? [245, 180, 200] : [230, 140, 170];
+      if (v > 0.82) return [120, 160, 90];
+      return sky(v, [200, 225, 240], [245, 240, 230]);
+    },
+    geometric: (u, v) => {
+      if (Math.abs(u - 0.3) < 0.02 || Math.abs(u - 0.75) < 0.02 || Math.abs(v - 0.4) < 0.02 || (Math.abs(v - 0.72) < 0.02 && u > 0.3)) return [20, 20, 20];
+      if (u < 0.3 && v < 0.4) return [210, 40, 40];
+      if (u > 0.75 && v > 0.72) return [40, 70, 180];
+      if (u > 0.3 && u < 0.75 && v > 0.72) return [240, 200, 40];
+      return [240, 238, 228];
+    },
+    fruitBowl: (u, v) => {
+      if (v > 0.7) return lerp([110, 70, 40], [80, 50, 30], (v - 0.7) * 3);
+      if (v > 0.5 && v < 0.7 && Math.abs(u - 0.5) < 0.3 - (v - 0.5) * 0.8) return [200, 200, 210];
+      for (const [x, y, r, c] of [[0.35, 0.47, 0.08, [200, 40, 40]], [0.52, 0.44, 0.09, [240, 160, 40]], [0.67, 0.48, 0.07, [120, 170, 50]], [0.46, 0.36, 0.06, [120, 40, 120]]]) if (Math.hypot(u - x, v - y) < r) return c;
+      return lerp([60, 70, 80], [30, 35, 40], v);
+    },
+    ladyHat: (u, v) => {
+      if (Math.abs(v - 0.28) < 0.04 && Math.abs(u - 0.5) < 0.32) return [40, 40, 60];
+      if (v < 0.28 && v > 0.12 && Math.abs(u - 0.5) < 0.15) return [40, 40, 60];
+      if (Math.abs(v - 0.22) < 0.02 && Math.abs(u - 0.5) < 0.15) return [200, 50, 60];
+      if ((u - 0.5) ** 2 / 0.02 + (v - 0.42) ** 2 / 0.03 < 1) {
+        if (Math.abs(v - 0.41) < 0.015 && (Math.abs(u - 0.44) < 0.02 || Math.abs(u - 0.56) < 0.02)) return [50, 40, 40];
+        return [235, 200, 175];
+      }
+      if (v > 0.58 && Math.abs(u - 0.5) < 0.1 + (v - 0.58) * 0.9) return [90, 120, 170];
+      return lerp([180, 160, 120], [120, 100, 70], v);
+    },
+    canal: (u, v) => {
+      const side = u < 0.3 ? u : u > 0.7 ? 1 - u : -1;
+      if (side >= 0 && v < 0.75) {
+        if (v < 0.2 + side * 0.3) return sky(v, [120, 170, 230], [210, 225, 245]);
+        if (Math.floor(u * 20) % 3 === 1 && Math.floor(v * 16) % 3 === 1) return [60, 50, 50];
+        return u < 0.3 ? [210, 150, 110] : [230, 200, 140];
+      }
+      if (v > 0.55) return lerp([60, 120, 120], [30, 80, 90], (v - 0.55) * 2 + hash(Math.floor(u * 16), Math.floor(v * 16), 8) * 0.2);
+      return sky(v, [120, 170, 230], [210, 225, 245]);
+    },
+    bridge: (u, v) => {
+      const arch = Math.hypot((u - 0.5) * 1.1, v - 0.75) < 0.26;
+      if (v > 0.38 && v < 0.75 && !arch && u > 0.1 && u < 0.9) return lerp([170, 160, 140], [130, 120, 105], hash(Math.floor(u * 16), Math.floor(v * 16), 6) * 0.5);
+      if (v > 0.34 && v < 0.38 && u > 0.08 && u < 0.92) return [110, 100, 90];
+      if (v > 0.72) return lerp([70, 130, 160], [40, 90, 120], (v - 0.72) * 3);
+      if (v > 0.55) return [90, 140, 70];
+      return sky(v, [120, 175, 230], [220, 230, 240]);
+    },
+    circles: (u, v) => {
+      const r = Math.hypot(u - 0.5, v - 0.5), k = Math.floor(r * 12);
+      return [[230, 70, 50], [250, 200, 60], [40, 120, 180], [240, 235, 225], [30, 30, 40], [120, 180, 90]][k % 6];
+    },
+    volcano: (u, v) => {
+      const h = 0.3 + Math.abs(u - 0.5) * 1.2;
+      if (v > h && v > 0.32) return Math.abs(u - 0.5) < 0.06 + (v - 0.32) * 0.05 && hash(Math.floor(u * 16), Math.floor(v * 16), 2) > 0.3 ? [250, 120, 30] : lerp([80, 60, 55], [40, 30, 30], v);
+      if (v < 0.32 && Math.abs(u - 0.5 - Math.sin(v * 20) * 0.03) < 0.08 + (0.32 - v) * 0.5) return v > 0.25 ? [250, 160, 40] : [90, 85, 90];
+      return sky(v, [60, 40, 60], [220, 110, 60]);
+    },
+  };
+  const frame = [92, 60, 32];
+  const scene = (a, t, fn, ox, oy, size) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const X = ox + x, Y = oy + y, edge = X === 0 || Y === 0 || X === size - 1 || Y === size - 1;
+      a.px(t, x, y, edge ? a.sh(frame, 0.9 + hash(X, Y, 1) * 0.2) : fn((X + 0.5) / size, (Y + 0.5) / size).map((q) => Math.round(q)));
+    }
+  };
+  const small = Object.keys(S);
+  const smallTiles = small.map((k) => newTile((a, t) => scene(a, t, S[k], 0, 0, 16)));
+  const SB = newIds(small.length * 4);
+  small.forEach((k, art) => {
+    for (let d = 0; d < 4; d++) {
+      defBlock(SB + art * 4 + d, 'Cuadro del museo', smallTiles[art], {
+        shape: 'boxes', boxes: [{ b: edgeBox(d, 1 / 16), skip: -1 }], solid: false, opaque: false, blocksLight: false, cullSelf: false,
+        item: SB, interact: 'painting2', painting2: { base: SB, art, dir: d, arts: small.length }, flatIcon: true, sound: 'wood',
+        place: (c) => (c.n[1] === 0 ? SB + ((Math.random() * small.length) | 0) * 4 + dirIndex(-c.n[0], -c.n[2]) : null),
+        canStay: (get, x, y, z) => { const [dx, dz] = DIR_XZ[d]; return BLOCKS[get(x + dx, y, z + dz)].solid; },
+        rotate: (i) => SB + Math.floor((i - SB) / 4) * 4 + ((i - SB) % 4 + 1) % 4,
+      });
+    }
+  });
+  const big = ['lighthouse', 'windmills', 'harbor', 'wheatField', 'moonLake', 'canal', 'bridge', 'volcano'];
+  const BB = newIds(big.length * 16);
+  big.forEach((k, art) => {
+    const tiles = [0, 1, 2, 3].map((piece) => newTile((a, t) => scene(a, t, S[k], (piece & 1) * 16, piece < 2 ? 16 : 0, 32)));
+    for (let piece = 0; piece < 4; piece++) for (let d = 0; d < 4; d++) {
+      // (La caja lleva su trozo: el icono del menú, abajo, no se ve colgado.)
+      defBlock(BB + art * 16 + piece * 4 + d, 'Cuadro grande del museo', tiles[piece], {
+        shape: 'boxes', boxes: [{ b: edgeBox(d, 1 / 16), skip: -1, t: tiles[piece] }], solid: false, opaque: false, blocksLight: false, cullSelf: false,
+        item: BB, interact: 'bigPainting', bigPainting: { art, piece, dir: d, base: BB, arts: big.length }, flatIcon: true, sound: 'wood',
+        canStay: (get, x, y, z) => {
+          const [dx, dz] = DIR_XZ[d];
+          if (!BLOCKS[get(x + dx, y, z + dz)].solid) return false;
+          const [rx, rz] = DIR_XZ[(d + 1) % 4], col = piece & 1, row = piece >> 1;
+          for (let p = 0; p < 4; p++) {
+            if (p === piece) continue;
+            const ox = (p & 1) - col, oy = (p >> 1) - row;
+            if (get(x + rx * ox, y + oy, z + rz * ox) !== BB + art * 16 + p * 4 + d) return false;
+          }
+          return true;
+        },
+        rotate: (i) => { const s2 = i - BB; return BB + (s2 & ~3) + ((s2 & 3) + 1) % 4; },
+      });
+    }
+  });
+  // En el menú, el grande se ve entero en pequeño.
+  BLOCKS[BB].tex = BLOCKS[BB].tex.map(() => newTile((a, t) => scene(a, t, S.lighthouse, 0, 0, 16)));
+  ST12.add('Adornos', 'Cuadros', [SB, BB]);
+  STY12.museum = { small: SB, big: BB };
+}
+
+// (El cuadro grande de la galería: su primera pieza lleva el icono del menú en tex; colgada, su trozo de verdad, el de las
+// otras paredes.)
+if (BLOCKS[ART7.big] && BLOCKS[ART7.big].boxes) BLOCKS[ART7.big].boxes = BLOCKS[ART7.big].boxes.map((b) => Object.assign({}, b, { t: BLOCKS[ART7.big + 1].tex[0] }));
+
+// ---------- Explosivos ----------
+// Más explosivos que la TNT (Game.armExplosive / blastAt, game.js). def.explosive: { kind, r (radio), fuse (mecha, s) }.
+// Clic derecho: se enciende (chispas y siseo) y estalla al acabar la mecha; el fuego, otra explosión o el detonador también
+// los encienden. Clases: 'blast' (esfera), 'fire' (pequeña y prende fuego alrededor), 'drill' (un pozo hacia abajo),
+// 'show' (petardo: luz y ruido, sin romper nada) y 'mine' (mina: estalla al pisarla). La carga de demolición, regulable:
+// con otra en la mano, clic en ella cambia el radio (se guarda en world.shape: shapeCellOk). El detonador enciende todas las
+// cargas de alrededor, de cerca a lejos. Respetan las opciones (La TNT explota) y los permisos del anfitrión.
+// (Ids al final del archivo: los de antes no se mueven.)
+const BOOM12 = { radii: [2, 3, 4, 5, 6, 8, 10, 12, 16] };
+{
+  const P = (fn) => newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(a, x, y)); });
+  const bx = (q, t) => Object.assign(box(q), { t });
+  const noise = (x, y, s) => { const n = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return n - Math.floor(n); };
+  const v = (c, x, y, s, k = 0.08) => c.map((q) => Math.max(0, Math.min(255, Math.round(q * (1 - k + noise(x, y, s) * k * 2)))));
+  // Casillas.
+  const tWood = P((a, x, y) => v(y % 4 === 0 ? [96, 62, 34] : [134, 90, 52], x, y, 1));
+  const tHoop = P((a, x, y) => v([60, 60, 64], x, y, 2));
+  const tBarrelTop = P((a, x, y) => (Math.hypot(x - 7.5, y - 7.5) < 3 ? [30, 28, 26] : v(x % 4 === 0 ? [96, 62, 34] : [140, 96, 56], x, y, 3)));
+  const tPowder = P((a, x, y) => (y >= 6 && y <= 9 ? v([28, 26, 24], x, y, 4) : v([134, 90, 52], x, y, 5)));
+  const tDyn = P((a, x, y) => (y >= 10 && y <= 11 ? [30, 30, 30] : v([196, 40, 34], x, y, 6, 0.06)));
+  const tDynTop = P((a, x, y) => v([230, 200, 150], x, y, 7));
+  const tFuse = P((a, x, y) => v([90, 80, 60], x, y, 8));
+  const tBomb = P((a, x, y) => (Math.hypot(x - 5, y - 5) < 2.2 ? [92, 92, 100] : v([34, 34, 40], x, y, 9, 0.05)));
+  const tBrass = P((a, x, y) => v([190, 150, 70], x, y, 10));
+  const tMine = P((a, x, y) => v([70, 86, 52], x, y, 11));
+  const tMineTop = P((a, x, y) => (Math.hypot(x - 7.5, y - 7.5) < 2.5 ? [200, 40, 30] : (x + y) % 5 === 0 ? [54, 66, 40] : v([74, 90, 56], x, y, 12)));
+  const tGlass = P((a, x, y) => (y < 5 ? v([150, 110, 60], x, y, 13) : v([220, 120, 40], x, y, 14, 0.12)));
+  const tRag = P((a, x, y) => v([220, 210, 180], x, y, 15, 0.12));
+  const tDrill = P((a, x, y) => (Math.floor((x + y) / 3) % 2 ? [230, 190, 30] : [30, 30, 30]));
+  const tSteel = P((a, x, y) => v([120, 124, 130], x, y, 16));
+  const tDemo = P((a, x, y) => {
+    if (x >= 3 && x <= 12 && y >= 4 && y <= 8) return x >= 4 && x <= 11 && y >= 5 && y <= 7 ? ((x + (y === 6 ? 1 : 0)) % 3 ? [230, 40, 30] : [60, 10, 10]) : [20, 20, 22];
+    if (y >= 11 && y <= 12) return x % 4 < 2 ? [200, 40, 30] : [40, 90, 200];
+    return v([78, 84, 70], x, y, 17);
+  });
+  const tPetardo = P((a, x, y) => (y % 5 === 0 ? [240, 220, 60] : v([210, 30, 60], x, y, 18)));
+  const tDet = P((a, x, y) => (y < 3 ? [40, 40, 44] : v([150, 40, 30], x, y, 19)));
+  const tDetTop = P((a, x, y) => v([40, 40, 44], x, y, 20));
+  const base = { opaque: false, blocksLight: false, cullSelf: false, flammable: true, interact: 'explosive' };
+  const make = (name, tile, boxes, explosive, extra = {}) => {
+    const id = cube(name, tile, Object.assign({ shape: 'boxes', boxes, sound: 'wood' }, base, { explosive }, extra));
+    return id;
+  };
+  const ids = [];
+  // Barril de pólvora: estalla deprisa y bastante fuerte, y deja fuego.
+  ids.push(BOOM12.barrel = make('Barril de pólvora', tPowder, [bx([2, 0, 2, 14, 16, 14], tPowder), bx([1.5, 2, 1.5, 14.5, 3, 14.5], tHoop), bx([1.5, 13, 1.5, 14.5, 14, 14.5], tHoop), bx([2.5, 15.9, 2.5, 13.5, 16.05, 13.5], tBarrelTop)],
+    { kind: 'blast', r: 3.5, fuse: 2, fire: 0.25 }, { solid: true }));
+  // Cartuchos de dinamita: seis atados con una mecha larga.
+  {
+    const st = [];
+    for (const [x, z] of [[4, 5], [7, 5], [10, 5], [4, 8], [7, 8], [10, 8]]) st.push(bx([x, 0, z, x + 2.6, 12, z + 2.6], tDyn), bx([x + 0.3, 12, z + 0.3, x + 2.3, 12.4, z + 2.3], tDynTop));
+    st.push(bx([3.8, 4, 4.8, 12.8, 5, 10.8], tHoop), bx([7.6, 12.4, 7.6, 8.4, 15, 8.4], tFuse));
+    ids.push(BOOM12.dynamite = make('Cartuchos de dinamita', tDyn, st, { kind: 'blast', r: 5, fuse: 4 }, { canStay: solidBelow }));
+  }
+  // Bomba de mecha: la de los dibujos, redonda y negra.
+  ids.push(BOOM12.bomb = make('Bomba de mecha', tBomb, [bx([4, 1, 4, 12, 9, 12], tBomb), bx([3, 2, 5, 13, 8, 11], tBomb), bx([5, 2, 3, 11, 8, 13], tBomb), bx([5, 0, 5, 11, 10, 11], tBomb),
+    bx([6.5, 10, 6.5, 9.5, 11.5, 9.5], tBrass), bx([7.5, 11.5, 7.5, 8.5, 14, 8.5], tFuse)], { kind: 'blast', r: 4, fuse: 3 }, { canStay: solidBelow }));
+  // Bomba incendiaria: un frasco con un trapo; poca explosión y mucho fuego.
+  ids.push(BOOM12.fire = make('Bomba incendiaria', tGlass, [bx([5, 0, 5, 11, 9, 11], tGlass), bx([6.5, 9, 6.5, 9.5, 12, 9.5], tGlass), bx([6, 12, 6, 10, 15, 10], tRag)],
+    { kind: 'fire', r: 2, fuse: 2.5, fire: 5 }, { canStay: solidBelow, sound: 'glass' }));
+  // Mina: una placa a ras de suelo; estalla al pisarla (o con clic derecho, el detonador o el fuego).
+  ids.push(BOOM12.mine = make('Mina', tMineTop, [bx([3, 0, 3, 13, 1.5, 13], tMine), bx([3.5, 1.5, 3.5, 12.5, 2, 12.5], tMineTop), bx([6.5, 2, 6.5, 9.5, 2.5, 9.5], tMineTop)],
+    { kind: 'blast', r: 3, fuse: 0.35, mine: true }, { solid: false, canStay: solidBelow, flammable: false, sound: 'metal' }));
+  // Carga perforadora: abre un pozo hacia abajo (hasta 14 bloques).
+  ids.push(BOOM12.drill = make('Carga perforadora', tDrill, [bx([4, 0, 4, 12, 12, 12], tDrill), bx([5, 12, 5, 11, 14, 11], tSteel), bx([7.5, 14, 7.5, 8.5, 16, 8.5], tFuse)],
+    { kind: 'drill', r: 1.6, depth: 14, fuse: 3 }, { canStay: solidBelow, sound: 'metal', flammable: false }));
+  // Carga de demolición regulable: con otra en la mano, clic en ella cambia el radio (BOOM12.radii).
+  ids.push(BOOM12.demo = make('Carga de demolición regulable', tDemo, [bx([2, 0, 2, 14, 10, 14], tDemo), bx([3, 10, 3, 13, 11, 13], tSteel), bx([6, 11, 6, 10, 12, 10], tSteel)],
+    { kind: 'blast', r: 4, fuse: 5, radii: BOOM12.radii }, { canStay: solidBelow, sound: 'metal', flammable: false }));
+  // Petardo de fiesta: fogonazo de colores y ruido; no rompe nada.
+  ids.push(BOOM12.show = make('Petardo de fiesta', tPetardo, [bx([6, 0, 6, 10, 9, 10], tPetardo), bx([7.5, 9, 7.5, 8.5, 12, 8.5], tFuse)], { kind: 'show', r: 0, fuse: 2 }, { canStay: solidBelow, sound: 'cloth' }));
+  // Detonador: clic derecho enciende todas las cargas de alrededor (24 bloques), de cerca a lejos.
+  ids.push(BOOM12.detonator = cube('Detonador', tDet, { shape: 'boxes', boxes: [bx([3, 0, 4, 13, 7, 12], tDet), bx([7.5, 7, 7.5, 8.5, 12, 8.5], tSteel), bx([4.5, 12, 7, 11.5, 13.5, 9], tDetTop)],
+    opaque: false, blocksLight: false, cullSelf: false, interact: 'detonator', canStay: solidBelow, sound: 'metal' }));
+  BOOM12.ids = ids;
+  ST12.add('Armas', 'Explosivos', [B.TNT, ...ids]);
+}
+
+// ---------- Súper TNT ----------
+// Una TNT enorme y calibrable: con otra en la mano, clic en ella cambia el radio (de 8 a 64 bloques; se ve un momento hasta
+// dónde llega). Mecha de 8 segundos con cuenta atrás, y la explosión hace temblar la vista. (Game.blastAt, como los demás
+// explosivos de BOOM12.) Ids al final del archivo.
+{
+  const P = (fn) => newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(x, y)); });
+  const n = (x, y) => { const q = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return q - Math.floor(q); };
+  // Lados: rojo oscuro con una franja negra y amarilla y una calavera blanca en medio; arriba, la mecha en una placa.
+  const side = P((x, y) => {
+    if (y >= 6 && y <= 9) return (x + y) % 4 < 2 ? [240, 200, 30] : [25, 25, 25];
+    const skull = (x >= 6 && x <= 9 && y >= 1 && y <= 4) || (x >= 7 && x <= 8 && y === 5);
+    if (skull) return (y === 2 && (x === 6 || x === 9)) || (y === 2 && false) ? [240, 240, 235] : (y === 2 && (x === 7 || x === 8)) ? [20, 20, 20] : [240, 240, 235];
+    if (y >= 11 && y <= 13 && x >= 3 && x <= 12) return [240, 240, 235];
+    return [150 + Math.round(n(x, y) * 30), 24, 24];
+  });
+  const top = P((x, y) => (Math.hypot(x - 7.5, y - 7.5) < 2 ? [60, 50, 40] : (x === 0 || y === 0 || x === 15 || y === 15) ? [40, 40, 40] : [170 + Math.round(n(x, y) * 20), 30, 30]));
+  BOOM12.superTnt = cube('Súper TNT', { top, bottom: top, side }, { sound: 'cloth', flammable: true, interact: 'explosive',
+    explosive: { kind: 'blast', r: 16, fuse: 8, radii: [8, 12, 16, 24, 32, 48, 64], super: true } });
+  BOOM12.ids.push(BOOM12.superTnt);
+  ST12.add('Armas', 'Explosivos', [BOOM12.superTnt]);
+}
+
+// ---------- Fuegos artificiales y carga de corte ----------
+// Fuegos artificiales (Game.launchFirework): clic derecho (o el detonador) y el cohete sube con su estela y estalla en el
+// cielo. def.firework: { burst: la forma ('mix' una cualquiera, 'sphere', 'willow' palmera dorada, 'ring' anillo, 'crackle'
+// crepitante), shots: cuántos (la batería, 12 seguidos) }. Se gasta al lanzarlo.
+// Carga de corte (demolición): se pega a un lado de un pilar o un muro y, al estallar, corta solo una rebanada de dos de
+// alto (lo de encima, sin apoyo, se cae si están los derrumbes). Con otra en la mano, clic en ella: el grueso que corta
+// (1 a 4: radio de la rebanada, explosive.radii). Ids al final del archivo.
+{
+  const P = (fn) => newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, fn(x, y)); });
+  const bx = (q, t) => Object.assign(box(q), { t });
+  const paper = (c1, c2) => P((x, y) => (Math.floor((x + y) / 3) % 2 ? c1 : c2));
+  const tStick = P((x, y) => [150, 110, 60]), tCone = P((x, y) => [230, 230, 225]), tFuse = P(() => [90, 80, 60]);
+  const rocket = (name, burst, c1, c2) => {
+    const t = paper(c1, c2);
+    return cube(name, t, { shape: 'boxes', boxes: [bx([7.5, 0, 7.5, 8.5, 6, 8.5], tStick), bx([6, 6, 6, 10, 13, 10], t), bx([6.5, 13, 6.5, 9.5, 14.5, 9.5], tCone), bx([7.2, 14.5, 7.2, 8.8, 15.5, 8.8], tCone), bx([7.6, 3, 7.6, 8.4, 6, 8.4], tFuse)],
+      opaque: false, blocksLight: false, cullSelf: false, canStay: solidBelow, sound: 'cloth', interact: 'firework', firework: { burst, shots: 1 } });
+  };
+  const fw = [
+    rocket('Cohete de fuegos artificiales', 'mix', [210, 40, 40], [240, 210, 60]),
+    rocket('Cohete de palmera dorada', 'willow', [200, 150, 40], [250, 220, 120]),
+    rocket('Cohete de anillo', 'ring', [50, 90, 200], [230, 230, 235]),
+    rocket('Cohete crepitante', 'crackle', [40, 40, 44], [230, 230, 235]),
+  ];
+  {
+    // Batería: una caja con doce tubos; lanza doce seguidos, de formas y colores variados.
+    const tBox = P((x, y) => (y < 2 || y > 13 ? [120, 30, 30] : (x + y) % 6 < 3 ? [200, 50, 50] : [240, 200, 60])), tTube = P(() => [40, 40, 44]);
+    const tubes = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) tubes.push(bx([2.5 + i * 3, 9, 3.5 + j * 3.2, 4.5 + i * 3, 9.6, 5.5 + j * 3.2], tTube));
+    fw.push(cube('Batería de fuegos artificiales', tBox, { shape: 'boxes', boxes: [bx([1.5, 0, 2.5, 14.5, 9, 13.5], tBox), ...tubes], opaque: false, blocksLight: false, cullSelf: false,
+      // (Con otra en la mano, clic en ella: cuántos tiros, counts; se guarda en world.shape.)
+      canStay: solidBelow, sound: 'cloth', interact: 'firework', firework: { burst: 'mix', shots: 12, counts: [12, 24, 48, 96] } }));
+  }
+  BOOM12.fireworks = fw;
+  ST12.add('Armas', 'Explosivos', fw);
+  // Carga de corte: una placa con un cordón detonante y una luz roja, pegada a la pared (cuatro ids, una por lado).
+  const tPlate = P((x, y) => (y === 3 || y === 12 ? [230, 200, 40] : x >= 6 && x <= 9 && y >= 6 && y <= 9 ? [210, 40, 30] : [70, 74, 66]));
+  const base = newIds(4);
+  for (let d = 0; d < 4; d++) {
+    const e = edgeBox(d, 3 / 16, 0.2, 0.8);
+    defBlock(base + d, 'Carga de corte', tPlate, { shape: 'boxes', boxes: [{ b: e, skip: -1, t: tPlate }], opaque: false, blocksLight: false, cullSelf: false, solid: false, sound: 'metal',
+      item: base, interact: 'explosive', explosive: { kind: 'cut', r: 2, fuse: 3, radii: [1, 2, 3, 4], dir: d },
+      place: (c) => (c.n[1] === 0 ? base + dirIndex(-c.n[0], -c.n[2]) : null),
+      canStay: (get, x, y, z) => { const [dx, dz] = DIR_XZ[d]; return BLOCKS[get(x + dx, y, z + dz)].solid; },
+      rotate: (i) => base + ((i - base + 1) % 4) });
+  }
+  BOOM12.cut = base;
+  BOOM12.ids.push(base);
+  ST12.add('Armas', 'Explosivos', [base]);
+}

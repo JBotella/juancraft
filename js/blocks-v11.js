@@ -799,12 +799,18 @@ function canPaint(id) {
 const PV = {
   id: (v) => v % 65536,
   rot: (v) => Math.floor(v / 65536) % 4,
-  sub: (v) => Math.floor(v / 262144) % 16,
-  decal: (v) => Math.floor(v / 4194304),
-  make: (id, rot, decal, sub) => (id || 0) + ((rot || 0) % 4) * 65536 + ((sub || 0) % 16) * 262144 + (decal || 0) * 4194304,
+  // (Versión 12: el trozo puede pasar de 16 y llevar el tamaño elegido del motivo grande: lo que no cabe en sus 4 bits va
+  // más arriba, por encima de la capa (x 2^38). Las partidas de antes no tienen nada ahí: igual que antes.)
+  sub: (v) => Math.floor(v / 262144) % 16 + 16 * Math.floor(v / 274877906944),
+  decal: (v) => Math.floor(v / 4194304) % 65536,
+  make: (id, rot, decal, sub) => (id || 0) + ((rot || 0) % 4) * 65536 + ((sub || 0) % 16) * 262144 + (decal || 0) * 4194304 + Math.floor((sub || 0) / 16) * 274877906944,
+  // El trozo (1-36) de un motivo grande de n x n (n de 1 a 6; 0 = el suyo), juntos en el sitio del trozo; y al revés.
+  bigCode: (idx, n) => (idx % 16) + 16 * (Math.floor(idx / 16) + 4 * (n || 0)),
+  bigIdx: (code) => code % 16 + 16 * (Math.floor(code / 16) % 4),
+  bigN: (code) => Math.floor(code / 64),
   // La pintura (BLOCKS[...].paint) y la capa de encima de un valor, o null (también si ese bloque ya no existe).
   p: (v) => { const b = BLOCKS[v % 65536]; return b && b.paint && b.paint.kind !== 'decal' ? b.paint : null; },
-  d: (v) => { const b = BLOCKS[Math.floor(v / 4194304)]; return b && b.paint && b.paint.kind === 'decal' ? b.paint : null; },
+  d: (v) => { const b = BLOCKS[Math.floor(v / 4194304) % 65536]; return b && b.paint && b.paint.kind === 'decal' ? b.paint : null; },
   // ¿Es válido? (la pintura, si hay, es una pintura; la capa, si hay, es una capa)
   ok: (v) => {
     const p = PV.id(v), d = PV.decal(v), P = BLOCKS[p], D = BLOCKS[d];
@@ -833,10 +839,12 @@ function faceUV(fi, x, y, z) {
 // el que toca por la posición, para que el dibujo de n x n bloques salga entero y derecho mirando la cara de frente.
 function paintTileAt(p, v, x, y, z, fi) {
   if (p.big) {
-    const n = p.big, sub = PV.sub(v);
-    if (sub && sub <= n * n) return p.grid[sub - 1];
+    // (Con su tamaño elegido, si lo lleva: p.grids, blocks-v12.js.)
+    const code = PV.sub(v), want = PV.bigN(code), grid = want && want !== p.big && p.grids && p.grids[want] ? p.grids[want] : p.grid;
+    const n = grid === p.grid ? p.big : want, sub = PV.bigIdx(code);
+    if (sub && sub <= n * n) return grid[sub - 1];
     const m = (a) => ((a % n) + n) % n, [u, w] = faceUV(fi, x, y, z);
-    return p.grid[m(w) * n + m(u)];
+    return grid[m(w) * n + m(u)];
   }
   return p.tiles ? p.tiles[PV.rot(v)] : p.tile;
 }

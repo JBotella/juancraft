@@ -1,5 +1,5 @@
 {
-  "farTerrain": false,
+  "renderDistance": "Corta",
   "flySprintSpeed": 25,
   "instantBreak": true,
   "tntPower": 5,

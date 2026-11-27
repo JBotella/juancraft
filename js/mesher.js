@@ -624,7 +624,12 @@ function meshChunk(world, cx, cy, cz) {
 function buildItemGeometry(id) {
   const mb = new MeshBuilder(true);
   const def = BLOCKS[id];
-  if (def.shape === 'cross') mb.cross(-0.5, -0.5, -0.5, def.tex[0], 1, 1);
+  // Pinturas, revestimientos, chapados y suelos (versión 12): en la mano, el menú y el historial, una lámina (algo más
+  // fina que una losa), no un bloque: así se ve que es algo que se pone encima, no un bloque que se coloca.
+  if (def.paint && (def.paint.kind === 'wall' || def.paint.kind === 'floor')) {
+    const box = { b: [0, 0.36, 0, 1, 0.64, 1] };
+    for (let fi = 0; fi < 6; fi++) mb.boxFace(-0.5, -0.5, -0.5, fi, def.tex[fi], FACES[fi].shade, 0, box);
+  } else if (def.shape === 'cross') mb.cross(-0.5, -0.5, -0.5, def.tex[0], 1, 1);
   else if (def.shape === 'boxes') {
     for (const box of def.itemBoxes || def.boxes)
       for (let fi = 0; fi < 6; fi++)

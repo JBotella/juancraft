@@ -132,6 +132,47 @@ class Movers {
     return g;
   }
 
+  // Fuente danzante: los chorros, como los de los surtidores regulables (blocks-v10.js): agua con franjas que corren (su
+  // casilla animada, PARK11.tex.jetUp / jetDown, de 8 fotogramas seguidos en la fila del atlas: el fotograma lo pone el
+  // shader de jetMat, corriendo la textura). part 'mid': el chorro recto del centro (level 0-17: de 0,2 a 3,6 de alto);
+  // 'arc': un arco que sale del borde de la pila (x = 0,34) y cae a D bloques de ahí (D de -0,68, cruzando por encima del
+  // centro hasta el otro lado, a 2,6: fuera de la pila, hasta el suelo), con la cresta a h por encima de la boquilla.
+  danceGeo(part, a, b) {
+    const key = 'dance:' + part + ':' + a + ':' + b;
+    if (this.geos.has(key)) return this.geos.get(key);
+    const up = PARK11.tex.jetUp, down = PARK11.tex.jetDown, boxes = [];
+    if (part === 'mid') {
+      const H = 0.2 + a * 0.2, w = 0.05;
+      for (let y = 0; y < H; y += 0.5) boxes.push([[-w, y, -w, w, Math.min(H, y + 0.5), w], up]);
+    } else {
+      const D = -0.68 + a * 0.1, x0 = 0.34, x1 = x0 + D, y1 = x1 > 0.5 ? -0.25 : 0, h = Math.max(0.1 + b * 0.1, y1 + 0.1), w = 0.035;
+      // (Tramos de un dieciseisavo, más o menos, a lo largo del arco: los largos, con más; si no, se ven a escalones.)
+      const N = Math.max(18, Math.ceil((Math.abs(D) + 2 * h) * 14));
+      // Parábola por la boquilla (0, 0), con la cresta a h y que acaba en (x1, y1): y = B t + A t².
+      const Bq = 2 * h * (1 + Math.sqrt(Math.max(0, 1 - y1 / h))), Aq = -(Bq * Bq) / (4 * h), at = (t) => [x0 + D * t, Bq * t + Aq * t * t];
+      for (let i = 0; i < N; i++) {
+        const [xa, ya] = at(i / N), [xb, yb] = at((i + 1) / N);
+        boxes.push([[Math.min(xa, xb), Math.min(ya, yb) - w, -w, Math.max(xa, xb), Math.max(ya, yb) + w, w], yb >= ya ? up : down]);
+      }
+    }
+    const g = this.build([{ boxes }], false);
+    this.geos.set(key, g);
+    return g;
+  }
+  // El material de los chorros: como el de las piezas, pero con la textura corrida al fotograma del agua (uno para todas
+  // las fuentes: el fotograma, en this.jetOff).
+  jetMaterial() {
+    if (this.jetMat) return this.jetMat;
+    this.jetOff = { value: 0 };
+    const m = this.mat.clone();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uJetOff = this.jetOff;
+      sh.vertexShader = 'uniform float uJetOff;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_UV\n  vUv.x += uJetOff;\n#endif');
+    };
+    m.customProgramCacheKey = () => 'danceJet';
+    return (this.jetMat = m);
+  }
+
   // Las piezas de cada clase. Referencia: eje a lo largo de z, de cara a z- (lo de delante, en z negativas).
   geometry(kind, size) {
     const key = kind + ':' + size;
@@ -139,8 +180,7 @@ class Movers {
     const T = MOVE12.tiles, s = size, out = {};
     const ring = (n, R, w, h, z0, z1, t, off = 0) => Array.from({ length: n }, (_, k) => ({ boxes: [[[-w / 2, R - h / 2, z0, w / 2, R + h / 2, z1], t]], rz: (k / n) * Math.PI * 2 + off }));
     if (kind === 'dance') {
-      // Un chorro: columna de agua de un bloque de alto (se estira a la altura que toque) con la boquilla abajo.
-      out.jet = this.build([{ boxes: [[[-0.055, 0, -0.055, 0.055, 1, 0.055], T.jet]] }]);
+      // Las boquillas (los chorros, aparte: danceGeo).
       out.nozzle = this.build([{ boxes: [[[-0.06, -0.02, -0.06, 0.06, 0.04, 0.06], T.iron]] }]);
     } else if (kind === 'vane') {
       // Flecha (hacia x+) con su cola y un gallo encima.
@@ -229,17 +269,17 @@ class Movers {
     root.rotation.y = -spec.f * Math.PI / 2;
     const m = { id: def.id, kind: spec.kind, size: spec.size, x, y, z, root, mat, parts: {}, angle: Math.random() * 6, speed: 0, amp: 0, phase: 0, last: 0, wet: false, spec };
     if (spec.kind === 'dance') {
-      // Cinco chorros: uno en medio, recto, y cuatro alrededor, un poco abiertos hacia fuera.
+      // Un chorro recto en medio y ocho arcos alrededor (cada uno, en su lado: el de referencia va hacia x+, girado).
       m.extra = [];
-      // Agua clara y un poco transparente (sin textura: así se ve como un chorro, no como un palo).
-      m.jetMat = new THREE.MeshBasicMaterial({ color: 0xd4eaff, transparent: true, opacity: 0.72, depthWrite: false });
-      for (let k = 0; k < 5; k++) {
-        const a = (k - 1) * Math.PI / 2, side = k > 0, holder = new THREE.Group();
-        if (side) { holder.position.set(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); holder.rotation.set(Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22); }
-        const jet = new THREE.Mesh(geo.jet, m.jetMat);
-        holder.add(jet, new THREE.Mesh(geo.nozzle, mat));
+      const jm = this.jetMaterial();
+      for (let k = 0; k < 9; k++) {
+        const side = k > 0, holder = new THREE.Group();
+        if (side) holder.rotation.y = (k - 1) * Math.PI / 4;
+        const jet = new THREE.Mesh(this.danceGeo(side ? 'arc' : 'mid', side ? 10 : 5, 6), jm), nz = new THREE.Mesh(geo.nozzle, mat);
+        if (side) nz.position.x = 0.34;
+        holder.add(jet, nz);
         root.add(holder);
-        m.extra.push({ holder, jet, k, side, a });
+        m.extra.push({ holder, jet, k, side, D: 1, h: 0.6, H: 1, key: '' });
       }
       g.scene.add(root);
       return m;
@@ -364,23 +404,35 @@ class Movers {
     for (const m of this.items.values()) {
       const P = m.parts;
       if (m.kind === 'dance') {
-        // Cada chorro sube y baja a compás (desfasados): la columna se estira a su altura y arriba se abre en gotas.
-        const t = performance.now() / 1000, Pt = g.particles, l = Math.max(0.35, g.brightnessAt(m.x, m.y + 1, m.z));
-        m.jetMat.color.setRGB(0.83 * l, 0.92 * l, l);
-        m.spray = (m.spray || 0) - dt;
-        const drops = m.spray <= 0 && CONFIG.graphics.particles && Math.hypot(m.x - p.x, m.z - p.z) < 40;
-        if (drops) m.spray = 0.04;
+        // El agua corre (8 fotogramas, 12 por segundo, como el chorro de los surtidores). Y el baile: un programa que
+        // cambia cada 6 segundos (igual en todas las fuentes: en una plaza bailan a la vez), y cada chorro va hacia lo que
+        // le toca sin saltos.
+        //  0 pulso: todos a la vez, hacia fuera, latiendo.      1 ola: la altura da la vuelta a la fuente.
+        //  2 cruce: hacia dentro, cruzándose; el del centro, alto.   3 estallido: de nada a lejos, todos a una.
+        //  4 alternos: los de los lados y los de las esquinas, por turnos.
+        const t = performance.now() / 1000, l = Math.max(0.35, g.brightnessAt(m.x, m.y + 1, m.z));
+        m.mat.color.setRGB(l, l, l);
+        if (this.jetMat) { this.jetMat.color.setRGB(l, l, l); this.jetOff.value = (Math.floor(t * 12) % 8) / ATLAS_COLS; }
+        // El modo (clic derecho, Game.interact): 0 automático (el programa); 1-5, ese baile; 6-8, fija (baja, media, alta);
+        // 9, parada.
+        const mode = g.world.shape.get(g.cellKey(m.x, m.y, m.z)) || 0, prog = mode >= 1 && mode <= 5 ? mode - 1 : Math.floor(t / 6) % 5, k6 = Math.min(1, dt * 5);
         for (const e of m.extra) {
-          const h = (e.side ? 0.6 : 1.0) + (e.side ? 0.9 : 1.6) * (0.5 + 0.5 * Math.sin(t * 1.3 + e.k * 1.25));
-          e.jet.scale.y = h;
-          if (!drops) continue;
-          // Lo alto del chorro, en el mundo (los de los lados, inclinados hacia fuera).
-          const ox = e.side ? Math.cos(e.a) * (0.3 + Math.sin(0.22) * h) : 0, oz = e.side ? Math.sin(e.a) * (0.3 + Math.sin(0.22) * h) : 0;
-          for (let i = 0; i < 2; i++) {
-            const r = Math.random() * Math.PI * 2, sp = 0.25 + Math.random() * 0.35;
-            Pt.spawn({ x: m.x + 0.5 + ox, y: m.y + 4 / 16 + h * Math.cos(0.22), z: m.z + 0.5 + oz, vx: Math.cos(r) * sp + ox * 0.8, vy: 0.4 + Math.random() * 0.5, vz: Math.sin(r) * sp + oz * 0.8,
-              life: 1.2, size: 0.07 + Math.random() * 0.04, grav: 9.8, uv: Particles.wholeTile(T_DROP), r: l, g: l, b: l, kind: 4 });
-          }
+          const a = (e.k - 1) * Math.PI / 4, corner = e.k % 2 === 0;
+          let D = 1.2, h = 0.8, H = 1.5, on = true;
+          if (prog === 0) { const v = 0.5 + 0.5 * Math.sin(t * 4); D = 0.6 + 1.6 * v; h = 0.4 + 0.9 * v; H = 0.8 + 1.8 * v; }
+          else if (prog === 1) { const v = 0.5 + 0.5 * Math.sin(t * 3 - a); D = 0.4 + 2.1 * v; h = 0.3 + 1.2 * v; H = 1.2 + 0.6 * Math.sin(t * 2); }
+          else if (prog === 2) { D = -0.68; h = 0.6 + 0.45 * (0.5 + 0.5 * Math.sin(t * 3 + (corner ? Math.PI : 0))); H = 2.8 + 0.6 * Math.sin(t * 5); }
+          else if (prog === 3) { const v = Math.abs(Math.sin(t * 1.6)); D = 0.2 + 2.4 * v; h = 0.3 + 1.3 * v; H = 0.4 + 3.1 * v; }
+          else { on = (Math.floor(t * 1.5) % 2 === 0) === corner; D = 1.8; h = 1.1; H = on ? 1 : 2.6; }
+          if (mode >= 6 && mode <= 8) { const q = mode - 6; D = [0.5, 1.3, 2.3][q]; h = [0.35, 0.75, 1.3][q]; H = [0.8, 1.6, 3][q]; on = true; }
+          if (mode === 9) { on = false; H = 0; }
+          if (!on) h = 0;
+          e.D += (D - e.D) * k6; e.h += (h - e.h) * k6; e.H += (H - e.H) * k6;
+          const show = e.side ? e.h > 0.12 : e.H > 0.25;
+          e.jet.visible = show;
+          if (!show) continue;
+          const key = e.side ? Math.max(0, Math.min(33, Math.round((e.D + 0.68) / 0.1))) + ':' + Math.max(0, Math.min(16, Math.round((e.h - 0.1) / 0.1))) : Math.max(0, Math.min(17, Math.round((e.H - 0.2) / 0.2))) + ':0';
+          if (key !== e.key) { e.key = key; const [x, y] = key.split(':').map(Number); e.jet.geometry = this.danceGeo(e.side ? 'arc' : 'mid', x, y); }
         }
         continue;
       }
