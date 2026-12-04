@@ -449,7 +449,11 @@ class Game {
     this.showInvTab(0);
     // Buscador: escribe parte del nombre y salen los bloques de todas las pestañas.
     const search = $('invSearch');
-    search.addEventListener('input', () => this.showInvTab(this.invTab));
+    // (Una sola pasada por fotograma: si escribes deprisa, las letras salen al momento y la rejilla se rehace una vez.)
+    search.addEventListener('input', () => {
+      if (this._searchRaf) return;
+      this._searchRaf = requestAnimationFrame(() => { this._searchRaf = 0; this.showInvTab(this.invTab); });
+    });
     search.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Escape') { if (search.value) { search.value = ''; this.showInvTab(this.invTab); } else this.closeInventory(); }
@@ -486,17 +490,63 @@ class Game {
       // Cada palabra, en el nombre del bloque o en el de su grupo o pestaña; sin plurales («relojes» encuentra «reloj»).
       // Primero los que empiezan por lo buscado, luego los que lo tienen en el nombre y después los de su grupo.
       const stem = (w) => (w.length > 4 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
-      const words = q.split(/\s+/).map(stem), where = this.invWhere();
-      const score = (id) => {
-        const n = norm(BLOCKS[id].name), g = norm(where.get(id) || '');
+      const words = q.split(/\s+/).map(stem);
+      const score = ([, n, g]) => {
         if (!words.every((w) => n.includes(w) || g.includes(w))) return -1;
         return n.startsWith(words[0]) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2;
       };
-      items = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].map((id) => [id, score(id)]).filter((e) => e[1] >= 0).sort((a, b) => a[1] - b[1]).map((e) => e[0]);
+      items = this.invIndex(norm).map((e) => [e[0], score(e)]).filter((e) => e[1] >= 0).sort((a, b) => a[1] - b[1]).map((e) => e[0]);
       if (!items.length) grid.appendChild(el('div', 'saveEmpty', 'Ningún bloque se llama así.'));
     }
-    for (const id of items) grid.appendChild(this.invCell(id));
     grid.scrollTop = 0;
+    // Las primeras casillas ya; el resto, por tandas en los fotogramas siguientes (se corta si cambia la búsqueda).
+    // Las casillas se guardan y se reutilizan: crear miles de golpe es lo que hacía ir lento el buscador.
+    // Cada tanda va por tiempo, no por número: un icono que aún no se ha dibujado cuesta unos milisegundos.
+    const token = this._invToken = (this._invToken || 0) + 1;
+    let k = 0;
+    const batch = (min, ms) => {
+      if (token !== this._invToken) return;
+      const frag = document.createDocumentFragment(), t0 = performance.now();
+      while (k < items.length && (k < min || performance.now() - t0 < ms)) frag.appendChild(this.gridCell(items[k++]));
+      grid.appendChild(frag);
+      this.invFilling = k < items.length;   // (las pruebas esperan a que se apague)
+      if (this.invFilling) requestAnimationFrame(() => batch(0, 8));
+    };
+    batch(22, 10);
+  }
+
+  // Con el menú de bloques abierto, dibuja en los ratos libres los iconos que faltan, para que el buscador no tenga que
+  // hacerlo mientras escribes. Solo con el menú abierto (jugando podría retrasar algún fotograma) y con margen de sobra;
+  // si no hay ratos libres no pasa nada: el buscador los dibuja igual, por tandas.
+  warmInvIcons() {
+    if (!window.requestIdleCallback || this._warmDone || this._warming) return;
+    const ids = this._warmIds || (this._warmIds = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))]);
+    this._warming = true;
+    const step = (d) => {
+      if (!this.inventoryOpen) { this._warming = false; return; }   // al volver a abrirlo sigue por donde iba
+      let k = this._warmK || 0;
+      while (k < ids.length && d.timeRemaining() > 8) { try { Textures.icon(ids[k]); } catch (e) { /* sin icono */ } k++; }
+      this._warmK = k;
+      if (k < ids.length) requestIdleCallback(step); else { this._warming = false; this._warmDone = true; }
+    };
+    requestIdleCallback(step);
+  }
+
+  // Los bloques del menú con su nombre y su «Pestaña › Grupo» ya normalizados (se calcula una vez).
+  invIndex(norm) {
+    if (!this._invIndex) {
+      const where = this.invWhere();
+      this._invIndex = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))].map((id) => [id, norm(BLOCKS[id].name), norm(where.get(id) || '')]);
+    }
+    return this._invIndex;
+  }
+
+  // Casilla de la rejilla, guardada por bloque (las de recientes van aparte: una casilla no puede estar en dos sitios).
+  gridCell(id) {
+    const cache = this._gridCells || (this._gridCells = new Map());
+    let c = cache.get(id);
+    if (!c) cache.set(id, (c = this.invCell(id)));
+    return c;
   }
 
   // Dónde está cada bloque del menú: «Pestaña › Grupo» (el primero en que salga).
@@ -658,6 +708,7 @@ class Game {
     search.value = '';
     this.showInvTab(this.invTab); // siempre: así los recientes salen al día
     setTimeout(() => search.focus(), 0);
+    this.warmInvIcons();
   }
 
   closeInventory() {
