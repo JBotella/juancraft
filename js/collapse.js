@@ -89,6 +89,65 @@ class Collapse {
     this.seedAround(x, y, z);
   }
 
+  // Una explosión grande (la súper TNT: cientos de miles de bloques) quita los bloques de golpe (Game.bulk), sin pasar
+  // por setBlock: nadie se enteraba y lo que quedaba suelto en el cráter se quedaba flotando para siempre. Y mirarlo
+  // semilla a semilla (cientos de miles alrededor del hueco) tardaba minutos. Así que se mira la caja entera de una vez
+  // (x0..x1, y0..y1, z0..z1, con un margen): lo que llega al suelo por las caras sin salir de la caja está apoyado; lo
+  // que no llega pero toca el borde de la caja puede apoyarse fuera, y se mira como siempre (pending); el resto está
+  // suelto y cae. (Es una explosión: cuenta también en el modo «con armas y explosiones».)
+  sweepBox(x0, y0, z0, x1, y1, z1) {
+    const g = this.g, w = g.world;
+    if (!w || this.mode === 'no' || g.net.isClient) return;
+    const M = 8, sx = w.sx, sy = w.sy, sz = w.sz, data = w.data;
+    x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); z0 = Math.max(0, z0 - M);
+    x1 = Math.min(sx - 1, x1 + M); y1 = Math.min(sy - 1, y1 + M); z1 = Math.min(sz - 1, z1 + M);
+    const bx = x1 - x0 + 1, by = y1 - y0 + 1, bz = z1 - z0 + 1, vol = bx * by * bz;
+    // st: 0 nada, 1 firme sin decidir, 2 apoyado, 3 quizá apoyado fuera de la caja.
+    const st = new Uint8Array(vol), stack = new Int32Array(vol), holdsId = new Map();
+    const holds = (id) => { let h = holdsId.get(id); if (h === undefined) holdsId.set(id, (h = Collapse.holds(id) && !Collapse.machine(BLOCKS[id]))); return h; };
+    const wi = (x, y, z) => (y * sz + z) * sx + x;
+    let sp = 0;
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const id = data[wi(x, y, z)];
+      if (!holds(id)) continue;
+      const b = ((y - y0) * bz + (z - z0)) * bx + (x - x0);
+      if (y <= 1 || id === B.BEDROCK) { st[b] = 2; stack[sp++] = b; } else st[b] = 1;
+    }
+    // Lo que está cayendo no sostiene nada (como en findLoose).
+    for (const f of this.falling.values()) if (f.x >= x0 && f.x <= x1 && f.y >= y0 && f.y <= y1 && f.z >= z0 && f.z <= z1) st[((f.y - y0) * bz + (f.z - z0)) * bx + (f.x - x0)] = 0;
+    const flood = (mark) => {
+      while (sp) {
+        const b = stack[--sp], x = b % bx, z = Math.floor(b / bx) % bz, y = Math.floor(b / (bx * bz));
+        if (x > 0 && st[b - 1] === 1) { st[b - 1] = mark; stack[sp++] = b - 1; }
+        if (x < bx - 1 && st[b + 1] === 1) { st[b + 1] = mark; stack[sp++] = b + 1; }
+        if (z > 0 && st[b - bx] === 1) { st[b - bx] = mark; stack[sp++] = b - bx; }
+        if (z < bz - 1 && st[b + bx] === 1) { st[b + bx] = mark; stack[sp++] = b + bx; }
+        if (y > 0 && st[b - bx * bz] === 1) { st[b - bx * bz] = mark; stack[sp++] = b - bx * bz; }
+        if (y < by - 1 && st[b + bx * bz] === 1) { st[b + bx * bz] = mark; stack[sp++] = b + bx * bz; }
+      }
+    };
+    flood(2);
+    // Lo que toca un lado de la caja que no es el borde del mundo: puede seguir fuera y apoyarse allí.
+    const edge = [];
+    for (let y = 0; y < by; y++) for (let z = 0; z < bz; z++) for (let x = 0; x < bx; x++) {
+      const b = (y * bz + z) * bx + x;
+      if (st[b] !== 1) continue;
+      if ((x === 0 && x0 > 0) || (x === bx - 1 && x1 < sx - 1) || (z === 0 && z0 > 0) || (z === bz - 1 && z1 < sz - 1) || (y === 0 && y0 > 0) || (y === by - 1 && y1 < sy - 1)) {
+        st[b] = 3; stack[sp++] = b; edge.push(wi(x + x0, y + y0, z + z0));
+      }
+    }
+    flood(3);
+    for (const k of edge) this.pending.add(k);
+    // El resto, suelto: cae (todo junto; drop siembra después lo que tenía pegado).
+    const loose = [];
+    for (let b = 0; b < vol; b++) if (st[b] === 1) {
+      const x = b % bx + x0, z = Math.floor(b / bx) % bz + z0, y = Math.floor(b / (bx * bz)) + y0;
+      loose.push([x, y, z, data[wi(x, y, z)]]);
+    }
+    if (loose.length) this.drop(loose);
+    if (this.pending.size) this.timer = COLLAPSE.checkDelay;
+  }
+
   seedAround(x, y, z) {
     const g = this.g, w = g.world;
     if (!w) return;

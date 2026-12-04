@@ -4459,11 +4459,12 @@ class Game {
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquid);
     // (Lo roto, como números de celda: con la súper TNT pueden ser más de un millón. Lo que estalla en cadena, después.)
     let cells = new Int32Array(1024), nc = 0;
-    const chain = [];
+    const chain = [], liquids = [];   // (el agua y la lava de dentro: solo se las lleva una explosión grande, ver abajo)
     const take = (tx, ty, tz) => {
       if (!w.inBounds(tx, ty, tz)) return;
       const i = this.cellKey(tx, ty, tz), t = w.data[i];
-      if (t === B.AIR || BLOCKS[t].liquid || t === B.BEDROCK || t === B.OBSIDIAN || t === B.TNT_LIT || i === k) return;
+      if (t !== B.AIR && BLOCKS[t].liquid) { liquids.push(i); return; }
+      if (t === B.AIR || t === B.BEDROCK || t === B.OBSIDIAN || t === B.TNT_LIT || i === k) return;
       if (t === B.TNT || BLOCKS[t].explosive) { chain.push([tx, ty, tz, t]); return; }
       if (nc === cells.length) { const c2 = new Int32Array(cells.length * 2); c2.set(cells); cells = c2; }
       cells[nc++] = i;
@@ -4484,8 +4485,22 @@ class Game {
     }
     // Lo roto: de uno en uno si son pocos (como la TNT: lo de alrededor se entera, cae la arena...); muchos, de una vez.
     const sx = w.sx, sz = w.sz, at = (i) => [i % sx, Math.floor(i / (sx * sz)), Math.floor(i / sx) % sz];
-    if (nc > 700) this.bulk((q) => { q(x, y, z, B.AIR); for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); q(a, b, c, B.AIR); } });
-    else {
+    if (nc > 700) {
+      // Una explosión así se lleva también el agua y la lava que pilla: si no, se quedaban en el aire en mitad del cráter.
+      this.bulk((q) => {
+        q(x, y, z, B.AIR);
+        for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); q(a, b, c, B.AIR); }
+        for (const i of liquids) { const [a, b, c] = at(i); q(a, b, c, B.AIR); }
+      });
+      // (bulk no avisa a los derrumbes: lo que queda suelto en el cráter, se mira aquí, de una vez.)
+      let ax = x, ay = y, az = z, bx = x, by = y, bz = z;
+      for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); if (a < ax) ax = a; if (a > bx) bx = a; if (b < ay) ay = b; if (b > by) by = b; if (c < az) az = c; if (c > bz) bz = c; }
+      this.collapse.sweepBox(ax, ay, az, bx, by, bz);
+      // (Ni al agua: la del borde del cráter se quedaba como una pared colgando. Se pone a correr y cae dentro.)
+      const hole = (i) => { const [a, b, c] = at(i); for (const d of DIRS6) { const ta = a + d[0], tb = b + d[1], tc = c + d[2]; if (w.inBounds(ta, tb, tc) && (BLOCKS[w.get(ta, tb, tc)].liquid || w.wetAt(ta, tb, tc))) this.notify(ta, tb, tc); } };
+      for (let j = 0; j < nc; j++) hole(cells[j]);
+      for (const i of liquids) hole(i);
+    } else {
       this.collapse.startViolent();
       this.setBlock(x, y, z, B.AIR);
       for (let j = 0; j < nc; j++) { const [a, b, c] = at(cells[j]); this.setBlock(a, b, c, B.AIR); }
