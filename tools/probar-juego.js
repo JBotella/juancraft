@@ -580,9 +580,11 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
 
     // ---------- Buscador del menú (versión 12): sin plurales, por grupo, y lo que empieza por lo buscado, primero ----------
     {
-      const r = await ev(`(() => { const g = __mcrf, q = document.getElementById('invSearch'), names = () => [...document.getElementById('invGrid').children].map((c) => c.title);
-        g.openInventory(); q.value = 'relojes'; g.showInvTab(g.invTab); const a = names();
-        q.value = 'chimeneas'; g.showInvTab(g.invTab); const b = names(); g.closeInventory();
+      // (La rejilla se llena por tandas en varios fotogramas: se espera a que acabe.)
+      const r = await ev(`(async () => { const g = __mcrf, q = document.getElementById('invSearch'), names = () => [...document.getElementById('invGrid').children].map((c) => c.title);
+        const lleno = () => new Promise((ok) => { const f = () => (g.invFilling ? requestAnimationFrame(f) : ok()); f(); });
+        g.openInventory(); q.value = 'relojes'; g.showInvTab(g.invTab); await lleno(); const a = names();
+        q.value = 'chimeneas'; g.showInvTab(g.invTab); await lleno(); const b = names(); g.closeInventory();
         return { relojes: a.length, torre: a.includes('Reloj de torre de 3 × 3'), primero: a[0], chimeneas: b.includes('Remate de chimenea de tejadillo (ladrillo)') }; })()`);
       comp('buscador del menú: «relojes» encuentra los relojes (primero los que empiezan así) y «chimeneas», lo de su grupo',
         r.relojes >= 6 && r.torre && /^Reloj/.test(r.primero) && r.chimeneas, JSON.stringify(r));
@@ -769,6 +771,42 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('registro de tirones: apunta solo los fotogramas lentos (2 de 3), con su causa, y los escribe en saves/tirones.txt',
         // (Los tirones de verdad que da el juego mientras se prueba también llegan al fichero: al menos los dos de la prueba.)
         r.n === 2 && /RESUMEN: [2-9] tirones/.test(txt) && /trozos [1-9]/.test(txt) && /dibujo [1-9]/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
+    }
+
+    // ---------- Súper TNT: lo que queda suelto tras una explosión grande se derrumba ----------
+    // (Más de 700 bloques rotos: se quitan de golpe (bulk), sin setBlock. Antes nadie miraba lo de alrededor y se quedaba
+    // flotando; ahora Collapse.sweepBox mira el cráter entero.) Un macizo con una columna encima y una plataforma en lo
+    // alto: la explosión se come el pie de la columna, y lo de arriba tiene que caer. Y un estanque encima del macizo: el
+    // agua que pilla la explosión desaparece, y la del borde corre y cae al cráter (antes se quedaba en el aire).
+    {
+      const c = {};
+      for (let x = -10; x <= 10; x++) for (let z = -10; z <= 10; z++) for (let y = 0; y <= 12; y++) c[x + ',' + y + ',' + z] = PIEDRA;
+      for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) for (let y = 13; y <= 26; y++) c[x + ',' + y + ',' + z] = PIEDRA;
+      for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) c[x + ',27,' + z] = PIEDRA;
+      for (let x = -10; x <= 10; x++) for (let z = -10; z <= 10; z++) if (!c[x + ',13,' + z]) c[x + ',13,' + z] = Math.abs(x) === 10 || Math.abs(z) === 10 ? PIEDRA : AGUA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      await juego.fotogramas(5);
+      const r0 = await ev(`(() => { const g = __mcrf, w = g.world, x = ${o.ox}, y = ${o.oy + 9}, z = ${o.oz}, T = BOOM12.superTnt;
+        CONFIG.physics.collapseMode = 'asedio';
+        w.set(x, y, z, T); w.shape.set(g.cellKey(x, y, z), BLOCKS[T].explosive.radii.indexOf(12));
+        const n0 = w.data.reduce((s, v) => s + (v ? 1 : 0), 0);
+        g.blastAt(x, y, z, BLOCKS[T]);
+        return { rotos: n0 - w.data.reduce((s, v) => s + (v ? 1 : 0), 0), cayendo: g.collapse.falling.size }; })()`);
+      for (let i = 0; i < 120; i++) { if (await ev('!__mcrf.collapse.pending.size && !__mcrf.collapse.falling.size && __mcrf.ticker.queue.size < 5')) break; await ev('new Promise((r) => setTimeout(r, 500))'); }
+      const r = await ev(`(() => { const w = __mcrf.world, sx = w.sx, sz = w.sz, sy = w.sy, L = sx * sz, d = w.data;
+        // Bloques de estructura sin camino por las caras hasta y <= 1 (el suelo de los derrumbes).
+        const ok = new Uint8Array(d.length), st = [];
+        for (let i = 0; i < 2 * L; i++) if (Collapse.holds(d[i])) { ok[i] = 1; st.push(i); }
+        while (st.length) { const i = st.pop(), x = i % sx, z = Math.floor(i / sx) % sz, y = Math.floor(i / L);
+          for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + a, Y = y + b, Z = z + c;
+            if (X < 0 || Z < 0 || Y < 0 || X >= sx || Z >= sz || Y >= sy) continue; const k = (Y * sz + Z) * sx + X; if (!ok[k] && Collapse.holds(d[k])) { ok[k] = 1; st.push(k); } } }
+        let flotando = 0; for (let i = 0; i < d.length; i++) if (!ok[i] && Collapse.holds(d[i])) flotando++;
+        let arriba = 0; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (w.get(${o.ox} + x, ${o.oy + 27}, ${o.oz} + z)) arriba++;
+        // Agua con aire justo debajo: flotando (la que cae siempre tiene agua debajo). Y la que ha bajado al cráter.
+        let aguaAlAire = 0, aguaAbajo = 0; for (let i = L; i < d.length; i++) if (d[i] && BLOCKS[d[i]].liquid) { if (d[i - L] === B.AIR) aguaAlAire++; if (Math.floor(i / L) < ${o.oy + 13}) aguaAbajo++; }
+        return { flotando, arriba, aguaAlAire, aguaAbajo, quedan: __mcrf.collapse.pending.size + __mcrf.collapse.falling.size }; })()`);
+      comp('súper TNT: tras una explosión grande (más de 700 bloques) lo de encima cae y no queda nada flotando, ni bloques ni agua',
+        r0.rotos > 700 && r0.cayendo > 0 && r.flotando === 0 && r.arriba === 0 && r.quedan === 0 && r.aguaAlAire === 0 && r.aguaAbajo > 0, JSON.stringify(r0) + ' ' + JSON.stringify(r));
     }
 
     // ---------- El fuego se oye de cerca y las paredes lo apagan (versión 11) ----------
