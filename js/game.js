@@ -5888,6 +5888,8 @@ class Game {
     const at = (x, y, z) => x + z * S + y * S * S;
     for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) { for (let y = 0; y < oy + minY - 1; y++) w.data[at(x, y, z)] = B.DIRT; w.data[at(x, oy + minY - 1, z)] = B.GRASS; }
     for (const [x, y, z, id] of cells) if (w.inBounds(x + ox, y + oy, z + oz)) w.data[at(x + ox, y + oy, z + oz)] = id;
+    // (scene.shapes: 'x,y,z' -> forma de las piezas de cúpula y bóveda, como las de World.shape.)
+    for (const [k, code] of Object.entries(scene.shapes || {})) { const [x, y, z] = k.split(',').map(Number); if (w.inBounds(x + ox, y + oy, z + oz)) w.shape.set(at(x + ox, y + oy, z + oz), code); }
     w.spawn = { x: ox, y: H - 2, z: oz }; w.villages = []; w.markers = [];
     w.inferWet(); w.computeHeightMap(); w.computeBlockLight(); w.computeBiomes();
     this.time = { mode: scene.time || 'dia', t: FIXED_HOURS[scene.time || 'dia'] };

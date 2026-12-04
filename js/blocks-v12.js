@@ -2222,8 +2222,9 @@ const PART_DEFAULT_TILE = new Map();   // casilla de una parte -> la que se dibu
 // ---------- Barandillas pintables ----------
 // Todas las barandillas (rectas, de escalera, modernista, japonesa, de metal, negra) y los barrotes de hierro se pintan
 // como las columnas: un clic pinta la pieza entera (sus barrotes miran a todos lados: pintando solo una cara saldrían
-// rayas) y, agachado, toda la barandilla seguida (los bloques iguales que se tocan).
-for (const d of BLOCKS) if (d && d.id && (/^Barandilla/.test(d.name || '') || d.paintWhole || d.flue || d.id === B.IRON_BARS)) { d.domeAt = true; PAINTABLE_CACHE[d.id] = 0; }
+// rayas) y, agachado, toda la barandilla seguida (los bloques iguales que se tocan). Igual las chimeneas, sus conductos
+// y todos sus remates.
+for (const d of BLOCKS) if (d && d.id && (/^Barandilla/.test(d.name || '') || d.paintWhole || d.flue || d.chimney || d.chimneyCap !== undefined || d.id === B.IRON_BARS)) { d.domeAt = true; PAINTABLE_CACHE[d.id] = 0; }
 
 // ---------- Cosas de pared en columnas, muros y vallas ----------
 // Las cosas que se cuelgan de la pared (carteles, placas, apliques, rejas, botones, palancas, escaleras de mano...) se
@@ -3024,4 +3025,356 @@ const SCULPT12 = { items: [] };
   // Son adornos: en Adornos › Esculturas, junto a los cuadros (las de interior, las de calle y las de jardín).
   ST12.add('Adornos', 'Esculturas', [...interior, ...street, ...garden, topiary], 'Adornos');
   SCULPT12.groups = { interior, street, garden: [...garden, topiary] };
+}
+
+// ---------- Invernaderos que encajan ----------
+// Las piezas de los invernaderos (blocks-v11.js) se montan juntas sin huecos ni escalones:
+// - Panel de cristalera al borde: la pared fina pegada al borde del bloque (al de allá, mirando), donde queda la cara de
+//   fuera de la cristalera en cubo. Dos que se encuentran en esquina se cierran solos (la de la esquina hace la L).
+// - Cristalera en chaflán: se adapta a lo que tiene al lado. Junto a cristaleras en cubo se hace maciza (media celda en
+//   diagonal, con la cara de fuera seguida de la del cubo); junto a paneles de cristalera (los del centro), cada punta
+//   gira hasta el centro del panel; si no, fina de esquina a esquina (como los paneles al borde). Los paneles se unen a ella
+//   y a las cristaleras.
+// - Cristalera maciza en chaflán: la maciza, suelta (la esquina llena, la de allá).
+// - Abanicos: con su forma de verdad (un cuarto de círculo, con el arco de hierro; antes, un cuadrado con el dibujo). Junto
+//   a una cristalera en cubo, macizos; junto a un panel al borde, en su mismo plano. Y con un tejado, un alero, una cumbrera
+//   o una pieza de bóveda o de cúpula de cristalera delante o detrás, cierran debajo de su curva, pegados a ella: así se
+//   cierran los lados de las bóvedas y los hastiales de los tejados (por debajo de la curva, con paneles al borde).
+// - Tambor de cúpula de cristalera (5, 7 y 9): el octógono de la cúpula en cristalera en cubo y maciza en chaflán, para
+//   levantarla un piso. Base de cúpula de cristalera: cristal plano en lo alto de la fila de debajo de la cúpula, donde el
+//   octógono no llega al cuadrado (las esquinas), para apoyarla en un tejado o un techo con un hueco cuadrado.
+// (Ids aquí, al final: los de antes no se mueven y las partidas guardadas siguen igual.)
+const GH12 = { edges: [], thick: [], drums: [], bases: [] };
+{
+  const bx = (a, t, skip = -1) => { const o = { b: a.map((v) => Math.min(1, Math.max(0, v / 16))), skip }; if (t !== undefined) o.t = t; return o; };
+  const nbAt = (get, x, y, z, d) => get(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1]);
+  const insertAfter = (item, ids) => {
+    for (const t of INVENTORY_TABS) for (const g of t.groups || []) {
+      const k = g.items.indexOf(item);
+      if (k >= 0) { g.items.splice(k + 1, 0, ...ids); t.items = t.groups.flatMap((x) => x.items); return; }
+    }
+  };
+  // Media celda maciza en diagonal con la esquina c llena (0: x0 z0, 1: x1 z0, 2: x1 z1, 3: x0 z1), en columnas a lo largo
+  // de x; sin las caras de dentro (las tapa la columna de al lado), que a través del cristal se verían como rayas.
+  // LEGS: sus caras planas (de la celda), las que dan a la cristalera de al lado.
+  const LEGS = [[1, 5], [0, 5], [0, 4], [1, 4]];
+  // Columnas a lo largo de x (la k, de x = k a k + 1, de z0 a z1 en dieciseisavos; null: nada), sin las caras de los lados
+  // dentro de la celda; donde una columna asoma sobre la de al lado, esa cara como una caja plana, solo lo que asoma.
+  const colBoxes = (cols, t) => {
+    const out = [];
+    cols.forEach((c, k) => {
+      if (!c) return;
+      const o = bx([k, 0, Math.max(0, c[0]), k + 1, 16, Math.min(16, c[1])], t);
+      o.skipMask = (k > 0 && cols[k - 1] ? 2 : 0) | (k < 15 && cols[k + 1] ? 1 : 0);
+      out.push(o);
+      const n = cols[k + 1];
+      if (k < 15 && n) {
+        const a0 = Math.max(0, c[0]), a1 = Math.min(16, c[1]), b0 = Math.max(0, n[0]), b1 = Math.min(16, n[1]);
+        // (La cara es de la columna que asoma: la de la otra, dentro del cristal, no se dibuja.)
+        for (const [p0, p1] of [[Math.min(a0, b0), Math.max(a0, b0)], [Math.min(a1, b1), Math.max(a1, b1)]]) {
+          if (p1 - p0 <= 1e-6) continue;
+          const mine = (p0 + p1) / 2 > a0 && (p0 + p1) / 2 < a1, f = bx([k + 1, 0, p0, k + 1, 16, p1], t);
+          f.skipMask = mine ? 2 : 1;
+          out.push(f);
+        }
+      } else if (k < 15) out[out.length - 1].skipMask &= ~1;
+    });
+    return out;
+  };
+  const thickCache = [];
+  const thickBoxes = (c, t) => {
+    const key = c + ':' + t;
+    if (!thickCache[key]) thickCache[key] = colBoxes(Array.from({ length: 16 }, (_, k) => (c === 1 ? [0, k + 1] : c === 3 ? [k, 16] : c === 0 ? [0, 16 - k] : [15 - k, 16])), t);
+    return thickCache[key];
+  };
+  const cornerAway = (c) => (c.look.x > 0 ? (c.look.z > 0 ? 2 : 1) : c.look.z > 0 ? 3 : 0);
+  const GH_WALL = new Set(), GH_SHELL = new Set();
+
+  for (const G of GH11.finishes) {
+    const nm = G.name, tg = BLOCKS[G.wall].ctm, tShell = BLOCKS[G.vaultPiece].tex[0], tMetal = BLOCKS[G.column].tex[0];
+    const glass = { shape: 'boxes', opaque: false, blocksLight: false, transparent: true, cullSelf: false, sound: 'glass', greenhouse: true, ghSeam: true };
+    for (const r of [G.steep, G.softLow, G.softHigh, G.eave]) for (let s = 0; s < 4; s++) GH_SHELL.add(r + s);
+    for (const r of [G.ridge, G.flat]) for (let s = 0; s < 2; s++) GH_SHELL.add(r + s);
+    GH_SHELL.add(G.vaultPiece); GH_SHELL.add(G.domePiece);
+
+    // --- Panel al borde ---
+    G.edge = newIds(4);
+    const T = 2 / 16, edgeCache = new Map();
+    for (let d = 0; d < 4; d++) {
+      defBlock(G.edge + d, 'Panel de cristalera al borde ' + nm, tg[0], Object.assign({}, glass, {
+        boxes: [{ b: edgeBox(d, T), skip: -1 }], item: G.edge, ghEdge: d + 1,
+        place: (c) => G.edge + dirFromLook(c.look.x, c.look.z), rotate: (id) => G.edge + ((id - G.edge + 1) % 4),
+        // Esquina de fuera: la pared que sale de aquí hacia dentro es de paneles al borde de un lado perpendicular p (y la
+        // mía no sigue hacia ese lado): pongo también el de p, hasta el mío.
+        shapeFn: (get, x, y, z, id) => {
+          let m = 0;
+          for (const p of [(d + 1) % 4, (d + 3) % 4]) {
+            const inward = BLOCKS[nbAt(get, x, y, z, (d + 2) % 4)], side = BLOCKS[nbAt(get, x, y, z, p)];
+            if (inward.ghEdge === p + 1 && side.ghEdge !== d + 1) m |= 1 << p;
+          }
+          let bs = edgeCache.get(d * 16 + m);
+          if (!bs) {
+            bs = [{ b: edgeBox(d, T), skip: -1 }];
+            for (let p = 0; p < 4; p++) if (m & (1 << p)) {
+              const b = edgeBox(p, T);
+              if (d === 0) b[2] = T; else if (d === 2) b[5] = 1 - T; else if (d === 1) b[3] = 1 - T; else b[0] = T;
+              bs.push({ b, skip: -1 });
+            }
+            edgeCache.set(d * 16 + m, bs);
+          }
+          return bs;
+        },
+      }));
+      BLOCKS[G.edge + d].ctm = tg;
+      GH_WALL.add(G.edge + d);
+    }
+    BLOCKS[G.edge].itemBoxes = [{ b: edgeBox(0, T), skip: -1 }];
+
+    // --- Maciza en chaflán ---
+    G.thick = newIds(4);
+    for (let c = 0; c < 4; c++) {
+      defBlock(G.thick + c, 'Cristalera maciza en chaflán ' + nm, tShell, Object.assign({}, glass, {
+        boxes: thickBoxes(c), item: G.thick, ghLeg: (get, x, y, z, id, f) => LEGS[c].includes(f),
+        place: (cx) => G.thick + cornerAway(cx), rotate: (id) => G.thick + ((id - G.thick + 1) % 4) }));
+      GH_WALL.add(G.thick + c);
+    }
+    BLOCKS[G.thick].itemBoxes = thickBoxes(1);
+
+    // --- Chaflán que se adapta ---
+    const chamferCache = new Map();
+    // Esquina que llena (maciza) o -1, y los extremos que giran hacia un panel: [lado del primer extremo, del segundo] o -1.
+    const chamferMode = (get, x, y, z, s) => {
+      const nb = (d) => BLOCKS[nbAt(get, x, y, z, d)];
+      const halves = s ? [[0, [0, 3]], [2, [1, 2]]] : [[1, [1, 0]], [3, [3, 2]]];
+      const cubes = halves.map(([, sides]) => sides.filter((d) => nb(d).ghCube).length);
+      if (cubes[0] !== cubes[1]) return { corner: cubes[0] > cubes[1] ? halves[0][0] : halves[1][0] };
+      const pane = (d) => nb(d).connect === 'pane';
+      const ends = s ? [[3, 2], [1, 0]] : [[3, 0], [1, 2]];
+      return { corner: -1, stub: ends.map((sides) => sides.find(pane) ?? -1) };
+    };
+    const STUB = { 0: [7, 0, 0, 9, 16, 8], 1: [8, 0, 7, 16, 16, 9], 2: [7, 0, 8, 9, 16, 16], 3: [0, 0, 7, 8, 16, 9] };
+    for (let s = 0; s < 2; s++) {
+      const id = G.chamfer + s, def = BLOCKS[id];
+      def.ghLeg = (get, x, y, z, i, f) => { const m = chamferMode(get, x, y, z, s); return m.corner >= 0 && LEGS[m.corner].includes(f); };
+      def.ghSeam = true;
+      def.shapeFn = (get, x, y, z) => {
+        const m = chamferMode(get, x, y, z, s);
+        if (m.corner >= 0) return thickBoxes(m.corner);
+        const key = s * 100 + (m.stub[0] + 1) * 10 + (m.stub[1] + 1);
+        let bs = chamferCache.get(key);
+        if (!bs) {
+          bs = [];
+          const [a, b] = m.stub, MID = { 0: [8, 0], 1: [16, 8], 2: [8, 16], 3: [0, 8] };
+          if (a >= 0 && b >= 0 && (a + 2) % 4 !== b) {
+            // Paneles a los dos lados: una diagonal corta de la punta de uno a la del otro, cortando la esquina.
+            const [x0, z0] = MID[a], [x1, z1] = MID[b], sl = (z1 - z0) / (x1 - x0);
+            bs.push(...colBoxes(Array.from({ length: 16 }, (_, k) => { if (k < Math.min(x0, x1) || k >= Math.max(x0, x1)) return null; const zc = z0 + sl * (k + 0.5 - x0); return [zc - 1, zc + 1]; })));
+          } else if (a >= 0 && b >= 0) bs.push(bx(STUB[a]), bx(STUB[b]));   // enfrente: recto
+          else {
+            bs.push(...colBoxes(Array.from({ length: 16 }, (_, k) => ((k < 8 && a >= 0) || (k >= 8 && b >= 0) ? null : s ? [16 - k - 1.5, 16 - k + 0.5] : [k - 0.5, k + 1.5]))));
+            for (const st of m.stub) if (st >= 0) bs.push(bx(STUB[st]));
+          }
+          chamferCache.set(key, bs);
+        }
+        return bs;
+      };
+      GH_WALL.add(id);
+    }
+
+    // --- Abanicos, bien acabados ---
+    const fanCache = new Map();
+    // Columnas a lo largo del plano (h: altura de cada una en dieciseisavos, 0 = nada), de n0 a n1 de fondo; arriba de
+    // cada una, un dieciseisavo de hierro (el arco). t: la casilla del cristal (undefined: la de la pieza).
+    const fanBoxes = (odd, hs, n0, n1, t) => {
+      const out = [], fx = (a) => (odd ? [a[2], a[1], a[0], a[5], a[4], a[3]] : a);
+      const sideBit = (pos) => 1 << (odd ? (pos ? 4 : 5) : (pos ? 0 : 1));
+      // Tramos de columnas de la misma altura, juntos, sin sus caras de los lados dentro de la celda; el escalón que queda
+      // entre dos tramos, como una cara suelta (una caja plana) solo donde asoma. Así no se ven las caras de las columnas
+      // a través del cristal (rayas). Arriba de cada tramo, un dieciseisavo de hierro (el arco).
+      const runs = [];
+      for (let j = 0; j < 16;) { let j1 = j + 1; while (j1 < 16 && hs[j1] === hs[j]) j1++; runs.push([j, j1, hs[j]]); j = j1; }
+      const part = (a0, a1, y0, y1, tt, mask) => {
+        if (y1 - y0 <= 1e-6) return;
+        const o = bx(fx([a0, y0, n0, a1, y1, n1]), tt);
+        if (mask) o.skipMask = mask;
+        out.push(o);
+      };
+      runs.forEach(([j, j1, h], r) => {
+        if (h > 0) {
+          const mask = (j > 0 ? sideBit(false) : 0) | (j1 < 16 ? sideBit(true) : 0);
+          part(j, j1, 0, Math.max(0, h - 1), t, mask);
+          part(j, j1, Math.max(0, h - 1), h, tMetal, mask);
+        }
+        if (r + 1 < runs.length) {
+          const h2 = runs[r + 1][2], lo = Math.min(h, h2), hi = Math.max(h, h2);
+          const hide = h > h2 ? sideBit(false) : sideBit(true);   // (la cara es del tramo más alto: la otra, dentro del cristal, no)
+          part(j1, j1, lo, Math.max(lo, hi - 1), t, hide);
+          part(j1, j1, Math.max(lo, hi - 1), hi, tMetal, hide);
+        }
+      });
+      return out;
+    };
+    G.fan.forEach((base, side) => {
+      for (let s = 0; s < 4; s++) {
+        const id = base + s, def = BLOCKS[id], odd = s & 1;
+        // El centro del cuarto de círculo (a lo largo del plano), donde lo pone la textura.
+        const ca = (s < 2) !== (side === 1) ? 16 : 0;
+        const quarter = Array.from({ length: 16 }, (_, j) => { const dd = Math.abs(j + 0.5 - ca); return dd >= 16 ? 0 : Math.round(Math.sqrt(256 - dd * dd)); });
+        const normal = odd ? [3, 1] : [0, 2], along = odd ? [0, 2] : [1, 3];
+        def.boxes = fanBoxes(odd, quarter, 7, 9);
+        def.ghSeam = true;
+        def.shapeFn = (get, x, y, z) => {
+          // ¿Una pieza curva o un tejado de cristalera delante o detrás (en la celda de al lado o más arriba, en su columna)?
+          // Cierra debajo de su curva, pegado a ella: en cada columna, hasta lo alto de la curva si pasa por la celda de al
+          // lado; entera si pasa más arriba (por dentro de la bóveda); nada si no pasa.
+          for (const nd of normal) {
+            const nx = x + DIR_XZ[nd][0], nz = z + DIR_XZ[nd][1];
+            let up = -1;
+            for (let k = 0; k <= 8 && up < 0; k++) if (GH_SHELL.has(get(nx, y + k, nz))) up = k;
+            if (up < 0) continue;
+            const ax = odd ? 2 : 0, nAx = odd ? 0 : 2, pos = DIR_XZ[nd][odd ? 0 : 1] > 0;
+            // Lo alto de la curva en cada columna, en la cara que da a mí, de la pieza de (nx, y + k, nz); -1 si no pasa.
+            const prof = (k) => {
+              const nid = get(nx, y + k, nz), out = new Array(16).fill(-1);
+              if (!GH_SHELL.has(nid)) return out;
+              const n = BLOCKS[nid], nbs = n.shapeFn ? n.shapeFn(get, nx, y + k, nz, nid, false) : n.boxes;
+              for (const { b } of nbs || []) {
+                if (pos ? b[nAx] > 0.07 : b[nAx + 3] < 0.93) continue;
+                for (let j = 0; j < 16; j++) { const c = (j + 0.5) / 16; if (b[ax] <= c && c <= b[ax + 3]) out[j] = Math.max(out[j], Math.round(b[4] * 64) / 4); }
+              }
+              return out;
+            };
+            const here = prof(0), hs = here.map((h) => Math.max(0, h));
+            for (let k = Math.max(1, up); k <= 8; k++) {
+              const above = prof(k);
+              if (above.every((h) => h < 0)) { if (!GH_SHELL.has(get(nx, y + k, nz))) break; continue; }
+              for (let j = 0; j < 16; j++) if (here[j] < 0 && above[j] >= 0 && hs[j] === 0) hs[j] = 16;
+            }
+            if (hs.every((h) => h === 0)) continue;
+            const key = 'c' + s + (pos ? 1 : 0) + hs.join(',');
+            let bs = fanCache.get(key);
+            if (!bs) { bs = fanBoxes(odd, hs, pos ? 14 : 0, pos ? 16 : 2, tShell); fanCache.set(key, bs); }
+            return bs;
+          }
+          // Si no: macizo junto a una cristalera en cubo; en el plano de un panel al borde; si no, en el centro.
+          const ns = along.map((d) => BLOCKS[nbAt(get, x, y, z, d)]);
+          let n0 = 7, n1 = 9;
+          if (ns.some((n) => n.ghCube)) { n0 = 0; n1 = 16; }
+          else {
+            const e = ns.find((n) => n.ghEdge && normal.includes(n.ghEdge - 1));
+            if (e) { const pos = DIR_XZ[e.ghEdge - 1][odd ? 0 : 1] > 0; n0 = pos ? 14 : 0; n1 = pos ? 16 : 2; }
+          }
+          const key = 'q' + side + s + ':' + n0;
+          let bs = fanCache.get(key);
+          if (!bs) { bs = fanBoxes(odd, quarter, n0, n1); fanCache.set(key, bs); }
+          return bs;
+        };
+        GH_WALL.add(id);
+      }
+      BLOCKS[base].itemBoxes = fanBoxes(0, Array.from({ length: 16 }, (_, j) => { const dd = Math.abs(j + 0.5 - (side ? 0 : 16)); return Math.sqrt(256 - dd * dd); }), 7, 9);
+    });
+
+    GH_WALL.add(G.wall); GH_WALL.add(G.zocalo);
+    // Los paneles de cristalera se unen a las cristaleras, los paneles al borde, los chaflanes y los abanicos.
+    const pd = BLOCKS[G.pane], paneFn = pd.shapeFn;
+    pd.shapeFn = (get, x, y, z, i, collide) => paneFn((a, b, c) => { const n = get(a, b, c); return b === y && GH_WALL.has(n) ? B.STONE : n; }, x, y, z, i, collide);
+  }
+
+  // --- Tambores y bases de cúpula: 5, 7 y 9 de ancho, como las cúpulas ---
+  const octR = (D) => D / 2;
+  const merge2D = (on) => {
+    // Rectángulos de las casillas on(i, k) (16 x 16), juntando primero a lo largo de k y luego de i.
+    const used = new Uint8Array(256), out = [];
+    for (let i = 0; i < 16; i++) for (let k = 0; k < 16; k++) {
+      if (used[i * 16 + k] || !on(i, k)) continue;
+      let k1 = k + 1; while (k1 < 16 && !used[i * 16 + k1] && on(i, k1)) k1++;
+      let i1 = i + 1;
+      for (; i1 < 16; i1++) { let ok = true; for (let kk = k; kk < k1; kk++) if (used[i1 * 16 + kk] || !on(i1, kk)) { ok = false; break; } if (!ok) break; }
+      for (let a = i; a < i1; a++) for (let c = k; c < k1; c++) used[a * 16 + c] = 1;
+      out.push([i, k, i1, k1]);
+    }
+    return out;
+  };
+  const baseFams = [5, 7, 9].map((D) => {
+    const R = octR(D), c = (D - 1) / 2;
+    const fam = {
+      D, size: D * D,
+      geom: (l) => {
+        const gx = l % D, gz = Math.floor(l / D);
+        return merge2D((i, k) => octN(gx - c - 0.5 + (i + 0.5) / 16, gz - c - 0.5 + (k + 0.5) / 16, R) > R + 1e-6)
+          .map(([i, k, i1, k1]) => bx([i, 15, k, i1, 16, k1]));
+      },
+      rot: (l) => (l % D) * D + (D - 1 - Math.floor(l / D)),
+      at: (l) => [(l % D) - c, Math.floor(l / D) - c],
+    };
+    fam.id = SHAPES.add(fam);
+    fam.cells = () => fam.list || (fam.list = Array.from({ length: D * D }, (_, l) => l)
+      .filter((l) => (SHAPES.boxes(SHAPES.code(fam.id, l)) || []).length)
+      .map((l) => ({ l, ox: (l % D) - c, oz: Math.floor(l / D) - c, gy: 0 })));
+    fam.icon = merge2D((i, k) => octN((i + 0.5) / 16 * D - R, (k + 0.5) / 16 * D - R, R) > R).map(([i, k, i1, k1]) => bx([i, 0, k, i1, 2, k1]));
+    return fam;
+  });
+  for (const G of GH11.finishes) {
+    const nm = G.name, tShell = BLOCKS[G.vaultPiece].tex[0];
+    const kitOpts = { shape: 'boxes', opaque: false, blocksLight: false, transparent: true, cullSelf: false, sound: 'glass', greenhouse: true };
+    G.drums = [5, 7, 9].map((D) => {
+      const ring = CH11.drumRing(D), R = D / 2;
+      const icon = ring.map(([ox, oz]) => { const x0 = (ox + R - 0.5) / D * 16, z0 = (oz + R - 0.5) / D * 16; return bx([x0, 0, z0, x0 + 16 / D, 7, z0 + 16 / D]); });
+      return cube('Tambor de cúpula de cristalera ' + nm + ' (' + D + ' de ancho)', tShell, Object.assign({}, kitOpts, { boxes: icon,
+        kit: {
+          size: D + ' × ' + D + ': el borde de delante va donde apuntas (la cúpula, encima)',
+          cells: (x, y, z, f) => { const [cx, cz] = CH11.center(x, z, f, D); return ring.map(([ox, oz, cut]) => [cx + ox, y, cz + oz, cut < 0 ? G.wall : G.thick + cut]); },
+        } }));
+    });
+    G.bases = baseFams.map((fam) => cube('Base de cúpula de cristalera ' + nm + ' (' + fam.D + ' de ancho)', tShell, Object.assign({}, kitOpts, { boxes: fam.icon,
+      kit: { size: fam.D + ' × ' + fam.D + ', en la fila de debajo de la cúpula: el borde de delante va donde apuntas', cells: GH11.domeCells(fam, G.domePiece, 'full') } })));
+  }
+
+  // Menú: cada pieza nueva, con sus cuatro acabados, detrás de la pieza de la que sale.
+  const F = GH11.finishes, last = F[F.length - 1];
+  insertAfter(last.pane, F.map((g) => g.edge));
+  insertAfter(last.chamfer, F.map((g) => g.thick));
+  insertAfter(last.domes[last.domes.length - 1], [...F.flatMap((g) => g.drums), ...F.flatMap((g) => g.bases)]);
+  for (const g of F) { GH12.edges.push(g.edge); GH12.thick.push(g.thick); GH12.drums.push(...g.drums); GH12.bases.push(...g.bases); }
+  GH12.wall = GH_WALL; GH12.shell = GH_SHELL;
+}
+
+// ---------- Puertas de cristalera: transparentes en pareja y apilables ----------
+// - La hoja espejo (la segunda de una puerta doble, o la de la derecha de varias en fila) se hacía sin «transparent»
+//   (addDoorMirror no lo copia): el cristal salía opaco. Ahora toda hoja espejo es transparente si su puerta lo es.
+// - Apiladas, como las demás puertas: el tramo de abajo con su chapa; los de en medio, de cristal sin travesaños de marco
+//   ni empuñadura; el de arriba con su travesaño. Y de tres de alto (una mitad de arriba sobre otra).
+for (const [base, m] of DOOR_MIRROR) {
+  for (let s = 0; s < 16; s++) {
+    const src = BLOCKS[base + s], d = BLOCKS[m + s];
+    if (src && d && src.transparent && !d.transparent) Object.assign(d, { transparent: true, sound: src.sound });
+  }
+}
+{
+  const middleOf = (src) => newTile((a, t) => {
+    a.copyTile(t, src);
+    for (const y of [0, 1]) for (let x = 2; x < 14; x++) { const c = a.getPx(src, x, 2); a.px(t, x, y, c, c[3]); }
+  });
+  // (Puertas anchas: el tramo sin empuñadura ni el larguero de ese lado, como doorWide de blocks-v11.js.)
+  const wideTo = (map, src, low) => {
+    const key = src * 2 + (low ? 1 : 0);
+    if (!map.has(key)) map.set(key, newTile((a, t) => {
+      a.copyTile(t, src);
+      if (low) for (let y = 0; y < 4; y++) { const c = a.getPx(t, 10, y); a.px(t, 11, y, c, c[3]); }
+      for (const x of [14, 15]) for (let y = 0; y < 16; y++) { const c = a.getPx(t, 10, y); a.px(t, x, y, c, c[3]); }
+    }));
+  };
+  for (const G of GH11.finishes) {
+    const low = BLOCKS[G.door].tex[0], up = BLOCKS[G.door + 8].tex[0], mid = middleOf(up);
+    const st = { bottom: Array(6).fill(low), middle: Array(6).fill(mid), top: Array(6).fill(up) };
+    for (const b of [G.door, DOOR_MIRROR.get(G.door)]) for (let id = b; id < b + 16; id++) {
+      const d = BLOCKS[id];
+      d.stackTex = st;
+      if (d.wide) for (const t of [...(d.door.upper ? st.top : st.bottom), mid]) wideTo(d.wide.map, t, !d.door.upper);
+      if (d.door.upper && d.canStay) {
+        const orig = d.canStay;
+        d.canStay = (get, x, y, z, i) => orig(get, x, y, z, i) || (get(x, y - 1, z) === i && get(x, y - 2, z) === i - 8);
+      }
+    }
+  }
 }

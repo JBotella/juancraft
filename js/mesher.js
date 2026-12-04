@@ -386,6 +386,92 @@ function meshChunk(world, cx, cy, cz) {
     const a = world.lightAt(x, y + dy, z), b = world.lightAt(nx, ny + dy, nz);
     return a >= b ? blkAt(x, y + dy, z) : blkAt(nx, ny + dy, nz);
   };
+  // Chimeneas, conductos y remates (lightStop, blocks-v12.js): su celda no tiene luz. Las caras que dan a su hueco (las
+  // paredes de dentro del tiro, la cara de dentro de un codo, los pilares de un remate...) toman la luz que entra por sus
+  // bocas: la de lo que hay al otro lado de cada boca, siguiendo el tiro por los tramos de chimenea (un punto menos por
+  // tramo). Las de fuera que dan a otra pieza de chimenea (los escalones de la retorcida, lo de fuera de un codo...), la
+  // de alrededor de su celda, sin contar las piezas de chimenea.
+  const chimStop = (i) => !!BLOCKS[i].lightStop;
+  const DIRS6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const chimOpen = (x, y, z) => {
+    const d = BLOCKS[world.get(x, y, z)];
+    if (d.chimneyCap !== undefined) return DIRS6;
+    if (d.flue && typeof FLUE12 !== 'undefined') {
+      const m = FLUE12.maskAt(world.getFn, x, y, z), out = [];
+      for (let k = 0; k < 4; k++) if (m & (1 << k)) out.push([DIR_XZ[k][0], 0, DIR_XZ[k][1]]);
+      if (m & 16) out.push([0, 1, 0]);
+      if (m & 32) out.push([0, -1, 0]);
+      return out;
+    }
+    return [[0, 1, 0], [0, -1, 0]];
+  };
+  const tubeCache = new Map(), aroundCache = new Map();
+  const chimLight = (x, y, z, cache, around) => {
+    const key = (y * 4096 + z) * 4096 + x;
+    let r = cache.get(key);
+    if (r === undefined) {
+      let best = 0, bx = x, by = y, bz = z;
+      if (around) {
+        for (const [dx, dy, dz] of DIRS6) {
+          const id = world.get(x + dx, y + dy, z + dz);
+          if (chimStop(id) || LIGHT_STOP[id] && !LIGHT_HALF[id]) continue;
+          const l = world.lightAt(x + dx, y + dy, z + dz);
+          if (l > best) { best = l; bx = x + dx; by = y + dy; bz = z + dz; }
+        }
+      } else {
+        const q = [[x, y, z, 0]], seen = new Set([key]);
+        for (let i = 0; i < q.length && i < 96; i++) {
+          const [cx, cy, cz, dist] = q[i];
+          for (const [dx, dy, dz] of chimOpen(cx, cy, cz)) {
+            const nx = cx + dx, ny = cy + dy, nz = cz + dz, id = world.get(nx, ny, nz);
+            if (chimStop(id)) {
+              const k = (ny * 4096 + nz) * 4096 + nx;
+              if (dist < 13 && !seen.has(k)) { seen.add(k); q.push([nx, ny, nz, dist + 1]); }
+            } else if (!(LIGHT_STOP[id] && !LIGHT_HALF[id])) {
+              const l = world.lightAt(nx, ny, nz) - dist;
+              if (l > best) { best = l; bx = nx; by = ny; bz = nz; }
+            }
+          }
+        }
+      }
+      r = [Math.max(0, Math.min(15, best)), bx, by, bz];
+      cache.set(key, r);
+    }
+    setTint(r[1], r[2], r[3]);
+    return BLOCK_BRIGHT[r[0]];
+  };
+  // ¿La cara fi de la caja da a otra caja de la misma pieza dentro de la celda (al hueco del tiro)?
+  // Se mira solo lo que se ve de la cara (en un codo las cajas van juntadas: una cara grande queda en parte tapada por otra
+  // caja, y su centro no dice nada): en cada dieciseisavo de la cara que no tapa otra caja, si delante, dentro de la celda,
+  // hay otra caja. Da al hueco si es así en la mayor parte de lo que se ve. (Se guarda por caja: las cajas de cada forma
+  // son siempre las mismas.)
+  const ownBoxMemo = new WeakMap();
+  const facesOwnBox = (shaped, box, fi) => {
+    let memo = ownBoxMemo.get(box);
+    if (!memo) ownBoxMemo.set(box, (memo = new Int8Array(6).fill(-1)));
+    if (memo[fi] >= 0) return memo[fi] === 1;
+    const a = fi >> 1, s = fi & 1 ? -1 : 1, b = box.b, plane = s > 0 ? b[a + 3] : b[a], E = 1e-4;
+    const t1 = a === 0 ? 1 : 0, t2 = a === 2 ? 1 : 2;
+    const n1 = Math.max(1, Math.min(16, Math.round((b[t1 + 3] - b[t1]) * 16))), n2 = Math.max(1, Math.min(16, Math.round((b[t2 + 3] - b[t2]) * 16)));
+    let seen = 0, hit = 0;
+    for (let i = 0; i < n1; i++) for (let j = 0; j < n2; j++) {
+      const c1 = b[t1] + (b[t1 + 3] - b[t1]) * (i + 0.5) / n1, c2 = b[t2] + (b[t2 + 3] - b[t2]) * (j + 0.5) / n2, p = plane + s * 0.01;
+      let covered = false, front = false;
+      for (const q of shaped) {
+        if (q === box) continue;
+        const o = q.b;
+        if (!(o[t1] < c1 && c1 < o[t1 + 3] && o[t2] < c2 && c2 < o[t2 + 3])) continue;
+        if (o[a] < p && p < o[a + 3]) { covered = true; break; }
+        if (s > 0 ? o[a] >= plane - E && o[a] < 1 - E : o[a + 3] <= plane + E && o[a + 3] > E) front = true;
+      }
+      if (covered) continue;
+      seen++;
+      if (front) hit++;
+    }
+    const r = seen > 0 && hit * 2 > seen;
+    memo[fi] = r ? 1 : 0;
+    return r;
+  };
   const smooth = CONFIG.graphics.smoothLighting, ctm = CONFIG.graphics.connectedTextures;
   const sy = world.sy, heightMap = world.heightMap, lightArr = world.light;
   const cSky = new Float32Array(9), cBlk = new Float32Array(9), cOcc = new Uint8Array(9), cLb = new Uint8Array(9), vals = new Float32Array(8);
@@ -478,6 +564,7 @@ function meshChunk(world, cx, cy, cz) {
           for (const box of shaped) {
             for (let fi = 0; fi < 6; fi++) {
               if (fi === box.skip) continue;
+              if (box.skipMask && (box.skipMask >> fi) & 1) continue;   // (varias caras que no se dibujan: abanicos, blocks-v12.js)
               const f = FACES[fi];
               let sky, blk;
               if (onBoundary(box.b, fi)) {
@@ -486,6 +573,9 @@ function meshChunk(world, cx, cy, cz) {
                 if (nd.opaque) continue;
                 // Paneles que encajan entre sí (piezas del rosetón): sin caras internas entre ellos.
                 if (def.panel && nd.panel === def.panel) continue;
+                // Piezas finas de invernadero juntas (paneles al borde, chaflanes, abanicos: blocks-v12.js), o contra una
+                // cristalera en cubo: sin las tapas de sus cantos entre ellas (a través del cristal se veían como rayas).
+                if (def.ghSeam && (nd.ghSeam || nd.ghCube)) continue;
                 // Paneles de cristal juntos (también uno encima de otro): sin las tapas de sus extremos entre ellos, que a
                 // través del cristal se veían como líneas finas en cada junta.
                 if (def.connect === 'pane' && nd.connect === 'pane' && def.transparent && nd.transparent) continue;
@@ -502,6 +592,19 @@ function meshChunk(world, cx, cy, cz) {
                 // lado hacia el que mira (la de arriba, de encima; las de los lados, del vecino de ese lado).
                 const fx = x + f.dir[0], fy = y + f.dir[1], fz = z + f.dir[2];
                 blk = !LIGHT_STOP[id] ? blkAt(x, y, z) : LIGHT_HALF[world.get(fx, fy, fz)] ? halfFaceLight(x, y, z, fx, fy, fz, box.b[1] + box.b[4] >= 1 || def.roof || def.ridge) : blkAt(fx, fy, fz);
+              }
+              // Chimeneas: la luz de su hueco o la de alrededor (arriba, chimLight).
+              if (def.lightStop) {
+                const fx = x + f.dir[0], fy = y + f.dir[1], fz = z + f.dir[2], fid = world.get(fx, fy, fz);
+                if (facesOwnBox(shaped, box, fi)) blk = chimLight(x, y, z, tubeCache, false);
+                else if (chimStop(fid)) blk = chimLight(x, y, z, aroundCache, true);
+                // Junto a una losa, escalera o tejado (la chimenea que atraviesa un techo de losas): la luz del lado, arriba
+                // o abajo, que tenga más. (Lo de siempre, la de encima, dejaba negra la parte que asoma bajo una losa de
+                // arriba, la que da a la habitación.)
+                else if (LIGHT_HALF[fid] && f.dir[1] === 0) {
+                  const a = world.lightAt(x, y + 1, z), b = world.lightAt(fx, fy + 1, fz), c = world.lightAt(x, y - 1, z), d = world.lightAt(fx, fy - 1, fz);
+                  blk = Math.max(a, b) >= Math.max(c, d) ? halfFaceLight(x, y, z, fx, fy, fz, true) : halfFaceLight(x, y, z, fx, fy, fz, false);
+                }
               }
               // (Balcones y miradores con cristal: solo el cristal va en la malla transparente; lo macizo, en la normal, que si no a
               // veces se ve por delante lo de detrás.)
@@ -567,6 +670,8 @@ function meshChunk(world, cx, cy, cz) {
           const nx = x + f.dir[0], ny = y + f.dir[1], nz = z + f.dir[2];
           const nid = world.get(nx, ny, nz);
           if (!shouldDrawFace(def, id, nid)) continue;
+          // Cristalera en cubo contra la cara plana de una maciza en chaflán (blocks-v12.js): como entre dos cristaleras.
+          if (def.ghCube && BLOCKS[nid].ghLeg && BLOCKS[nid].ghLeg(world.getFn, nx, ny, nz, nid, fi ^ 1)) continue;
           const pv = pk >= 0 ? world.paint.get(pk + fi) || 0 : 0;
           const pp = pv ? PV.p(pv) : null, dp = pv ? PV.d(pv) : null;
           const tile = pp ? paintTileAt(pp, pv, x + ox, y + oy, z + oz, fi) : ctm && def.ctm ? ctmTile(world, def, id, x, y, z, fi) : def.tex[fi];

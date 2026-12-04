@@ -1,261 +1,101 @@
 Registro de tirones de Juancraft: cada fotograma que tardó más de 33 ms (se nota como un tirón).
-Desde: 27/11/2026, 19:16:45 · 1.5 minutos · 4728 fotogramas medidos
+Desde: 4/12/2026, 13:25:10 · 7.2 minutos · 21938 fotogramas medidos
 Tarjeta gráfica: ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)
 Pantalla: 1350 x 761 (x1), resolución de dibujo 1 · procesadores: 12 · hilos de mallas: 4
-Distancia de visión: Lejana · iluminación suave sí · luz en la mano no · partículas sí · nubes 3d · horizonte lejano sí · reflejos sí
+Distancia de visión: Normal · iluminación suave sí · luz en la mano no · partículas sí · nubes 3d · horizonte lejano sí · reflejos sí
 Mundo: 512 x 256 x 512 · navegador: AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
 
-RESUMEN: 245 tirones · por causa: dibujo 154, espera 66, trozos 20, limpieza de memoria 5 · el peor: 538 ms a las 19:17:34 (espera)
+RESUMEN: 80 tirones · por causa: espera 50, trozos 18, limpieza de memoria 12 · el peor: 2072 ms a las 13:30:36 (espera)
 
 hora        ms  causa               lógica    red trozos dibujo espera   pendientes/en hilos  triángulos llamadas  memoria  posición
-19:16:53    34  limpieza de memoria      3      0      6      5     19   0/3                    1507 mil      562   957 MB  336, 41, 130
-19:16:55    33  espera                   1      0      6      5     22   0/4                    1581 mil      636   991 MB  336, 41, 130
-19:16:56    34  espera                   1      0      3      7     23   0/12                   1689 mil      686  1003 MB  336, 41, 130
-19:16:57    69  espera                   1      0      5      5     58   0/12                   1714 mil      731  1043 MB  336, 41, 130
-19:16:58    34  espera                   0      0      6      5     22   0/5                    1730 mil      755  1040 MB  336, 41, 130
-19:16:58    33  espera (en menú de pausa)     1      0      6     12     15   0/10                   1754 mil      796  1027 MB  336, 41, 130
-19:17:01    33  espera (en menú de pausa)     0      0      0     11     22   0/0                    1764 mil      809  1041 MB  336, 41, 130
-19:17:05    34  espera (en menú de pausa)     0      0      0      7     27   0/0                    1764 mil      809  1039 MB  336, 41, 130
-19:17:08    34  espera (en menú de pausa)     0      0      0      6     28   0/0                    1764 mil      809  1049 MB  336, 41, 130
-19:17:09    34  espera (en menú de pausa)     0      0      0     10     23   0/0                    1764 mil      809  1034 MB  336, 41, 130
-19:17:10    33  espera (en menú de pausa)     0      0      0     11     23   0/0                    1764 mil      809  1046 MB  336, 41, 130
-19:17:11    34  espera (en menú de pausa)     0      0      0      6     27   0/0                    1764 mil      809  1059 MB  336, 41, 130
-19:17:13    34  espera (en menú de pausa)     1      0      0      8     25   0/0                    1764 mil      809  1050 MB  336, 41, 130
-19:17:21   313  limpieza de memoria      5      0     50     15    242   1291/12                1852 mil      842  1060 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    71  trozos                   6      0     44     11     10   1283/12                1848 mil      771  1079 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    62  trozos                   5      0     21     17     19   1269/12                1848 mil      771  1079 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    44  trozos                   5      0     46     12      0   1255/12                1854 mil      772  1097 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    64  espera                   5      0     22     10     28   1240/12                1860 mil      730  1097 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    38  trozos                   6      0     25      8      0   1228/12                1854 mil      721  1118 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    40  trozos                   5      0     16      6     13   1216/12                1849 mil      719  1118 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    35  trozos                   5      0     22      8      0   1183/12                1848 mil      718  1123 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    36  trozos                   5      0     14     13      5   1172/12                1865 mil      722  1123 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    34  trozos                  11      0     12     11      0   1148/12                1859 mil      722  1139 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    35  trozos                   3      0     29      5      0   1136/12                1852 mil      724  1124 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:21    37  trozos                   1      0     16      9     11   1124/12                1852 mil      722  1124 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:22    33  trozos                   1      0     13      6     13   1050/12                1859 mil      738  1160 MB  336, 41, 130
-19:17:22    36  trozos                   1      0     13     12     10   993/12                 1880 mil      741  1183 MB  336, 41, 130
-19:17:22   314  espera                   1      0     40     10    264   1291/12                1894 mil      743  1178 MB  336, 41, 130
-19:17:22    52  trozos                   1      0     24     15     12   1281/12                1865 mil      741  1178 MB  336, 41, 130
-19:17:22    41  trozos                   1      0     18      7     15   1266/12                1858 mil      735  1211 MB  336, 41, 130
-19:17:22    33  trozos                   1      0     49     20      0   1252/12                1882 mil      741  1168 MB  336, 41, 130
-19:17:22    71  espera                   1      0     27      9     34   1237/12                1864 mil      737  1168 MB  336, 41, 130
-19:17:22    38  limpieza de memoria      1      0     12      6     19   1225/12                1858 mil      735   441 MB  336, 41, 130
-19:17:23    37  trozos                   1      0     20      5     11   1191/12                1858 mil      737   447 MB  336, 41, 130
-19:17:23    43  trozos                   0      0     21     10     12   1179/12                1859 mil      736   460 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:23    43  trozos                   1      0     19      8     16   1167/12                1858 mil      740   460 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:23    35  trozos                   1      0     16      8     10   1155/12                1863 mil      740   468 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:23    37  trozos                   0      0     21      5     11   1131/12                1858 mil      736   479 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:23    40  espera                   1      0     14      8     17   1119/12                1870 mil      741   479 MB  336, 41, 130  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:17:24    33  limpieza de memoria (en inventario)     4      0      4      7     18   254/12                 1858 mil      735   534 MB  336, 41, 130
-19:17:28   257  espera (en inventario)     0      0      0      4    254   0/0                    1858 mil      735   573 MB  336, 41, 130
-19:17:30    33  espera (en inventario)     0      0      0      5     28   0/0                    1858 mil      735   554 MB  336, 41, 130
-19:17:31    33  espera (en inventario)     2      0      0      6     25   0/0                    1858 mil      735   555 MB  336, 41, 130
-19:17:32    33  espera (en inventario)     0      0      0      9     23   0/0                    1858 mil      735   559 MB  336, 41, 130
-19:17:34    34  espera (en inventario)     1      0      0      7     26   0/0                    1858 mil      735   549 MB  336, 41, 130
-19:17:34   538  espera (en inventario)     0      0      0      4    534   0/0                    1858 mil      735   610 MB  336, 41, 130
-19:17:37    33  espera (en inventario)     0      0      0      7     26   0/0                    1858 mil      735   559 MB  336, 41, 130
-19:17:37    33  espera (en inventario)     0      0      0      5     28   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:17:37    34  espera (en inventario)     0      0      0      6     28   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:17:40    33  espera (en inventario)     0      0      0      9     24   0/0                    1858 mil      735   562 MB  336, 41, 130
-19:17:42    33  espera (en inventario)     1      0      0      9     24   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:17:46   449  espera (en inventario)     0      0      0      4    444   0/0                    1858 mil      735   594 MB  336, 41, 130
-19:17:50    46  espera (en inventario)     0      0      0     11     34   0/0                    1858 mil      735   571 MB  336, 41, 130
-19:17:51    63  espera (en inventario)     1      0      1     11     51   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:17:54    33  espera (en inventario)     1      0      0     10     23   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:17:55    33  espera (en inventario)     0      0      0      6     27   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:17:57   294  espera (en inventario)     0      0      0      9    284   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:17:58    46  espera (en inventario)     0      0      0     13     33   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:17:58    34  espera (en inventario)     1      0      0     10     23   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:17:59    33  espera (en inventario)     1      0      0     13     19   0/0                    1858 mil      735   568 MB  336, 41, 130
-19:18:00    33  espera (en inventario)     1      0      0     14     19   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:02    33  espera (en inventario)     0      0      0     13     20   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:02    34  espera (en inventario)     0      0      0     10     23   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:02    39  dibujo (en inventario)     1      0      0     20     18   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:02    43  dibujo (en inventario)     3      0      0     23     17   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:02    34  dibujo (en inventario)     1      0      0     32      2   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:02    37  dibujo (en inventario)     0      0      1     32      4   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:02    35  dibujo (en inventario)     0      0      0     29      5   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:02    36  dibujo (en inventario)     0      0      0     29      7   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:03    42  dibujo (en inventario)     0      0      0     23     19   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:03    53  dibujo (en inventario)     0      0      0     27     25   0/0                    1858 mil      735   589 MB  336, 41, 130
-19:18:03    34  dibujo (en inventario)     2      0      0     29      3   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:03    37  dibujo (en inventario)     1      0      1     27      9   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:03    33  dibujo (en inventario)     1      0      0     29      4   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:03    36  espera (en inventario)     0      0      0     10     26   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:03    38  dibujo (en inventario)     6      0      0     26      5   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:18:03    35  dibujo (en inventario)     0      0      0     32      3   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:03    40  dibujo (en inventario)     0      0      0     54      0   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:03    63  espera (en inventario)     0      0      0     23     39   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:04    41  dibujo (en inventario)     1      0      0     39      1   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:04    44  dibujo (en inventario)     1      0      0     36      8   0/0                    1858 mil      735   582 MB  336, 41, 130
-19:18:04    39  dibujo (en inventario)     0      0      0     24     15   0/0                    1858 mil      735   582 MB  336, 41, 130
-19:18:04    33  espera (en inventario)     0      0      0     10     23   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:04    42  espera (en inventario)     1      0      0      9     33   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:04    35  espera (en inventario)     1      0      0     10     24   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:04    43  dibujo (en inventario)     0      0      0     29     14   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:04    35  dibujo (en inventario)     1      0      0     39      0   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:18:04    45  espera (en inventario)     1      0      0      8     37   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:18:04    41  espera (en inventario)     0      0      0     10     30   0/0                    1858 mil      735   573 MB  336, 41, 130
-19:18:05    39  espera (en inventario)     0      0      0      9     29   0/0                    1858 mil      735   579 MB  336, 41, 130
-19:18:05    35  dibujo (en inventario)     1      0      0     29      5   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:05    39  dibujo (en inventario)     0      0      0     33      5   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:05    45  dibujo (en inventario)     1      0      0     25     20   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:05    53  espera (en inventario)     0      0      0     16     36   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:05    44  espera (en inventario)     1      0      0     12     31   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:05    38  espera (en inventario)     1      0      0     11     26   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:05    56  espera (en inventario)     0      0      0     10     46   0/0                    1858 mil      735   590 MB  336, 41, 130
-19:18:05    37  dibujo (en inventario)     1      0      0     32      4   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:05    37  dibujo (en inventario)     1      0      0     31      6   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:05    35  dibujo (en inventario)     0      0      0     23     12   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:05    38  dibujo (en inventario)     1      0      0     30      7   0/0                    1858 mil      735   567 MB  336, 41, 130
-19:18:06    34  dibujo (en inventario)     0      0      0     27      6   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:06    34  dibujo (en inventario)     0      0      0     24      9   0/0                    1858 mil      735   571 MB  336, 41, 130
-19:18:06    43  dibujo (en inventario)     1      0      0     21     21   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:18:06    37  dibujo (en inventario)     2      0      0     33      1   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:06    40  dibujo (en inventario)     1      0      0     26     12   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:06    44  dibujo (en inventario)     1      0      0     31     13   0/0                    1858 mil      735   576 MB  336, 41, 130
-19:18:06    37  espera (en inventario)     3      0      0     10     23   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:18:06    41  espera (en inventario)     0      0      0     10     31   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:06    34  espera (en inventario)     0      0      0      9     24   0/0                    1858 mil      735   582 MB  336, 41, 130
-19:18:06    33  espera (en inventario)     0      0      0      9     24   0/0                    1858 mil      735   584 MB  336, 41, 130
-19:18:06    35  espera (en inventario)     0      0      0     10     24   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:07    36  dibujo (en inventario)     6      0      0     23      7   0/0                    1858 mil      735   589 MB  336, 41, 130
-19:18:07    35  dibujo (en inventario)     1      0      0     24     10   0/0                    1858 mil      735   590 MB  336, 41, 130
-19:18:07    44  dibujo (en inventario)     2      0      0     25     17   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:07    49  dibujo (en inventario)     0      0      0     47      1   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:07    49  espera (en inventario)     0      0      0     13     36   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:07    33  dibujo (en inventario)     0      0      0     28      5   0/0                    1858 mil      735   568 MB  336, 41, 130
-19:18:07    45  dibujo (en inventario)     0      0      0     44      0   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:07    50  dibujo (en inventario)     7      0      0     31     12   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:07    39  espera (en inventario)     0      0      0     10     29   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:18:07    40  dibujo (en inventario)     6      0      0     30      4   0/0                    1858 mil      735   571 MB  336, 41, 130
-19:18:07    45  dibujo (en inventario)     0      0      0     26     19   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:18:07    39  dibujo (en inventario)     0      0      0     45      0   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:07    50  dibujo (en inventario)     1      0      0     30     19   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:07    35  dibujo (en inventario)     1      0      0     29      5   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:07    40  dibujo (en inventario)     3      0      0     28      9   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:07    34  dibujo (en inventario)     0      0      0     25      9   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:07    44  dibujo (en inventario)     0      0      0     29     15   0/0                    1858 mil      735   579 MB  336, 41, 130
-19:18:08    40  dibujo (en inventario)     0      0      0     36      4   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:08    41  dibujo (en inventario)     0      0      0     28     13   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:08    34  dibujo (en inventario)     0      0      1     33      0   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:08    39  dibujo (en inventario)     1      0      0     24     14   0/0                    1858 mil      735   584 MB  336, 41, 130
-19:18:08    34  dibujo (en inventario)     1      0      0     33      0   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:08    38  dibujo (en inventario)     1      0      0     23     14   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:08    39  dibujo (en inventario)     0      0      0     27     11   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:08    36  dibujo (en inventario)     1      0      0     26      9   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:08    37  dibujo (en inventario)     1      0      0     30      7   0/0                    1858 mil      735   590 MB  336, 41, 130
-19:18:08    37  dibujo (en inventario)     0      0      0     34      3   0/0                    1858 mil      735   590 MB  336, 41, 130
-19:18:08    43  dibujo (en inventario)     0      0      0     29     14   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:08    34  espera (en inventario)     0      0      0     10     24   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:09    33  dibujo (en inventario)     1      0      0     31      2   0/0                    1858 mil      735   597 MB  336, 41, 130
-19:18:09    36  dibujo (en inventario)     1      0      0     32      4   0/0                    1858 mil      735   597 MB  336, 41, 130
-19:18:09    41  dibujo (en inventario)     5      0      0     28      8   0/0                    1858 mil      735   598 MB  336, 41, 130
-19:18:09    46  dibujo (en inventario)     9      0      0     23     14   0/0                    1858 mil      735   598 MB  336, 41, 130
-19:18:09    37  limpieza de memoria (en inventario)     1      0      0     10     27   0/0                    1858 mil      735   568 MB  336, 41, 130
-19:18:09    34  dibujo (en inventario)     0      0      1     29      4   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:09    34  dibujo (en inventario)     0      0      0     31      2   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:09    33  espera (en inventario)     1      0      1     10     22   0/0                    1858 mil      735   569 MB  336, 41, 130
-19:18:09    37  dibujo (en inventario)     2      0      0     34      1   0/0                    1858 mil      735   571 MB  336, 41, 130
-19:18:09    40  dibujo (en inventario)     2      0      0     21     18   0/0                    1858 mil      735   573 MB  336, 41, 130
-19:18:09    34  dibujo (en inventario)     0      0      0     31      3   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:09    35  dibujo (en inventario)     1      0      1     34      0   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:09    39  dibujo (en inventario)     1      0      0     29     10   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:09    36  dibujo (en inventario)     1      0      0     25     10   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:18:10   455  espera (en inventario)     0      0      0      7    448   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:10    44  espera (en inventario)     1      0      0     20     23   0/0                    1858 mil      735   589 MB  336, 41, 130
-19:18:10    37  dibujo (en inventario)     0      0      0     38      0   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:10    41  dibujo (en inventario)     1      0      0     25     15   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:10    42  dibujo (en inventario)     5      0      0     30      7   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:10    42  dibujo (en inventario)     0      0      1     21     20   0/0                    1858 mil      735   594 MB  336, 41, 130
-19:18:10    40  dibujo (en inventario)     1      0      0     28     11   0/0                    1858 mil      735   597 MB  336, 41, 130
-19:18:10    34  dibujo (en inventario)     0      0      0     21     12   0/0                    1858 mil      735   599 MB  336, 41, 130
-19:18:10    36  dibujo (en inventario)     1      0      1     24     10   0/0                    1858 mil      735   600 MB  336, 41, 130
-19:18:11    36  dibujo (en inventario)     1      0      0     30      5   0/0                    1858 mil      735   602 MB  336, 41, 130
-19:18:11    38  dibujo (en inventario)     4      0      0     24     10   0/0                    1858 mil      735   603 MB  336, 41, 130
-19:18:11    43  dibujo (en inventario)     0      0      0     36      6   0/0                    1858 mil      735   604 MB  336, 41, 130
-19:18:11    38  dibujo (en inventario)     0      0      0     29      8   0/0                    1858 mil      735   604 MB  336, 41, 130
-19:18:11    34  dibujo (en inventario)     0      0      0     35      0   0/0                    1858 mil      735   606 MB  336, 41, 130
-19:18:11    38  dibujo (en inventario)     0      0      2     23     13   0/0                    1858 mil      735   606 MB  336, 41, 130
-19:18:11    37  dibujo (en inventario)     0      0      1     21     14   0/0                    1858 mil      735   607 MB  336, 41, 130
-19:18:11    37  dibujo (en inventario)     0      0      0     28      9   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:18:11    37  dibujo (en inventario)     5      0      1     28      3   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:11    37  dibujo (en inventario)     0      0      0     29      8   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:11    33  dibujo (en inventario)     0      0      0     35      0   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:11    36  dibujo (en inventario)     2      0      0     28      6   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:11    35  dibujo (en inventario)     0      0      0     20     15   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:11    38  dibujo (en inventario)     1      0      0     30      7   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:11    35  dibujo (en inventario)     1      0      0     30      4   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:11    36  dibujo (en inventario)     0      0      0     30      5   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:11    33  dibujo (en inventario)     0      0      0     26      7   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:12    37  dibujo (en inventario)     1      0      0     31      5   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:12    35  dibujo (en inventario)     8      0      0     34      0   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:12    46  dibujo (en inventario)     0      0      0     25     20   0/0                    1858 mil      735   589 MB  336, 41, 130
-19:18:12    37  dibujo (en inventario)     1      0      0     24     12   0/0                    1858 mil      735   590 MB  336, 41, 130
-19:18:12    38  dibujo (en inventario)     0      0      0     30      8   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:12    34  dibujo (en inventario)     1      0      0     18     15   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:12    36  dibujo (en inventario)     1      0      0     34      1   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:12    39  dibujo (en inventario)     0      0      0     32      6   0/0                    1858 mil      735   594 MB  336, 41, 130
-19:18:12    40  dibujo (en inventario)     2      0      0     40      0   0/0                    1858 mil      735   594 MB  336, 41, 130
-19:18:12    45  dibujo (en inventario)     0      0      0     38      7   0/0                    1858 mil      735   595 MB  336, 41, 130
-19:18:12    40  dibujo (en inventario)     1      0      0     36      3   0/0                    1858 mil      735   595 MB  336, 41, 130
-19:18:12    39  dibujo (en inventario)     1      0      2     29      7   0/0                    1858 mil      735   596 MB  336, 41, 130
-19:18:12    37  dibujo (en inventario)     0      0      0     31      6   0/0                    1858 mil      735   596 MB  336, 41, 130
-19:18:12    37  dibujo (en inventario)     6      0      0     19     12   0/0                    1858 mil      735   597 MB  336, 41, 130
-19:18:12    42  dibujo (en inventario)     0      0      0     27     14   0/0                    1858 mil      735   599 MB  336, 41, 130
-19:18:12    35  dibujo (en inventario)     2      0      0     40      0   0/0                    1858 mil      735   599 MB  336, 41, 130
-19:18:12    45  dibujo (en inventario)     1      0      0     30     14   0/0                    1858 mil      735   600 MB  336, 41, 130
-19:18:12    37  dibujo (en inventario)     1      0      0     25     10   0/0                    1858 mil      735   600 MB  336, 41, 130
-19:18:12    33  dibujo (en inventario)     5      0      0     41      0   0/0                    1858 mil      735   601 MB  336, 41, 130
-19:18:13    49  dibujo (en inventario)     0      0      0     36     12   0/0                    1858 mil      735   603 MB  336, 41, 130
-19:18:13    42  dibujo (en inventario)     1      0      0     24     17   0/0                    1858 mil      735   603 MB  336, 41, 130
-19:18:13    34  dibujo (en inventario)     1      0      0     29      4   0/0                    1858 mil      735   604 MB  336, 41, 130
-19:18:13    35  dibujo (en inventario)    10      0      0     20      5   0/0                    1858 mil      735   605 MB  336, 41, 130
-19:18:13    45  dibujo (en inventario)     0      0      1     28     17   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:18:13    42  dibujo (en inventario)     2      0      0     24     15   0/0                    1858 mil      735   571 MB  336, 41, 130
-19:18:13    37  dibujo (en inventario)     0      0      0     26     11   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:18:13    37  dibujo (en inventario)     1      0      0     27      9   0/0                    1858 mil      735   573 MB  336, 41, 130
-19:18:13    42  dibujo (en inventario)     1      0      0     32      9   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:13    37  dibujo (en inventario)     1      0      2     29      5   0/0                    1858 mil      735   574 MB  336, 41, 130
-19:18:13    36  dibujo (en inventario)     1      0      0     29      7   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:13    39  dibujo (en inventario)     0      0      0     32      6   0/0                    1858 mil      735   576 MB  336, 41, 130
-19:18:13    33  dibujo (en inventario)     2      0      0     33      0   0/0                    1858 mil      735   576 MB  336, 41, 130
-19:18:13    38  dibujo (en inventario)     6      0      0     28      4   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:13    35  dibujo (en inventario)     2      0      0     29      4   0/0                    1858 mil      735   578 MB  336, 41, 130
-19:18:13    35  dibujo (en inventario)     0      0      0     41      0   0/0                    1858 mil      735   579 MB  336, 41, 130
-19:18:13    46  dibujo (en inventario)     1      0      0     23     22   0/0                    1858 mil      735   579 MB  336, 41, 130
-19:18:13    37  dibujo (en inventario)     1      0      0     25     12   0/0                    1858 mil      735   581 MB  336, 41, 130
-19:18:14    36  dibujo (en inventario)     3      0      0     32      1   0/0                    1858 mil      735   584 MB  336, 41, 130
-19:18:14    37  dibujo (en inventario)     2      0      0     50      0   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:14    54  dibujo (en inventario)     0      0      2     36     17   0/0                    1858 mil      735   585 MB  336, 41, 130
-19:18:14    42  dibujo (en inventario)     5      0      0     23     15   0/0                    1858 mil      735   586 MB  336, 41, 130
-19:18:14    53  espera (en inventario)     0      0      0     14     38   0/0                    1858 mil      735   589 MB  336, 41, 130
-19:18:14    50  dibujo (en inventario)     3      0      2     26     20   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:14    35  dibujo (en inventario)     1      0      0     25      9   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:14    38  dibujo (en inventario)     4      0      0     20     14   0/0                    1858 mil      735   596 MB  336, 41, 130
-19:18:14    42  dibujo (en inventario)     0      0      0     31     11   0/0                    1858 mil      735   599 MB  336, 41, 130
-19:18:14    35  dibujo (en inventario)     2      1      0     34      0   0/0                    1858 mil      735   600 MB  336, 41, 130
-19:18:14    37  dibujo (en inventario)     1      0      0     24     12   0/0                    1858 mil      735   600 MB  336, 41, 130
-19:18:15    33  dibujo (en inventario)     2      0      0     23      9   0/0                    1858 mil      735   601 MB  336, 41, 130
-19:18:15    42  espera (en inventario)     1      0      0     20     21   0/0                    1858 mil      735   570 MB  336, 41, 130
-19:18:15    34  dibujo (en inventario)     0      0      0     25      9   0/0                    1858 mil      735   572 MB  336, 41, 130
-19:18:15    36  dibujo (en inventario)     0      0      0     28      7   0/0                    1858 mil      735   573 MB  336, 41, 130
-19:18:15    34  dibujo (en inventario)     3      0      1     16     14   0/0                    1858 mil      735   575 MB  336, 41, 130
-19:18:15    34  dibujo (en inventario)     1      0      0     28      4   0/0                    1858 mil      735   577 MB  336, 41, 130
-19:18:15    35  dibujo (en inventario)     0      0      0     26      9   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:15    53  dibujo (en inventario)     1      0      0     28     24   0/0                    1858 mil      735   580 MB  336, 41, 130
-19:18:15    36  dibujo (en inventario)     0      0      0     34      1   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:15    39  dibujo (en inventario)     0      0      0     28     11   0/0                    1858 mil      735   583 MB  336, 41, 130
-19:18:16    68  espera (en inventario)     0      0      0     10     57   0/0                    1858 mil      735   587 MB  336, 41, 130
-19:18:16    41  dibujo (en inventario)     0      0      0     21     20   0/0                    1858 mil      735   588 MB  336, 41, 130
-19:18:16    54  espera (en inventario)     1      0      0     11     42   0/0                    1858 mil      735   591 MB  336, 41, 130
-19:18:16    39  dibujo (en inventario)     0      0      0     28     11   0/0                    1858 mil      735   592 MB  336, 41, 130
-19:18:16    38  dibujo (en inventario)     1      0      0     24     13   0/0                    1858 mil      735   593 MB  336, 41, 130
-19:18:16    35  dibujo (en inventario)     1      0      0     24      9   0/0                    1858 mil      735   597 MB  336, 41, 130
+13:25:42    33  espera                   0      0      0      4     29   0/0                     267 mil      132   488 MB  373, 35, 127
+13:25:56    34  espera                   0      0      0     11     22   0/0                     593 mil      528   515 MB  354, 33, 123
+13:26:01   611  espera (en inventario)     0      0      0      3    608   0/0                     532 mil      485   547 MB  353, 33, 123
+13:26:04   223  espera (en inventario)     0      0      0      3    220   0/0                     532 mil      485   534 MB  353, 33, 123
+13:26:09    33  limpieza de memoria      1      0      0      5     28   0/0                     475 mil      434   515 MB  353, 33, 123
+13:26:10   257  limpieza de memoria      1      0     19      5    232   3/12                    416 mil      371   519 MB  353, 33, 123  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:26:10   235  espera                   1      0     18     17    199   2/12                    416 mil      371   560 MB  353, 33, 123  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:26:10    44  espera                   4      0      2      4     33   0/2                     416 mil      373   560 MB  353, 33, 123  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:26:14    33  espera                   1      0      4      4     25   0/0                     359 mil      211   450 MB  355, 33, 127
+13:26:16   212  limpieza de memoria      0      0     12      4    196   3/12                    378 mil      227   431 MB  355, 33, 127
+13:26:17   199  limpieza de memoria      1      0     13      3    183   3/12                    378 mil      227   435 MB  355, 33, 127  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:26:26   177  limpieza de memoria      2      0     18      9    148   19/12                   685 mil      378   440 MB  368, 33, 127
+13:26:33    33  espera                   1      0      0      5     27   0/0                     740 mil      563   465 MB  355, 33, 130  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:26:33   179  limpieza de memoria      0      0     12     11    155   3/12                    766 mil      566   454 MB  355, 33, 130  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:26:34   199  espera                   0      0     13      5    181   3/12                    742 mil      562   457 MB  355, 33, 130  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:26:40   192  limpieza de memoria      0      0     18      5    170   19/12                   535 mil      516   461 MB  369, 33, 130
+13:26:43   181  espera                   0      0     16      8    158   19/12                   623 mil      558   470 MB  367, 33, 131
+13:26:46    34  espera                   0      0      0      5     28   0/0                     437 mil      515   474 MB  368, 33, 131
+13:26:48   184  espera                   0      0     13      5    166   19/12                   445 mil      517   473 MB  368, 33, 131
+13:26:59    33  espera                   1      0      0      7     25   0/0                     454 mil      442   492 MB  356, 33, 131
+13:27:03   193  limpieza de memoria      0      0     15      4    174   19/12                   432 mil      337   492 MB  367, 33, 135
+13:27:09   187  espera                   0      0     17      5    164   19/12                   448 mil      350   497 MB  367, 33, 135
+13:27:33    33  espera                   0      0      0      6     27   0/0                    1290 mil      530   567 MB  358, 33, 132  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:28:15    33  espera                   1      0      0      8     25   0/0                     384 mil      357   444 MB  368, 33, 132  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:28:18   205  espera                   0      0      9      4    191   2/12                    415 mil      398   513 MB  368, 33, 132  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:28:35    34  espera                   0      0      0      9     24   0/0                    2143 mil      676   519 MB  364, 33, 126
+13:28:44   218  espera                   0      0     12      4    202   3/12                    826 mil      243   513 MB  357, 33, 125  · 3 trozos marcados (agua 0, bloques 3, luz 0)
+13:28:45    34  espera                   1      0      0      5     28   0/0                    2046 mil      639   524 MB  357, 33, 125  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:28:53    33  espera                   0      0      0      4     29   0/0                    1902 mil      663   552 MB  356, 33, 132  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:28:59    34  espera                   0      0      0      4     30   0/0                    1383 mil      520   565 MB  356, 33, 132  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:29:00    34  espera                   1      0      0      8     25   0/0                    1161 mil      384   568 MB  356, 33, 132  · 2 trozos marcados (agua 0, bloques 2, luz 0)
+13:29:08    34  espera                   3      0      2      4     25   0/0                    2165 mil      633   433 MB  356, 33, 129  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:29:13    33  espera                   1      0      0      5     28   0/0                     868 mil      222   454 MB  356, 33, 129
+13:29:35   212  espera                   0      0     17     11    184   19/12                  1668 mil      630   421 MB  357, 33, 129
+13:29:35   238  espera                   0      0     18     16    203   17/12                  1668 mil      630   520 MB  357, 33, 129  · 32 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:29:35    38  espera                   0      0      6      5     26   3/12                   1668 mil      630   520 MB  357, 33, 129  · 32 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:29:37   190  limpieza de memoria      0      0     14      4    171   19/12                   436 mil      411   491 MB  357, 33, 129  · 32 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:29:37   192  limpieza de memoria      0      0     13      3    175   19/12                   436 mil      411   494 MB  357, 33, 129  · 32 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:29:38    33  espera                   0      0      0      6     27   0/0                     494 mil      523   511 MB  357, 33, 129  · 64 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:29:55    33  limpieza de memoria (en menú de pausa)     0      0      0      5     28   0/0                     527 mil      450   509 MB  349, 33, 120
+13:29:57    62  espera (en menú de pausa)     0      0      0      3     59   0/0                     527 mil      450   644 MB  349, 33, 120
+13:29:58   376  espera (en menú de pausa)     0      0      0      3    373   0/0                     527 mil      450   776 MB  349, 33, 120
+13:29:59    36  espera                   0      0      0      5     31   0/0                     523 mil      448   753 MB  349, 33, 120
+13:30:18    33  espera                   1      0      0      9     23   0/0                    1886 mil      666   435 MB  346, 33, 118
+13:30:25    33  espera                   0      0      2      5     26   0/12                    550 mil      493   464 MB  305, 49, 199
+13:30:36  2072  espera (en ratón suelto)     0      0      0      3   2069   0/0                     614 mil      442   445 MB  285, 39, 227
+13:30:38    33  espera (en menú de pausa)     0      0      0      8     25   0/0                     614 mil      442   443 MB  285, 39, 227
+13:30:39   301  espera                   5      0     26      8    262   1293/12                 614 mil      442   516 MB  285, 39, 227
+13:30:39    46  limpieza de memoria      6      0     10      9     21   1287/12                 614 mil      442   498 MB  285, 39, 227
+13:30:39    46  espera                   5      0     13      8     20   1274/12                 619 mil      448   514 MB  285, 39, 227
+13:30:39    35  trozos                   5      0     24      9      0   1255/12                 661 mil      449   533 MB  285, 39, 227
+13:30:39    38  trozos                   5      0     22      9      2   1244/12                 627 mil      445   533 MB  285, 39, 227
+13:30:39    47  trozos                   5      0     30      8      4   1232/12                 618 mil      445   521 MB  285, 39, 227
+13:30:40    44  trozos                   5      0     24      5     10   1220/12                 617 mil      449   521 MB  285, 39, 227
+13:30:40    35  trozos                   5      0     19      6      5   1208/12                 614 mil      443   537 MB  285, 39, 227
+13:30:40    33  trozos                   5      0     22      9      0   1188/12                 616 mil      446   553 MB  285, 39, 227
+13:30:40    39  trozos                  11      0     16      6      6   1179/12                 638 mil      451   553 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    34  trozos                   5      0     27      6      0   1167/12                 617 mil      448   536 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    38  trozos                   2      0     22      6      8   1156/12                 614 mil      442   536 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    35  trozos                   1      0     32      8      0   1100/12                 618 mil      447   551 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    42  trozos                   1      0     25     11      5   1090/12                 626 mil      450   560 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    38  espera                   1      0      2      5     30   1090/12                 606 mil      442   560 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    34  trozos                   1      0     17      8      8   1070/12                 521 mil      444   568 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:40    34  trozos                   1      0     16      8      9   1047/12                 524 mil      449   576 MB  285, 39, 227  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:41    34  trozos                   3      0     22      7      3   857/12                  492 mil      440   612 MB  284, 39, 225
+13:30:42    33  espera                   1      0      6      4     24   391/12                  411 mil      428   655 MB  284, 39, 225
+13:30:48    34  espera                   0      0      0      4     30   0/0                     431 mil      436   658 MB  285, 39, 226
+13:30:50   294  espera                   5      0     25      3    262   1293/12                 431 mil      436   724 MB  285, 39, 226
+13:30:50    34  trozos                   5      0     15      6      8   1281/12                 431 mil      436   674 MB  285, 39, 226
+13:30:50    36  trozos                   6      0     15      7      8   1257/12                 461 mil      445   668 MB  285, 39, 226
+13:30:50   411  espera                   1      0     23      3    384   1293/12                 436 mil      439   779 MB  285, 39, 226  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:50    34  trozos                   0      0     16      4     14   1281/12                 451 mil      443   550 MB  285, 39, 226  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:51    41  espera                   1      0      8      8     24   906/12                  450 mil      445   608 MB  285, 39, 226  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:51    37  trozos                   4      0     16      9      9   831/12                  459 mil      445   631 MB  285, 39, 226  · 42503 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:30:54    34  espera                   1      0      0      6     27   0/0                    1196 mil      520   678 MB  287, 39, 230
+13:30:57   180  espera (en inventario)     0      0      0      4    176   0/0                    1222 mil      512   679 MB  286, 39, 230
+13:31:11    70  espera                   0      0      0      4     67   0/0                    1007 mil      485   699 MB  285, 39, 228
+13:31:44    33  espera (en menú de pausa)     0      0      0      6     28   0/0                    1080 mil      497   441 MB  285, 39, 228
+13:31:46    85  espera (en menú de pausa)     0      0      0     13     71   0/0                    1080 mil      497   565 MB  285, 39, 228
+13:31:47   396  espera (en menú de pausa)     0      0      0      4    392   0/0                    1080 mil      497   692 MB  285, 39, 228
 
 Cada minuto: fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó (sin menús).
-  19:16   media  55 fps   peor segundo  19 fps    52 tirones   jugando  26 %
+  13:25   media  56 fps   peor segundo  16 fps     8 tirones   jugando  72 %
+  13:26   media  58 fps   peor segundo  49 fps    14 tirones   jugando 100 %
+  13:27   media  60 fps   peor segundo  59 fps     2 tirones   jugando 100 %
+  13:28   media  60 fps   peor segundo  49 fps     9 tirones   jugando 100 %
+  13:29   media  59 fps   peor segundo  42 fps    11 tirones   jugando  92 %
+  13:30   media  55 fps   peor segundo   2 fps    33 tirones   jugando  83 %
 
 Las causas (lo que más tardó en ese fotograma, como en F3):
   trozos: construir las mallas del mundo (al moverte o al cambiar bloques). Ayuda bajar la distancia de visión.

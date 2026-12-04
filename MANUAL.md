@@ -891,11 +891,23 @@ negro** y **latón**. La pestaña está detrás de *Tejados* y tiene cuatro grup
   - **Cristalera:** el bloque de cristal en cuadros. El marco grueso solo va por fuera: una pared de muchas se ve como
     una sola rejilla. Las cristaleras juntas, de cualquier acabado, no dibujan las caras de entre ellas.
   - **Cristalera con zócalo:** abajo, una chapa de hierro con moldura; arriba, cristal. Para la primera fila.
-  - **Panel de cristalera:** fino, se une a sus vecinos como los paneles de cristal.
+  - **Panel de cristalera:** fino, en el centro del bloque; se une a sus vecinos como los paneles de cristal, y también
+    a las cristaleras, los paneles al borde, los chaflanes y los abanicos.
+  - **Panel de cristalera al borde:** fino, pegado al borde del bloque que tienes delante (donde queda la cara de fuera de
+    una cristalera). Para paredes finas que casan con los tejados, las bóvedas y los chaflanes. Dos paredes de paneles al
+    borde que se encuentran en esquina se cierran solas.
   - **Cristalera en chaflán:** en diagonal, de una esquina del bloque a la contraria (sale la diagonal que queda de
-    frente a ti). Con ella se hacen las paredes de una planta octogonal.
-  - **Abanico (izquierda y derecha):** medio punto de cristal con radios, en dos piezas: la izquierda y la derecha tal
-    como las ves al ponerlas. Juntas, sobre una puerta doble, hacen el semicírculo.
+    frente a ti). Con ella se hacen las paredes de una planta octogonal. Se adapta a lo que tiene al lado: junto a
+    cristaleras (en cubo) se hace **maciza**, media celda en diagonal con la cara de fuera seguida de la de los cubos;
+    junto a paneles de cristalera (los del centro), sus puntas giran hasta el centro del panel (con paneles a los dos
+    lados, corta la esquina); si no, fina, de esquina a esquina, como los paneles al borde.
+  - **Cristalera maciza en chaflán:** la maciza, suelta: la esquina llena es la de allá, la que queda de frente.
+  - **Abanico (izquierda y derecha):** medio punto de cristal con radios y el arco de hierro, en dos piezas: la izquierda
+    y la derecha tal como las ves al ponerlas. Juntas, sobre una puerta doble, hacen el semicírculo. Junto a una
+    cristalera se hacen macizos; junto a un panel al borde, van en su mismo plano. **Cierran curvas:** con un tejado, un
+    alero, una cumbrera o una pieza de bóveda o de cúpula de cristalera delante o detrás, toman la forma de lo que
+    queda debajo de su curva, pegados a ella. Así se cierran **los lados de las bóvedas** (un abanico en cada bloque
+    del arco, delante de la bóveda) y **los hastiales** de los tejados a dos aguas.
   - **Puerta de cristalera:** abajo con chapa; se abre, se apila y se pone en fila como las demás puertas.
 - **Tejados:** tejado de cristalera (45°) y tejado suave (bajo y alto). Se ponen como los tejados lisos (el lado alto,
   hacia donde miras) y las **esquinas salen solas**. Además, **cumbrera con crestería**, **techo plano** (abajo del
@@ -910,6 +922,12 @@ negro** y **latón**. La pestaña está detrás de *Tejados* y tiene cuatro grup
     frente: el borde de delante va ahí y la cúpula se extiende hacia donde miras. Alto: 3, 4 y 5. Sus lados rectos
     miden 3 bloques y sus chaflanes pasan por las esquinas de los bloques, así que debajo encaja una pared de
     cristaleras (lados rectos) y cristaleras en chaflán (lados en diagonal).
+  - **Tambor de cúpula de cristalera de 5, 7 y 9:** el octógono de la cúpula, de un bloque de alto, en cristaleras y
+    cristaleras macizas en chaflán, **de un clic** (se apunta como la cúpula). Para levantar la cúpula un piso: ponla
+    encima.
+  - **Base de cúpula de cristalera de 5, 7 y 9:** cristal plano en lo alto de la fila de **debajo** de la cúpula, donde el
+    octógono no llega al cuadrado (las esquinas), **de un clic**. Para apoyar la cúpula en un tejado o un techo con un
+    hueco cuadrado sin que queden agujeros.
   - **Linterna de cúpula:** el remate de arriba, con su tejadillo y su aguja. Va en el bloque de encima del centro.
 - **Estructura:** **columna de fundición** (con basa abajo y capitel arriba; apiladas, solo en los extremos),
   **ménsula calada** (el arco entre una columna y la viga: haz clic en la cara de la columna, en el bloque justo
@@ -919,7 +937,8 @@ Si algo no cabe al poner una bóveda o una cúpula, avisa y no pone nada; si cab
 una vez**. Sus piezas son bloques normales: se rompen una a una, y con el botón central del ratón se coge una suelta.
 
 **Ejemplo, un pabellón como el del Retiro.** Una nave de 6 de ancho, con dos paredes de cristalera con zócalo a 6 de
-distancia y la bóveda de 6 encima, y una puerta doble en el frente con el abanico encima. En el centro de la nave, un
+distancia y la bóveda de 6 encima, y una puerta doble en el frente con el abanico encima; el resto del frente, con paneles al
+borde abajo y abanicos en los bloques del arco. En el centro de la nave, un
 pabellón octogonal de 7: lados rectos de 3 cristaleras y dos cristaleras en chaflán en cada esquina, con la cúpula de
 7 encima y la linterna arriba. Dentro, columnas de fundición, cerchas y palmeras en maceta.
 

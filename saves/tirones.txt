@@ -1,103 +1,240 @@
 Registro de tirones de Juancraft: cada fotograma que tardó más de 33 ms (se nota como un tirón).
-Desde: 27/11/2026, 19:26:05 · 3.4 minutos · 11563 fotogramas medidos
+Desde: 4/12/2026, 13:50:00 · 11.7 minutos · 40740 fotogramas medidos
 Tarjeta gráfica: ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)
 Pantalla: 1350 x 761 (x1), resolución de dibujo 1 · procesadores: 12 · hilos de mallas: 4
 Distancia de visión: Lejana · iluminación suave sí · luz en la mano no · partículas sí · nubes 3d · horizonte lejano sí · reflejos sí
 Mundo: 512 x 256 x 512 · navegador: AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
 
-RESUMEN: 85 tirones · por causa: espera 63, limpieza de memoria 13, trozos 9 · el peor: 360 ms a las 19:28:11 (espera)
+RESUMEN: 214 tirones · por causa: espera 109, trozos 84, limpieza de memoria 17, lógica 4 · el peor: 1293 ms a las 14:01:42 (espera)
 
 hora        ms  causa               lógica    red trozos dibujo espera   pendientes/en hilos  triángulos llamadas  memoria  posición
-19:26:13    33  espera                   0      0      6      6     21   0/9                    2025 mil      719   984 MB  340, 41, 133
-19:26:14    33  espera                   1      0      4      5     23   0/12                   1763 mil      686  1014 MB  336, 41, 130
-19:26:15   301  limpieza de memoria      0      0      7     12    282   34/12                  2015 mil      877  1022 MB  336, 41, 129
-19:26:15    40  trozos                   1      0     16      9     15   7/12                   2016 mil      881  1048 MB  336, 41, 129
-19:26:16    33  espera                   0      0      6     10     17   0/7                    2023 mil      886  1070 MB  336, 41, 129
-19:26:19   295  limpieza de memoria      0      0     14     13    267   26/12                  2081 mil      960  1096 MB  336, 41, 131  · 6 trozos marcados (agua 0, bloques 1, luz 1)
-19:26:19    40  espera                   1      0     14      8     18   5/7                    2074 mil      956  1117 MB  336, 41, 131  · 6 trozos marcados (agua 0, bloques 1, luz 1)
-19:26:21    33  espera                   0      0      0      9     24   0/0                    2153 mil     1104  1158 MB  336, 41, 129  · 16 trozos marcados (agua 0, bloques 1, luz 1)
-19:26:21    34  espera                   1      0      0      7     25   0/0                    2081 mil     1057  1198 MB  335, 41, 129
-19:26:23    34  espera                   1      0      0      9     24   0/0                    2285 mil     1038  1186 MB  337, 41, 129  · 16 trozos marcados (agua 0, bloques 1, luz 1)
-19:26:24    33  espera                   0      0      3      7     23   0/12                   2296 mil     1039  1208 MB  339, 41, 130
-19:26:24   307  limpieza de memoria      0      0     38     16    253   25/12                  2296 mil     1038   423 MB  339, 41, 130
-19:26:24    58  espera                   1      0     17      7     33   11/12                  2296 mil     1040   423 MB  339, 41, 130
-19:26:24    52  espera                   0      0      7      6     38   2/6                    2297 mil     1039   440 MB  339, 41, 130  · 692 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:26:24    39  espera                   0      0      0      6     33   0/0                    2296 mil     1038   457 MB  339, 41, 130  · 692 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:26:25   295  limpieza de memoria      0      0     11     12    272   22/12                  2296 mil     1038   448 MB  339, 41, 130  · 692 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:26:30    33  espera                   1      0      1      9     22   0/0                    1932 mil      775   490 MB  342, 41, 120
-19:26:31    42  espera                   2      0      6     13     22   0/12                   2393 mil     1447   507 MB  330, 41, 105
-19:26:32    33  espera                   1      0      6     10     16   0/3                    2167 mil     1409   488 MB  314, 41, 105
-19:26:38    34  espera                   1      0      0     11     22   0/0                    1682 mil     1416   504 MB  287, 41, 122
-19:26:42    34  espera                   1      0      0     11     22   0/0                    1425 mil     1169   531 MB  268, 38, 131
-19:26:44    33  limpieza de memoria      1      0      0     10     23   0/0                    1077 mil      758   421 MB  254, 38, 130
-19:26:46    33  espera                   1      0      0      7     26   0/0                    1909 mil     1155   430 MB  252, 38, 114
-19:26:46    33  espera                   1      0      0      8     25   0/0                    1995 mil     1236   432 MB  253, 38, 114
-19:26:46    33  espera                   0      0      0      7     26   0/0                    1947 mil     1222   443 MB  253, 38, 114
-19:26:48    34  espera                   1      0      0     10     23   0/0                    1882 mil     1107   446 MB  257, 38, 112
-19:26:54    34  espera                   1      0      0      9     24   0/0                    1375 mil     1142   450 MB  263, 38, 131
-19:27:00    33  espera                   7      0      0      4     22   0/0                     753 mil      459   450 MB  251, 38, 102
-19:27:01    33  espera                   1      0      0      7     26   0/0                     750 mil      566   436 MB  248, 38, 96
-19:27:03    34  espera                   0      0      0     10     23   0/0                    1468 mil     1250   455 MB  236, 38, 92
-19:27:04    34  espera                   0      0      0      7     26   0/0                    2003 mil     1020   449 MB  231, 38, 98
-19:27:06    33  espera                   1      0      0      7     25   0/0                    1149 mil      578   436 MB  231, 38, 98
-19:27:11    34  espera                   0      0      0      9     25   0/0                    1226 mil     1174   450 MB  236, 38, 85
-19:27:13    33  espera                   1      0      0      9     24   0/0                     907 mil      870   443 MB  230, 39, 89
-19:27:14    33  espera                   1      0      0      7     26   0/0                    1993 mil      945   453 MB  230, 39, 89
-19:27:16    33  espera                   0      0      0     10     23   0/0                    1689 mil     1305   445 MB  233, 39, 92
-19:27:19    34  espera                   1      0      0     10     23   0/0                    2003 mil     1239   461 MB  254, 56, 118
-19:27:21    34  espera                   0      0      0     10     23   0/0                    1281 mil      894   461 MB  300, 54, 121
-19:27:23    33  espera                   1      0      0      9     24   0/0                    1216 mil      849   451 MB  306, 38, 120
-19:27:25    33  espera                   0      0      0     11     22   0/0                    1583 mil     1287   470 MB  316, 39, 125
-19:27:32   302  limpieza de memoria      5      0     31     27    238   1292/12                1042 mil      386   500 MB  338, 39, 120
-19:27:33    65  trozos                   6      0     27     10     22   1291/12                1122 mil      404   500 MB  338, 39, 120
-19:27:33    52  trozos                   6      0     40     13      0   1276/12                1216 mil      421   537 MB  338, 39, 120
-19:27:33    60  trozos                   5      0     42     15      0   1263/12                1305 mil      471   563 MB  339, 39, 121
-19:27:33    63  trozos                   6      0     24     10     22   1249/12                1329 mil      482   563 MB  339, 39, 121
-19:27:33    42  trozos                   5      0     20      9      7   1238/12                1241 mil      460   556 MB  339, 39, 121  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:27:33    36  trozos                   6      0     17      8      5   1226/12                1241 mil      462   556 MB  339, 39, 121  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:27:33    34  trozos                   5      0     16      8      4   1182/12                1282 mil      469   556 MB  339, 39, 122  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:27:33    37  trozos                   1      0     18      8      9   1146/12                1301 mil      490   588 MB  339, 39, 122  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:27:33    33  limpieza de memoria      1      0      9      9     15   1104/12                1330 mil      507   579 MB  340, 38, 122  · 42501 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:27:40    33  espera                   3      0      0      5     25   0/0                     333 mil      205   655 MB  349, 32, 104
-19:27:41    33  espera                   0      0      0      4     29   0/0                     209 mil      151   662 MB  348, 32, 99
-19:27:42    33  espera                   0      0      0      3     29   0/0                     198 mil      138   646 MB  348, 32, 94
-19:27:47    33  espera                   1      0      0      4     29   0/0                     105 mil       71   645 MB  348, 35, 93
-19:27:49    34  espera                   0      0      0      6     27   0/0                     891 mil      934   654 MB  351, 35, 97
-19:27:50    34  espera                   0      0      0      9     24   0/0                    1255 mil     1184   648 MB  356, 35, 111
-19:27:52    34  espera                   1      0      0      5     28   0/0                     185 mil      108   658 MB  358, 34, 117
-19:27:59   283  limpieza de memoria (en menú de pausa)     0      0     22      6    256   83/12                   451 mil      352   650 MB  358, 34, 117
-19:27:59    36  espera                   5      0      8      6     17   52/12                   472 mil      357   692 MB  358, 34, 117
-19:28:01    33  espera                   0      0      0      6     27   0/0                     516 mil      316   685 MB  357, 34, 123
-19:28:03   285  limpieza de memoria      0      0     20      4    260   83/12                   471 mil      300   666 MB  357, 34, 122
-19:28:11   360  espera (en inventario)     0      0      0      3    357   0/0                     449 mil      299   441 MB  357, 34, 122
-19:28:12    40  espera (en inventario)     0      0      0      3     36   0/0                     449 mil      299   439 MB  357, 34, 122
-19:28:12    33  espera (en inventario)     0      0      0      4     29   0/0                     449 mil      299   435 MB  357, 34, 122
-19:28:16    33  espera (en inventario)     0      0      0      4     29   0/0                     449 mil      299   429 MB  357, 34, 122
-19:28:17    33  espera                   0      0      0      4     29   0/0                     449 mil      299   432 MB  357, 34, 122
-19:28:19   292  limpieza de memoria (en menú de pausa)     0      0     22      6    264   82/12                   401 mil      281   428 MB  357, 34, 122
-19:28:19    36  espera                   5      0      6      5     20   52/12                   419 mil      287   463 MB  357, 34, 122  · 142 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-19:28:34    73  limpieza de memoria (en mapa)     0      0      0      4     69   0/0                     448 mil      469   447 MB  351, 32, 99
-19:28:35    34  espera (en mapa)         0      0      0      7     27   0/0                     448 mil      469   449 MB  351, 32, 99
-19:28:40    33  espera                   1      0      0      5     28   0/0                     106 mil       74   451 MB  351, 34, 99
-19:28:52   286  limpieza de memoria      0      0     16      4    266   83/12                   563 mil      323   454 MB  354, 46, 126
-19:28:52    39  espera                   4      0      9      6     20   54/12                   562 mil      322   484 MB  354, 46, 126
-19:28:55    33  espera                   0      0      0      9     24   0/0                    2461 mil     1218   474 MB  350, 46, 122
-19:28:57    33  espera (en inventario)     0      0      1     10     23   0/0                    2461 mil     1218   484 MB  350, 46, 122
-19:29:05    62  espera (en inventario)     0      0      0      8     54   0/0                    2461 mil     1218   509 MB  350, 46, 122
-19:29:05   108  espera (en inventario)     0      0      0      7    101   0/0                    2461 mil     1218   522 MB  350, 46, 122
-19:29:06    33  espera (en inventario)     0      0      0     10     24   0/0                    2461 mil     1218   508 MB  350, 46, 122
-19:29:07    56  espera (en inventario)     0      0      0      8     47   0/0                    2461 mil     1218   519 MB  350, 46, 122
-19:29:07    33  espera (en inventario)     0      0      0     13     20   0/0                    2461 mil     1218   509 MB  350, 46, 122
-19:29:10    33  espera (en inventario)     1      0      0      9     24   0/0                    2461 mil     1218   527 MB  350, 46, 122
-19:29:11    33  espera (en inventario)     0      0      0      8     25   0/0                    2461 mil     1218   512 MB  350, 46, 122
-19:29:12    34  espera (en inventario)     0      0      0      9     25   0/0                    2461 mil     1218   532 MB  350, 46, 122
-19:29:14    34  limpieza de memoria (en inventario)     0      0      0      8     25   0/0                    2461 mil     1218   510 MB  350, 46, 122
-19:29:17    33  espera (en inventario)     0      0      0     10     23   0/0                    2461 mil     1218   514 MB  350, 46, 122
+13:50:24   121  espera (en menú de pausa)     1      0      0      3    118   0/0                    1080 mil      497   900 MB  285, 39, 228
+13:50:32    34  espera                   1      0      7      7     19   0/9                    1346 mil      451   928 MB  322, 48, 182
+13:50:35    33  espera                   1      0      6      7     20   0/6                    1681 mil      525   960 MB  342, 47, 134
+13:50:36    38  espera                   1      0      7      4     26   0/3                    1711 mil      487   437 MB  335, 41, 133
+13:50:36    37  espera                   1      0      6      6     23   0/9                    1687 mil      484   443 MB  335, 41, 133
+13:50:36    43  espera                   0      0      7      4     32   0/5                    1677 mil      473   448 MB  335, 41, 133
+13:50:40    34  espera                   1      0      1      6     26   0/0                    1866 mil      630   445 MB  340, 38, 121
+13:50:59   385  espera (en inventario)     0      0      0      3    382   0/0                     492 mil      392   480 MB  353, 33, 127
+13:51:01    34  espera (en inventario)     0      0      0      3     31   0/0                     492 mil      392   481 MB  353, 33, 127
+13:51:03    34  espera (en inventario)     0      0      0      5     29   0/0                     492 mil      392   474 MB  353, 33, 127
+13:51:09    33  espera                   1      0      0      7     26   0/0                    1757 mil      507   468 MB  357, 34, 127
+13:51:11    33  espera                   1      0      0      7     26   0/0                    2153 mil      630   466 MB  356, 34, 126
+13:51:13    39  trozos                   6      0     19      8      6   7/3                     885 mil      140   487 MB  356, 33, 126
+13:51:13    34  limpieza de memoria      7      0      7      5     15   1/0                     886 mil      144   477 MB  356, 33, 126
+13:51:19    34  espera                   1      0      0      4     29   0/0                    1832 mil      579   479 MB  357, 33, 131
+13:51:20    34  espera                   4      0      0      3     27   0/0                    1175 mil      189   490 MB  356, 33, 132
+13:51:27    34  espera                   1      0      0      7     27   0/0                     443 mil      419   509 MB  359, 33, 132
+13:51:32    33  espera                   2      0      0      7     24   0/0                    1765 mil      666   517 MB  367, 33, 125  · 28 trozos marcados (agua 0, bloques 1, luz 1)
+13:51:48    33  espera                   1      0      0      5     28   0/0                     432 mil      402   454 MB  360, 33, 129
+13:51:53    33  espera                   1      0      0      6     27   0/0                    2107 mil      644   442 MB  373, 33, 121
+13:52:02    40  limpieza de memoria      0      0      4      4     32   0/0                     271 mil      252   417 MB  362, 41, 128
+13:52:10    33  espera                   0      0      0      7     26   0/0                     396 mil      340   433 MB  358, 36, 128
+13:52:13    33  limpieza de memoria      1      0      0      2     31   0/0                     125 mil       28   431 MB  360, 36, 128
+13:52:18    33  espera                   1      0      0      8     24   0/0                    2090 mil      657   457 MB  360, 33, 128
+13:52:26   326  espera                   1      0     21      9    295   24/12                   584 mil      370   508 MB  353, 40, 138
+13:52:26    38  espera                   1      0     10      7     20   7/12                    584 mil      370   508 MB  353, 40, 138
+13:52:27   350  espera                   0      0     19      4    327   19/12                   584 mil      370   505 MB  353, 40, 138
+13:52:36    33  espera                   1      0      0      6     27   0/0                     866 mil      561   439 MB  347, 33, 116
+13:52:41    59  espera (en menú de pausa)     0      0      0      4     54   0/0                     865 mil      558   571 MB  347, 33, 116
+13:52:41   424  espera (en menú de pausa)     0      0      0      3    421   0/0                     865 mil      558   704 MB  347, 33, 116
+13:53:25    34  espera                   2      0      0      8     23   0/0                     892 mil      577   706 MB  360, 37, 119
+13:53:43   349  espera                   5      0     37     12    295   1720/12                 523 mil      437   506 MB  345, 37, 122
+13:53:43    56  espera                   5      0     11      9     30   1717/12                 530 mil      441   506 MB  345, 37, 122
+13:53:43    39  trozos                   6      0     47      6      0   1708/12                 523 mil      437   504 MB  345, 37, 122
+13:53:43    87  trozos                   5      0     38     10     34   1694/12                 610 mil      443   523 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:43    54  trozos                   6      0     37     10      1   1680/12                 544 mil      444   542 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    58  trozos                   5      0     35     11      7   1666/12                 628 mil      441   558 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    52  trozos                   5      0     26      6     14   1652/12                 534 mil      442   558 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    41  trozos                   5      0     26      7      2   1640/12                 523 mil      437   549 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    39  trozos                   5      0     24      6      4   1628/12                 579 mil      442   549 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    36  trozos                   5      0     23     11      0   1616/12                 549 mil      443   564 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    40  trozos                   5      0     22      8      5   1604/12                 548 mil      442   564 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    36  lógica                 365      0     19      4      0   1733/12                 526 mil      441   549 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44   389  espera                   5      0     35     11    339   1720/12                 549 mil      448   569 MB  345, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    51  trozos                   1      0     23      9     18   1716/12                 580 mil      444   569 MB  346, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    34  trozos                   0      0     35     11      0   1700/12                 541 mil      440   605 MB  346, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    47  trozos                   1      0     40      9      0   1682/12                 522 mil      436   616 MB  347, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    51  trozos                   1      0     21     10     19   1670/12                 522 mil      436   616 MB  347, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    35  trozos                   1      0     30     12      0   1649/12                 544 mil      432   599 MB  348, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    44  trozos                   2      0     21     11     10   1637/12                 553 mil      432   619 MB  348, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:44    34  trozos                   1      0     27     14      0   1625/12                 583 mil      428   619 MB  348, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    42  espera                   1      0      1     11     29   1625/12                 520 mil      430   629 MB  349, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    35  trozos                   1      0     23     13      0   1601/12                 635 mil      430   607 MB  349, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    37  trozos                   1      0     34     13      0   1589/12                 541 mil      429   607 MB  350, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    48  trozos                   6      0     24     14      4   1577/12                 521 mil      428   620 MB  350, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    45  trozos                   1      0     27     11      7   1565/12                 529 mil      427   620 MB  350, 37, 123  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    39  trozos                   1      0     23      8      7   1553/12                 520 mil      420   634 MB  351, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    39  trozos                   1      0     19     14      6   1518/12                 568 mil      445   645 MB  352, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    34  trozos                   1      0     22      9      2   1506/12                 546 mil      450   626 MB  352, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    34  espera                   1      0      4      8     22   1459/12                 538 mil      487   642 MB  354, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:45    34  espera                   0      0      1     10     23   1437/12                 575 mil      514   629 MB  354, 37, 122  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:53:46    33  trozos                   1      0     18      8      6   1274/12                 672 mil      550   660 MB  356, 37, 123
+13:53:46    35  trozos                   4      0     24      7      0   1190/12                 685 mil      555   677 MB  356, 37, 123
+13:53:46    38  trozos                   1      0     26     10      2   1178/12                 687 mil      552   687 MB  356, 37, 123
+13:53:46    39  trozos                   1      0     16      8     15   1168/12                 683 mil      553   687 MB  356, 37, 123
+13:53:46    36  trozos                   1      0     15     11      9   1075/12                 695 mil      554   693 MB  357, 37, 123
+13:53:50    33  espera                   1      0      0      5     27   0/0                    1874 mil      690   439 MB  371, 33, 127
+13:53:54    33  espera                   1      0      0      8     25   0/0                    1696 mil      513   444 MB  351, 33, 128
+13:54:02    33  espera                   1      0      0      5     27   0/0                    1032 mil      469   446 MB  301, 44, 125
+13:54:04    34  limpieza de memoria      3      0      0      3     27   0/0                    1189 mil      378   435 MB  302, 38, 124
+13:54:10   334  espera                   5      0     31      7    291   1720/12                1192 mil      379   439 MB  302, 38, 124
+13:54:11    63  trozos                   5      0     40      7     11   1712/12                1192 mil      379   466 MB  302, 38, 124
+13:54:11    53  trozos                   6      0     32      7      9   1703/12                1192 mil      382   466 MB  302, 38, 124
+13:54:11    45  trozos                   5      0     28      7      4   1693/12                1204 mil      384   497 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    42  trozos                   5      0     38      6      0   1680/12                1195 mil      386   485 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    50  trozos                   5      0     53     10      0   1667/12                1264 mil      384   504 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    69  trozos                   7      0     36      9     17   1652/12                1195 mil      376   521 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    53  trozos                   6      0     28      8     11   1642/12                1263 mil      379   521 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    44  trozos                   5      0     39      8      0   1634/12                1244 mil      379   510 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    53  trozos                   5      0     30      5     13   1624/12                1250 mil      396   510 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11    41  lógica                 428      0     19      4      0   1733/12                1171 mil      391   506 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:11   454  espera                   5      0     34      9    406   1720/12                1060 mil      444   528 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    56  trozos                   5      0     46      6      0   1710/12                1073 mil      449   547 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    58  trozos                   5      0     30     12     11   1699/12                1117 mil      451   547 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    53  trozos                   1      0     39     10      3   1686/12                1086 mil      447   553 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    51  trozos                   1      0     58      8      0   1669/12                1064 mil      446   565 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    67  trozos                   1      0     38      9     20   1655/12                1077 mil      448   565 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    48  trozos                   1      0     36      8      3   1643/12                1080 mil      447   578 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    46  trozos                   1      0     44     13      0   1633/12                1057 mil      445   592 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    59  trozos                   1      0     33      5     20   1620/12                1131 mil      454   592 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    40  trozos                   1      0     29      7      4   1608/12                1105 mil      450   604 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    38  trozos                   1      0     19      7     11   1596/12                1126 mil      452   604 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    53  espera                   1      0     20      8     25   1572/12                1108 mil      455   612 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    33  trozos                   1      0     21      7      5   1548/12                1120 mil      451   620 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    36  trozos                   1      0     20      9      6   1516/12                1107 mil      451   641 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    35  trozos                   1      0     28      8      0   1492/12                1130 mil      452   616 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    43  trozos                   1      0     22      6     14   1480/12                1107 mil      450   616 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    38  trozos                   1      0     22     10      5   1456/12                1164 mil      455   625 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    34  trozos                   1      0     29      9      0   1444/12                1134 mil      455   631 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:12    40  trozos                   1      0     19      9     11   1432/12                1113 mil      453   631 MB  302, 38, 124  · 55137 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:54:13    33  espera                   1      0      1      5     27   1340/12                1111 mil      451   654 MB  302, 38, 124
+13:54:22    34  espera                   1      0      0      5     29   0/0                     566 mil      333   693 MB  348, 38, 134
+13:54:24    34  espera                   1      0      0      8     26   0/0                     556 mil      350   701 MB  349, 33, 133
+13:54:38   249  espera (en inventario)     0      0      0      4    245   0/0                     510 mil      414   733 MB  351, 33, 131
+13:54:47    34  espera                   1      0      6      4     23   2/0                     511 mil      354   730 MB  350, 33, 126
+13:54:50   329  limpieza de memoria      0      0     13      5    310   3/12                    518 mil      422   727 MB  350, 33, 125  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:54:50   345  espera                   0      0     28      5    312   23/12                   518 mil      422   738 MB  350, 33, 125  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:54:50    34  espera                   0      0     12      8     14   6/12                    524 mil      426   738 MB  350, 33, 125  · 1033 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:54:54    33  espera                   1      0      9      4     20   3/0                     555 mil      198   767 MB  352, 33, 126
+13:54:55    33  espera                   1      0      0      4     28   0/0                     551 mil      200   775 MB  352, 33, 126
+13:55:00    33  espera                   1      0      0      5     27   0/0                     499 mil      416   776 MB  351, 33, 123
+13:55:11    33  espera (en inventario)     0      0      0      4     29   0/0                     791 mil      555   818 MB  353, 34, 123
+13:55:12    33  espera (en inventario)     0      0      0      4     29   0/0                     791 mil      555   821 MB  353, 34, 123
+13:55:19    60  limpieza de memoria      1      0      3      8     49   0/0                     506 mil      406   767 MB  351, 34, 129
+13:55:25   332  limpieza de memoria      0      0     15      8    309   3/12                    510 mil      413   433 MB  350, 34, 132  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:55:29    33  espera                   0      0      0      6     27   0/0                     571 mil      519   454 MB  352, 34, 129
+13:55:36    33  espera                   0      0      0      4     28   0/0                     725 mil      362   461 MB  354, 34, 136
+13:55:36    36  espera                   1      0      0      4     31   0/0                    1150 mil      434   464 MB  355, 34, 136
+13:55:41    33  limpieza de memoria      1      0      0      6     26   0/0                     306 mil      180   445 MB  354, 33, 131
+13:56:09   296  limpieza de memoria      1      0     12     13    270   3/12                   1314 mil      451   441 MB  371, 33, 137
+13:56:09    34  espera                   1      0      0      5     29   0/0                    1314 mil      451   443 MB  371, 33, 137  · 16 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:56:13   309  limpieza de memoria      0      0     17     18    274   19/12                  2184 mil      676   417 MB  375, 33, 129  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:56:13    37  espera                   0      0      7      6     23   3/12                   2183 mil      678   417 MB  375, 33, 129  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:56:13    34  espera                   0      0      0      6     28   0/0                    2171 mil      678   423 MB  375, 33, 129  · 1 trozos marcados (agua 0, bloques 1, luz 0)
+13:56:43    33  limpieza de memoria      1      0      0      6     27   0/0                     864 mil      558   454 MB  362, 33, 120
+13:56:53   328  espera                   0      0     23      8    296   1720/12                1865 mil      566   426 MB  362, 33, 137
+13:56:53    61  espera                   1      0     26      7     28   1704/12                1865 mil      566   444 MB  362, 33, 137
+13:56:53    34  trozos                   0      0     27     10      0   1686/12                1877 mil      572   444 MB  362, 33, 137
+13:56:53    38  trozos                   0      0     25      9      3   1674/12                1867 mil      573   454 MB  362, 33, 137
+13:56:53    36  trozos                   1      0     15      8     12   1663/12                1866 mil      567   454 MB  362, 33, 137
+13:56:53    38  trozos                   1      0     27     11      0   1636/12                1873 mil      574   468 MB  362, 33, 137
+13:56:53    40  espera                   1      0      8     10     21   1631/12                1867 mil      570   474 MB  362, 33, 137
+13:56:53    54  espera                   1      0     21      8     24   1602/12                1867 mil      568   490 MB  362, 33, 137
+13:56:54    46  lógica                 462      0     32     15      0   1734/12                1869 mil      574   529 MB  362, 33, 137
+13:56:54   511  espera                   1      0      9      6    495   1733/12                1866 mil      568   529 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    44  trozos                   1      0     24     13      8   1696/12                1867 mil      569   504 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    40  trozos                   1      0     25      8      7   1684/12                1866 mil      567   518 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    35  trozos                   0      0     22     11      1   1673/12                1866 mil      567   518 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    35  trozos                   0      0     18     10      6   1662/12                1867 mil      570   526 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    38  trozos                   0      0     19     10      8   1630/12                1869 mil      569   538 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    40  trozos                   1      0     22     10      6   1595/12                1867 mil      571   566 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    34  trozos                   1      0     25      8      1   1584/12                1867 mil      569   566 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    35  trozos                   1      0     24      9      1   1572/12                1893 mil      571   576 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    34  trozos                   5      0     20      6      4   1560/12                1956 mil      574   576 MB  362, 33, 137  · 115836 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:56:54    54  trozos                   1      0     25     13     15   1512/12                1982 mil      586   556 MB  361, 33, 137
+13:56:54    40  trozos                   1      0     23     12      4   1500/12                1960 mil      581   570 MB  361, 33, 137
+13:56:54    36  trozos                   1      0     20     10      6   1488/12                1949 mil      582   570 MB  361, 33, 137
+13:56:55    37  trozos                   0      0     22     11      4   1417/12                1849 mil      549   579 MB  359, 33, 136
+13:56:55    34  trozos                   1      0     14     10      9   1405/12                1712 mil      521   579 MB  359, 33, 136
+13:57:20   309  limpieza de memoria      5      0     40      9    255   1719/12                 516 mil      425   502 MB  350, 33, 129
+13:57:20    54  espera                   5      0     11      7     31   1718/12                 522 mil      429   502 MB  350, 33, 129
+13:57:21    51  trozos                   5      0     23      6     17   1690/12                 516 mil      425   533 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    35  trozos                   5      0     21      7      2   1682/12                 542 mil      432   517 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    59  espera                   5      0     18     11     26   1675/12                 590 mil      431   533 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    38  trozos                   6      0     21      5      7   1663/12                 517 mil      428   533 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    35  trozos                   5      0     27      9      0   1629/12                 610 mil      429   548 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    41  trozos                   5      0     19      5     12   1617/12                 535 mil      429   548 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    34  trozos                   5      0     26     10      0   1593/12                 578 mil      435   564 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    42  lógica                 341      0     18      6      0   1734/12                 521 mil      429   618 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21   367  espera                   0      0     16      7    343   1731/12                 516 mil      427   618 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:21    34  espera                   0      0      5      5     23   1714/12                 559 mil      433   571 MB  350, 33, 129  · 57918 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
+13:57:29   286  espera                   1      0     37      5    243   1719/12                1085 mil      399   729 MB  350, 33, 129
+13:57:29    55  espera                   1      0      8      8     38   1716/12                1067 mil      396   748 MB  350, 33, 128
+13:57:29    42  trozos                   1      0     29      6      6   1681/12                1057 mil      394   768 MB  350, 33, 128
+13:57:29    37  trozos                   1      0     24      3     10   1669/12                 955 mil      391   441 MB  350, 33, 128
+13:57:29    35  trozos                   0      0     22     10      3   1637/12                 982 mil      403   458 MB  350, 33, 127
+13:57:29    33  trozos                   1      0     15      6     11   1625/12                1008 mil      401   472 MB  350, 33, 127
+13:57:30    39  espera                   1      0     18      3     18   1601/12                 928 mil      392   481 MB  350, 33, 127
+13:57:45    33  espera                   0      0      0      4     30   0/0                    1569 mil      472   596 MB  359, 32, 114
+13:57:56    33  espera (en ventana «Guardar partida»)     0      0      0      4     29   0/0                     600 mil      503   591 MB  346, 33, 118
+13:57:58    58  espera (en menú de pausa)     0      0      0      3     54   0/0                     600 mil      503   724 MB  346, 33, 118
+13:57:59   402  limpieza de memoria (en menú de pausa)     0      0      0      5    397   0/0                     600 mil      503   677 MB  346, 33, 118
+13:58:05    34  espera                   1      0      0      7     26   0/0                    1811 mil      547   697 MB  342, 36, 127
+13:58:21    34  espera                   1      0      0      6     27   0/0                     529 mil      191   729 MB  325, 38, 111
+13:58:26    33  espera                   3      0      0      5     25   0/0                     290 mil       80   767 MB  325, 38, 112
+13:58:43   556  limpieza de memoria      0      0     21      4    531   20/12                   585 mil      180   495 MB  326, 39, 130
+13:58:43    45  espera                   1      0     19      5     20   7/12                    585 mil      180   495 MB  326, 39, 130
+13:58:43    38  espera                   0      0     12      4     21   2/0                     608 mil      183   508 MB  326, 39, 130
+13:58:43    34  trozos                   0      0     22      3      8   0/0                     585 mil      180   526 MB  326, 39, 130
+13:58:52    37  espera                   1      0      0      9     27   0/0                    1636 mil      670   529 MB  316, 39, 114
+13:58:59    33  espera                   1      0      0      5     28   0/0                     858 mil      503   440 MB  313, 39, 121  · 16 trozos marcados (agua 0, bloques 0, luz 0)
+13:59:02    33  espera                   1      0      0      4     29   0/0                     582 mil      244   444 MB  313, 39, 121  · 191 trozos marcados (agua 0, bloques 1, luz 0)
+13:59:10    36  espera                   1      0      0      7     27   0/0                     940 mil      440   456 MB  319, 39, 128
+13:59:18    34  espera                   1      0      0      5     29   0/0                     860 mil      311   449 MB  331, 39, 119
+13:59:19    33  espera                   1      0      0      5     28   0/0                    1087 mil      350   451 MB  331, 39, 119
+13:59:26    34  limpieza de memoria (en inventario)     0      0      0      5     28   0/0                    1640 mil      543   446 MB  327, 39, 112
+13:59:32    33  espera (en inventario)     0      0      0      4     29   0/0                    1640 mil      543   539 MB  327, 39, 112
+13:59:33    33  espera (en inventario)     0      0      0      7     26   0/0                    1640 mil      543   520 MB  327, 39, 112
+13:59:35    33  espera                   0      0      0      6     27   0/0                    1697 mil      575   448 MB  328, 39, 112
+13:59:36   300  espera                   0      0     33     17    250   20/12                  1706 mil      579   451 MB  327, 39, 112
+13:59:36    51  espera                   1      0     10      4     36   7/12                   1717 mil      580   451 MB  327, 39, 112
+13:59:43   337  espera                   0      0     17     12    308   5/12                   1753 mil      615   508 MB  327, 39, 129
+13:59:43    37  espera                   1      0     15      5     16   3/1                    1753 mil      615   508 MB  327, 39, 129
+13:59:46   337  espera                   2      0     26     10    300   20/12                  1846 mil      566   534 MB  327, 39, 129  · 5 trozos marcados (agua 0, bloques 1, luz 0)
+13:59:46    39  espera                   0      0     16      5     17   7/12                   1846 mil      566   534 MB  327, 39, 129  · 5 trozos marcados (agua 0, bloques 1, luz 0)
+13:59:47   301  limpieza de memoria      0      0     21      9    270   20/12                  1846 mil      573   560 MB  327, 39, 129  · 5 trozos marcados (agua 0, bloques 1, luz 0)
+13:59:47   273  limpieza de memoria      0      0     20     11    241   20/12                  1846 mil      572   586 MB  327, 39, 129  · 72 trozos marcados (agua 0, bloques 0, luz 0, herramientas 2)
+13:59:58    34  espera                   1      0      0      6     27   0/0                    1684 mil      590   433 MB  327, 39, 112
+14:00:18    34  espera                   1      0      0     10     23   0/0                    1722 mil      560   460 MB  341, 47, 123
+14:00:41    33  espera                   0      0      0      6     27   0/0                    1535 mil      627   453 MB  313, 49, 120
+14:00:48    71  espera (en menú de pausa)     0      0      0     13     58   0/0                    1494 mil      605   561 MB  312, 49, 121
+14:00:49   395  espera (en menú de pausa)     0      0      0      3    391   0/0                    1494 mil      605   684 MB  312, 49, 121
+14:00:57    34  espera                   1      0      0      7     27   0/0                    1536 mil      624   711 MB  312, 49, 121
+14:01:02    34  espera (en ventana «Guardar partida»)     0      0      0      7     27   0/0                    1536 mil      624   703 MB  312, 49, 121
+14:01:04    66  espera (en menú de pausa)     0      0      0      4     62   0/0                    1536 mil      624   838 MB  312, 49, 121
+14:01:04   427  espera (en menú de pausa)     0      0      0     11    416   0/0                    1536 mil      624   941 MB  312, 49, 121
+14:01:09    33  espera                   1      0      0      5     28   0/0                    1066 mil      362   608 MB  312, 49, 121
+14:01:29    34  espera                   1      0      0      6     27   0/0                    2100 mil      973   444 MB  340, 38, 110
+14:01:29    34  espera                   1      0      0      7     26   0/0                    2111 mil      994   444 MB  340, 38, 110
+14:01:34    34  espera                   0      0      0     10     23   0/0                    1686 mil      762   466 MB  337, 39, 106
+14:01:36    33  espera                   0      0      0      8     25   0/0                    1669 mil      954   450 MB  331, 41, 105
+14:01:40    33  espera                   4      0      0      7     22   0/0                    2278 mil     1165   446 MB  332, 38, 107
+14:01:42  1293  espera (en menú de pausa)     0      0      0     11   1281   0/0                    2270 mil     1163   464 MB  332, 38, 107
+14:01:42    37  espera (en menú de pausa)     0      0      0     12     24   0/0                    2270 mil     1163   444 MB  332, 38, 107
 
 Cada minuto: fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó (sin menús).
-  19:26   media  56 fps   peor segundo  17 fps    32 tirones   jugando  93 %
-  19:27   media  58 fps   peor segundo  33 fps    29 tirones   jugando  85 %
-  19:28   media  58 fps   peor segundo   7 fps    19 tirones   jugando  60 %
+  13:50   media  57 fps   peor segundo  21 fps     9 tirones   jugando  51 %
+  13:51   media  60 fps   peor segundo  58 fps    12 tirones   jugando  97 %
+  13:52   media  59 fps   peor segundo  28 fps     9 tirones   jugando  84 %
+  13:53   media  58 fps   peor segundo  14 fps    40 tirones   jugando  95 %
+  13:54   media  57 fps   peor segundo  12 fps    41 tirones   jugando  80 %
+  13:55   media  59 fps   peor segundo  41 fps    10 tirones   jugando  93 %
+  13:56   media  58 fps   peor segundo  16 fps    28 tirones   jugando 100 %
+  13:57   media  58 fps   peor segundo  21 fps    24 tirones   jugando  92 %
+  13:58   media  59 fps   peor segundo  23 fps    10 tirones   jugando 100 %
+  13:59   media  57 fps   peor segundo   1 fps    15 tirones   jugando  91 %
+  14:00   media  59 fps   peor segundo  33 fps     9 tirones   jugando  82 %
 
 Las causas (lo que más tardó en ese fotograma, como en F3):
   trozos: construir las mallas del mundo (al moverte o al cambiar bloques). Ayuda bajar la distancia de visión.
