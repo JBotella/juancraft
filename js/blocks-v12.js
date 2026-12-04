@@ -1437,6 +1437,16 @@ function shapeCellOk(id, c) {
       Object.assign(BLOCKS[S.lit[k] + f], { item: S.id, towerClock: S.id, interact: 'clockLight', lightSwap: p + f });
       BLOCKS[p + f].lightSwap = S.lit[k] + f;
     } });
+    // Los cantos de cada pieza (arriba, abajo y lados), oscuros como el aro: con la casilla de la esfera en las seis caras,
+    // cada canto sacaba una tira del dibujo (la crema del centro) y en el borde del reloj se veía una franja clara (y con
+    // la esfera encendida, iluminada). El dibujo, solo delante y detrás.
+    for (const p of [...S.pieces, ...S.lit]) for (let f = 0; f < 4; f++) {
+      const d = BLOCKS[p + f], bx = d.boxes[0], b = bx.b, tile = bx.t;
+      const front = b[3] - b[0] < b[5] - b[2] ? (b[0] < 0.5 ? 0 : 1) : (b[2] < 0.5 ? 4 : 5);   // la cara que da a la calle
+      d.tex = [iron, iron, iron, iron, iron, iron];
+      d.tex[front] = d.tex[front ^ 1] = tile;
+      delete bx.t;
+    }
   }
   MOVE12.towerClocks.sort((a, b) => BLOCKS[a].kit.size.localeCompare(BLOCKS[b].kit.size));
 
