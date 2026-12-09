@@ -183,6 +183,7 @@ class Carts {
   placeOn(h, kind) {
     const g = this.g;
     if (kind === undefined) { const it = BLOCKS[g.hotbar[g.slot]]; kind = it && it.cartItem; }
+    if (kind === true || !kind) kind = '';   // (la vagoneta normal: cartItem true. Ojo: en add, true es la de carga)
     if (this.remote) { if (h) this.ask('place', { x: h.x, y: h.y, z: h.z, k: kind === 'tnt' || CART_KINDS.includes(kind) ? kind : '' }); g.swingT = 1; return; }
     const pc = h && this.pieceAt(h.x, h.y, h.z);
     if (!pc) { this.say('La vagoneta va encima de una vía'); return; }

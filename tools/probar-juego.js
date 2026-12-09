@@ -1318,6 +1318,19 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('cascotes: una explosión lanza trozos de lo roto, que vuelan y desaparecen solos', r.n >= 8 && r.vuelan && r.quedan === 0, JSON.stringify(r));
     }
 
+    // ---------- Cada objeto de vagoneta pone la suya ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -8; x < 8; x++) for (let z = -3; z < 3; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -7; x <= 7; x++) c[x + ',1,0'] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset(); const out = {};
+        [['normal', RAIL13.cart], ['carga', RAIL13.bigCart], ['tnt', RAIL13.tntCart], ['loco', RAIL13.loco], ['cannon', RAIL13.cannonCart]].forEach(([k, id], i) => {
+          g.hotbar[g.slot] = id; C.placeOn({ x: ${o.ox} - 6 + i * 3, y: ${o.oy + 1}, z: ${o.oz} });
+          const c = C.list[C.list.length - 1]; out[k] = c ? (c.kind || 'normal') + (c.cargo === B.TNT ? '+tnt' : '') : null; });
+        C.reset(); return out; })()`);
+      comp('cada objeto pone su vagoneta: la normal sin borde de madera, la de carga, la de TNT, la locomotora y la del cañón',
+        r.normal === 'normal' && r.carga === 'big' && r.tnt === 'normal+tnt' && r.loco === 'loco' && r.cannon === 'cannon', JSON.stringify(r));
+    }
+
     // ---------- Vías impulsoras en tira: la energía pasa de una a otra ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
