@@ -563,3 +563,13 @@ input[type=range]:disabled::-webkit-slider-thumb { background: #555; box-shadow:
 #handHint.show { opacity: 1; }
 body:has(#menu:not(.hidden)) #handHint { display: none; }
 #invTip { margin: -6px 0 8px; font-size: 18px; color: #aab; }
+
+/* La tarjeta gráfica no ha vuelto (game.js: glGiveUp): aviso en el centro, con el botón para recargar. */
+.glLostBox {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1000; max-width: 460px;
+  padding: 20px 24px; background: rgba(20, 20, 24, 0.94); border: 2px solid #777; color: #eee; text-align: center;
+  font-family: inherit;
+}
+.glLostBox h2 { margin: 0 0 10px; font-size: 18px; }
+.glLostBox p { margin: 0 0 16px; line-height: 1.4; }
+.glLostBox button { padding: 8px 18px; font: inherit; cursor: pointer; }

@@ -266,7 +266,9 @@ class MeshBuilder {
   toGeometry() { return geometryFromBuffers(this.toBuffers(), false); }
 }
 
-function freeAttributeArray() { this.array = null; }
+// (Con la tarjeta gráfica perdida, «subir» no sube nada: la copia se guarda, para poder subirla de verdad cuando vuelva.)
+let GL_LOST = false;
+function freeAttributeArray() { if (!GL_LOST) this.array = null; }
 
 // Geometría a partir de toBuffers(). free: suelta la copia en memoria en cuanto la tiene la tarjeta gráfica.
 function geometryFromBuffers(m, free) {

@@ -1351,6 +1351,24 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         r.encendida === '11111111111111000000' && r.apagada === '0'.repeat(20) && r.desdeElPrincipio === '111111111000' + '0'.repeat(8) && r.rota === '1111-0000000' + '0'.repeat(8), JSON.stringify(r));
     }
 
+    // ---------- La tarjeta gráfica se pierde y vuelve: el mundo se rehace entero ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) { c[x + ',0,' + z] = B.GRASS; if ((x + z) % 5 === 0) c[x + ',1,' + z] = B.BRICK; }
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await ev(`(() => { const g = __mcrf; g.captureMode = false; g.playing = true; g.player.flying = true; g.player.pos.set(${o.ox} - 10, ${o.oy + 6}, ${o.oz} - 10); return 0; })()`);
+      await juego.fotogramas(20);
+      const vis = `(() => { const g = __mcrf; return g.chunks.chunks.filter((c) => c.solid && c.solid.visible && c.solid.parent).length; })()`;
+      const antes = await ev(vis);
+      await ev(`(window.__lc = __mcrf.renderer.getContext().getExtension('WEBGL_lose_context'), __lc.loseContext(), 0)`);
+      await new Promise((res) => setTimeout(res, 800));
+      const parado = await ev(`!!__mcrf.glDown`);
+      await ev(`(__lc.restoreContext(), 0)`);
+      await new Promise((res) => setTimeout(res, 500)); await juego.fotogramas(60);
+      const despues = await ev(vis), vuelto = await ev(`!__mcrf.glDown && !__mcrf.renderer.getContext().isContextLost()`);
+      await ev(`(__mcrf.playing = false, __mcrf.captureMode = true, 0)`);
+      comp('tarjeta gráfica perdida: el juego espera sin dibujar y, al volver, rehace todo el mundo', antes > 0 && parado && vuelto && despues === antes, JSON.stringify({ antes, parado, vuelto, despues }));
+    }
+
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));
     comp('el juego no da errores', !juego.errores.length);
   } catch (e) {

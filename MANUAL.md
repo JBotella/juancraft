@@ -2361,6 +2361,18 @@ hierro...). Encendida, la flecha se pone roja. Tarda una décima de segundo en c
 - Los cascotes solo se ven: no cambian el mundo ni hacen daño. Con las partículas desactivadas (Opciones > Gráficos) no
   salen. Parámetros: `DEBRIS`, al principio de `js/debris.js`.
 
+### Si la tarjeta gráfica falla
+
+En equipos con poca memoria de vídeo, Windows puede reiniciar la tarjeta gráfica, o esta quedarse sin sitio para el
+mundo. Antes, a veces se quedaba solo el cielo, sin bloques ni texturas. Ahora:
+
+- Si la tarjeta se reinicia, el juego espera sin dibujar y, al volver, rehace el mundo entero. Si no vuelve en
+  8 segundos, guarda la partida y ofrece recargar el juego (vuelves donde estabas).
+- Si la tarjeta se queda sin memoria, o se reinicia más de una vez, el juego baja un paso la distancia de visión, lo
+  avisa y rehace el mundo. Se puede volver a subir en Opciones.
+- Cada vez se apunta en `saves/errores.txt` (qué tarjeta, la distancia, la resolución, los triángulos y la memoria),
+  para saber qué pasó.
+
 ### Pistones (pestaña *Energía → Pistones*)
 
 - **Pistón:** con energía (palanca, botón, placa, sensor, cable o bloque de energía al lado) saca la cabeza y empuja

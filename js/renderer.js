@@ -538,6 +538,12 @@ class ChunkManager {
   }
 
   // La tarjeta gráfica ha perdido su memoria: las mallas ya no tienen copia aquí y hay que rehacerlas.
+  // Sin memoria de vídeo (Game.gpuTrouble): se tiran todas las mallas (también de la tarjeta) y se rehacen.
+  reupload(pos) {
+    for (const c of this.chunks) for (const slot of MESH_SLOTS) if (c[slot]) { this.scene.remove(c[slot]); c[slot].geometry.dispose(); c[slot] = null; }
+    this.rebuildAll(pos);
+  }
+
   contextLost(pos) {
     for (const c of this.chunks) for (const slot of MESH_SLOTS) if (c[slot]) { this.scene.remove(c[slot]); c[slot] = null; }
     this.rebuildAll(pos);

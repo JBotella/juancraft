@@ -270,8 +270,11 @@ class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.autoClear = false;
-    // Las mallas no guardan copia en memoria: si la tarjeta gráfica se reinicia, se rehacen.
-    this.canvas.addEventListener('webglcontextlost', () => { if (this.chunks && this.player) this.chunks.contextLost(this.player.pos); });
+    // Si la tarjeta gráfica se pierde (Windows reinicia el controlador, o se queda sin memoria de vídeo): ver glLost.
+    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.glLost(); });
+    this.canvas.addEventListener('webglcontextrestored', () => this.glBack());
+    try { const gl = this.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); this.gpuName = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { this.gpuName = '?'; }
+    this.startedAt = performance.now();
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY_COLOR);
@@ -4927,7 +4930,8 @@ class Game {
     if (!this.net.isClient) this.updateLogic();
     if (this.powerLater && this.powerLater.length) { const l = this.powerLater; this.powerLater = []; for (const [a, b, c] of l) this.updatePower(a, b, c); }
     if (this.playing) this.checkMines();
-    this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
+    if (!this.glDown) this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
+    this.gpuCheck(dt);
 
     this.visTimer -= dt;
     if (this.visTimer <= 0) { this.visTimer = 0.3; this.chunks.updateVisibility(p.pos, RENDER_DISTANCES[this.renderDist].d); }
@@ -6244,7 +6248,82 @@ class Game {
     downloadBytes(bytes, name + '.png');
   }
 
+  // ---------- La tarjeta gráfica se pierde ----------
+  // Lo decide Windows o el navegador (el controlador se reinicia, la memoria de vídeo se agota...): de golpe no queda
+  // nada en la tarjeta. Las mallas del mundo no guardan copia en memoria (mesher.js: freeAttributeArray), así que no se
+  // pueden volver a subir: se rehacen todas cuando vuelve (glBack). Antes se rehacían en el momento de perderla, se
+  // «subían» a una tarjeta que no estaba, perdían su copia y el mundo se quedaba vacío: solo el cielo, sin bloques.
+  // Mientras no está, el juego espera (sin dibujar); si no vuelve en GL_WAIT segundos, guarda y ofrece recargar.
+  glLost() {
+    if (this.glDown) return;
+    this.glDown = performance.now(); GL_LOST = true;
+    this.glLosses = (this.glLosses || 0) + 1;
+    const ri = this.drawInfo || {}, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) + ' MB' : '?';
+    ErrorLog.report('Tarjeta gráfica perdida (vez ' + this.glLosses + ', a los ' + Math.round((performance.now() - this.startedAt) / 60000) + ' min): ' + this.gpuName +
+      ' · distancia ' + (RENDER_DISTANCES[this.renderDist] || {}).name + ' · resolución ' + CONFIG.graphics.resolution + ' · pantalla ' + innerWidth + 'x' + innerHeight + ' x' + devicePixelRatio +
+      ' · triángulos ' + (ri.triangles || '?') + ' · llamadas ' + (ri.calls || '?') + ' · memoria ' + mem + ' · reflejos ' + (CONFIG.graphics.mirrorReflections ? 'sí' : 'no') + ' · ' + navigator.userAgent);
+    this.toast('La tarjeta gráfica se ha reiniciado: esperando a que vuelva…');
+    clearTimeout(this.glTimer);
+    this.glTimer = setTimeout(() => { if (this.glDown) this.glGiveUp(); }, GL_WAIT * 1000);
+  }
+
+  glBack() {
+    if (!this.glDown) return;
+    this.glDown = 0; GL_LOST = false;
+    clearTimeout(this.glTimer);
+    const o = $('glLostBox'); if (o) o.remove();
+    if (this.chunks && this.player) this.chunks.contextLost(this.player.pos);   // (todas las mallas, de nuevo)
+    ErrorLog.report('Tarjeta gráfica recuperada (vez ' + this.glLosses + '): se rehace el mundo');
+    if (this.glLosses > 1) this.gpuTrouble('se ha reiniciado ' + this.glLosses + ' veces', false);
+    else this.toast('Tarjeta gráfica recuperada');
+  }
+
+  // Cada GPU_CHECK segundos: ¿la tarjeta se ha quedado sin memoria? (Lo grande —las mallas del mundo, la imagen de
+  // texturas— no cabe y no se sube, sin más aviso: quedaba el cielo y el mar, sin bloques ni texturas.)
+  gpuCheck(dt) {
+    this.gpuCheckT = (this.gpuCheckT || GPU_CHECK) - dt;
+    if (this.gpuCheckT > 0 || this.glDown) return;
+    this.gpuCheckT = GPU_CHECK;
+    const gl = this.renderer.getContext();
+    let err, oom = false;
+    for (let i = 0; i < 8 && (err = gl.getError()) !== gl.NO_ERROR; i++) if (err === gl.OUT_OF_MEMORY) oom = true;
+    if (oom) this.gpuTrouble('sin memoria de vídeo', true);
+  }
+
+  // La tarjeta va justa: se apunta (errores.txt), se baja un paso la distancia de visión (se puede volver a subir en
+  // Opciones) y, si hace falta, se rehace el mundo entero (lo que no cupo se quedó vacío).
+  gpuTrouble(why, reupload) {
+    const ri = this.drawInfo || {};
+    ErrorLog.report('Tarjeta gráfica con problemas (' + why + '): ' + this.gpuName + ' · distancia ' + RENDER_DISTANCES[this.renderDist].name + ' · resolución ' + CONFIG.graphics.resolution +
+      ' · triángulos ' + (ri.triangles || '?') + ' · a los ' + Math.round((performance.now() - this.startedAt) / 60000) + ' min');
+    const was = RENDER_DISTANCES[this.renderDist].name;
+    if (this.renderDist < RENDER_DISTANCES.length - 1) {
+      this.renderDist++;
+      this.applyRenderDistance();
+      CONFIG.game.renderDistance = RENDER_DISTANCES[this.renderDist].name;
+      Settings.save();
+    }
+    if (reupload && this.chunks && this.player) this.chunks.reupload(this.player.pos);
+    const now = RENDER_DISTANCES[this.renderDist].name;
+    this.toast('La tarjeta gráfica va justa (' + why + ')' + (now !== was ? ': distancia de visión bajada a ' + now + ' (se puede cambiar en Opciones)' : '. Prueba a bajar la resolución en Opciones > Gráficos'));
+  }
+
+  // No ha vuelto: se guarda la partida y se ofrece recargar el juego (la partida sigue donde estaba).
+  async glGiveUp() {
+    ErrorLog.report('Tarjeta gráfica: no ha vuelto en ' + GL_WAIT + ' s; se ofrece recargar');
+    let saved = false;
+    try { if (this.world && this.saveId && !this.net.isClient) { await this.saveAs(this.saveId, this.saveName, true); saved = true; } } catch (e) { /* se avisa abajo */ }
+    if (document.exitPointerLock) document.exitPointerLock();
+    const box = document.body.appendChild(el('div', 'glLostBox')); box.id = 'glLostBox';
+    box.appendChild(el('h2', '', 'La tarjeta gráfica ha dejado de responder'));
+    box.appendChild(el('p', '', (saved ? 'La partida está guardada. ' : this.net.isClient ? '' : 'No se ha podido guardar la partida. ') +
+      'Al recargar, el juego vuelve donde estabas. Si pasa a menudo, baja la distancia de visión o la resolución en Opciones > Gráficos.'));
+    const b = box.appendChild(el('button', '', 'Recargar el juego'));
+    b.onclick = () => location.reload();
+  }
+
   render() {
+    if (this.glDown) return;   // (sin tarjeta gráfica no hay nada que dibujar: glLost)
     this.renderer.clear();
     if (this.chunks) { this.chunks.updateOcclusion(this.camera.position); this.chunks.sortGlass(this.camera.position); }
     this.renderer.render(this.scene, this.camera);
@@ -6280,6 +6359,9 @@ function hollowOf(boxes) {
 
 // ---------- Registro de errores ----------
 // Todo error del juego se anota en saves/errores.txt (el mismo error, como mucho una vez por minuto).
+const GPU_CHECK = 2;  // cada cuántos segundos se mira si la tarjeta gráfica se ha quedado sin memoria (gpuCheck)
+const GL_WAIT = 8;   // segundos que se espera a que vuelva la tarjeta gráfica antes de ofrecer recargar (glLost)
+
 const ErrorLog = {
   seen: new Map(),
   report(text) {

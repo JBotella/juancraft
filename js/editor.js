@@ -829,7 +829,9 @@ function openCharacterDialog(g) {
   av.group.visible = true; av.label.visible = false; av.group.rotation.y = Math.PI; // de frente
   let alive = true;
   const spin = () => { if (!alive) return; if ($('dialog').classList.contains('hidden')) { stop(); return; } av.group.rotation.y += 0.012; rd.render(scene, cam); requestAnimationFrame(spin); };
-  const stop = () => { alive = false; av.dispose(scene); rd.dispose(); };
+  // (forceContextLoss: suelta de verdad su WebGL. Solo con dispose seguía vivo, y abriendo esta ventana muchas veces se
+  // pasaba del máximo del navegador, que entonces mata el más antiguo: el del juego.)
+  const stop = () => { alive = false; av.dispose(scene); rd.dispose(); rd.forceContextLoss(); };
   const changed = () => {
     av.setLook(look);
     try { localStorage.setItem(LOOK_STORE, JSON.stringify(look)); } catch (e) { /* sin almacenamiento */ }
