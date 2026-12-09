@@ -34,9 +34,10 @@ async function abrirJuego({ ancho = 1280, alto = 800, partida, bloques } = {}) {
   if (bloques) { fs.mkdirSync(path.join(tmp, 'partidas'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'partidas', 'bloques.json'), JSON.stringify(bloques)); }
   // (Puertos de otro rango que los de las pruebas: si se lanzan a la vez, no se pisan.)
   const port = 16000 + Math.floor(Math.random() * 1000), dport = 17000 + Math.floor(Math.random() * 1000);
-  let srv, nav, ws;
+  let srv, nav;
+  const socks = [];
   const cerrar = async () => {
-    try { ws && ws.close(); } catch (e) { /* nada */ }
+    for (const w of socks) try { w.close(); } catch (e) { /* nada */ }
     try { nav && nav.kill(); } catch (e) { /* nada */ }
     try { srv && srv.kill(); } catch (e) { /* nada */ }
     await esperar(500);
@@ -50,36 +51,55 @@ async function abrirJuego({ ancho = 1280, alto = 800, partida, bloques } = {}) {
     // 2) El navegador, sin ventana; WebGL por software (SwiftShader): va en cualquier equipo, aunque más despacio.
     nav = spawn(navegador(), ['--headless=new', '--remote-debugging-port=' + dport, '--user-data-dir=' + path.join(tmp, 'perfil'),
       '--window-size=' + ancho + ',' + alto, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--no-first-run',
-      '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', 'http://127.0.0.1:' + port + '/?captura'], { stdio: 'ignore' });
+      '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows', 'http://127.0.0.1:' + port + '/?captura'], { stdio: 'ignore' });
     let page;
     for (let i = 0; i < 100 && !page; i++) {
       try { page = JSON.parse((await pedir(dport, '/json/list')).body).find((t) => t.type === 'page' && /captura/.test(t.url)); } catch (e) { /* aún no */ }
       if (!page) await esperar(100);
     }
     if (!page) throw new Error('el navegador no arranca');
-    // 3) Protocolo de depuración del navegador.
-    ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('no se puede hablar con el navegador')); });
-    let n = 0; const pend = new Map(), errores = [];
-    ws.onmessage = (m) => {
-      const d = JSON.parse(m.data);
-      if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
-      if (d.method === 'Runtime.exceptionThrown') errores.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
-      if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errores.push(d.params.args.map((a) => a.value || a.description).join(' '));
+    // 3) Protocolo de depuración del navegador (de una pestaña).
+    const conectar = async (pg) => {
+      const ws1 = new WebSocket(pg.webSocketDebuggerUrl);
+      socks.push(ws1);
+      await new Promise((r, j) => { ws1.onopen = r; ws1.onerror = () => j(new Error('no se puede hablar con el navegador')); });
+      let n = 0; const pend = new Map(), errores = [];
+      ws1.onmessage = (m) => {
+        const d = JSON.parse(m.data);
+        if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+        if (d.method === 'Runtime.exceptionThrown') errores.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
+        if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errores.push(d.params.args.map((x) => x.value || x.description).join(' '));
+      };
+      const send = (method, params = {}) => new Promise((r) => { const i = ++n; pend.set(i, r); ws1.send(JSON.stringify({ id: i, method, params })); });
+      const ev = async (expression) => {
+        const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (r.result && r.result.exceptionDetails) throw new Error('en el juego: ' + (r.result.exceptionDetails.exception ? r.result.exceptionDetails.exception.description : r.result.exceptionDetails.text));
+        return r.result && r.result.result ? r.result.result.value : undefined;
+      };
+      await send('Runtime.enable');
+      await send('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: false });
+      for (let i = 0; i < 300 && !(await ev('!!window.__capturaLista')); i++) await esperar(100);
+      if (!(await ev('!!window.__capturaLista'))) throw new Error('el juego no arranca en modo captura' + (errores.length ? ': ' + errores[0] : ''));
+      const fotogramas = (k) => ev('new Promise((r) => { let n = 0; const f = () => (++n >= ' + k + ' ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })');
+      const captura = async (file) => { const sc = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(sc.result.data, 'base64')); return file; };
+      return { ev, send, errores, fotogramas, captura };
     };
-    const send = (method, params = {}) => new Promise((r) => { const i = ++n; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-    const ev = async (expression) => {
-      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-      if (r.result && r.result.exceptionDetails) throw new Error('en el juego: ' + (r.result.exceptionDetails.exception ? r.result.exceptionDetails.exception.description : r.result.exceptionDetails.text));
-      return r.result && r.result.result ? r.result.result.value : undefined;
+    const { ev, send, errores, fotogramas, captura } = await conectar(page);
+    // Otra pestaña con el juego, en el mismo servidor (para probar el juego en red: anfitrión e invitado).
+    // (En otra ventana: una pestaña de fondo no se dibuja, y el juego de esa pestaña se pararía.)
+    const otraPestana = async () => {
+      const r = await send('Target.createTarget', { url: 'http://127.0.0.1:' + port + '/?captura&otra', newWindow: true, background: false });
+      let pg;
+      for (let i = 0; i < 100 && !pg; i++) {
+        try { pg = JSON.parse((await pedir(dport, '/json/list')).body).find((t) => t.id === r.result.targetId); } catch (e) { /* aún no */ }
+        if (!pg) await esperar(100);
+      }
+      if (!pg) throw new Error('no se abre la otra ventana');
+      return conectar(pg);
     };
-    await send('Runtime.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: false });
-    for (let i = 0; i < 300 && !(await ev('!!window.__capturaLista')); i++) await esperar(100);
-    if (!(await ev('!!window.__capturaLista'))) throw new Error('el juego no arranca en modo captura' + (errores.length ? ': ' + errores[0] : ''));
-    const fotogramas = (k) => ev('new Promise((r) => { let n = 0; const f = () => (++n >= ' + k + ' ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })');
     return {
-      ev, send, errores, fotogramas, cerrar, carpeta: path.join(tmp, 'partidas'),
+      ev, send, errores, fotogramas, cerrar, otraPestana, carpeta: path.join(tmp, 'partidas'),
       escena: (cells, opts = {}) => ev('__mcrf.captureScene(' + JSON.stringify(Object.assign({ cells }, opts)) + ')'),
       // Abre la partida copiada (sin interfaz, de día), para mirarla con juego.ev("__mcrf.captureView(...)").
       abrirPartida: async () => {
@@ -90,7 +110,7 @@ async function abrirJuego({ ancho = 1280, alto = 800, partida, bloques } = {}) {
           g.hotbar = g.hotbar.map(() => 0); g.updateHotbar(); if (!g.photoMode) g.togglePhotoMode();
         })()`);
       },
-      captura: async (file) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(s.result.data, 'base64')); return file; },
+      captura,
     };
   } catch (e) {
     await cerrar();

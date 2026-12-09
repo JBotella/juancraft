@@ -299,12 +299,22 @@ despejado, y saca 4 vistas alrededor más una de cerca. Con `--fotogramas`, adem
 (para ver si una animación se mueve). Deja las imágenes en la carpeta temporal (`juancraft-capturas`) y escribe sus
 rutas. Usa WebGL por software: va en cualquier equipo, aunque tarda unos segundos.
 
+## `node tools\probar-vagonetas-red.js`
+
+Prueba las **vagonetas en multijugador** (`js\carts.js` y `js\net.js`) en el juego de verdad: abre dos ventanas en el
+mismo servidor, una de anfitrión y otra de invitado, y comprueba que el invitado ve las del anfitrión y puede poner
+una, empujarla, cargar la de carga, montarse y conducir (la mueve el anfitrión con sus mandos), bajarse y quitarla, y
+que el otro lo ve todo. También que el invitado pone y arranca una locomotora, dispara la vagoneta cañón (el anfitrión
+ve el proyectil) y manda un ascensor de plataforma al piso siguiente. Tarda unos 30 segundos.
+
 ## `node tools\probar-juego.js`
 
 Comprobaciones en el **juego de verdad** (Chrome o Edge sin ventana, como `capturar.js`): lo que necesita el juego
 entero y no se puede probar solo con los bloques. Que un surtidor o una barandilla se redibujan cuando cambia algo
 lejos (en otro trozo del mundo) del que depende su forma; sentarse en bancos, taburetes y tronos (altura, hacia dónde
-se mira, el muñeco sentado, levantarse, que agachado no sienta); y que el sonido del agua y del fuego suena sin errores.
+se mira, el muñeco sentado, levantarse, que agachado no sienta); que el sonido del agua y del fuego suena sin errores; y
+las vagonetas, las puertas lógicas (sus tablas de verdad), la locomotora (estación), la vagoneta cañón, el ascensor de
+plataforma y los cascotes de las explosiones.
 Tarda unos segundos.
 
 ## `node tools\comparar-capturas.js [--guardar] [escenas...]`
@@ -319,7 +329,8 @@ las nuevas como referencia. Tarda unos 20 segundos. Las referencias valen para e
 ## `tools\navegador.js`
 
 No se ejecuta: es lo que abre el juego en el navegador sin ventana (servidor con partidas temporales, protocolo de
-depuración del navegador, modo `?captura`) para `capturar.js`, `probar-juego.js` y `comparar-capturas.js`.
+depuración del navegador, modo `?captura`) para `capturar.js`, `probar-juego.js`, `probar-vagonetas-red.js` y `comparar-capturas.js`.
+Con `otraPestana()` abre otra ventana del juego en el mismo servidor (para probar el juego en red).
 `capturar.js --quieto` saca las capturas sin nada que se mueva.
 
 Escenas de puertas para las capturas: `puertas` (las de palacio, solas, dobles y de tres de alto, en una pared de piedra

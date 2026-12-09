@@ -863,6 +863,481 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('planta de jardín: con clic encima se apila otra igual, que se sostiene en la de abajo (y sin ella, no)', r.arriba && r.sostiene && !r.sola, JSON.stringify(r));
     }
 
+    // ---------- Vías y vagonetas (versión 13): curvas de un clic (con peralte), cuestas, conducir, guardar ----------
+    {
+      const o = await ev(`(async () => {
+        const c = {}, R = RAIL13.rail;
+        for (let x = -6; x < 24; x++) for (let z = -14; z < 12; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 1; z < 9; z++) c['0,1,' + z] = R;                       // recta hacia el norte...
+        for (let x = 13; x < 24; x++) for (let z = -6; z < 0; z++) c[x + ',1,' + z] = B.STONE;   // (el escalón de la cuesta)
+        for (let x = 3; x < 9; x++) c[x + ',1,-2'] = R;                      // ...recta hacia el este tras la curva...
+        for (let x = 13; x < 20; x++) c[x + ',2,-2'] = R;                    // ...y arriba, tras la cuesta suave
+        return await __mcrf.captureScene({ cells: c });
+      })()`);
+      await juego.fotogramas(5);
+      const W = (x, y, z) => [x + o.ox, y + o.oy, z + o.oz], S = (a) => JSON.stringify(a);
+      // Curva peraltada (a la derecha) y cuesta suave, puestas de un clic como lo haría el jugador.
+      const puesto = await ev(`(() => { const g = __mcrf, w = g.world, n = (q) => BLOCKS.findIndex((d) => d && d.name === q);
+        const pon = (name, at, dir) => { g.hotbar[g.slot] = n(name); g.lastDir = dir; const [x, y, z] = at; g.target = { x, y: y - 1, z, id: w.get(x, y - 1, z), n: [0, 1, 0], t: 1 }; g.targetCart = null; g.player.sneaking = false; g.placeBlock(); };
+        pon('Curva peraltada de radio 2,5 a la derecha', ${S(W(0, 1, 0))}, { x: 0, y: 0, z: -1 });
+        pon('Cuesta suave de vía (sube 1 en 4)', ${S(W(9, 1, -2))}, { x: 1, y: 0, z: 0 });
+        const k = (x, y, z) => !!BLOCKS[w.get(x, y, z)].trackKit;
+        return { curva: k(...${S(W(0, 1, 0))}) && k(...${S(W(2, 1, -2))}), cuesta: k(...${S(W(9, 1, -2))}) && k(...${S(W(12, 1, -2))}) }; })()`);
+      comp('vías: la curva peraltada y la cuesta suave se ponen de un clic, hacia donde miras', puesto.curva && puesto.cuesta, JSON.stringify(puesto));
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, pc = C.pieceAt(...${S(W(0, 1, 7))}); const c = C.add(pc, 0.5); c.v = -9;
+        let beta = 0; for (let i = 0; i < 900; i++) { C.step(c, 1 / 60, null); beta = Math.max(beta, Math.abs(c.beta)); }
+        const out = { x: +(c.x - ${o.ox}).toFixed(2), y: +(c.y - ${o.oy}).toFixed(2), z: +(c.z - ${o.oz}).toFixed(2), v: c.v, beta: +(beta * 180 / Math.PI).toFixed(1) };
+        C.remove(c); return out; })()`);
+      comp('vagoneta: recorre la recta, la curva peraltada (inclinada en medio) y sube la cuesta suave hasta la vía de arriba',
+        r.x >= 13 && r.x <= 20 && r.y > 2 && r.y < 2.3 && r.z === -1.5 && r.v === 0 && r.beta > 10, JSON.stringify(r));
+      // Subirse, empujar con W, la vista inclinada en la curva, bajarse; guardar y cargar.
+      const m = await ev(`(() => { const g = __mcrf, C = g.carts, pc = C.pieceAt(...${S(W(0, 1, 7))}); const c = C.add(pc, 0.5);
+        C.mount(c); g.lastDir = { x: 0, y: 0, z: -1 }; g.player.yaw = 0; let roll = 0;
+        for (let i = 0; i < 240; i++) { C.drive(1 / 60, { forward: i < 50 }); roll = Math.max(roll, Math.abs(C.viewRoll(g.player.yaw))); }
+        const lleva = Math.hypot(g.player.pos.x - c.x, g.player.pos.z - c.z) < 0.3, avanzo = c.z < ${o.oz + 7};
+        C.drive(1, { sneak: true }); const bajado = !C.riding;
+        const guardado = C.serialize(); C.load(guardado);
+        return { lleva, avanzo, roll: +roll.toFixed(3), bajado, guardadas: guardado.length, cargadas: C.list.length }; })()`);
+      comp('vagoneta: te subes, W la empuja y te lleva, la vista se inclina con el peralte, Mayús te baja; se guarda y se carga',
+        m.lleva && m.avanzo && m.roll > 0.05 && m.bajado && m.guardadas === 1 && m.cargadas === 1, JSON.stringify(m));
+      // Romper una pieza de la curva la quita entera.
+      const q = await ev(`(() => { const g = __mcrf, w = g.world, [x, y, z] = ${S(W(1, 1, -2))}; const antes = w.get(x, y, z);
+        g.target = { x, y, z, id: antes, n: [0, 1, 0], t: 1 }; g.targetCart = null; g.targetMob = null; g.player.sneaking = false; g.breakBlock();
+        let quedan = 0; for (let a = -1; a < 4; a++) for (let b = -4; b < 2; b++) if (BLOCKS[w.get(${o.ox} + a, ${o.oy + 1}, ${o.oz} + b)].trackKit) quedan++;
+        return { era: !!BLOCKS[antes].trackKit, quedan }; })()`);
+      comp('vías: al romper una pieza de una curva de un clic se quita la curva entera', q.era && q.quedan === 0, JSON.stringify(q));
+      await ev('__mcrf.carts.reset()');
+    }
+
+    // ---------- Pistones (versión 13): empujan una fila, vuelven sin energía; el pegajoso se trae el bloque ----------
+    {
+      const o = await ev(`(() => { const c = {}; for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
+        c['-4,1,-2'] = PISTON13.kinds[0].ret; c['-3,1,-2'] = B.BRICK; c['-2,1,-2'] = B.PLANKS; c['-1,1,-2'] = B.STONE;
+        c['-4,1,1'] = PISTON13.kinds[1].ret; c['-3,1,1'] = B.BRICK; c['-4,1,3'] = PISTON13.kinds[0].ret; c['-3,1,3'] = B.BEDROCK;
+        return __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, n = (x, y, z) => w.get(x + ${o.ox}, y + ${o.oy}, z + ${o.oz});
+        const fila = (z) => [-4, -3, -2, -1, 0].map((x) => n(x, 1, z));
+        const luz = (z, on) => { const p = [-4 + ${o.ox}, 2 + ${o.oy}, z + ${o.oz}]; g.setBlock(...p, on ? POWER7.block : 0); g.updatePower(...p); };
+        const ini = [fila(-2), fila(1), fila(3)];
+        luz(-2, 1); luz(1, 1); luz(3, 1); const on = [fila(-2), fila(1), fila(3)];
+        luz(-2, 0); luz(1, 0); luz(3, 0); const off = [fila(-2), fila(1), fila(3)];
+        const K = PISTON13.kinds;
+        return {
+          empuja: on[0][0] === K[0].ext && on[0][1] === K[0].head && on[0].slice(2).join() === ini[0].slice(1, 4).join(),
+          vuelve: off[0][0] === K[0].ret && off[0][1] === 0 && off[0].slice(2).join() === ini[0].slice(1, 4).join(),
+          pegajoso: on[1][2] === B.BRICK && off[1][0] === K[1].ret && off[1][1] === B.BRICK && off[1][2] === 0,
+          rocaMadre: on[2].join() === ini[2].join(),
+        }; })()`);
+      comp('pistones: empuja la fila de 3, vuelve sin energía; el pegajoso se trae el bloque; la roca madre no se mueve',
+        r.empuja && r.vuelve && r.pegajoso && r.rocaMadre, JSON.stringify(r));
+    }
+
+    // ---------- Vía impulsora, choques entre vagonetas y pistón que empuja una vagoneta (versión 13) ----------
+    {
+      const o = await ev(`(async () => {
+        const c = {}, R = RAIL13.rail;
+        for (let x = -2; x < 30; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = 0; x < 24; x++) c[x + ',1,0'] = R;                      // fila de la estación: vía con una impulsora en x = 12
+        c['12,1,0'] = RAIL13.boost + 1;
+        for (let x = 0; x < 24; x++) c[x + ',1,3'] = R;                      // fila de los choques
+        for (let x = 0; x < 4; x++) c[x + ',1,-3'] = R;                      // fila del pistón: la vía acaba en x = 4...
+        c['5,1,-3'] = PISTON13.kinds[0].ret + 1;                              // ...y el pistón mira hacia ella (hacia x-)
+        return await __mcrf.captureScene({ cells: c });
+      })()`);
+      await juego.fotogramas(5);
+      const W = (x, y, z) => [x + o.ox, y + o.oy, z + o.oz], S = (a) => JSON.stringify(a);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, w = g.world; C.reset();
+        const run = (c, n) => { for (let i = 0; i < n; i++) { C.step(c, 1 / 60, null); } };
+        // Estación: llega a 5 bloques/s y se para en la impulsora apagada; al darle energía sale lanzada.
+        const a = C.add(C.pieceAt(...${S(W(2, 1, 0))}), 0.5); a.v = 5; run(a, 240);
+        const parada = { x: +(a.x - ${o.ox}).toFixed(2), v: a.v };
+        const pb = ${S(W(12, 1, 1))}; g.setBlock(...pb, POWER7.block); g.updatePower(...pb);
+        const encendida = BLOCKS[w.get(...${S(W(12, 1, 0))})].boostRail.on;
+        a.v = 0; run(a, 120); const sale = { x: +(a.x - ${o.ox}).toFixed(2), v: +a.v.toFixed(2) };
+        C.remove(a);
+        // Choque: una a 6 contra otra parada.
+        const b1 = C.add(C.pieceAt(...${S(W(2, 1, 3))}), 0.5), b2 = C.add(C.pieceAt(...${S(W(8, 1, 3))}), 0.5); b1.v = 6;
+        for (let i = 0; i < 90; i++) { C.step(b1, 1 / 60, null); C.step(b2, 1 / 60, null); C.collide([b1, b2]); }
+        const choque = { v1: +b1.v.toFixed(2), v2: +b2.v.toFixed(2), sep: +Math.abs(b2.x - b1.x).toFixed(2) };
+        C.remove(b1); C.remove(b2);
+        // Pistón: la vagoneta parada al final de la vía; al salir la cabeza, la empuja hacia x-.
+        const d = C.add(C.pieceAt(...${S(W(3, 1, -3))}), 0.9);
+        const pp = ${S(W(5, 2, -3))}; g.setBlock(...pp, POWER7.block); g.updatePower(...pp);
+        const piston = { v: d.v };
+        C.remove(d);
+        return { parada, encendida, sale, choque, piston }; })()`);
+      comp('vía impulsora: apagada, la vagoneta se para encima (estación); encendida, la lanza y la acelera',
+        Math.abs(r.parada.x - 12.5) < 0.6 && r.parada.v === 0 && r.encendida && r.sale.x > 14 && Math.abs(r.sale.v) > 3, JSON.stringify(r.parada) + ' ' + JSON.stringify(r.sale));
+      comp('vagonetas: al chocar, la que iba deprisa le pasa casi toda su velocidad a la parada y no se meten una en otra',
+        r.choque.v2 > 3.5 && r.choque.v1 < 2 && r.choque.sep >= 0.9, JSON.stringify(r.choque));
+      comp('pistón: al salir la cabeza empuja la vagoneta que toca, por la vía', r.piston.v <= -7, JSON.stringify(r.piston));
+      await ev('__mcrf.carts.reset()');
+    }
+
+    // ---------- Vagoneta: la vista gira con ella en las curvas; sin límite de 50 km/h (la frena el aire) ----------
+    {
+      const r = await ev(`(async () => {
+        const c = {}, R = RAIL13.rail, n = (q) => BLOCKS.findIndex((d) => d && d.name === q);
+        for (let x = -30; x < 30; x++) for (let z = -30; z < 30; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 1; z < 20; z++) c['0,1,' + z] = R;
+        const o = await __mcrf.captureScene({ cells: c }), g = __mcrf;
+        g.hotbar[g.slot] = n('Curva peraltada de radio 5,5 a la derecha'); g.lastDir = { x: 0, y: 0, z: -1 };
+        g.target = { x: o.ox, y: o.oy, z: o.oz, id: B.STONE, n: [0, 1, 0], t: 1 }; g.targetCart = null; g.player.sneaking = false; g.placeBlock();
+        for (let x = 6; x < 28; x++) g.setBlock(o.ox + x, o.oy + 1, o.oz - 5, R);
+        const C = g.carts; C.reset(); const ct = C.add(C.pieceAt(o.ox, o.oy + 1, o.oz + 18), 0.5);
+        C.mount(ct); g.player.yaw = 0.3;
+        for (let i = 0; i < 600; i++) C.drive(1 / 60, { forward: true });
+        const giro = g.player.yaw - 0.3; C.drive(1, { sneak: true }); C.reset();
+        return { giro: +giro.toFixed(3), puntaW: Math.round(Math.sqrt((CART.push - CART.friction) / CART.drag) * 3.6), tope: Math.round(CART.maxSpeed * 3.6) };
+      })()`);
+      comp('vagoneta: la vista gira con ella (un cuarto de vuelta en la curva) y la velocidad no se corta en 50 km/h',
+        Math.abs(r.giro + Math.PI / 2) < 0.02 && r.puntaW > 100 && r.tope > 150, JSON.stringify(r));
+    }
+
+    // ---------- Vagonetas enganchadas (tren): van juntas a su distancia, se guardan y se desenganchan ----------
+    {
+      const r = await ev(`(async () => {
+        const c = {}; for (let x = -12; x < 12; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -11; x < 12; x++) c[x + ',1,0'] = RAIL13.rail;
+        const o = await __mcrf.captureScene({ cells: c }), C = __mcrf.carts; C.reset();
+        const mk = (x) => C.add(C.pieceAt(o.ox + x, o.oy + 1, o.oz), 0.5);
+        const a = mk(-8), b = mk(-6), d = mk(-4);
+        C.coupleClick(a); C.coupleClick(b); C.coupleClick(b); C.coupleClick(d);
+        a.v = 9; let gap = [9, 0];
+        for (let i = 0; i < 90; i++) { C.update(1 / 60); if (i > 45) for (const [p, q] of [[a, b], [b, d]]) { const g = Math.hypot(p.x - q.x, p.z - q.z); gap = [Math.min(gap[0], g), Math.max(gap[1], g)]; } }
+        const vel = [a.v, b.v, d.v].map((v) => +v.toFixed(2));
+        const saved = C.serialize(); C.load(saved);
+        const cargados = C.list.map((x) => x.links.length).join();
+        C.coupleClick(C.list[0]); C.coupleClick(C.list[1]);
+        const sueltos = C.list.map((x) => x.links.length).join();
+        C.reset();
+        return { vel, gap: gap.map((g) => +g.toFixed(2)), cargados, sueltos };
+      })()`);
+      comp('vagonetas enganchadas: van juntas a la misma velocidad y a su distancia; se guardan, se cargan y se desenganchan',
+        Math.abs(r.vel[0] - r.vel[1]) < 0.05 && Math.abs(r.vel[1] - r.vel[2]) < 0.05 && r.vel[0] > 2 && r.gap[0] > 1.25 && r.gap[1] < 1.35
+        && r.cargados === '1,2,1' && r.sueltos === '0,1,1', JSON.stringify(r));
+    }
+
+    // ---------- Vagonetas cargadas y con TNT (versión 13) ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -12; x < 13; x++) { c[x + ',1,0'] = RAIL13.rail; c[x + ',1,6'] = RAIL13.rail; c[x + ',1,-6'] = RAIL13.rail; }
+        c['0,1,-6'] = RAIL13.boost + 1; c['0,1,-5'] = POWER7.block;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, w = g.world; C.reset();
+        const mk = (x, z, cargo) => C.add(C.pieceAt(${o.ox} + x, ${o.oy + 1}, ${o.oz} + z), 0.5, cargo);
+        const out = {};
+        const a = mk(-4, 0); g.hotbar[g.slot] = B.BRICK; C.cargoClick(a);
+        out.cargada = a.cargo === B.BRICK && !!a.cargoMesh;
+        C.mount(a); out.noSube = !C.riding;
+        const e = mk(-8, 0); e.v = 6; for (let i = 0; i < 60; i++) C.update(1 / 60);
+        out.choque = [+e.v.toFixed(2), +a.v.toFixed(2)];
+        a.v = 0; e.v = 0;
+        C.load(C.serialize());
+        const a2 = C.list.find((c) => c.cargo === B.BRICK); out.guardada = !!a2;
+        const ax = Math.floor(a2.x), az = Math.floor(a2.z); C.cargoClick(a2);
+        out.descargada = a2.cargo === 0 && [[ax, az + 1], [ax, az - 1]].some(([x, z]) => w.get(x, ${o.oy + 1}, z) === B.BRICK);
+        C.reset();
+        const t1 = mk(-8, 6, B.TNT); mk(4, 6); t1.v = 9;
+        for (let i = 0; i < 120; i++) C.update(1 / 60);
+        out.tntChoque = C.list.length === 1 && w.get(${o.ox} + 3, ${o.oy + 1}, ${o.oz} + 6) !== RAIL13.rail;
+        C.reset();
+        g.updatePower(${o.ox}, ${o.oy + 1}, ${o.oz} - 5);
+        const t3 = mk(-4, -6, B.TNT); t3.v = 3; let lit = false;
+        for (let i = 0; i < 300 && C.list.length; i++) { C.update(1 / 60); lit = lit || t3.fuse > 0; }
+        out.tntImpulsora = lit && C.list.length === 0;
+        C.reset();
+        const t4 = mk(8, 0, B.TNT); mk(10, 0, B.TNT);
+        C.light(t4, 0.01); for (let i = 0; i < 120 && C.list.length; i++) C.update(1 / 60);
+        out.cadena = C.list.length === 0;
+        C.reset();
+        return out; })()`);
+      comp('vagonetas: se cargan con Ctrl + clic derecho (pesan más, no te subes), se guardan y descargan al lado de la vía',
+        r.cargada && r.noSube && r.choque[0] < 0.5 && r.choque[1] > 2.5 && r.guardada && r.descargada, JSON.stringify(r));
+      comp('vagoneta con TNT: estalla al chocar fuerte, la impulsora encendida le enciende la mecha y estallan en cadena',
+        r.tntChoque && r.tntImpulsora && r.cadena, JSON.stringify(r));
+    }
+
+    // ---------- Vagonetas con otros explosivos: mina, perforadora con el detonador, incendiaria ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -14; z < 14; z++) for (let y = -10; y < 1; y++) c[x + ',' + y + ',' + z] = B.STONE;
+        for (let x = -12; x < 13; x++) for (const z of [-10, -5, 5]) c[x + ',1,' + z] = RAIL13.rail;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, w = g.world, id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.explosive); C.reset();
+        const mk = (x, z, cargo) => C.add(C.pieceAt(${o.ox} + x, ${o.oy + 1}, ${o.oz} + z), 0.5, cargo);
+        const run = (n) => { for (let i = 0; i < n && C.list.length; i++) C.update(1 / 60); };
+        const out = {};
+        const m = mk(-8, -10, id('Mina')); mk(-6, -10); m.v = 2; run(120); out.mina = !C.list.includes(m); C.reset();
+        const d = mk(0, -5, id('Carga perforadora')), dx = Math.floor(d.x), dz = Math.floor(d.z);
+        out.detonador = C.detonator(${o.ox}, ${o.oy + 1}, ${o.oz}, 24); run(200);
+        out.hondo = 0; for (let y = ${o.oy}; y > ${o.oy - 10}; y--) if (w.get(dx, y, dz) === 0) out.hondo++;
+        C.reset();
+        const f = mk(-10, 5, id('Bomba incendiaria')); mk(2, 5); f.v = 9; run(200);
+        out.fuego = 0; for (let x = -14; x < 14; x++) for (let z = -2; z < 12; z++) for (let y = 0; y < 4; y++) if (w.get(${o.ox} + x, ${o.oy} + y, ${o.oz} + z) === B.FIRE) out.fuego++;
+        C.reset();
+        return out; })()`);
+      comp('vagonetas con explosivos: la mina estalla con un golpe flojo, el detonador enciende la perforadora (pozo) y la incendiaria prende fuego',
+        r.mina && r.detonador === 1 && r.hondo >= 8 && r.fuego > 5, JSON.stringify(r));
+    }
+
+    // ---------- Vagonetas con fuegos artificiales: el detonador los lanza desde la vagoneta, que queda vacía ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset(); g.rockets = [];
+        const bat = BLOCKS.findIndex((d) => d && d.firework && d.firework.shots > 1), cohete = BLOCKS.findIndex((d) => d && d.firework && d.firework.shots === 1);
+        const a = C.add(C.pieceAt(${o.ox} - 6, ${o.oy + 1}, ${o.oz}), 0.5, bat), b = C.add(C.pieceAt(${o.ox} + 6, ${o.oy + 1}, ${o.oz}), 0.5, cohete); a.v = 3;
+        const n = C.detonator(${o.ox}, ${o.oy + 1}, ${o.oz}, 24); let cohetes = 0;
+        for (let i = 0; i < 600; i++) { C.update(1 / 60); g.updateFireworks(1 / 60); cohetes = Math.max(cohetes, g.rockets.length); }
+        const out = { n, cohetes, vaciaA: a.cargo === 0, vaciaB: b.cargo === 0, quedan: C.list.length }; C.reset(); return out; })()`);
+      comp('vagonetas con fuegos artificiales: el detonador los lanza desde la vagoneta y quedan vacías (sin romperse)',
+        r.n === 2 && r.cohetes >= 2 && r.vaciaA && r.vaciaB && r.quedan === 2, JSON.stringify(r));
+    }
+
+    // ---------- Empujar una vagoneta andando (es maciza: por detrás la empujas, por un lado no la atraviesas, encima de pie) ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = -7; z < 8; z++) c['0,1,' + z] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, p = g.player, w = g.world; C.reset(); p.flying = false;
+        const ctl = { forward: true, back: false, left: false, right: false, jump: false, sneak: false, sprint: false };
+        const walk = (n) => { for (let i = 0; i < n; i++) { p.update(1 / 60, ctl, w); C.collidePlayer(); C.update(1 / 60); } };
+        const c = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz} + 2), 0.5), z0 = c.z;
+        p.pos.set(${o.ox} + 0.5, ${o.oy + 1}, ${o.oz} + 5.5); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0; walk(90);
+        const detras = { avanzo: +(z0 - c.z).toFixed(2), pegado: +(p.pos.z - c.z).toFixed(2) };
+        C.reset(); const d = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz}), 0.5);
+        p.pos.set(${o.ox} + 3.5, ${o.oy + 1}, ${o.oz} + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI / 2; walk(90);
+        const lado = { x: +(p.pos.x - ${o.ox}).toFixed(2), quieta: d.v === 0 };
+        p.pos.set(d.x, d.y + 2, d.z); p.vel.set(0, 0, 0); ctl.forward = false; walk(60);
+        const encima = +(p.pos.y - d.y).toFixed(2);
+        C.reset(); return { detras, lado, encima }; })()`);
+      comp('vagoneta maciza: andando por detrás la empujas, por un lado no la atraviesas y encima te quedas de pie',
+        r.detras.avanzo > 3 && r.detras.pegado < 1.1 && r.lado.x > 1.25 && r.lado.quieta && Math.abs(r.encima - 0.75) < 0.05, JSON.stringify(r));
+    }
+
+    // ---------- Vía impulsora encendida: la que llega deprisa sale más deprisa (no se queda en la velocidad de lanzamiento) ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL13.rail;
+        for (const x of [0, 1, 2]) { c[x + ',1,0'] = RAIL13.boost + 1; c[x + ',1,1'] = POWER7.block; }
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset();
+        for (const x of [0, 1, 2]) g.updatePower(${o.ox} + x, ${o.oy + 1}, ${o.oz} + 1);
+        const c = C.add(C.pieceAt(${o.ox} - 8, ${o.oy + 1}, ${o.oz}), 0.5); c.v = 7;
+        let enImpulsora = 0; for (let i = 0; i < 120 && c.x < ${o.ox} + 6; i++) { C.update(1 / 60); if (c.piece.boost > 0) enImpulsora++; }
+        const out = { antes: 7, despues: +c.v.toFixed(2), enImpulsora }; C.reset(); return out; })()`);
+      comp('vía impulsora encendida: una vagoneta que llega a 7 bloques/s sale más deprisa', r.enImpulsora > 0 && r.despues > 8.5, JSON.stringify(r));
+    }
+
+    // ---------- Vías y vagonetas que se quedan sin apoyo: la vía cae, la curva de un clic se rompe entera, la vagoneta cae ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -14; z < 6; z++) for (let y = -2; y < 1; y++) c[x + ',' + y + ',' + z] = B.STONE;
+        for (let x = -6; x <= 6; x++) { c[x + ',4,0'] = B.STONE; c[x + ',5,0'] = RAIL13.rail; }
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, C = g.carts, n = (q) => BLOCKS.findIndex((d) => d && d.name === q); C.reset(); g.collapse.mode = 'no';
+        g.hotbar[g.slot] = n('Curva de vía de radio 2,5 a la derecha'); g.lastDir = { x: 0, y: 0, z: -1 };
+        g.target = { x: ${o.ox} - 8, y: ${o.oy}, z: ${o.oz} - 8, id: B.STONE, n: [0, 1, 0], t: 1 }; g.targetCart = null; g.player.sneaking = false; g.placeBlock();
+        const c = C.add(C.pieceAt(${o.ox} + 2, ${o.oy + 5}, ${o.oz}), 0.5);
+        // se quita la losa bajo x = 1..3 (la vagoneta está en x = 2): la vía de encima cae al suelo y la vagoneta también
+        for (const x of [1, 2, 3]) g.setBlock(${o.ox} + x, ${o.oy + 4}, ${o.oz}, 0);
+        g.setBlock(${o.ox} - 8, ${o.oy}, ${o.oz} - 8, 0);   // y el apoyo de una pieza de la curva
+        g.playing = true; await new Promise((res) => setTimeout(res, 2500)); g.playing = false;
+        let viaAbajo = 0, viaFlotando = 0, curva = 0;
+        for (const x of [1, 2, 3]) { if (BLOCKS[w.get(${o.ox} + x, ${o.oy + 1}, ${o.oz})].rail) viaAbajo++; if (BLOCKS[w.get(${o.ox} + x, ${o.oy + 5}, ${o.oz})].rail) viaFlotando++; }
+        for (let x = -10; x < 0; x++) for (let z = -14; z < -6; z++) if (BLOCKS[w.get(${o.ox} + x, ${o.oy + 1}, ${o.oz} + z)].trackKit) curva++;
+        const out = { viaAbajo, viaFlotando, curva, vagonetaY: +(c.y - ${o.oy}).toFixed(2), enVia: !!c.piece }; C.reset(); return out; })()`);
+      comp('sin apoyo: la vía cae y sigue siendo vía, la curva de un clic se rompe entera y la vagoneta cae sobre la vía caída',
+        r.viaAbajo === 3 && r.viaFlotando === 0 && r.curva === 0 && r.vagonetaY < 1.5 && r.enVia, JSON.stringify(r));
+    }
+
+    // ---------- Las explosiones de las armas (granada, cañón...) encienden la TNT y los explosivos en vez de romperlos ----------
+    {
+      const r = await ev(`(async () => { const c = {}; for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) c[x + ',0,' + z] = B.STONE;
+        const o = await __mcrf.captureScene({ cells: c }), g = __mcrf, w = g.world, sup = BLOCKS.findIndex((d) => d && d.name === 'Súper TNT');
+        g.setBlock(o.ox + 1, o.oy + 1, o.oz, sup); g.setBlock(o.ox + 6, o.oy + 1, o.oz + 6, B.TNT);
+        g.siege.endBlast({ power: 2.2, x: o.ox + 0.5, y: o.oy + 1.2, z: o.oz + 0.5 }, o.ox, o.oy + 1, o.oz, SIEGE_AMMO.granada);
+        g.siege.damageBlock(o.ox + 6, o.oy + 1, o.oz + 6, 3, 'ball');
+        const out = { superEncendida: !!(g.armed && g.armed.has(g.cellKey(o.ox + 1, o.oy + 1, o.oz))), tntEncendida: w.get(o.ox + 6, o.oy + 1, o.oz + 6) === B.TNT_LIT };
+        if (g.armed) g.armed.clear(); g.setBlock(o.ox + 1, o.oy + 1, o.oz, 0); g.setBlock(o.ox + 6, o.oy + 1, o.oz + 6, 0);
+        return out; })()`);
+      comp('armas: la explosión de una granada enciende la súper TNT de al lado y una bala de cañón enciende la TNT', r.superEncendida && r.tntEncendida, JSON.stringify(r));
+    }
+
+    // ---------- Choques entre vagonetas en una esquina y contra el final de la vía: rebotan, no se quedan metidas ni pegadas ----------
+    {
+      const o = await ev(`(async () => { const c = {}, R = RAIL13.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 0; z < 13; z++) c['0,1,' + z] = R; for (let x = 1; x < 13; x++) c[x + ',1,0'] = R;
+        for (let x = -12; x <= -6; x++) c[x + ',1,-8'] = R;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset(); g.player.pos.set(${o.ox}, ${o.oy + 10}, ${o.oz} + 20); g.player.flying = true;
+        const toward = (p, q) => Math.sign(p.t[0] * (q.x - p.x) + p.t[2] * (q.z - p.z)) || 1;
+        let a = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz} + 8), 0.5), b = C.add(C.pieceAt(${o.ox} + 8, ${o.oy + 1}, ${o.oz}), 0.5);
+        a.v = 5 * toward(a, b); b.v = 5 * toward(b, a);
+        for (let i = 0; i < 240; i++) C.update(1 / 60);
+        const esquina = +Math.hypot(a.x - b.x, a.z - b.z).toFixed(2);
+        // tres contra el tope del final de la vía
+        C.reset(); const L = [-11, -9, -7].map((x) => C.add(C.pieceAt(${o.ox} + x, ${o.oy + 1}, ${o.oz} - 8), 0.5));
+        let minD = 9; for (let i = 0; i < 240; i++) { for (const c of L) c.v = -4 * Math.sign(c.t[0]); C.update(1 / 60); for (let k = 0; k < 2; k++) minD = Math.min(minD, Math.abs(L[k + 1].x - L[k].x)); }
+        C.reset(); return { esquina, minD: +minD.toFixed(2) }; })()`);
+      comp('choques: en una esquina rebotan y se separan; empujadas contra el tope no se meten una en otra', r.esquina > 3 && r.minD > 0.85, JSON.stringify(r));
+    }
+
+    // ---------- Desvío, vía detectora, vía de descarga y vagoneta de carga ----------
+    {
+      const o = await ev(`(async () => { const c = {}, R = RAIL13.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 1; z <= 8; z++) c['0,1,' + z] = R; c['0,1,0'] = RAIL13.switchRail + 0; for (let z = -8; z <= -1; z++) c['0,1,' + z] = R; for (let x = 1; x <= 8; x++) c[x + ',1,0'] = R;
+        for (let x = -8; x <= 8; x++) c[x + ',1,10'] = R; c['0,1,10'] = RAIL13.detector + 1; c['0,1,11'] = POWER7.wire; c['1,1,11'] = POWER7.wire;
+        for (let x = -10; x <= 10; x++) c[x + ',1,-12'] = R; c['2,1,-12'] = RAIL13.unload + 1;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      await juego.fotogramas(5);
+      const r = await ev(`(async () => { const g = __mcrf, C = g.carts, w = g.world; g.player.pos.set(${o.ox} - 6, ${o.oy + 6}, ${o.oz} + 18); g.player.flying = true;
+        const run = (c, v, n) => { c.v = v; for (let i = 0; i < n; i++) C.update(1 / 60); };
+        const out = {};
+        C.reset(); let c = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz} + 6), 0.5); run(c, -6 * Math.sign(c.t[2]), 150);
+        out.recto = +(c.z - ${o.oz}).toFixed(1);
+        g.setBlock(${o.ox}, ${o.oy + 1}, ${o.oz}, BLOCKS[w.get(${o.ox}, ${o.oy + 1}, ${o.oz})].switchTo);
+        C.reset(); c = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz} + 6), 0.5); run(c, -6 * Math.sign(c.t[2]), 150);
+        out.cambiado = +(c.x - ${o.ox}).toFixed(1);
+        C.reset(); c = C.add(C.pieceAt(${o.ox} - 3, ${o.oy + 1}, ${o.oz} + 10), 0.5); c.v = 3 * Math.sign(c.t[0]);
+        let cable = false; for (let i = 0; i < 120; i++) { C.update(1 / 60); if (w.get(${o.ox} + 1, ${o.oy + 1}, ${o.oz} + 11) === POWER7.wire + 1) cable = true; }
+        for (let i = 0; i < 60; i++) C.update(1 / 60);
+        out.cable = cable; out.apagado = w.get(${o.ox} + 1, ${o.oy + 1}, ${o.oz} + 11) === POWER7.wire;
+        C.reset(); c = C.add(C.pieceAt(${o.ox} - 6, ${o.oy + 1}, ${o.oz} - 12), 0.5, 0, null, true);
+        for (const id of [B.PLANKS, B.COBBLE, B.DIRT, B.PLANKS]) { g.hotbar[g.slot] = id; C.cargoClick(c); }
+        g.hotbar[g.slot] = B.TNT; C.cargoClick(c);
+        out.carga = c.load.length;
+        const sv = JSON.parse(JSON.stringify(C.serialize())); C.load(sv); c = C.list[0]; out.guardada = c.big && c.load.length;
+        run(c, 4 * Math.sign(c.t[0]), 200);
+        let dejados = 0; for (let x = -1; x <= 5; x++) for (let z = -15; z <= -9; z++) for (let y = 1; y <= 3; y++) if ([B.PLANKS, B.COBBLE, B.DIRT].includes(w.get(${o.ox} + x, ${o.oy} + y, ${o.oz} + z))) dejados++;
+        out.descarga = c.load.length + '/' + dejados;
+        C.reset(); return out; })()`);
+      comp('desvío (recto y cambiado), vía detectora (enciende el cable y se apaga), vagoneta de carga (carga, se guarda) y vía de descarga',
+        r.recto < -5 && r.cambiado > 4 && r.cable && r.apagado && r.carga === 3 && r.guardada === 3 && r.descarga === '0/3', JSON.stringify(r));
+    }
+
+    // ---------- Puertas lógicas ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -12; x < 12; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, wait = (ms) => new Promise((res) => setTimeout(res, ms)), out = {};
+        const y = ${o.oy + 1}, P = POWER7.block; g.playing = true;
+        for (let k = 0; k < 4; k++) {
+          const x = ${o.ox} - 9 + k * 6, z = ${o.oz}, base = LOGIC13.items[k];
+          g.setBlock(x, y, z, base); g.updatePower(x, y, z);   // mirando al norte: izquierda x-1, derecha x+1, detrás z+1
+          let s = '';
+          for (const [l, rr, b] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1]]) {
+            g.setBlock(x - 1, y, z, l ? P : B.AIR); g.setBlock(x + 1, y, z, rr ? P : B.AIR); g.setBlock(x, y, z + 1, b ? P : B.AIR); g.updatePower(x, y, z);
+            await wait(350);
+            s += BLOCKS[w.get(x, y, z)].logicGate.on ? '1' : '0';
+          }
+          out[BLOCKS[base].name.replace('Puerta lógica ', '')] = s;
+        }
+        g.playing = false; return out; })()`);
+      comp('puertas lógicas: tablas de verdad de Y, O, NO y O exclusiva', r.Y === '00010' && r.O === '01111' && r.NO === '11110' && r['O exclusiva'] === '01100', JSON.stringify(r));
+    }
+
+    // ---------- Locomotora: tira del tren, para en la estación y sigue al encenderla ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL13.rail; c['6,1,0'] = RAIL13.boost + 1;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, C = g.carts, run = (n) => { for (let i = 0; i < n; i++) C.update(1 / 60); };
+        g.player.pos.set(${o.ox}, ${o.oy + 6}, ${o.oz} + 8); g.player.flying = true; C.reset();
+        const y = ${o.oy + 1}, at = (x) => C.pieceAt(${o.ox} + x, y, ${o.oz});
+        const L = C.add(at(-8), 0.5, 0, null, 'loco'), a = C.add(at(-10), 0.5), b = C.add(at(-12), 0.5);
+        C.linkToggle(L, a); C.linkToggle(a, b);
+        L.front = Math.sign(L.t[0]) || 1; L.loco.gear = 1; L.loco.thr = 0.75;
+        run(150); const vMax = +Math.abs(L.v).toFixed(1);
+        run(300); const parada = { x: +(L.x - ${o.ox}).toFixed(1), v: +L.v.toFixed(2), orden: L.x > a.x && a.x > b.x };
+        g.setBlock(${o.ox} + 6, y, ${o.oz}, RAIL13.boost + 3);
+        run(90); const sigue = +(L.x - ${o.ox}).toFixed(1);
+        const sv = JSON.parse(JSON.stringify(C.serialize())); C.load(sv); const L2 = C.list.find((c) => c.loco);
+        const guardada = !!L2 && L2.loco.thr === 0.75 && L2.links.length === 1;
+        C.reset(); return { vMax, parada, sigue, guardada }; })()`);
+      comp('locomotora: tira de dos vagonetas, para en la estación (vía impulsora apagada) con el tren en orden, sigue al encenderla y se guarda',
+        r.vMax > 4 && Math.abs(r.parada.x - 6.5) < 1 && r.parada.v === 0 && r.parada.orden && r.sigue > 8 && r.guardada, JSON.stringify(r));
+    }
+
+    // ---------- Vagoneta cañón ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL13.rail;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, C = g.carts, S = g.siege; C.reset(); g.playing = true;
+        const c = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz}), 0.5, 0, null, 'cannon');
+        C.mount(c); g.player.yaw = -Math.PI / 2; g.lastDir = { x: 1, y: 0.2, z: 0 };
+        const n0 = S.shots.length; C.fire(); const n1 = S.shots.length; const shot = S.shots[n1 - 1];
+        const recoil = +(c.v * Math.sign(c.t[0])).toFixed(2); C.fire(); const n2 = S.shots.length;
+        C.pickAmmo(2); const ammo = c.cannon.ammo;
+        C.dismount(); C.reset(); g.playing = false;
+        return { disparo: n1 - n0, haciaX: shot && shot.vx > 0, recoil, recargando: n2 === n1, ammo }; })()`);
+      comp('vagoneta cañón: dispara hacia donde miras, retrocede por la vía y no vuelve a disparar mientras recarga',
+        r.disparo >= 1 && r.haciaX && r.recoil < -0.5 && r.recargando && r.ammo === 2, JSON.stringify(r));
+    }
+
+    // ---------- Ascensor de plataforma ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -8; x < 8; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
+        for (const fy of [4, 9]) for (let x = -5; x <= -1; x++) for (let z = -1; z <= 3; z++) c[x + ',' + fy + ',' + z] = B.STONE;
+        for (const by of [1, 5, 10]) { c['-3,' + by + ',1'] = B.STONE; c['-2,' + by + ',1'] = LIFT13.button + 3; }
+        for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) c[x + ',14,' + z] = B.STONE;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, L = g.lifts, P = g.player.pos, oy = ${o.oy}; g.playing = true; L.reset();
+        const run = (n) => { for (let i = 0; i < n; i++) { L.update(1 / 30); L.collidePlayer(); } };
+        g.hotbar[g.slot] = LIFT13.big; g.lastDir = { x: 0, y: -1, z: -0.1 };
+        g.target = { x: ${o.ox} + 1, y: oy, z: ${o.oz} + 1, id: B.STONE, n: [0, 1, 0], t: 1 }; g.targetCart = null; g.targetLift = null; g.player.sneaking = false; g.placeBlock();
+        const l = L.list[0]; if (!l) return { puesta: false };
+        const out = { paradas: L.stops(l).map((y) => +(y - oy).toFixed(2)) };
+        g.player.flying = false; P.set(${o.ox} + 1.5, l.y, ${o.oz} + 1.5); g.player.vel.set(0, 0, 0);
+        g.interact({ x: ${o.ox} - 2, y: oy + 10, z: ${o.oz} + 1, id: LIFT13.button + 3 }); run(120);
+        out.llamado = [+(l.y - oy).toFixed(2), +(P.y - oy).toFixed(2)];
+        L.go(l); run(60); out.siguiente = +(l.y - oy).toFixed(2);
+        L.go(l); run(200); out.vuelta = +(l.y - oy).toFixed(2);
+        const sv = JSON.parse(JSON.stringify(L.serialize())); L.load(sv); out.guardado = L.list.length === 1 && L.list[0].size === 3;
+        L.reset(); g.player.flying = true; g.playing = false; return out; })()`);
+      comp('ascensor de plataforma: el botón lo llama a su piso (llevándote encima), clic derecho al piso siguiente, se guarda',
+        r.paradas && r.paradas.join() === '1.25,5,10,12' && r.llamado[0] === 10 && Math.abs(r.llamado[1] - 10) < 0.05 && r.siguiente === 12 && r.vuelta === 1.25 && r.guardado, JSON.stringify(r));
+    }
+
+    // ---------- Cascotes que vuelan en las explosiones ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) c[x + ',0,' + z] = B.GRASS;
+        for (let x = -3; x <= 3; x++) for (let y = 1; y <= 5; y++) c[x + ',' + y + ',2'] = B.BRICK;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, D = g.debris; D.reset();
+        g.explode(${o.ox}, ${o.oy} + 2, ${o.oz} + 1); const n = D.list.length, y0 = D.list.map((d) => d.mesh.position.y);
+        for (let i = 0; i < 20; i++) D.update(1 / 60); const vuelan = D.list.some((d, i) => d.mesh.position.y > y0[i] + 0.1);
+        for (let i = 0; i < 900; i++) D.update(1 / 60);
+        return { n, vuelan, quedan: D.list.length }; })()`);
+      comp('cascotes: una explosión lanza trozos de lo roto, que vuelan y desaparecen solos', r.n >= 8 && r.vuelan && r.quedan === 0, JSON.stringify(r));
+    }
+
+    // ---------- Vías impulsoras en tira: la energía pasa de una a otra ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -10; x <= 9; x++) c[x + ',1,0'] = RAIL13.boost + 1;
+        for (let x = -12; x <= -11; x++) c[x + ',1,0'] = RAIL13.rail; for (let x = 10; x <= 12; x++) c[x + ',1,0'] = RAIL13.rail;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, y = ${o.oy + 1}, z = ${o.oz}, X = (i) => ${o.ox} - 10 + i;
+        const estado = () => { let s = ''; for (let i = 0; i < 20; i++) { const d = BLOCKS[w.get(X(i), y, z)]; s += !d.boostRail ? '-' : d.boostRail.on ? '1' : '0'; } return s; };
+        const out = {};
+        g.setBlock(X(5), y, z + 1, POWER7.block); g.updatePower(X(5), y, z + 1); out.encendida = estado();
+        g.setBlock(X(5), y, z + 1, B.AIR); g.updatePower(X(5), y, z + 1); out.apagada = estado();
+        g.setBlock(X(0), y, z + 1, POWER7.block); g.updatePower(X(0), y, z + 1); out.desdeElPrincipio = estado();
+        g.target = { x: X(4), y, z, id: w.get(X(4), y, z), n: [0, 1, 0], t: 1 }; g.targetCart = null; g.targetLift = null; g.targetMob = null; g.player.sneaking = false; g.breakBlock();
+        out.rota = estado();
+        g.setBlock(X(0), y, z + 1, B.AIR); g.updatePower(X(0), y, z + 1);
+        return out; })()`);
+      comp('vías impulsoras seguidas: la que tiene energía la pasa a las de al lado (hasta 8), y se apagan al quitarla o romper la tira',
+        r.encendida === '11111111111111000000' && r.apagada === '0'.repeat(20) && r.desdeElPrincipio === '111111111000' + '0'.repeat(8) && r.rota === '1111-0000000' + '0'.repeat(8), JSON.stringify(r));
+    }
+
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));
     comp('el juego no da errores', !juego.errores.length);
   } catch (e) {
