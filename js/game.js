@@ -176,7 +176,7 @@ function raycast(world, o, dir, maxDist) {
   while (t <= maxDist) {
     const id = world.get(x, y, z);
     if (id !== B.AIR && BLOCKS[id].selectable && y >= 0) {
-      const boxes = world.shapeBoxes(x, y, z, id);
+      const boxes = world.pickBoxes(x, y, z, id);
       if (!boxes) return { x, y, z, id, n, t };
       // Bloque parcial (escalera): comprobar contra cada caja.
       let best = null;
@@ -198,6 +198,9 @@ function raycast(world, o, dir, maxDist) {
 }
 
 // Intersección rayo-caja (método de las losas). Devuelve distancia y normal de la cara de entrada.
+// Vías impulsoras: hasta cuántas vías de distancia pasa la energía por una tira de impulsoras seguidas (boostChain).
+const BOOST_CHAIN = 8;
+
 function rayBox(o, d, b) {
   const O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
   let tmin = -Infinity, tmax = Infinity, n = [0, 0, 0];
@@ -355,6 +358,9 @@ class Game {
     this.ambient = new Ambient(this);
     this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
     this.boats = new Boats(this);     // barcas (boats.js)
+    this.carts = new Carts(this);     // vagonetas (carts.js)
+    this.lifts = new Lifts(this);     // ascensores (lifts.js)
+    this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
     this.nature = new Nature(this);
     this.collapse = new Collapse(this);
     this.targetMob = null;
@@ -798,9 +804,10 @@ class Game {
         if (e.button === 0) this.siege.fire(); else if (e.button === 2) this.siege.leave();
         return;
       }
+      if (e.button === 0 && this.carts.riding && this.carts.riding.cannon) { this.carts.fire(); return; }   // (vagoneta cañón: carts.js)
       if (e.button === 0 && this.siege.heldWeapon()) { this.siege.useWeapon(this.siege.heldWeapon()); return; }
       // Romper bloques va por tiempo (dureza) en updateBreaking; a los animales se les golpea por clic.
-      if (e.button === 0 && !this.targetMob) { this.breaking = null; this.breakCooldown = 0; this.breakFirst = true; this.updateBreaking(0); return; }
+      if (e.button === 0 && !this.targetMob && !this.targetCart && !this.targetLift) { this.breaking = null; this.breakCooldown = 0; this.breakFirst = true; this.updateBreaking(0); return; }
       this.doMouseAction(e.button);
       this.mouseTimer = CONFIG.building.firstRepeatDelay;
     });
@@ -852,6 +859,7 @@ class Game {
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10);
         if (this.siege.on) this.siege.pickAmmo(n - 1);
+        else if (this.carts.riding && this.carts.riding.cannon && n >= 1 && n <= 3) this.carts.pickAmmo(n - 1);
         else if (n >= 1 && n <= 9) this.selectSlot(n - 1);
       }
       switch (e.code) {
@@ -947,6 +955,9 @@ class Game {
     this.ambient.reset();
     this.movers.reset();
     this.boats.reset();
+    this.carts.reset();
+    this.lifts.reset();
+    this.debris.reset();
     this.nature.reset();
     this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
@@ -1019,7 +1030,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1110,6 +1121,8 @@ class Game {
     if (fixedTorches) this.toast(`${fixedTorches} antorchas de poste pegadas a su pared`);
     // Animales guardados; las partidas de antes de que existieran reciben los suyos al cargarse.
     if (meta.mobs) this.mobs.load(meta.mobs); else this.mobs.spawnInitial(w, w.seed);
+    this.carts.load(meta.carts);   // vagonetas (versión 13)
+    this.lifts.load(meta.lifts);   // ascensores (versión 13)
     // Partidas de antes de los peces y aldeanos: se añaden una vez.
     if (!meta.mobsV8 && !this.mobs.has(['fish', 'tropicalFish', 'villager'])) this.mobs.spawnExtras(w, w.seed);
     // Una partida de la versión anterior no tiene nombre: se pedirá al guardar.
@@ -1535,6 +1548,9 @@ class Game {
     this.chunks.markBlock(x, y, z);
     this.horizonDirty = true;
     if (this.env && this.env.markHorizonAt) this.env.markHorizonAt(x, z);
+    // Vías (blocks-v13.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
+    // y las vagonetas vuelven a mirar por dónde van.
+    if (TRACK13.isTrack(old) || TRACK13.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -1644,6 +1660,22 @@ class Game {
       let ty = y;
       while (ty > 0 && isReplaceable(w.get(x, ty - 1, z))) ty--;
       if (ty !== y) { this.setBlock(x, y, z, B.AIR); this.setBlock(x, ty, z, id); }
+    } else if (def.trackKit) {
+      // Curva o cuesta de vía de un clic (blocks-v13.js): si a una pieza le falta apoyo, o falta alguna de sus piezas
+      // (rota por una explosión), se rompe entera.
+      if (this.bigMoving) return;
+      const cells = RAIL13.kitCells(def.trackKit, x, y, z);
+      if (cells.every(([a, b, c, cid]) => w.get(a, b, c) === cid && BLOCKS[cid].canStay(w.getFn, a, b, c, cid))) return;
+      this.breakParticles(x, y, z, id, 6);
+      this.bulk((p) => { for (const [a, b, c, cid] of cells) if (w.get(a, b, c) === cid) p(a, b, c, B.AIR); });
+      Sound.block('break', 'metal');
+    } else if (def.rail && !this.bigMoving && !def.canStay(w.getFn, x, y, z, id)) {
+      // Vía suelta sin apoyo: cae hasta el primer suelo macizo (y sigue siendo vía); si no hay, se pierde.
+      let ty = y;
+      while (ty > 0 && isReplaceable(w.get(x, ty - 1, z))) ty--;
+      this.setBlock(x, y, z, B.AIR);
+      if (ty > 0 && ty < y && BLOCKS[w.get(x, ty - 1, z)].solid && isReplaceable(w.get(x, ty, z))) this.setBlock(x, ty, z, id);
+      else this.breakParticles(x, y, z, id, 4);
     } else if (def.canStay) {
       if (!this.bigMoving && !def.canStay(w.getFn, x, y, z, id)) this.setBlock(x, y, z, B.AIR);
     } else if (id === B.GRASS) {
@@ -1753,6 +1785,7 @@ class Game {
     await this.net.join(nm); // primero escuchar, para no perder cambios mientras se carga
     this.netLoading = true;
     try { await this.loadSave(null, bytes); } finally { this.netLoading = false; }
+    this.net.replayPending();
     this.saveId = null;
     this.saveName = 'Partida de ' + st.host;
     this.updateWorldInfo();
@@ -3137,7 +3170,7 @@ class Game {
     if (C.instantBreak || def.shape === 'cross' || def.plant) return 0;
     let t = def.breakTime !== undefined ? def.breakTime : /obsidiana/i.test(def.name) ? 2.5 : (BREAK_TIMES[soundMaterial(def)] || 0.6);
     // Las piezas pequeñas (antorchas, botones, losas...) cuestan menos que un bloque entero.
-    const boxes = this.world.shapeBoxes(h.x, h.y, h.z, h.id);
+    const boxes = this.world.pickBoxes(h.x, h.y, h.z, h.id);
     if (boxes) {
       let vol = 0;
       for (const { b } of boxes) vol += (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
@@ -3182,7 +3215,7 @@ class Game {
   // Coloca las grietas sobre la pieza (o las esconde con b = null).
   showCrack(b, f) {
     if (!b || !(f > 0)) { this.crack.visible = false; return; }
-    const boxes = this.world.shapeBoxes(b.x, b.y, b.z, b.id) || [{ b: [0, 0, 0, 1, 1, 1] }];
+    const boxes = this.world.pickBoxes(b.x, b.y, b.z, b.id) || [{ b: [0, 0, 0, 1, 1, 1] }];
     const lo = [1, 1, 1], hi = [0, 0, 0];
     for (const { b: q } of boxes) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], Math.min(1, q[k + 3])); }
     const e = 0.004;
@@ -3193,6 +3226,17 @@ class Game {
   }
 
   breakBlock() {
+    // Vagoneta (carts.js): un empujón; agachado, se quita.
+    if (this.targetLift) {
+      // Ascensor (lifts.js): agachado, se quita.
+      if (this.player.sneaking) { if (!this.guestBlocked('build')) { this.lifts.pickUp(this.targetLift); this.targetLift = null; Sound.pop(); } }
+      else this.toast('Ascensor: clic derecho para ir al piso siguiente; agachado + clic izquierdo para quitarlo');
+      this.swingT = 1; return;
+    }
+    if (this.targetCart) {
+      if (this.player.sneaking) { this.carts.pickUp(this.targetCart); this.targetCart = null; Sound.pop(); } else this.carts.shove(this.targetCart, this.lastDir);
+      this.swingT = 1; return;
+    }
     if (this.targetMob) {
       // Agachado (Mayús) + clic: quita el animal.
       if (this.player.sneaking && !this.net.isClient) { this.mobs.remove(this.targetMob); this.targetMob = null; Sound.pop(); this.swingT = 1; return; }
@@ -3210,18 +3254,36 @@ class Game {
       Sound.block('break', soundMaterial(BLOCKS[h.id])); this.breakParticles(h.x, h.y, h.z, h.id); this.swingT = 1;
       return;
     }
+    // Curva o cuesta de vía de un clic (blocks-v13.js): se quita entera.
+    if (BLOCKS[h.id].trackKit) {
+      const w = this.world, cells = RAIL13.kitCells(BLOCKS[h.id].trackKit, h.x, h.y, h.z).filter(([a, b, c, id]) => w.get(a, b, c) === id);
+      this.bulk((p) => { for (const [a, b, c] of cells) p(a, b, c, B.AIR); });
+      Sound.block('break', 'metal'); this.breakParticles(h.x, h.y, h.z, h.id); this.swingT = 1;
+      return;
+    }
     this.setBlock(h.x, h.y, h.z, B.AIR);
     for (const m of this.mirrors(h.x, h.y, h.z)) if (itemOf(this.world.get(m.x, h.y, m.z)) === itemOf(h.id)) this.setBlock(m.x, h.y, m.z, B.AIR);
     Sound.block('break', soundMaterial(BLOCKS[h.id]));
     this.breakParticles(h.x, h.y, h.z, h.id);
     if (BLOCKS[h.id].power || BLOCKS[h.id].wire) this.updatePower(h.x, h.y, h.z);
+    else if (BLOCKS[h.id].boostRail) for (const dy of [0, 1, -1]) for (const [dx, dz] of DIR_XZ) if (BLOCKS[this.world.get(h.x + dx, h.y + dy, h.z + dz)].boostRail) this.updatePower(h.x + dx, h.y + dy, h.z + dz);
     this.swingT = 1;
   }
 
   placeBlock() {
+    // Vagoneta: te subes; agachado, se elige para engancharla con otra (carts.js).
+    // (Ctrl: cargar o descargar.)
+    if (this.targetLift) { this.lifts.go(this.targetLift); this.swingT = 1; return; }   // ascensor: al piso siguiente (lifts.js)
+    if (this.targetCart) {
+      if (this.keys.ControlLeft || this.keys.ControlRight) { if (!this.guestBlocked('build')) this.carts.cargoClick(this.targetCart); }
+      else if (this.player.sneaking) this.carts.coupleClick(this.targetCart); else this.carts.mount(this.targetCart);
+      return;
+    }
     if (this.targetMob) return;
     const h = this.target;
     if (!h) return;
+    if (BLOCKS[this.hotbar[this.slot]].liftItem && !(BLOCKS[h.id].interact && !this.player.sneaking)) { if (!this.guestBlocked('build')) this.lifts.placeOn(h); return; }
+    if (BLOCKS[this.hotbar[this.slot]].cartItem && !(BLOCKS[h.id].interact && !this.player.sneaking)) { if (!this.guestBlocked('build')) this.carts.placeOn(h); return; }
     if (this.guestBlocked('build')) return;
     if (DANGER_IDS.includes(itemOf(this.hotbar[this.slot])) && !(BLOCKS[h.id].interact && !this.player.sneaking) && this.guestBlocked('danger')) return;
     const w = this.world;
@@ -3479,7 +3541,7 @@ class Game {
     }
     Sound.block('place', soundMaterial(pdef));
     if (id === B.SPONGE) this.absorb(x, y, z);
-    if (pdef.lamp || pdef.power || pdef.wire || pdef.door || pdef.trapdoor || pdef.gate || pdef.portcullis || pdef.big) this.updatePower(x, y, z);
+    if (pdef.lamp || pdef.power || pdef.wire || pdef.door || pdef.trapdoor || pdef.gate || pdef.portcullis || pdef.big || pdef.piston || pdef.boostRail || pdef.railSwitch) this.updatePower(x, y, z);
     this.swingT = 1;
     if (pdef.sign) this.editSign(x, y, z);
     if (pdef.villageBell) this.registerVillage(x, y, z);
@@ -3487,6 +3549,7 @@ class Game {
 
   // ¿El bloque id en (x, y, z) chocaría con el jugador?
   intersectsPlayer(x, y, z, id) {
+    if (!BLOCKS[id].solid) return false;   // (lo que no choca no estorba: vías, alfombras...)
     const p = this.player.pos;
     const boxes = BLOCKS[id].boxes || [{ b: [0, 0, 0, 1, 1, 1] }];
     return boxes.some(({ b }) => p.x + PLAYER_HALF > x + b[0] && p.x - PLAYER_HALF < x + b[3] &&
@@ -3702,6 +3765,7 @@ class Game {
     const def = BLOCKS[h.id];
     if (def.interact === 'big') { this.toggleBig(h.x, h.y, h.z); return; }
     if (def.interact === 'switch') { this.setBlock(h.x, h.y, h.z, def.switchTo); Sound.click(); return; }
+    if (def.interact === 'liftCall') { this.lifts.call(h.x, h.y, h.z); return; }   // botón de ascensor (lifts.js)
     if (def.interact === 'siege') {
       const m = def.ghost ? siegeMainOf(this.world.getFn, h.x, h.y, h.z) : [h.x, h.y, h.z];
       if (m) this.siege.enter(m[0], m[1], m[2]);
@@ -3829,7 +3893,9 @@ class Game {
         const t = w.get(tx, ty, tz);
         if (t === B.TNT || BLOCKS[t].explosive || BLOCKS[t].firework) list.push([Math.hypot(dx, dy, dz), tx, ty, tz, t]);
       }
-      if (!list.length) { this.toast('No hay cargas en 24 bloques'); return; }
+      // (Y las vagonetas cargadas con explosivo: carts.js.)
+      const nc = this.carts.detonator(h.x + 0.5, h.y + 0.5, h.z + 0.5, R);
+      if (!list.length && !nc) { this.toast('No hay cargas en 24 bloques'); return; }
       list.sort((a, b) => a[0] - b[0]);
       for (const [d, tx, ty, tz, t] of list) {
         const f = 0.4 + d * 0.06;
@@ -3837,7 +3903,8 @@ class Game {
         else if (BLOCKS[t].firework) setTimeout(() => { if (BLOCKS[this.world.get(tx, ty, tz)].firework) this.launchFirework(tx, ty, tz, true); }, f * 1000);
         else this.armExplosive(tx, ty, tz, f, true);
       }
-      this.toast('Detonador: ' + list.length + (list.length === 1 ? ' carga' : ' cargas'));
+      const total = list.length + nc;
+      this.toast('Detonador: ' + total + (total === 1 ? ' carga' : ' cargas'));
       Sound.click();
     } else if (def.interact === 'tnt') {
       if (this.guestBlocked('danger')) return;
@@ -3854,7 +3921,8 @@ class Game {
     const w = this.world;
     for (const [dx, dy, dz] of DIRS6) {
       const nx = x + dx, ny = y + dy, nz = z + dz, nd = BLOCKS[w.get(nx, ny, nz)];
-      if (nd.power && nd.power.on) return true;
+      // (Una puerta lógica, blocks-v13.js, da energía solo a la celda de delante: power.out.)
+      if (nd.power && nd.power.on && (nd.power.out === undefined || (dy === 0 && DIR_XZ[nd.power.out][0] === -dx && DIR_XZ[nd.power.out][1] === -dz))) return true;
       if (!nd.opaque) continue;
       for (const [ex, ey, ez] of DIRS6) {
         const md = BLOCKS[w.get(nx + ex, ny + ey, nz + ez)];
@@ -3866,6 +3934,34 @@ class Game {
     return false;
   }
 
+  // ¿Le llega energía a la puerta lógica de (x, y, z) por su lado d? Un cable encendido, una fuente encendida (otra
+  // puerta lógica, solo si apunta hacia aquí) o un bloque macizo con un botón o palanca encendido pegado.
+  logicInput(x, y, z, d) {
+    const w = this.world, [dx, dz] = DIR_XZ[d], nx = x + dx, nz = z + dz, nd = BLOCKS[w.get(nx, y, nz)];
+    if (nd.wireOn) return true;
+    if (nd.power && nd.power.on) return nd.power.out === undefined || (DIR_XZ[nd.power.out][0] === -dx && DIR_XZ[nd.power.out][1] === -dz);
+    return !!nd.opaque && this.powered(nx, y, nz);
+  }
+
+  // Puertas lógicas que tienen que cambiar (un poco después de sus entradas): cada fotograma.
+  updateLogic() {
+    if (!this.logicLater || !this.logicLater.size) return;
+    const w = this.world, now = this.ticker.time;
+    for (const [k, q] of this.logicLater) {
+      if (q.at > now) continue;
+      this.logicLater.delete(k);
+      const d = BLOCKS[w.get(q.a, q.b, q.c)];
+      if (!d.logicGate) continue;
+      const L = d.logicGate, inp = (side) => this.logicInput(q.a, q.b, q.c, side);
+      const want = !!L.fn(inp((L.f + 3) % 4), inp((L.f + 1) % 4), inp((L.f + 2) % 4));
+      if (want === L.on) continue;
+      this.setBlock(q.a, q.b, q.c, want ? L.onId : L.off);
+      // Lo de delante (y lo que cuelga de ello).
+      const [fx, fz] = DIR_XZ[L.f];
+      this.updatePower(q.a + fx, q.b, q.c + fz);
+    }
+  }
+
   // ¿Hay un cable encendido junto a la celda (o justo encima)?
   wirePowered(x, y, z) {
     const w = this.world;
@@ -3875,6 +3971,44 @@ class Game {
 
   // Recalcula la energía alrededor de un cambio: la red de cables conectada y todo lo que alimenta
   // (lámparas, puertas, trampillas y puertas de valla).
+  // Una tira de vías impulsoras seguidas (en la misma línea, también en cuesta): la que tiene energía (al lado o en el
+  // bloque de debajo) se enciende y pasa la energía a las de al lado, hasta BOOST_CHAIN vías de distancia (como en
+  // Minecraft: con una palanca a mitad de una tira de 17, se encienden todas).
+  boostChain(x, y, z, on, done) {
+    const w = this.world, cells = new Map(), q = [[x, y, z]];
+    while (q.length && cells.size < 400) {
+      const [a, b, c] = q.pop(), k = this.cellKey(a, b, c);
+      if (cells.has(k)) continue;
+      const d = BLOCKS[w.get(a, b, c)];
+      if (!d.boostRail) continue;
+      cells.set(k, [a, b, c, d]);
+      const [dx, dz] = d.rail.axis ? [1, 0] : [0, 1];
+      for (const sg of [1, -1]) for (const dy of [0, 1, -1]) {
+        const na = a + dx * sg, nb = b + dy, nc = c + dz * sg;
+        if (!w.inBounds(na, nb, nc)) continue;
+        const nd = BLOCKS[w.get(na, nb, nc)];
+        if (nd.boostRail && nd.rail.axis === d.rail.axis) { q.push([na, nb, nc]); break; }
+      }
+    }
+    // Distancia (en vías) a la más cercana con energía propia.
+    const dist = new Map(), front = [];
+    for (const [k, [a, b, c]] of cells) if (on(a, b, c) || on(a, b - 1, c)) { dist.set(k, 0); front.push(k); }
+    while (front.length) {
+      const k = front.shift(), [a, b, c, d] = cells.get(k), n = dist.get(k);
+      if (n >= BOOST_CHAIN) continue;
+      const [dx, dz] = d.rail.axis ? [1, 0] : [0, 1];
+      for (const sg of [1, -1]) for (const dy of [0, 1, -1]) {
+        const nk = this.cellKey(a + dx * sg, b + dy, c + dz * sg);
+        if (cells.has(nk) && !dist.has(nk)) { dist.set(nk, n + 1); front.push(nk); }
+      }
+    }
+    for (const [k, [a, b, c, d]] of cells) {
+      done.add(k);
+      const want = dist.has(k) ? d.boostRail.onId : d.boostRail.off;
+      if (want !== w.get(a, b, c)) this.setBlock(a, b, c, want);
+    }
+  }
+
   updatePower(x, y, z) {
     const w = this.world;
     // 1) Red de cables que toca la zona del cambio.
@@ -3916,6 +4050,7 @@ class Game {
     for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) addCell(x + dx, y + dy, z + dz);
     for (const [a, b, c] of wires.values()) for (const [dx, dy, dz] of DIRS6) addCell(a + dx, b + dy, c + dz);
     const on = (a, b, c) => this.powered(a, b, c) || this.wirePowered(a, b, c);
+    const boostDone = new Set();   // (vías impulsoras ya resueltas, con su tira)
     // ¿Hay algún componente de energía al lado? (las puertas solo obedecen si están conectadas)
     // También cuenta un bloque macizo vecino con un botón o palanca pegado, aunque esté apagado.
     const hasDevice = (nx, ny, nz) => DIRS6.some(([ex, ey, ez]) => { const md = BLOCKS[w.get(nx + ex, ny + ey, nz + ez)]; if (!md.power || md.power.wall === undefined || ey !== 0) return false; const [wx, wz] = DIR_XZ[md.power.wall]; return ex + wx === 0 && ez + wz === 0; });
@@ -3947,6 +4082,23 @@ class Game {
         if (!wired(a, b, c)) continue;
         const open = on(a, b, c);
         if (open !== d.portcullis.up) this.setPortcullis(a, b, c, open);
+      } else if (d.boostRail) {
+        // Vía impulsora (blocks-v13.js): toda la tira de impulsoras seguidas a la vez (boostChain).
+        if (!boostDone.has(this.cellKey(a, b, c))) this.boostChain(a, b, c, on, boostDone);
+      } else if (d.logicGate) {
+        // Puerta lógica (blocks-v13.js): sus entradas (izquierda, derecha y detrás) y, un poco después, su salida.
+        const L = d.logicGate, inp = (side) => this.logicInput(a, b, c, side);
+        const want = !!L.fn(inp((L.f + 3) % 4), inp((L.f + 1) % 4), inp((L.f + 2) % 4));
+        if (want !== L.on) (this.logicLater || (this.logicLater = new Map())).set(this.cellKey(a, b, c), { at: this.ticker.time + 0.1, a, b, c });
+      } else if (d.railSwitch) {
+        // Desvío (blocks-v13.js): si está conectado, cambiado con energía y recto sin ella (si no, se cambia a mano).
+        if (!wired(a, b, c) && !wired(a, b - 1, c)) continue;
+        const want = on(a, b, c) || on(a, b - 1, c) ? d.railSwitch.onId : d.railSwitch.off;
+        if (want !== id) { this.setBlock(a, b, c, want); Sound.click(); }
+      } else if (d.piston) {
+        // Pistón (blocks-v13.js): con energía, sale; sin ella (aunque ya no tenga nada al lado), vuelve.
+        const out = on(a, b, c);
+        if (out !== d.piston.ext) this.pistonSet(a, b, c, out);
       } else if (d.gate && d.lowSpearGate) {
         // Puertas bajas de verja apiladas: basta con que un tramo esté conectado o encendido para mover toda la pila.
         const ys = this.lowGateStack(a, b, c);
@@ -3963,6 +4115,59 @@ class Game {
         Sound.door(open);
       }
     }
+  }
+
+  // ---------- Pistones (blocks-v13.js, PISTON13) ----------
+  // Sale (out) o vuelve el pistón de (x, y, z). Al salir empuja la fila de bloques de delante (hasta PUSH_MAX) un sitio:
+  // si al final no hay sitio libre (o hay algo que no se mueve), no sale. Al volver, el pegajoso se trae el de delante.
+  pistonSet(x, y, z, out) {
+    const w = this.world, P = BLOCKS[w.get(x, y, z)].piston;
+    if (!P || P.ext === out) return false;
+    const [dx, dy, dz] = PISTON13.DIRS[P.f], hx = x + dx, hy = y + dy, hz = z + dz;
+    const moved = [];
+    if (out) {
+      const line = [];
+      let cx = hx, cy = hy, cz = hz, end = null;
+      for (let i = 0; i <= PISTON13.PUSH_MAX; i++) {
+        if (!w.inBounds(cx, cy, cz)) return false;
+        const k = PISTON13.push(w.get(cx, cy, cz));
+        if (k === 'stop') return false;
+        if (k !== 'move') { end = [cx, cy, cz, k]; break; }
+        line.push([cx, cy, cz]);
+        cx += dx; cy += dy; cz += dz;
+      }
+      if (!end) return false;   // más de PUSH_MAX seguidos
+      if (end[3] === 'break') { const id = w.get(end[0], end[1], end[2]); this.breakParticles(end[0], end[1], end[2], id, 6); this.setBlock(end[0], end[1], end[2], B.AIR); }
+      for (let i = line.length - 1; i >= 0; i--) moved.push(this.moveCell(line[i][0], line[i][1], line[i][2], dx, dy, dz));
+      // (Lo que hubiera en el sitio de la cabeza: si no se ha movido, es que no era macizo: fuera.)
+      if (w.get(hx, hy, hz) !== B.AIR && !BLOCKS[w.get(hx, hy, hz)].liquid) this.setBlock(hx, hy, hz, B.AIR);
+      this.setBlock(x, y, z, P.extId);
+      this.setBlock(hx, hy, hz, P.headId);
+      this.carts.pistonPush(hx, hy, hz, [dx, dy, dz]);   // (y empuja las vagonetas que toque la cabeza)
+      Sound.block('place', 'stone');
+    } else {
+      if (w.get(hx, hy, hz) === P.headId) this.setBlock(hx, hy, hz, B.AIR);
+      this.setBlock(x, y, z, P.retId);
+      const bx = hx + dx, by = hy + dy, bz = hz + dz;
+      if (P.sticky && w.inBounds(bx, by, bz) && PISTON13.push(w.get(bx, by, bz)) === 'move' && PISTON13.push(w.get(hx, hy, hz)) === 'free') moved.push(this.moveCell(bx, by, bz, -dx, -dy, -dz));
+      Sound.block('step', 'stone');
+    }
+    // Lo movido que da o lleva energía (un bloque de energía, un cable...): la red, en el fotograma siguiente.
+    for (const m of moved) if (m && (BLOCKS[m.id].power || BLOCKS[m.id].wire || BLOCKS[m.id].lamp)) (this.powerLater || (this.powerLater = [])).push(m.from, m.to);
+    return true;
+  }
+
+  // Mueve el bloque de (x, y, z) un sitio (dx, dy, dz), con su forma, su pintura y su agua. Devuelve { id, from, to }.
+  moveCell(x, y, z, dx, dy, dz) {
+    const w = this.world, id = w.get(x, y, z), k = this.cellKey(x, y, z), tx = x + dx, ty = y + dy, tz = z + dz;
+    const shape = w.shape.get(k), wet = w.wet.get(k), paint = [];
+    for (let f = 0; f < 6; f++) { const pv = w.paintAt(x, y, z, f); if (pv) paint.push([tx, ty, tz, f, pv]); }
+    this.setBlock(x, y, z, B.AIR);
+    this.setBlock(tx, ty, tz, id);
+    if (shape !== undefined) this.setShapes([this.cellKey(tx, ty, tz), shape]);
+    if (paint.length) this.applyPaint(paint, false);
+    if (wet !== undefined && WETTABLE[id]) this.setWet(tx, ty, tz, wet);
+    return { id, from: [x, y, z], to: [tx, ty, tz] };
   }
 
   // Ascensor: de pie sobre un bloque de ascensor, salta (dir = 1) o agáchate (dir = -1) para ir al
@@ -4456,6 +4661,7 @@ class Game {
     const w = this.world, E = def.explosive, k = this.cellKey(x, y, z);
     let r = E.r;
     if (E.radii) r = E.radii[w.shape.has(k) ? w.shape.get(k) : E.radii.indexOf(E.r)] || E.r;
+    this.carts.blastNear(x + 0.5, y + 0.5, z + 0.5, r);   // (las vagonetas con TNT, en cadena)
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquid);
     // (Lo roto, como números de celda: con la súper TNT pueden ser más de un millón. Lo que estalla en cadena, después.)
     let cells = new Int32Array(1024), nc = 0;
@@ -4485,6 +4691,12 @@ class Game {
     }
     // Lo roto: de uno en uno si son pocos (como la TNT: lo de alrededor se entera, cae la arena...); muchos, de una vez.
     const sx = w.sx, sz = w.sz, at = (i) => [i % sx, Math.floor(i / (sx * sz)), Math.floor(i / sx) % sz];
+    // (Unos cuantos de lo roto, para los cascotes que salen volando: debris.js. Los de fuera, que se vean.)
+    if (nc && E.kind !== 'show') {
+      const sample = [];
+      for (let j = 0; j < Math.min(nc, 300); j++) { const i = cells[nc <= 300 ? j : Math.floor(Math.random() * nc)], [a, b, c] = at(i); sample.push([a, b, c, w.data[i]]); }
+      this.debris.burst(cx, cy, cz, sample, E.kind === 'drill' ? Math.min(r, 3) : r);
+    }
     if (nc > 700) {
       // Una explosión así se lleva también el agua y la lava que pilla: si no, se quedaban en el aire en mitad del cráter.
       this.bulk((q) => {
@@ -4500,6 +4712,12 @@ class Game {
       const hole = (i) => { const [a, b, c] = at(i); for (const d of DIRS6) { const ta = a + d[0], tb = b + d[1], tc = c + d[2]; if (w.inBounds(ta, tb, tc) && (BLOCKS[w.get(ta, tb, tc)].liquid || w.wetAt(ta, tb, tc))) this.notify(ta, tb, tc); } };
       for (let j = 0; j < nc; j++) hole(cells[j]);
       for (const i of liquids) hole(i);
+      // (Y lo que se apoyaba en lo quitado y no es estructura —vías, antorchas, plantas...—: a mirar si sigue apoyado.)
+      const data = w.data, sxz = sx * sz;
+      for (let j = 0; j < nc; j++) {
+        const i = cells[j];
+        for (const n of [i + sxz, i + 1, i - 1, i + sx, i - sx]) if (n >= 0 && n < data.length && BLOCKS[data[n]].canStay) this.ticker.schedule(n, 0.05 + Math.random() * 0.3);
+      }
     } else {
       this.collapse.startViolent();
       this.setBlock(x, y, z, B.AIR);
@@ -4538,21 +4756,29 @@ class Game {
     }
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     Sound.explosion(E.kind === 'show' ? dist + 8 : dist);
-    if (E.kind !== 'show') { const amp = Math.min(0.6, 0.04 + r * 0.025) * Math.max(0, 1 - dist / (r * 6 + 10)); if (amp > (this.shakeAmp || 0) * (this.shakeT || 0)) { this.shakeAmp = amp; this.shakeT = Math.min(2.5, 0.4 + r * 0.04); this.shakeDur = this.shakeT; } }
+    if (E.kind !== 'show') this.shake(Math.min(0.6, 0.04 + r * 0.025) * Math.max(0, 1 - dist / (r * 6 + 10)), Math.min(2.5, 0.4 + r * 0.04));
     if (E.kind !== 'show' && dist < r * 2 && dist > 0.01) {
       const kk = (1 - dist / (r * 2)) * Math.min(24, 10 + r * 1.5);
       p.vel.x += (dx / dist) * kk; p.vel.y += (dy / dist) * kk * 0.6 + kk * 0.3; p.vel.z += (dz / dist) * kk;
     }
   }
 
+  // Que tiemble la vista (explosiones, derrumbes): amp, cuánto; dur, cuánto dura. Si ya tiembla más, nada.
+  shake(amp, dur) {
+    if (!(amp > 0.005)) return;
+    if (amp > (this.shakeAmp || 0) * (this.shakeT || 0) / (this.shakeDur || 1)) { this.shakeAmp = amp; this.shakeT = dur; this.shakeDur = dur; }
+  }
+
   // Explosión de TNT: rompe una esfera irregular, enciende otras TNT, empuja al jugador.
   explode(x, y, z) {
     const w = this.world, r = CONFIG.physics.tntPower;
+    this.carts.blastNear(x + 0.5, y + 0.5, z + 0.5, r);   // (las vagonetas con TNT, en cadena)
     this.collapse.startViolent();
     this.setBlock(x, y, z, B.AIR);
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
     // Bajo el agua o junto a la lava no rompe bloques (como en Minecraft).
     const wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquid);
+    const gone = [];   // (lo roto: de ahí salen los cascotes, debris.js)
     if (!wet) {
       const R = Math.ceil(r);
       for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
@@ -4564,10 +4790,12 @@ class Game {
         if (t === B.AIR || BLOCKS[t].liquid || t === B.BEDROCK || t === B.OBSIDIAN || t === B.TNT_LIT) continue;
         if (t === B.TNT) { this.igniteTnt(tx, ty, tz, 0.4 + Math.random() * 0.8); continue; }
         if (BLOCKS[t].explosive) { this.armExplosive(tx, ty, tz, 0.3 + Math.random() * 0.6, true); continue; }
+        gone.push([tx, ty, tz, t]);
         this.setBlock(tx, ty, tz, B.AIR);
       }
     }
     this.collapse.endViolent();
+    this.debris.burst(cx, cy, cz, gone, r);
     // Humo y fogonazo.
     if (CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME);
@@ -4581,6 +4809,7 @@ class Game {
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     Sound.explosion(dist);
+    this.shake(Math.min(0.35, 0.05 + r * 0.03) * Math.max(0, 1 - dist / (r * 6 + 10)), 0.6);
     if (dist < r * 2 && dist > 0.01) {
       const k = (1 - dist / (r * 2)) * 16;
       p.vel.x += (dx / dist) * k; p.vel.y += (dy / dist) * k * 0.6 + k * 0.3; p.vel.z += (dz / dist) * k;
@@ -4639,7 +4868,7 @@ class Game {
         left: k.KeyA || k.ArrowLeft, right: k.KeyD || k.ArrowRight,
         jump: k.Space, sneak: k.ShiftLeft || k.ShiftRight, sprint: k.KeyQ || this.sprintTap,
       };
-      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else p.update(dt, ctl, this.world);
+      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
       this.zooming = !!k.KeyZ && (!this.buildMode || !!this.siege.on);
@@ -4653,7 +4882,7 @@ class Game {
 
       if (this.siege.on) { /* el ratón es de la máquina */ }
       else if (this.mouse[0] && this.siege.heldWeapon()) this.siege.useWeapon(this.siege.heldWeapon());
-      else if (this.mouse[0] && !this.targetMob) this.updateBreaking(dt);
+      else if (this.mouse[0] && !this.targetMob && !this.targetCart && !this.targetLift) this.updateBreaking(dt);
       else if (this.mouse[0] || this.mouse[2]) {
         this.mouseTimer -= dt;
         if (this.mouseTimer <= 0) { this.doMouseAction(this.mouse[0] ? 0 : 2); this.mouseTimer = CONFIG.building.repeatDelay; }
@@ -4695,6 +4924,8 @@ class Game {
     }
     this.updateArmed(dt);
     this.updateFireworks(dt);
+    if (!this.net.isClient) this.updateLogic();
+    if (this.powerLater && this.powerLater.length) { const l = this.powerLater; this.powerLater = []; for (const [a, b, c] of l) this.updatePower(a, b, c); }
     if (this.playing) this.checkMines();
     this.chunks.update(p.pos, 6, RENDER_DISTANCES[this.renderDist].d);
 
@@ -4705,7 +4936,8 @@ class Game {
     // Cámara
     const eye = p.eye;
     this.camera.position.copy(eye);
-    this.camera.rotation.set(p.pitch, p.yaw, 0);
+    // (En la vagoneta, la vista se inclina con el peralte de la vía.)
+    this.camera.rotation.set(p.pitch, p.yaw, this.carts.riding ? this.carts.viewRoll(p.yaw) : 0);
     this.camera.updateMatrixWorld();
 
     // Objetivo (siempre desde los ojos del personaje, también en tercera persona)
@@ -4727,6 +4959,14 @@ class Game {
     const mh = this.mobs.raycast(eye, dir, CONFIG.building.reach);
     this.targetMob = mh && (!this.target || mh.t < this.target.t) ? mh.mob : null;
     if (this.targetMob) this.target = null;
+    // ¿Y a una vagoneta (carts.js) más cerca que lo demás?
+    const ch = this.carts.raycast(eye, dir, CONFIG.building.reach);
+    this.targetCart = ch && (!this.target || ch.t < this.target.t) && (!mh || !this.targetMob || ch.t < mh.t) ? ch.cart : null;
+    if (this.targetCart) { this.target = null; this.targetMob = null; }
+    // ¿Y a un ascensor (lifts.js)?
+    const lh = this.lifts.raycast(eye, dir, CONFIG.building.reach);
+    this.targetLift = lh && (!this.target || lh.t < this.target.t) && !this.targetCart && (!mh || !this.targetMob || lh.t < mh.t) ? lh.lift : null;
+    if (this.targetLift) { this.target = null; this.targetMob = null; }
     // Telémetro de la mira: llega más lejos que la mano, así que recorre hasta
     // CONFIG.view.aimMaxDist bloques; solo se calcula si se va a ver (zoom o F3).
     this.aim = (this.zooming || this.showDebug) ? this.aimAt(eye, dir) : null;
@@ -4747,6 +4987,8 @@ class Game {
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
+    if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
+    this.debris.update(dt);
     this.updateHand(dt);
     this.updateEnvironment(dt, eye);
     const tf4 = performance.now();
@@ -4916,7 +5158,7 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
@@ -5283,6 +5525,7 @@ class Game {
     });
     if (!idx.length) return 0;
     this.horizonDirty = true;
+    if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {

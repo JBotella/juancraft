@@ -2220,6 +2220,157 @@ En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el 
 Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
 **trozos** o **dibujo**, el procesador; si es **red**, el multijugador.
 
+## Novedades de la versión 13
+
+La versión 13 parte de la 12: las partidas y construcciones se abren igual.
+
+### Vías y vagonetas (pestaña *Vías*)
+
+- **Vía:** va sobre un bloque macizo y se une sola con las de al lado: recta, esquina (cerrada, de medio bloque) o
+  cuesta de 45° (la siguiente, un bloque más arriba). En un cruce sigue recta en el sentido en que se puso.
+- **Curvas de un clic:** un cuarto de vuelta de radio 1,5, 2,5, 3,5, 5,5 o 7,5 bloques, a la derecha o a la izquierda.
+  Empiezan en la celda donde apuntas, hacia donde miras. Las **peraltadas** (radio 2,5 en adelante) se inclinan hacia
+  dentro, hasta 12° en el centro de la curva, como en un tren de verdad: el raíl de fuera va más alto.
+- **Cuestas suaves:** suben un bloque en 2 o en 4 (pon un escalón debajo del final).
+- Las curvas y cuestas de un clic se quitan enteras al romper cualquiera de sus piezas, y se unen con la vía suelta.
+- **Vagoneta:** con ella en la mano, clic derecho en una vía. Clic derecho en ella: te subes. **W** empuja hacia
+  donde miras, **S** frena, **Mayús** te baja al lado de la vía. Clic izquierdo: un empujón; agachado, la quitas.
+  Cae sola por las cuestas y cuesta arriba pierde velocidad; al final de la vía se para. En las peraltadas la vista
+  se inclina con la vía. Si tomas una curva demasiado deprisa para lo que está peraltada, chirría, echa chispas y
+  frena (la peraltada aguanta más velocidad). Se guardan con la partida.
+- **Empujarla andando:** las vagonetas son macizas. Andando contra una por delante o por detrás, la empujas a tu paso
+  (cargada, algo más despacio; un tren entero, más despacio aún) y sigue rodando al soltar. Por los lados chocas y no
+  la atraviesas; encima te puedes poner de pie. Si es ella la que viene hacia ti, te aparta.
+- **Velocímetro:** yendo en la vagoneta, encima de la barra se ve la velocidad en km/h (un bloque, un metro), con una
+  barra (llena a unos 160 km/h). Se pone naranja mientras chirría en una curva.
+- **Velocidad:** no tiene un límite fijo; la frena el aire, más cuanto más deprisa va. Con W se llega a unos 135 km/h;
+  con vías impulsoras o cuestas largas, más (hasta un tope de seguridad de 216 km/h).
+- **La vista gira con la vagoneta:** en las curvas giras con ella (y sigues pudiendo mirar alrededor con el ratón).
+- **Vía impulsora:** se une como la vía normal. Con energía (al lado o en el bloque de debajo) acelera la vagoneta en
+  el sentido en que va; si está parada encima, la lanza hacia donde iba (o hacia donde sigue la vía, si un extremo está
+  cerrado). Sin energía la frena hasta pararla: con una palanca o un botón al lado se hace una **estación**. Varias
+  seguidas dan más velocidad. Las impulsoras seguidas en la misma línea (también en cuesta) se pasan la energía: la que
+  tiene energía enciende las de al lado, hasta 8 de distancia. Con una palanca a mitad de una tira de 17, se encienden
+  todas; para una estación aparte, deja una vía normal entre ella y la tira.
+- **Choques:** las vagonetas chocan entre ellas; la que va deprisa le pasa casi toda su velocidad a la otra. También en
+  curvas y esquinas: rebotan cada una por su vía y no se quedan metidas una en otra.
+- **Desvío (cambio de agujas):** se pone mirando hacia donde sigue la vía recta; la entrada queda detrás. Pon una vía a
+  un lado para el ramal. Clic derecho lo cambia (traviesa naranja): la vagoneta que llega por la entrada se va por el
+  ramal; otra vez, recto (traviesa blanca). Con un cable, una palanca o un botón al lado obedece a la energía: con
+  energía, al ramal; sin ella, recto. Si hay vía a los dos lados, el ramal es el de la derecha.
+- **Vía detectora:** da energía mientras tiene una vagoneta encima (se pone roja), como una placa de presión: a un cable,
+  una lámpara, un pistón, una vía impulsora o un desvío de al lado. Se apaga un momento después de que se vaya. Sirve
+  para abrir una puerta al llegar, encender una impulsora justo a tiempo o cambiar un desvío al paso de un tren.
+- **Vía de descarga** (traviesa amarilla y negra): la vagoneta cargada que pasa por encima deja su carga al lado de la
+  vía (a los dos lados, apilada hasta 3 de alto). Con energía no descarga y la deja pasar.
+- **Vagoneta de carga** (con borde de madera): lleva hasta 9 bloques, que se ven dentro. Ctrl + clic derecho con un
+  bloque en la mano lo carga; con otra cosa en la mano (o llena), descarga el último al lado de la vía. Una vía de
+  descarga la vacía entera. Cada bloque la hace algo más pesada. Los explosivos y los fuegos artificiales van en la
+  vagoneta normal. No te puedes subir si lleva carga.
+- **En multijugador:** las vagonetas son las mismas para todos. Las mueve el anfitrión y los demás las ven moverse; los
+  invitados pueden ponerlas, empujarlas (también andando), montarse y conducirlas, cargarlas, engancharlas, quitarlas y
+  detonarlas. En una vagoneta solo va uno: si va otro montado, no te puedes subir ni quitarla. Poner, quitar y cargar
+  vagonetas, como construir, solo si el anfitrión deja construir.
+- **Enganchar vagonetas (trenes):** Mayús + clic derecho en una vagoneta (se pone dorada) y luego en otra, a menos
+  de 3 bloques: quedan enganchadas con una barra. Lo mismo en dos que ya lo están las desengancha; en la misma otra vez,
+  se cancela. Cada una se engancha como mucho a dos (la de delante y la de detrás). Las enganchadas van como un tren:
+  guardan su distancia, la que empujas tira de las demás (la velocidad se reparte entre todas) y las cuestas, las
+  impulsoras y los frenos afectan a todo el tren. Los enganches se guardan con la partida.
+- **Cargar vagonetas:** con un bloque en la mano, **Ctrl + clic derecho** en una vagoneta vacía: lo lleva dentro (se
+  ve asomando). Otra vez **Ctrl + clic derecho**: lo descarga, como bloque, al lado de la vía (a un lado, al otro o,
+  si no hay sitio, encima de la vía). Cargada pesa el doble (arranca y frena más despacio y empuja más al chocar) y no
+  te puedes subir. La carga se guarda con la partida.
+- **Vagoneta con TNT** (en el menú, o una vagoneta cargada con TNT): estalla si choca fuerte (a más de unos 14 km/h,
+  contra otra vagoneta o contra el final de la vía). Al pasar por una vía impulsora encendida se le enciende la mecha
+  (1,5 segundos, parpadeando): así se lanza contra algo. Una explosión cerca la hace estallar también, en cadena. Para
+  quitarla sin que estalle: Mayús + clic izquierdo, o descargarla.
+- **Los demás explosivos en vagoneta:** barril de pólvora, cartuchos de dinamita, bomba de mecha, bomba incendiaria,
+  mina, carga perforadora, carga de demolición, petardo, súper TNT y carga de corte se cargan igual (Ctrl + clic
+  derecho) y funcionan como la de TNT: estallan al chocar fuerte, con la mecha de una vía impulsora encendida (la suya,
+  entre 1 y 4 segundos) o en cadena; la **mina**, con cualquier golpe. El **detonador** también enciende las
+  vagonetas cargadas que tenga a menos de 24 bloques. Cada uno estalla como lo haría puesto ahí: la incendiaria prende
+  fuego alrededor, la perforadora abre un pozo bajo la vía y la súper TNT hace su gran cráter. Con su tamaño de
+  siempre: la de demolición y la súper TNT, con el radio de serie (16 la súper); la carga de corte, sin pared a la que
+  mirar, estalla como una bomba pequeña.
+- **Fuegos artificiales en vagoneta:** el cohete y la batería se cargan igual. Se lanzan con el detonador, con la mecha
+  de una vía impulsora encendida o con una explosión cerca (al chocar, no). La batería dispara sus tiros uno tras otro
+  desde donde esté la vagoneta en cada momento: si va en marcha, deja una estela de cohetes a lo largo de la vía. Al
+  acabar, la vagoneta queda vacía (no se rompe).
+- **Sin apoyo (explosiones, derrumbes):** una vía suelta que se queda sin bloque debajo cae hasta el primer suelo
+  macizo y sigue siendo vía; una curva o cuesta de un clic a la que le falta el apoyo (o una pieza) se rompe entera.
+  Una vagoneta que se queda sin vía cae con el impulso que llevaba: si cae sobre una vía se engancha a ella; si no, se
+  queda en el suelo (macizo; clic izquierdo para moverla un poco) hasta que le pongas una vía.
+- **Pistón y vagoneta:** un pistón al final de la vía, mirando hacia ella, empuja la vagoneta que toca al sacar la cabeza.
+- **Locomotora:** se pone como la vagoneta, con el morro hacia donde miras, y tira de las vagonetas que lleve
+  enganchadas. Sin subirte, **clic derecho** la arranca (hacia donde miras, a tres cuartos de motor) y otra vez la para.
+  Subido, **W** sube el regulador (hasta unos 72 km/h) y **S** lo baja; con el regulador a cero, W hacia el otro lado la
+  pone en marcha atrás. Echa humo por la chimenea según el regulador. Pesa como tres vagonetas, así que arranca y frena
+  despacio. En una **estación** (vía impulsora apagada) para en seco con todo el tren y espera: al darle energía (una
+  palanca, un botón, una vía detectora...) sigue sola. El regulador, la marcha y el sentido se guardan con la partida.
+- **Vagoneta cañón:** una vagoneta con un cañón de hierro encima. Subido en ella, el tubo apunta hacia donde miras
+  (inclinado entre 10° hacia abajo y 40° hacia arriba); **clic izquierdo** dispara y la vagoneta retrocede por la vía.
+  Tarda 2,5 segundos en recargar (se ve en el velocímetro). Teclas **1-3**: bala de hierro, barril explosivo o
+  metralla. Los proyectiles son los de las armas de asedio: rompen lo que tocan (si las armas pueden romper bloques).
+- En multijugador, la locomotora y el cañón también funcionan para los invitados (el disparo lo ven todos).
+- Parámetros (gravedad, rozamiento, empuje, freno, velocidad máxima, agarre en curva, impulso, rebote): `CART`, al principio de
+  `js/carts.js`. Las piezas: `js/blocks-v13.js`.
+
+### Explosiones en cadena con las armas
+
+Las explosiones de las armas (granada, bomba incendiaria arrojadiza, barriles y bombas de catapulta, balas de cañón,
+cohetes...) ya no rompen la TNT ni los explosivos que pillan (súper TNT, dinamita, cargas...): los encienden, con poca
+mecha, y estallan en cadena. También hacen estallar las vagonetas cargadas con explosivo. Aunque esté desactivado que
+las armas rompan bloques.
+
+### Puertas lógicas (pestaña *Energía → Puertas lógicas*)
+
+Una losa con una flecha (hacia donde da la energía) y una letra. Al ponerla, la flecha mira hacia donde miras. Las
+entradas son los lados: izquierda y derecha (mirando hacia la flecha) y detrás. Cuenta como entrada un cable encendido,
+una fuente de energía (palanca, botón, placa, sensor, bloque de energía, vía detectora) o la salida de otra puerta que
+apunte hacia ella. La salida es solo la celda de delante (enciende un cable, una lámpara, un pistón, una puerta de
+hierro...). Encendida, la flecha se pone roja. Tarda una décima de segundo en cambiar, así que se pueden encadenar.
+
+- **Y:** encendida si tiene energía a la izquierda **y** a la derecha.
+- **O:** encendida si tiene energía en cualquiera de sus tres entradas.
+- **NO:** encendida mientras **no** tenga energía detrás. Una NO con su salida llevada de vuelta a su entrada parpadea
+  sola (un reloj).
+- **O exclusiva:** encendida si tiene energía a un lado o al otro, pero no a los dos.
+
+### Ascensor de plataforma (pestaña *Energía → Ascensores de plataforma*)
+
+- **Ascensor de plataforma** (3 × 3) y **pequeño** (2 × 2): con él en la mano, clic derecho encima de un bloque. Queda
+  una plataforma de tablas apoyada en él (la grande, centrada; la pequeña, hacia donde miras). Sube y baja por el hueco
+  que tenga encima, a 3 bloques por segundo, y te lleva si vas de pie en ella.
+- **Botón de llamada:** se pone en una pared de cada piso, a menos de 3 bloques de la plataforma. Clic derecho: llama a
+  la plataforma a ese piso (el suelo que tiene delante el botón).
+- **Clic derecho en la plataforma:** va al piso siguiente hacia arriba; desde el más alto, vuelve al más bajo. Los pisos
+  son los de los botones de llamada y los dos finales del hueco (abajo, el suelo; arriba, dejando 2 bloques libres bajo
+  el techo). Si el hueco no tiene techo, el piso más alto es el del botón de llamada más alto.
+- Si se topa con un bloque (o con tu cabeza, al subir), para ahí. **Agachado + clic izquierdo**, se quita.
+- Se guarda con la partida. En multijugador la mueve el anfitrión: todos la ven y pueden llamarla y usarla; ponerla y
+  quitarla, solo si el anfitrión deja construir.
+- No es lo mismo que los ascensores de bloque de la versión 7 (los de acero, dorado...: saltar encima te sube al siguiente
+  de la columna).
+
+### Derrumbes y explosiones más espectaculares
+
+- Las explosiones (TNT, explosivos, armas) lanzan **cascotes**: trozos de lo que rompen, que salen volando, giran,
+  rebotan contra el suelo y las paredes y se deshacen al cabo de unos segundos (o se hacen pedazos al chocar muy fuerte).
+- Al empezar a caer un trozo de edificio (derrumbes realistas) se desprenden pedazos de sus bordes, y el escombro levanta
+  **nubes de polvo** al llegar al suelo. Un derrumbe grande cerca hace **temblar la vista**, y la TNT también.
+- Los cascotes solo se ven: no cambian el mundo ni hacen daño. Con las partículas desactivadas (Opciones > Gráficos) no
+  salen. Parámetros: `DEBRIS`, al principio de `js/debris.js`.
+
+### Pistones (pestaña *Energía → Pistones*)
+
+- **Pistón:** con energía (palanca, botón, placa, sensor, cable o bloque de energía al lado) saca la cabeza y empuja
+  hasta 12 bloques seguidos; sin ella, vuelve. Al ponerlo la cabeza mira hacia ti; mirando muy arriba o muy abajo, en
+  vertical.
+- **Pistón pegajoso:** igual, y al volver se trae el bloque que tiene pegado.
+- Lo que no es macizo (plantas, antorchas, vías...) se rompe al empujarlo. No se mueven la roca madre, la obsidiana,
+  las piezas de varios bloques (puertas, camas, portones, carteles, esculturas, curvas de vía...) ni otro pistón
+  abierto. Los bloques movidos conservan su forma, su pintura y su agua.
+
 ## Novedades de la versión 12
 
 La versión 12 parte de la 11: las partidas, las construcciones guardadas y los bloques del editor de la 11 se abren igual.

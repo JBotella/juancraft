@@ -179,10 +179,14 @@ class MeshBuilder {
     // de píxeles, se tomaría a veces la vecina (líneas punteadas en banderas, gallardetes...).
     const cu = (LU[0] + LU[2]) / 2, cv = (LV[0] + LV[2]) / 2;
     const w = this.wave, uvA = this.uv, du = r[2] - r[0], dv = r[3] - r[1];
+    // box.m (opcional): la caja, girada y movida dentro del bloque (las traviesas y los raíles de las vías en curva, cuesta
+    // o peralte: blocks-v13.js). [r00, r01, r02, tx, r10, r11, r12, ty, r20, r21, r22, tz]: punto = R · (lx, ly, lz) + t.
+    const m = box.m;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
       const lx = k[0] ? b[3] : b[0], ly = k[1] ? b[4] : b[1], lz = k[2] ? b[5] : b[2];
-      this.vert(x + lx, y + ly, z + lz);
+      if (m) this.vert(x + m[0] * lx + m[1] * ly + m[2] * lz + m[3], y + m[4] * lx + m[5] * ly + m[6] * lz + m[7], z + m[8] * lx + m[9] * ly + m[10] * lz + m[11]);
+      else this.vert(x + lx, y + ly, z + lz);
       const u = LU[i] + Math.sign(cu - LU[i]) * UV_INSET, v = LV[i] + Math.sign(cv - LV[i]) * UV_INSET;
       uvA[this.uvN++] = r[0] + u * du; uvA[this.uvN++] = r[1] + v * dv;
       this.light(sky, blk);

@@ -66,6 +66,14 @@ class World {
     return def.boxes || null;
   }
 
+  // Cajas para apuntar, romper y las grietas: las de dibujo, salvo en las piezas que las tienen giradas (vías: box.m,
+  // blocks-v13.js), que dan unas sencillas (def.pickFn).
+  pickBoxes(x, y, z, id) {
+    const def = BLOCKS[id];
+    if (def.pickFn) return def.pickFn(this.getFn, x, y, z, id);
+    return this.shapeBoxes(x, y, z, id);
+  }
+
   // Bloques con forma (losas, escaleras, vallas...) sumergidos: guardan dentro agua de un nivel
   // (0 = origen ... 7) en this.wet (índice de la celda -> nivel), como en el Minecraft moderno.
   // El agua corre a través de ellos. Devuelve el id del agua que llena la celda o 0 si está seca.

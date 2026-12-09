@@ -687,7 +687,7 @@ const WEAPON9 = { melee: [], bows: [], guns: [], thrown: [] };
   t('Cuchillo arrojadizo', [[7, 5, 7, 9, 14, 8.5, STEEL], [7, 2, 7, 9, 5, 8.5, BLACK]], { speed: 30, wait: 0.5, dmg: 3, ammo: 'cuchillo', gravity: 16 });
   t('Jabalina', [[7.5, -6, 7.5, 8.5, 16, 8.5, W], [7, 16, 7, 9, 20, 9, STEEL]], { speed: 36, wait: 0.9, dmg: 5, ammo: 'jabalina', gravity: 14 });
   t('Granada', [[5, 2, 5, 11, 10, 11, BLACK], [6, 10, 6, 10, 11, 10, BRASS], [7.5, 11, 7.5, 8.5, 13, 8.5, STRING]], { speed: 24, wait: 1.2, ammo: 'granada', gravity: 20, blast: 2.2, danger: true });
-  t('Bomba incendiaria', [[5, 1, 5, 11, 9, 11, [120, 80, 50]], [6.5, 9, 6.5, 9.5, 12, 9.5, [120, 80, 50]], [7, 12, 7, 9, 14, 9, [220, 90, 30]]], { speed: 24, wait: 1.2, ammo: 'incendiaria', gravity: 20, blast: 1.6, danger: true });
+  t('Bomba incendiaria arrojadiza', [[5, 1, 5, 11, 9, 11, [120, 80, 50]], [6.5, 9, 6.5, 9.5, 12, 9.5, [120, 80, 50]], [7, 12, 7, 9, 14, 9, [220, 90, 30]]], { speed: 24, wait: 1.2, ammo: 'incendiaria', gravity: 20, blast: 1.6, danger: true });
 }
 
 // Lo que arde (incluidos los bloques nuevos).

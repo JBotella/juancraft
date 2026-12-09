@@ -76,6 +76,21 @@ html, body {
 }
 #toast.show { opacity: 1; }
 
+/* Velocímetro de la vagoneta (carts.js): abajo, encima de la barra. */
+#cartSpeed {
+  position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); min-width: 170px;
+  font-size: 20px; padding: 4px 12px 6px; text-align: center;
+  background: var(--panel); text-shadow: 2px 2px 0 var(--shadow);
+}
+#cartSpeed b { font-size: 34px; font-weight: normal; }
+#cartSpeed .bar { height: 8px; margin-top: 3px; background: rgba(0, 0, 0, 0.5); }
+#cartSpeed .bar i { display: block; height: 100%; width: 0; background: #7fd35a; }
+#cartSpeed.squeal b { color: #ffa040; }
+#cartSpeed.squeal .bar i { background: #ffa040; }
+#cartSpeed.hidden { display: none; }
+#cartSpeed .extra { font-size: 13px; margin-top: 3px; }
+#cartSpeed .extra:empty { display: none; }
+
 #debug {
   position: absolute; top: 6px; left: 8px; margin: 0;
   font-family: inherit; font-size: 20px; line-height: 1.1;

@@ -398,8 +398,14 @@ class Siege {
   // madera, las mazas con la piedra y el metal, y filos y flechas cuestan contra lo duro. Devuelve true si lo rompe.
   damageBlock(x, y, z, dmg, kind, quiet) {
     const g = this.g, w = g.world, id = w.get(x, y, z), d = BLOCKS[id];
-    if (id === B.AIR || d.liquid || id === B.BEDROCK || id === B.OBSIDIAN || !CONFIG.physics.siegeBreaks) return false;
+    if (id === B.AIR || d.liquid || id === B.BEDROCK || id === B.OBSIDIAN) return false;
     if (g.net.isClient && g.netPerms && g.netPerms.build === false) return false;
+    // La TNT y los explosivos (súper TNT, dinamita, cargas...) no se rompen: se encienden, con poca mecha (en cadena).
+    if (id === B.TNT || d.explosive) {
+      if (CONFIG.physics.tntExplodes) { const f = 0.3 + Math.random() * 0.5; if (id === B.TNT) g.igniteTnt(x, y, z, f); else g.armExplosive(x, y, z, f, true); }
+      return false;
+    }
+    if (!CONFIG.physics.siegeBreaks) return false;
     if (d.ghost || d.siege) { // las máquinas se desgastan poco a poco
       const m = d.siege ? [x, y, z] : siegeMainOf(w.getFn, x, y, z);
       if (!m) return false;
@@ -623,7 +629,9 @@ class Siege {
     let broken = 0;
     const hit = r * 0.6 * (am.explosive || s.gun ? 1.6 : 1); // fuerza en el centro; un bloque de piedra aguanta 4
     const machines = new Map(); // máquinas alcanzadas -> la fuerza mayor que les llega
-    if (r > 0 && CONFIG.physics.siegeBreaks && !wet) {
+    g.carts.blastNear(cx, cy, cz, r);   // (las vagonetas cargadas con explosivo, en cadena: carts.js)
+    // (Aunque las armas no rompan bloques, la explosión enciende la TNT y los explosivos que pille: damageBlock.)
+    if (r > 0 && !wet) {
       for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
         const d = Math.hypot(dx, dy, dz);
         if (d > r) continue;
@@ -632,6 +640,7 @@ class Siege {
         const id = w.get(a, b, c), def = BLOCKS[id];
         if (id === B.AIR || def.liquid || id === B.BEDROCK || id === B.OBSIDIAN || id === B.TNT_LIT) continue;
         if (def.ghost || def.siege) {
+          if (!CONFIG.physics.siegeBreaks) continue;
           const m = def.siege ? [a, b, c] : siegeMainOf(w.getFn, a, b, c);
           if (m) { const k = this.key(m[0], m[1], m[2]), f = (1 - d / (r + 0.5)) * (am.explosive ? 2.2 : 1.4), o = machines.get(k); if (!o || o.f < f) machines.set(k, { m, f }); }
           continue;

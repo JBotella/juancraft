@@ -287,6 +287,12 @@ class Collapse {
       if (dust++ < 12 && Math.random() < 0.25) g.breakParticles(x, y, z, id, 3);
     }
     this.moving = false;
+    // (Se desprenden pedazos que caen dando vueltas y, si es grande y está cerca, tiembla la vista: debris.js.)
+    if (g.debris) g.debris.crumble(cells);
+    if (g.shake && cells.length > 30 && g.player) {
+      const [x0, y0, z0] = cells[0], d = Math.hypot(x0 - g.player.pos.x, y0 - g.player.pos.y, z0 - g.player.pos.z);
+      g.shake(Math.min(0.3, cells.length / 1500) * Math.max(0, 1 - d / 60), 1.5);
+    }
     // Lo que estaba pegado al trozo puede quedarse ahora en el aire: se mira después.
     for (const [x, y, z] of cells) {
       for (const d of COLLAPSE_NEAR) {
@@ -382,6 +388,7 @@ class Collapse {
     if (this.soundT <= 0) {
       this.soundT = COLLAPSE.soundGap;
       Sound.block('break', soundMaterial(BLOCKS[f.id]));
+      if (g.debris) g.debris.dust(f.x, f.y, f.z, f.id);   // (una nube de polvo de vez en cuando: debris.js)
     }
     g.notify(f.x, f.y, f.z);
     // Se ha parado encima de algo. Si eso de debajo desaparece después (el jugador que se aparta,

@@ -218,7 +218,9 @@ async function handleMp(req, res, pathname, query) {
     const ok = list.filter((ev) => {
       if (!ev || typeof ev.t !== 'string') return false;
       if (!guest) return true;
-      if (ev.t === 'time' || ev.t === 'mobs') return false; // solo los manda el anfitrión
+      if (ev.t === 'time' || ev.t === 'mobs' || ev.t === 'carts' || ev.t === 'lifts' || ev.t === 'ct') return false; // solo los manda el anfitrión
+      if (ev.t === 'cq' && ['place', 'remove', 'cargo'].includes(ev.a) && !MP.perms.build) return false; // vagonetas: poner, quitar, cargar
+      if (ev.t === 'lq' && ['place', 'remove'].includes(ev.a) && !MP.perms.build) return false; // ascensores: poner, quitar
       if (ev.t === 'b' || ev.t === 's' || ev.t === 'bb') {
         if (!MP.perms.build) return false;
         if (ev.t === 'bb' && !MP.perms.tools) return false;

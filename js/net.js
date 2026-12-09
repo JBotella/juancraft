@@ -328,6 +328,9 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
   }
 };
 
+// Mensajes que cambian el mundo (o lo que hay en él): el invitado no puede aplicarlos hasta tenerlo cargado.
+const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'bell']);
+
 class Net {
   constructor(game) {
     this.game = game;
@@ -420,7 +423,7 @@ class Net {
     this.sendTimer -= dt;
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
-      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat ? 1 : 0 };
+      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding ? 1 : 0 };
       const key = JSON.stringify(pos);
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {
@@ -457,6 +460,8 @@ class Net {
 
   receiveOne(ev) {
     const g = this.game, w = g.world;
+    // Mientras el invitado aún descarga el mundo, lo que cambia en él espera (replayPending, al acabar de cargarlo).
+    if ((!w || g.netLoading) && WORLD_EVENTS.has(ev.t)) { (this.pending || (this.pending = [])).push(ev); return; }
     switch (ev.t) {
       case 'b': this.applyBlock(ev.x, ev.y, ev.z, ev.id); break;
       case 'w': // agua dentro de una losa, escalera...
@@ -538,6 +543,11 @@ class Net {
         g.weather.mode = 'variable'; g.weather.raining = !!ev.rain; g.weather.storm = !!ev.storm; g.weather.timer = 1e9;
         break;
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
+      case 'carts': if (this.isClient) g.carts.applyRemote(ev.l); break;   // dónde van las vagonetas (carts.js)
+      case 'cq': if (this.isHost) g.carts.handleRemote(ev); break;          // un invitado hace algo con una vagoneta
+      case 'ct': if (ev.to === this.id) g.carts.remoteSay(ev); break;       // el anfitrión le contesta a uno
+      case 'lifts': if (this.isClient) g.lifts.applyRemote(ev.l); break;   // dónde están los ascensores (lifts.js)
+      case 'lq': if (this.isHost) g.lifts.handleRemote(ev); break;          // un invitado hace algo con un ascensor
       case 'hit':
         { const m = this.isHost && g.mobs.byUid(ev.i); if (m) g.mobs.hit(m, { x: ev.dx, z: ev.dz }); }
         break;
@@ -549,6 +559,12 @@ class Net {
         if (this.isClient) { this.cleanup(); g.toast('El anfitrión ha cerrado la partida. Puedes seguir aquí, pero ya no se comparte.'); }
         break;
     }
+  }
+
+  replayPending() {
+    const list = this.pending || [];
+    this.pending = null;
+    for (const ev of list) this.receiveOne(ev);
   }
 
   applyBlock(x, y, z, id) {
