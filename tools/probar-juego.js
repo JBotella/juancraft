@@ -974,6 +974,22 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         r.escalon < 0.45 && r.plana > 1.1 && r.plana < 1.25 && r.sube45 > 2.1 && r.z45 < -1 && r.subeSuave > 2.1 && r.zs < -5 && r.empinada > 5 && r.ze < -0.5, JSON.stringify(r));
     }
 
+    // ---------- Vagonetas lejos o fuera de la vista: siguen su camino (antes, a más de 96 bloques, se paraban) ----------
+    {
+      const o = await ev(`(async () => { const c = {}, R = RAIL12.rail;
+        for (let x = -30; x < 30; x++) for (let z = -2; z < 3; z++) c[x + ',0,' + z] = B.STONE;
+        for (let x = -28; x < 28; x++) c[x + ',1,0'] = R;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, C = g.carts, p = g.player, out = {};
+        C.reset(); const c = C.add(C.pieceAt(${o.ox} - 25, ${o.oy} + 1, ${o.oz}), 0.5); c.v = Math.sign(c.t[0] || 1) * 8;
+        const x0 = c.x; p.flying = true; p.pos.set(${o.ox} + 500, ${o.oy} + 10, ${o.oz} + 500);
+        for (let i = 0; i < 120; i++) C.update(1 / 60);
+        out.avanza = +Math.abs(c.x - x0).toFixed(1); out.oculta = !c.mesh.visible;
+        p.pos.set(${o.ox}, ${o.oy} + 3, ${o.oz} + 4); C.update(1 / 60); out.seVe = c.mesh.visible;
+        C.reset(); return out; })()`);
+      comp('vagonetas: lejos (o sin verlas) siguen moviéndose; solo dejan de dibujarse', r.avanza > 10 && r.oculta && r.seVe, JSON.stringify(r));
+    }
+
     // ---------- Pistones (versión 12): empujan una fila, vuelven sin energía; el pegajoso se trae el bloque ----------
     {
       const o = await ev(`(() => { const c = {}; for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;

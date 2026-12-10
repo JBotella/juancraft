@@ -36,7 +36,7 @@ const CART = {
   gauge: 45,        // bloques/s (162 km/h): donde se llena la barra del velocímetro
   drag: 0.004,      // resistencia del aire: frena drag × v² (a 30 bloques/s, 3,6 bloques/s²; W solo llega a unos 140 km/h)
   grip: 11,         // bloques/s²: la fuerza de lado que aguanta sin chirriar (sobre lo que ya compensa el peralte)
-  range: 96,        // las de más lejos no se mueven (ni se ven)
+  range: 96,        // se ven hasta aquí como poco (o hasta la distancia de visión, si es más); moverse, se mueven todas
   boost: 12,        // bloques/s²: lo que acelera la vía impulsora encendida
   launch: 4,        // bloques/s: con lo que lanza la vía impulsora una vagoneta parada
   stationBrake: 12, // bloques/s²: lo que frena la vía impulsora apagada
@@ -429,7 +429,7 @@ class Carts {
       const ny = c.y + c.vy * h;
       if (c.vy <= 0 && solid(c.x, ny - 0.001, c.z)) {
         const top = Math.floor(ny - 0.001) + 1;
-        if (c.vy < -7) Sound.block('place', 'metal');
+        if (c.vy < -7 && this.hear(c.x, c.z)) Sound.block('place', 'metal');
         c.y = top + 0.01; c.vy = 0; landed = true;
       } else if (c.vy > 0 && solid(c.x, ny + 0.8, c.z)) c.vy = 0;
       else c.y = ny;
@@ -466,7 +466,7 @@ class Carts {
         if (ctl.back) L.thr = Math.max(0, L.thr - 0.8 * dt);
       }
       // (En una estación se para en seco, con el tren entero, y espera a que la enciendan.)
-      if (c.piece.boost < 0) { if (c.v) { for (const o of this.train(c)) o.v = 0; Sound.block('step', 'metal'); } c.v = 0; a = 0; }
+      if (c.piece.boost < 0) { if (c.v) { for (const o of this.train(c)) o.v = 0; if (this.hear(c.x, c.z)) Sound.block('step', 'metal'); } c.v = 0; a = 0; }
       else if (L.thr > 0) {
         const want = L.thr * CART.locoMax, along = c.v * fwd;
         if (along < want) a += fwd * CART.locoForce * L.thr / m;
@@ -508,7 +508,7 @@ class Carts {
     if (v0 && Math.sign(c.v) !== Math.sign(v0) && Math.abs(-CART.gravity * f.t[1]) < CART.friction) c.v = 0;   // (el rozamiento no lo hace ir hacia atrás)
     c.v = Math.max(-CART.maxSpeed, Math.min(CART.maxSpeed, c.v));
     if (!this.advance(c, c.v * dt)) {   // (al final de la vía, se para)
-      if (Math.abs(c.v) > 2) Sound.block('step', 'metal');
+      if (Math.abs(c.v) > 2 && this.hear(c.x, c.z)) Sound.block('step', 'metal');
       if (this.bomb(c) && Math.abs(c.v) > this.hitLimit(c)) this.light(c, 0.001);   // (con un explosivo, si llega deprisa: estalla)
       c.v = 0;
     }
@@ -563,16 +563,24 @@ class Carts {
     c.piece = r.piece; c.s = r.s;
   }
 
-  // Cada fotograma: las que no llevas tú (cerca), y su luz.
+  // ¿Se oye lo que pasa en (x, z)? (Ahora se mueven también las lejanas: sus golpes, no.)
+  hear(x, z) { const P = this.g.player.pos; return Math.hypot(x - P.x, z - P.z) < 40; }
+
+  // Hasta dónde se ven: la distancia de visión (y como poco CART.range).
+  viewRange() {
+    const g = this.g, R = typeof RENDER_DISTANCES !== 'undefined' && RENDER_DISTANCES[g.renderDist] ? RENDER_DISTANCES[g.renderDist].d : 0;
+    return Math.max(CART.range, R || 0);
+  }
+
+  // Cada fotograma: las que no llevas tú, y su luz. Se mueven todas, también las que están lejos o no se ven: una que
+  // se aleja cuesta abajo, o a la que se le pierde de vista, sigue su camino (antes, a más de CART.range, se paraba).
   update(dt) {
     const g = this.g, P = g.player.pos, close = [];
     if (this.remote) { this.followRemote(dt); return; }
-    // (En red, el anfitrión mueve también las que están cerca de los demás.)
-    const eyes = g.net.isHost ? g.net.bodies() : [];
+    const eyes = g.net.isHost ? g.net.bodies() : [], see = this.viewRange();
     for (const c of this.list) {
-      const mine = Math.hypot(c.x - P.x, c.z - P.z) < CART.range;
+      const mine = Math.hypot(c.x - P.x, c.z - P.z) < see;
       if (c.mesh) c.mesh.visible = mine;
-      if (!mine && !eyes.some((e) => Math.hypot(c.x - e.x, c.z - e.z) < CART.range)) continue;
       close.push(c);
       if (c !== this.riding) this.step(c, dt, c.rider ? this.remoteCtl(c) : null);
       this.engineFx(c, dt, c.loco && c.loco.thr > 0 ? c.loco.thr : 0);
@@ -666,7 +674,7 @@ class Carts {
       const id = w.get(x, y, z), d = BLOCKS[id];
       if (d.detectorRail) {
         det.set(g.cellKey(x, y, z), this.clock);
-        if (!d.detectorRail.on) { g.setBlock(x, y, z, d.detectorRail.onId); Sound.click(); g.updatePower(x, y, z); }
+        if (!d.detectorRail.on) { g.setBlock(x, y, z, d.detectorRail.onId); if (this.hear(x, z)) Sound.click(); g.updatePower(x, y, z); }
       }
       const cell = x + ',' + y + ',' + z;
       if (d.unloadRail && c.unloadCell !== cell && (c.cargo || c.load.length) && !(g.powered(x, y, z) || g.wirePowered(x, y, z) || g.powered(x, y - 1, z))) this.unloadAll(c);
@@ -676,7 +684,7 @@ class Carts {
       if (this.clock - t < 0.3) continue;
       det.delete(k);
       const x = k % w.sx, z = Math.floor(k / w.sx) % w.sz, y = Math.floor(k / (w.sx * w.sz)), d = BLOCKS[w.get(x, y, z)];
-      if (d.detectorRail && d.detectorRail.on) { g.setBlock(x, y, z, d.detectorRail.off); Sound.click(); g.updatePower(x, y, z); }
+      if (d.detectorRail && d.detectorRail.on) { g.setBlock(x, y, z, d.detectorRail.off); if (this.hear(x, z)) Sound.click(); g.updatePower(x, y, z); }
     }
   }
 
@@ -698,7 +706,7 @@ class Carts {
         for (const x of [a, b]) if (this.bomb(x) && rel > this.hitLimit(x)) this.light(x, 0.001);
         const J = rel * (1 + CART.bounce) / (ia + ib);
         a.v -= J * ca / ma; b.v += J * cb / mb;
-        if (rel > 1.5) Sound.block('place', 'metal');
+        if (rel > 1.5 && this.hear(a.x, a.z)) Sound.block('place', 'metal');
       }
       // Separarlas a lo largo de sus vías (pasando a otra pieza si hace falta); si una no puede (final de vía), la otra.
       const over = 0.95 - dist, wa = ia / (ia + ib);
@@ -1168,7 +1176,7 @@ class Carts {
       c.follow.step(dt, c.pos3);
       c.x = c.pos3.x; c.y = c.pos3.y; c.z = c.pos3.z;
       if (c.tTo) { const k = c.follow.t; c.t = v.norm(v.add(v.mul(c.tFrom, 1 - k), v.mul(c.tTo, k))); c.up = v.norm(v.add(v.mul(c.uFrom, 1 - k), v.mul(c.uTo, k))); }
-      const near = Math.hypot(c.x - P.x, c.z - P.z) < CART.range;
+      const near = Math.hypot(c.x - P.x, c.z - P.z) < this.viewRange();
       this.orient(c, c.up, c.t);
       c.mesh.visible = near;
       if (!near) continue;
