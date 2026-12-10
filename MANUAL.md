@@ -1835,6 +1835,12 @@ Se llevan en la mano y se usan con el **clic izquierdo** (mantenerlo pulsado rep
   Si en *Opciones* la TNT no explota, las potentes no rompen nada. Una de 32, 48 o 64 abre un cráter enorme: suéltala
   desde bien alto y aléjate.
 
+  Las explosiones grandes (radio 10 o más: bombas potentes, súper TNT, TNT con mucha fuerza) se ven como de verdad: un
+  **fogonazo** que blanquea la pantalla (más cuanto más cerca), una **bola de fuego** que crece hasta el radio de la
+  explosión pasando de blanco a amarillo, naranja y rojo, y luego una nube de **humo** espeso (en las más fuertes, con
+  forma de hongo). El humo tapa la zona mientras el mundo se rehace y solo se disipa entonces, poco a poco, dejando ver
+  el cráter. Sin partículas (*Opciones → Gráficos*), no sale.
+
 Los proyectiles caen con la distancia. **Todas las armas rompen bloques**: cada golpe suma daño, con grietas, hasta romperlo. Cuesta más cuanto más duro es el material y más floja el arma; filos y flechas rinden poco contra la piedra, y el mosquete rompe casi todo de un tiro. El cristal se rompe sin frenar el proyectil. La obsidiana y el lecho de roca aguantan, y las máquinas de asedio se desgastan poco a poco. Se apaga en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
 
 Los animales aguantan varios golpes con arma; los puñetazos solo los espantan.

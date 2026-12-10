@@ -371,6 +371,7 @@ class Game {
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
     this.treeFall = new TreeFall(this);   // árboles que caen al talarlos (treefall.js)
+    this.blastFx = new BlastFx(this);     // fogonazo, bola de fuego y humo de las explosiones grandes (blastfx.js)
     this.tools = new BuildTools(this);   // tejado, terreno, terrazas, guía, regla y rejilla (buildtools.js)
     this.nature = new Nature(this);
     this.collapse = new Collapse(this);
@@ -978,6 +979,7 @@ class Game {
     this.lifts.reset();
     this.debris.reset();
     this.treeFall.reset();
+    this.blastFx.reset();
     this.tools.setMode(null);   // (sin pincel, guía ni regla en el mundo nuevo)
     this.nature.reset();
     this.collapse.reset();
@@ -4836,13 +4838,15 @@ class Game {
     // Humo, fogonazo (el petardo: chispas de colores hacia arriba) y ruido.
     if (CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), n = E.kind === 'show' ? 0 : Math.min(E.super ? 420 : 160, 20 + r * 12);
-      if (E.super) for (let i = 0; i < 120; i++) {
+      // (Las grandes llevan su propio humo, blastfx.js: aquí solo las chispas.)
+      const bigFx = E.kind !== 'cut' && E.kind !== 'drill' && r >= BLASTFX.minR;
+      if (E.super && !bigFx) for (let i = 0; i < 120; i++) {
         const a = (i / 120) * Math.PI * 2, s = 6 + r * 0.5;
         this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s, vy: 0.3, vz: Math.sin(a) * s, life: 2 + Math.random(), size: 1.2 + r * 0.03, grow: 1, drag: 0.8, uv: smoke, r: 0.75, g: 0.72, b: 0.7, kind: 1 });
       }
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, s = Math.random() * (2 + r);
-        this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s, vy: Math.random() * (2 + r * 0.6), vz: Math.sin(a) * s, life: 1.5 + Math.random() * (1 + r * 0.1), size: 0.8 + Math.random() * (0.4 + r * 0.08), grow: 0.6, drag: 1.5, uv: smoke, r: 0.85, g: 0.85, b: 0.85, kind: 1 });
+        if (!bigFx) this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s, vy: Math.random() * (2 + r * 0.6), vz: Math.sin(a) * s, life: 1.5 + Math.random() * (1 + r * 0.1), size: 0.8 + Math.random() * (0.4 + r * 0.08), grow: 0.6, drag: 1.5, uv: smoke, r: 0.85, g: 0.85, b: 0.85, kind: 1 });
         if (i % 3 === 0) this.particles.spawn({ x: cx, y: cy, z: cz, vx: Math.cos(a) * s * 1.5, vy: Math.random() * 4, vz: Math.sin(a) * s * 1.5, life: 0.4, size: 0.7 + r * 0.05, uv: flame, r: 1, g: 1, b: 1, kind: 2 });
       }
       if (E.kind === 'show') {
@@ -4855,6 +4859,8 @@ class Game {
     }
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     Sound.explosion(E.kind === 'show' ? dist + 8 : dist);
+    // Las grandes: fogonazo, bola de fuego y humo que tapa el cráter mientras se rehace (blastfx.js).
+    if (E.kind !== 'show' && E.kind !== 'cut' && E.kind !== 'drill' && r >= BLASTFX.minR && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, !!E.super);
     if (E.kind !== 'show') this.shake(Math.min(0.6, 0.04 + r * 0.025) * Math.max(0, 1 - dist / (r * 6 + 10)), Math.min(2.5, 0.4 + r * 0.04));
     if (E.kind !== 'show' && dist < r * 2 && dist > 0.01) {
       const kk = (1 - dist / (r * 2)) * Math.min(24, 10 + r * 1.5);
@@ -4907,6 +4913,7 @@ class Game {
     // Empujón al jugador.
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (r >= BLASTFX.minR && !wet && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, r >= 30);
     Sound.explosion(dist);
     this.shake(Math.min(0.35, 0.05 + r * 0.03) * Math.max(0, 1 - dist / (r * 6 + 10)), 0.6);
     if (dist < r * 2 && dist > 0.01) {
@@ -5106,6 +5113,7 @@ class Game {
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.debris.update(dt);
     this.treeFall.update(dt);
+    this.blastFx.update(dt);
     this.tools.update(dt);
     this.updateHand(dt);
     this.updateEnvironment(dt, eye);

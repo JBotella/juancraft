@@ -1654,6 +1654,28 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         Object.values(r).every((v) => v === true), JSON.stringify(r));
     }
 
+    // ---------- Explosiones grandes (blastfx.js): fogonazo, bola de fuego y humo que no se va hasta que el mundo está rehecho ----------
+    {
+      await ev(`(async () => { const c = {}; for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.GRASS; await __mcrf.captureScene({ cells: c }); return 0; })()`);
+      for (let i = 0; i < 40 && await ev('__mcrf.chunks.inFlight + __mcrf.chunks.dirty.size + __mcrf.chunks.ready.length'); i++) await juego.fotogramas(5);
+      const r = await ev(`(() => { const g = __mcrf, F = g.blastFx, C = g.chunks, out = {}, P = g.player.pos;
+        F.reset(); const n0 = g.scene.children.length;
+        F.start(P.x + 20, P.y, P.z, 24, true);
+        out.sprites = g.scene.children.length - n0;
+        F.update(0.05); out.fogonazo = +F.flashEl.style.opacity > 0.3;
+        // Con trozos pendientes de rehacer, el humo se queda...
+        C.dirty.add(F.list[0].zone[0]);
+        for (let i = 0; i < 100; i++) F.update(0.05);
+        out.sigue = F.list.length === 1 && F.list[0].hold === null;
+        // ...y al rehacerse, se disipa y se va del todo (sin dejar nada en la escena).
+        C.dirty.clear();
+        for (let i = 0; i < 120; i++) F.update(0.05);
+        out.fuera = F.list.length === 0 && g.scene.children.length === n0 && +F.flashEl.style.opacity === 0;
+        return out; })()`);
+      comp('explosiones grandes: fogonazo, bola de fuego y humo; el humo se queda mientras se rehace el mundo y luego se disipa',
+        r.sprites > 100 && r.fogonazo && r.sigue && r.fuera, JSON.stringify(r));
+    }
+
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));
     comp('el juego no da errores', !juego.errores.length);
   } catch (e) {
