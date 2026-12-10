@@ -5035,10 +5035,25 @@ class Game {
     const tf3 = performance.now();
 
     // Cámara
-    const eye = p.eye;
-    this.camera.position.copy(eye);
-    // (En la vagoneta, la vista se inclina con el peralte de la vía.)
-    this.camera.rotation.set(p.pitch, p.yaw, this.carts.riding ? this.carts.viewRoll(p.yaw) : 0);
+    let eye = p.eye;
+    const rc = this.carts.riding;
+    if (rc && rc.up) {
+      // En la vagoneta vas sentado dentro: la vista se inclina con ella entera (cuestas y peralte), poco a poco para que
+      // no dé tirones al pasar de un tramo a otro, y los ojos van a lo largo de su «arriba» (en una cuesta muy empinada,
+      // en vertical quedarían fuera, por detrás y encima de ella).
+      const up = new THREE.Vector3(rc.up[0], rc.up[1], rc.up[2]).normalize();
+      const want = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+      if (!this.cartTilt || !this.cartTiltOn) this.cartTilt = want.clone(); else this.cartTilt.slerp(want, 1 - Math.exp(-dt * 12));
+      this.cartTiltOn = true;
+      const tu = new THREE.Vector3(0, 1, 0).applyQuaternion(this.cartTilt), h = 0.2 + CONFIG.player.eyeHeight;
+      eye = new THREE.Vector3(rc.x + tu.x * h, rc.y + tu.y * h, rc.z + tu.z * h);
+      this.camera.position.copy(eye);
+      this.camera.quaternion.copy(this.cartTilt).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')));
+    } else {
+      this.cartTiltOn = false;
+      this.camera.position.copy(eye);
+      this.camera.rotation.set(p.pitch, p.yaw, 0);
+    }
     this.camera.updateMatrixWorld();
 
     // Objetivo (siempre desde los ojos del personaje, también en tercera persona)
