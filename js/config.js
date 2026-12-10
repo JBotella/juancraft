@@ -71,6 +71,7 @@ const CONFIG = {
     mode: 'ciclo',          // Modo de los mundos nuevos: 'ciclo', 'dia' o 'noche'.
     dayLengthMinutes: 20,   // Duración de un día completo en el modo ciclo (minutos reales).
     nightBrightness: 0.16,  // Luz del cielo por la noche (0 = negro total, 1 = como de día).
+    seasonDays: 3,          // Días de juego que dura cada estación (con la estación «Automática»: seasons.js).
   },
 
   // ---- Comportamiento de los bloques ----
@@ -95,6 +96,7 @@ const CONFIG = {
     copperOxidizes: true, // El cobre se va oxidando (verde) con el tiempo.
     fireSpreads: true,     // El fuego se propaga y se apaga solo (false = fuego decorativo, siempre quieto).
     fireBurnsBlocks: true, // El fuego destruye la madera, la lana, las hojas... que quema.
+    treesFall: true,       // Al talar un árbol (romper un tronco), lo de encima cae entero (treefall.js).
     tntExplodes: true,     // La TNT se puede encender (clic derecho o fuego) y explota.
     tntPower: 4,           // Radio de la explosión de la TNT en bloques (1 a 10).
     collapseMode: 'no',    // Derrumbes realistas: lo que se queda colgando en el aire al destruir algo se cae.
@@ -215,6 +217,7 @@ const CONFIG = {
   fix(c.building, 'undoSteps', 0, 100, true);
   fix(c.time, 'dayLengthMinutes', 0.5, 1440);
   fix(c.time, 'nightBrightness', 0, 1);
+  fix(c.time, 'seasonDays', 0.25, 100);
   fix(c.graphics, 'maxParticles', 100, 20000, true);
   fix(c.audio, 'soundVolume', 0, 1);
   fix(c.audio, 'musicVolume', 0, 1);

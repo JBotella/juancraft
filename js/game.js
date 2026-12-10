@@ -217,9 +217,10 @@ function rayBox(o, d, b) {
 }
 
 // Sustituye el color por vértice por la mezcla de luz del sol (r) y luz de bloques (g).
-function patchLighting(mat, uniforms) {
+// seasonal: también las estaciones (seasons.js): solo los bloques sólidos (no el agua ni el cristal).
+function patchLighting(mat, uniforms, seasonal) {
   // Distinta clave de programa según las opciones, para que Three recompile al cambiarlas.
-  mat.customProgramCacheKey = () => 'mcrf-' + CONFIG.graphics.animatedTextures;
+  mat.customProgramCacheKey = () => 'mcrf-' + CONFIG.graphics.animatedTextures + (seasonal ? '-est' : '');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSkyLight = uniforms.uSkyLight;
     sh.uniforms.uTime = uniforms.uTime;
@@ -238,6 +239,11 @@ function patchLighting(mat, uniforms) {
     // Luz dinámica: lo que lleva el jugador en la mano ilumina según la distancia (uDynLight = radio; 0 = apagada).
     sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\nvarying float vDyn;\nuniform vec3 uDynPos;\nuniform float uDynLight;\n' + sh.vertexShader.replace('#include <color_vertex>',
       '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;');
+    if (seasonal) {
+      sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
+      sh.vertexShader = Seasons.vertex + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + Seasons.vertexMain);
+      sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', Seasons.fragment() + '#include <color_fragment>');
+    }
     sh.fragmentShader = 'uniform vec3 uSkyLight;\nuniform vec3 uDynTint;\nvarying vec3 vTint;\nvarying float vDyn;\n' + sh.fragmentShader.replace('#include <color_fragment>',
       'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
   };
@@ -296,7 +302,7 @@ class Game {
     };
     this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uDynPos: { value: new THREE.Vector3() }, uDynLight: { value: 0 }, uDynTint: { value: new THREE.Color(1, 1, 1) } };
     this.viewMode = 0; // 0 = primera persona, 1 = tercera por detrás, 2 = tercera de frente
-    patchLighting(this.materials.solid, this.lightUniforms);
+    patchLighting(this.materials.solid, this.lightUniforms, true);
     patchLighting(this.materials.water, this.lightUniforms);
     patchLighting(this.materials.glass, this.lightUniforms);
 
@@ -364,6 +370,8 @@ class Game {
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
+    this.treeFall = new TreeFall(this);   // árboles que caen al talarlos (treefall.js)
+    this.tools = new BuildTools(this);   // tejado, terreno, terrazas, guía, regla y rejilla (buildtools.js)
     this.nature = new Nature(this);
     this.collapse = new Collapse(this);
     this.targetMob = null;
@@ -750,6 +758,7 @@ class Game {
     $('btnLoad').addEventListener('click', () => this.openLoadDialog());
     $('btnNew').addEventListener('click', () => this.openNewWorldDialog());
     $('btnTime').addEventListener('click', () => this.cycleTimeMode());
+    $('btnSeason').addEventListener('click', () => this.cycleSeason());
     $('btnLiquids').addEventListener('click', () => this.cycleLiquidMode());
     $('btnCollapse').addEventListener('click', () => this.cycleCollapse());
     $('btnSound').addEventListener('click', () => { Sound.init(); this.cycleSound(); });
@@ -809,12 +818,18 @@ class Game {
       }
       if (e.button === 0 && this.carts.riding && this.carts.riding.cannon) { this.carts.fire(); return; }   // (vagoneta cañón: carts.js)
       if (e.button === 0 && this.siege.heldWeapon()) { this.siege.useWeapon(this.siege.heldWeapon()); return; }
+      // Bomba regulable en la mano: el clic derecho cambia la potencia (con Mayús, hacia atrás); el clic central (o Ctrl +
+      // clic derecho), si estalla al tocar el suelo o en el aire.
+      if (this.siege.heldWeapon() && this.siege.heldWeapon().radii) {
+        if (e.button === 1 || (e.button === 2 && e.ctrlKey)) { this.siege.toggleAirBurst(); return; }
+        if (e.button === 2) { this.siege.cycleBomb(this.siege.heldWeapon(), e.shiftKey ? -1 : 1); return; }
+      }
       // Romper bloques va por tiempo (dureza) en updateBreaking; a los animales se les golpea por clic.
       if (e.button === 0 && !this.targetMob && !this.targetCart && !this.targetLift) { this.breaking = null; this.breakCooldown = 0; this.breakFirst = true; this.updateBreaking(0); return; }
       this.doMouseAction(e.button);
       this.mouseTimer = CONFIG.building.firstRepeatDelay;
     });
-    document.addEventListener('mouseup', (e) => { this.mouse[e.button] = false; });
+    document.addEventListener('mouseup', (e) => { this.mouse[e.button] = false; if (e.button === 2 && this.tools) this.tools.endStroke(); });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('wheel', (e) => {
       if (!this.playing) return;
@@ -859,6 +874,7 @@ class Game {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F5'].includes(e.code)) e.preventDefault();
       this.keys[e.code] = true;
       if (e.repeat) return;
+      if (this.playing && this.tools.key(e.code)) return;   // (el pincel de terreno: 1-4 y [ ])
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10);
         if (this.siege.on) this.siege.pickAmmo(n - 1);
@@ -891,11 +907,11 @@ class Game {
         case 'KeyT': this.openMap(); break;
         case 'KeyZ': case 'KeyX': case 'KeyL': case 'KeyK': case 'KeyC': case 'KeyP': case 'KeyO': case 'KeyU': case 'KeyH': case 'KeyI':
           if (this.siege.on && e.code === 'KeyZ') break; // manejando una máquina, Z es el zoom
-          if (this.buildMode || (this.stamp && e.code === 'KeyO')) this.buildKey(e.code);
+          if (this.buildMode || ((this.stamp || this.tools.mode === 'guide') && e.code === 'KeyO')) this.buildKey(e.code);
           else if (e.code === 'KeyC') this.cycleView(); // fuera del modo construcción, C cambia de cámara
           else if (e.code === 'KeyK') this.cycleCollapse(); // fuera del modo construcción, K cambia los derrumbes
           break;
-        case 'Backspace': if (this.stamp) { this.stamp = null; this.toast('Modo plantilla desactivado'); } break;
+        case 'Backspace': if (this.tools.exit()) break; if (this.stamp) { this.stamp = null; this.toast('Modo plantilla desactivado'); } break;
         case 'Tab': if (this.buildMode) { document.exitPointerLock(); this.openToolsDialog(); } break;
         case 'KeyW': case 'ArrowUp': {
           // Doble toque de W: correr.
@@ -961,6 +977,8 @@ class Game {
     this.carts.reset();
     this.lifts.reset();
     this.debris.reset();
+    this.treeFall.reset();
+    this.tools.setMode(null);   // (sin pincel, guía ni regla en el mundo nuevo)
     this.nature.reset();
     this.collapse.reset();
     this.steamField = null; this.smokeField = null; this.steamNear = 0;
@@ -1033,7 +1051,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1112,6 +1130,10 @@ class Game {
     w.computeBlockLight();
     w.computeBiomes();
     this.time = meta.time ? { mode: meta.time.mode in TIME_MODES ? meta.time.mode : 'ciclo', t: meta.time.t || 0 } : { mode: CONFIG.time.mode, t: 0.02 };
+    // (Las estaciones: el día en que va el mundo y la estación elegida; los mundos de antes, automática desde el día 0.)
+    this.time.day = meta.time && Number.isFinite(meta.time.day) ? meta.time.day : 0;
+    this.time.season = meta.time && meta.time.season in SEASON_NAMES ? meta.time.season : 'auto';
+    this.updateSeasonButton();
     this.liquidMode = meta.liquids in LIQUID_MODES ? meta.liquids : CONFIG.physics.liquidMode;
     this.updateLiquidButton();
     this.weather.mode = meta.weather in WEATHER_MODES ? meta.weather : CONFIG.weather.mode;
@@ -1124,8 +1146,8 @@ class Game {
     if (fixedTorches) this.toast(`${fixedTorches} antorchas de poste pegadas a su pared`);
     // Animales guardados; las partidas de antes de que existieran reciben los suyos al cargarse.
     if (meta.mobs) this.mobs.load(meta.mobs); else this.mobs.spawnInitial(w, w.seed);
-    this.carts.load(meta.carts);   // vagonetas (versión 13)
-    this.lifts.load(meta.lifts);   // ascensores (versión 13)
+    this.carts.load(meta.carts);   // vagonetas (versión 12)
+    this.lifts.load(meta.lifts);   // ascensores (versión 12)
     // Partidas de antes de los peces y aldeanos: se añaden una vez.
     if (!meta.mobsV8 && !this.mobs.has(['fish', 'tropicalFish', 'villager'])) this.mobs.spawnExtras(w, w.seed);
     // Una partida de la versión anterior no tiene nombre: se pedirá al guardar.
@@ -1172,7 +1194,7 @@ class Game {
     $('dlgTitle').textContent = title;
     const body = $('dlgBody');
     body.innerHTML = '';
-    $('dialog').firstElementChild.classList.remove('wide');
+    $('dialog').firstElementChild.classList.remove('wide', 'toolsDlg');
     $('dialog').classList.remove('hidden');
     return body;
   }
@@ -1360,6 +1382,16 @@ class Game {
           this.toast(`Plantilla "${b.name}": clic derecho para colocarla · O girar · Retroceso salir`);
         } catch (err) { this.toast('Error al cargar: ' + err.message); }
       };
+      const bGuide = actions.appendChild(el('button', 'mc-btn small', 'Guía'));
+      bGuide.title = 'Verla en transparente donde la pongas, para levantarla a mano bloque a bloque';
+      bGuide.onclick = async () => {
+        try {
+          const { meta, data } = await decodeSave(await this.buildStore.read(b.id));
+          this.clipboard = { sx: meta.sx, sy: meta.sy, sz: meta.sz, data: data.map((id) => (BLOCKS[id] ? id : B.AIR)), signs: meta.signs || [], wet: meta.wet || [], paint: meta.paint || [], shape: meta.shape || [] };
+          this.closeDialog(); this.lock();
+          this.tools.startGuide(b.name, this.tools.guideLayers);
+        } catch (err) { this.toast('Error al cargar: ' + err.message); }
+      };
       const bExport = actions.appendChild(el('button', 'mc-btn small', 'Exportar'));
       const bDelete = actions.appendChild(el('button', 'mc-btn small danger', 'Borrar'));
       bLoad.onclick = async () => {
@@ -1544,6 +1576,7 @@ class Game {
     const oldWet = w.wetAt(x, y, z);
     if (id === B.AIR && oldWet) id = oldWet; // al quitar una losa mojada se queda su agua
     if (!w.set(x, y, z, id)) return false;
+    if (this.tools.guide) this.tools.touched(x, y, z);
     // Pieza con forma colocada dentro del agua (o que sustituye a otra mojada): se queda con el agua.
     const keep = BLOCKS[old].liquidKind === 'water' ? BLOCKS[old].liquidLevel : oldWet ? BLOCKS[oldWet].liquidLevel : null;
     if (keep !== null && WETTABLE[id] && w.setWet(x, y, z, keep) && this.net.active) this.net.queue({ t: 'w', x, y, z, l: keep });
@@ -1551,9 +1584,9 @@ class Game {
     this.chunks.markBlock(x, y, z);
     this.horizonDirty = true;
     if (this.env && this.env.markHorizonAt) this.env.markHorizonAt(x, z);
-    // Vías (blocks-v13.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
+    // Vías (blocks-v12.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
     // y las vagonetas vuelven a mirar por dónde van.
-    if (TRACK13.isTrack(old) || TRACK13.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
+    if (TRACK12.isTrack(old) || TRACK12.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -1576,6 +1609,7 @@ class Game {
     // Carteles que se unen: los de al lado pueden crecer o encoger.
     if (BLOCKS[old].sign || BLOCKS[id].sign) for (const [dx, dz] of DIR_XZ) if (BLOCKS[w.get(x + dx, y, z + dz)].sign) this.refreshSignRow(x + dx, y, z + dz);
     if (BLOCKS[id].sensor && this.sensors) this.sensors.add(this.cellKey(x, y, z));
+    if (BLOCKS[id].auto && this.autos) this.autos.add(this.cellKey(x, y, z));
     // Derrumbes realistas: al quitar un bloque, lo que tenía alrededor puede quedarse en el aire.
     // Cuenta quitar cualquier cosa que no sea aire, líquido ni planta: también al romper un farol o
     // una antorcha hay que volver a mirar lo de alrededor (si no, un trozo que se quedó flotando no
@@ -1664,10 +1698,10 @@ class Game {
       while (ty > 0 && isReplaceable(w.get(x, ty - 1, z))) ty--;
       if (ty !== y) { this.setBlock(x, y, z, B.AIR); this.setBlock(x, ty, z, id); }
     } else if (def.trackKit) {
-      // Curva o cuesta de vía de un clic (blocks-v13.js): si a una pieza le falta apoyo, o falta alguna de sus piezas
+      // Curva o cuesta de vía de un clic (blocks-v12.js): si a una pieza le falta apoyo, o falta alguna de sus piezas
       // (rota por una explosión), se rompe entera.
       if (this.bigMoving) return;
-      const cells = RAIL13.kitCells(def.trackKit, x, y, z);
+      const cells = RAIL12.kitCells(def.trackKit, x, y, z);
       if (cells.every(([a, b, c, cid]) => w.get(a, b, c) === cid && BLOCKS[cid].canStay(w.getFn, a, b, c, cid))) return;
       this.breakParticles(x, y, z, id, 6);
       this.bulk((p) => { for (const [a, b, c, cid] of cells) if (w.get(a, b, c) === cid) p(a, b, c, B.AIR); });
@@ -2517,7 +2551,7 @@ class Game {
           Sound.block('step', soundMaterial(BLOCKS[this.world.get(Math.floor(pl.pos.x), Math.floor(pl.pos.y - 0.05), Math.floor(pl.pos.z))]));
         }
       }
-      if (pl.inWater && !this.wasInWater && pl.vel.y < -1) { Sound.splash(); this.bubbles(pl.pos.x, pl.pos.y + 0.4, pl.pos.z, 14, 0.9); }
+      if (pl.inWater && !this.wasInWater && pl.vel.y < -1) { Sound.splash(-pl.vel.y / 16); this.bubbles(pl.pos.x, pl.pos.y + 0.4, pl.pos.z, 14, 0.9); }
     }
     this.lastWalk = pl.walkDist;
     this.wasInWater = pl.inWater;
@@ -3148,6 +3182,8 @@ class Game {
     const ctrl = !!(this.keys.ControlLeft || this.keys.ControlRight), prev = this.player.sneaking;
     if (ctrl) this.player.sneaking = true;
     try {
+      if (button === 2 && this.tools.mode && this.tools.rightClick(this.mouseTimer > 0 ? CONFIG.building.firstRepeatDelay : CONFIG.building.repeatDelay)) return;   // (pincel, guía, regla: buildtools.js)
+      if (button === 1 && this.tools.guidePick()) return;
       if (button === 0) this.handAction(() => this.breakBlock());
       else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { const n = this.pasteClipboard(...this.pasteOrigin()); Sound.block('place', 'stone'); this.swingT = 1; this.toast(`${this.stamp.name}: ${n} bloques`); } }
       else if (button === 2) this.handAction(() => this.placeBlock());
@@ -3257,9 +3293,9 @@ class Game {
       Sound.block('break', soundMaterial(BLOCKS[h.id])); this.breakParticles(h.x, h.y, h.z, h.id); this.swingT = 1;
       return;
     }
-    // Curva o cuesta de vía de un clic (blocks-v13.js): se quita entera.
+    // Curva o cuesta de vía de un clic (blocks-v12.js): se quita entera.
     if (BLOCKS[h.id].trackKit) {
-      const w = this.world, cells = RAIL13.kitCells(BLOCKS[h.id].trackKit, h.x, h.y, h.z).filter(([a, b, c, id]) => w.get(a, b, c) === id);
+      const w = this.world, cells = RAIL12.kitCells(BLOCKS[h.id].trackKit, h.x, h.y, h.z).filter(([a, b, c, id]) => w.get(a, b, c) === id);
       this.bulk((p) => { for (const [a, b, c] of cells) p(a, b, c, B.AIR); });
       Sound.block('break', 'metal'); this.breakParticles(h.x, h.y, h.z, h.id); this.swingT = 1;
       return;
@@ -3268,6 +3304,8 @@ class Game {
     for (const m of this.mirrors(h.x, h.y, h.z)) if (itemOf(this.world.get(m.x, h.y, m.z)) === itemOf(h.id)) this.setBlock(m.x, h.y, m.z, B.AIR);
     Sound.block('break', soundMaterial(BLOCKS[h.id]));
     this.breakParticles(h.x, h.y, h.z, h.id);
+    // Un tronco de árbol: lo de encima cae (treefall.js).
+    if (TreeFall.isLog(h.id)) this.treeFall.fell(h.x, h.y, h.z, this.lastDir || { x: 0, z: 1 });
     if (BLOCKS[h.id].power || BLOCKS[h.id].wire) this.updatePower(h.x, h.y, h.z);
     else if (BLOCKS[h.id].boostRail) for (const dy of [0, 1, -1]) for (const [dx, dz] of DIR_XZ) if (BLOCKS[this.world.get(h.x + dx, h.y + dy, h.z + dz)].boostRail) this.updatePower(h.x + dx, h.y + dy, h.z + dz);
     this.swingT = 1;
@@ -3826,6 +3864,14 @@ class Game {
       this.setShapes([k, next]);
       this.toast('Fuente: ' + modes[next]);
       Sound.click();
+    } else if (def.interact === 'auto') {
+      // Automatismo de energía: el siguiente ajuste. El programador: por arriba, la hora; por un lado, cuántas horas.
+      const k = this.cellKey(h.x, h.y, h.z), c = this.autoCode(h.x, h.y, h.z, def);
+      let next = (c + 1) % def.auto.codes;
+      if (def.auto.kind === 'hour') next = h.n && h.n[1] === 1 ? Math.floor(c / 24) * 24 + (c + 1) % 24 : ((Math.floor(c / 24) + 1) % AUTO12.hourDur.length) * 24 + c % 24;
+      this.setShapes([k, next]);
+      this.toast(this.autoLabel(def, next) + (def.auto.kind === 'hour' ? ' — clic arriba: la hora; en un lado: cuántas horas' : ''));
+      Sound.click();
     } else if (def.interact === 'ringBell') {
       this.movers.ring(h.x, h.y, h.z);
       if (this.net.active) this.net.queue({ t: 'bell', x: h.x, y: h.y, z: h.z });   // que la oigan los demás
@@ -3924,7 +3970,7 @@ class Game {
     const w = this.world;
     for (const [dx, dy, dz] of DIRS6) {
       const nx = x + dx, ny = y + dy, nz = z + dz, nd = BLOCKS[w.get(nx, ny, nz)];
-      // (Una puerta lógica, blocks-v13.js, da energía solo a la celda de delante: power.out.)
+      // (Una puerta lógica, blocks-v12.js, da energía solo a la celda de delante: power.out.)
       if (nd.power && nd.power.on && (nd.power.out === undefined || (dy === 0 && DIR_XZ[nd.power.out][0] === -dx && DIR_XZ[nd.power.out][1] === -dz))) return true;
       if (!nd.opaque) continue;
       for (const [ex, ey, ez] of DIRS6) {
@@ -4060,7 +4106,13 @@ class Game {
     const wired = (a, b, c) => DIRS6.some(([dx, dy, dz]) => { const d = BLOCKS[w.get(a + dx, b + dy, c + dz)]; return d.power || d.wire || (d.opaque && hasDevice(a + dx, b + dy, c + dz)); });
     for (const [a, b, c] of cells.values()) {
       const id = w.get(a, b, c), d = BLOCKS[id];
-      if (d.lamp) {
+      if (d.mover && d.mover.kind === 'bell') {
+        // Campana: toca al llegarle la energía (un automatismo, a una hora o con un temporizador, la hace sonar).
+        const k = this.cellKey(a, b, c), now = on(a, b, c);
+        if (!this.bellsOn) this.bellsOn = new Set();
+        if (now && !this.bellsOn.has(k)) { this.bellsOn.add(k); this.movers.ring(a, b, c); if (this.net.active) this.net.queue({ t: 'bell', x: a, y: b, z: c }); }
+        else if (!now) this.bellsOn.delete(k);
+      } else if (d.lamp) {
         const want = on(a, b, c) ? d.lampOn : d.lampOff;
         if (want !== undefined && want !== id) this.setBlock(a, b, c, want);
       } else if (d.door && !d.door.upper) {
@@ -4086,20 +4138,20 @@ class Game {
         const open = on(a, b, c);
         if (open !== d.portcullis.up) this.setPortcullis(a, b, c, open);
       } else if (d.boostRail) {
-        // Vía impulsora (blocks-v13.js): toda la tira de impulsoras seguidas a la vez (boostChain).
+        // Vía impulsora (blocks-v12.js): toda la tira de impulsoras seguidas a la vez (boostChain).
         if (!boostDone.has(this.cellKey(a, b, c))) this.boostChain(a, b, c, on, boostDone);
       } else if (d.logicGate) {
-        // Puerta lógica (blocks-v13.js): sus entradas (izquierda, derecha y detrás) y, un poco después, su salida.
+        // Puerta lógica (blocks-v12.js): sus entradas (izquierda, derecha y detrás) y, un poco después, su salida.
         const L = d.logicGate, inp = (side) => this.logicInput(a, b, c, side);
         const want = !!L.fn(inp((L.f + 3) % 4), inp((L.f + 1) % 4), inp((L.f + 2) % 4));
         if (want !== L.on) (this.logicLater || (this.logicLater = new Map())).set(this.cellKey(a, b, c), { at: this.ticker.time + 0.1, a, b, c });
       } else if (d.railSwitch) {
-        // Desvío (blocks-v13.js): si está conectado, cambiado con energía y recto sin ella (si no, se cambia a mano).
+        // Desvío (blocks-v12.js): si está conectado, cambiado con energía y recto sin ella (si no, se cambia a mano).
         if (!wired(a, b, c) && !wired(a, b - 1, c)) continue;
         const want = on(a, b, c) || on(a, b - 1, c) ? d.railSwitch.onId : d.railSwitch.off;
         if (want !== id) { this.setBlock(a, b, c, want); Sound.click(); }
       } else if (d.piston) {
-        // Pistón (blocks-v13.js): con energía, sale; sin ella (aunque ya no tenga nada al lado), vuelve.
+        // Pistón (blocks-v12.js): con energía, sale; sin ella (aunque ya no tenga nada al lado), vuelve.
         const out = on(a, b, c);
         if (out !== d.piston.ext) this.pistonSet(a, b, c, out);
       } else if (d.gate && d.lowSpearGate) {
@@ -4120,20 +4172,20 @@ class Game {
     }
   }
 
-  // ---------- Pistones (blocks-v13.js, PISTON13) ----------
+  // ---------- Pistones (blocks-v12.js, PISTON12) ----------
   // Sale (out) o vuelve el pistón de (x, y, z). Al salir empuja la fila de bloques de delante (hasta PUSH_MAX) un sitio:
   // si al final no hay sitio libre (o hay algo que no se mueve), no sale. Al volver, el pegajoso se trae el de delante.
   pistonSet(x, y, z, out) {
     const w = this.world, P = BLOCKS[w.get(x, y, z)].piston;
     if (!P || P.ext === out) return false;
-    const [dx, dy, dz] = PISTON13.DIRS[P.f], hx = x + dx, hy = y + dy, hz = z + dz;
+    const [dx, dy, dz] = PISTON12.DIRS[P.f], hx = x + dx, hy = y + dy, hz = z + dz;
     const moved = [];
     if (out) {
       const line = [];
       let cx = hx, cy = hy, cz = hz, end = null;
-      for (let i = 0; i <= PISTON13.PUSH_MAX; i++) {
+      for (let i = 0; i <= PISTON12.PUSH_MAX; i++) {
         if (!w.inBounds(cx, cy, cz)) return false;
-        const k = PISTON13.push(w.get(cx, cy, cz));
+        const k = PISTON12.push(w.get(cx, cy, cz));
         if (k === 'stop') return false;
         if (k !== 'move') { end = [cx, cy, cz, k]; break; }
         line.push([cx, cy, cz]);
@@ -4152,7 +4204,7 @@ class Game {
       if (w.get(hx, hy, hz) === P.headId) this.setBlock(hx, hy, hz, B.AIR);
       this.setBlock(x, y, z, P.retId);
       const bx = hx + dx, by = hy + dy, bz = hz + dz;
-      if (P.sticky && w.inBounds(bx, by, bz) && PISTON13.push(w.get(bx, by, bz)) === 'move' && PISTON13.push(w.get(hx, hy, hz)) === 'free') moved.push(this.moveCell(bx, by, bz, -dx, -dy, -dz));
+      if (P.sticky && w.inBounds(bx, by, bz) && PISTON12.push(w.get(bx, by, bz)) === 'move' && PISTON12.push(w.get(hx, hy, hz)) === 'free') moved.push(this.moveCell(bx, by, bz, -dx, -dy, -dz));
       Sound.block('step', 'stone');
     }
     // Lo movido que da o lleva energía (un bloque de energía, un cable...): la red, en el fotograma siguiente.
@@ -4320,6 +4372,50 @@ class Game {
     this.sensors = new Set();
     const data = this.world.data, lo = POWER7.sensorNight, hi = POWER7.sensorDay + 1;
     for (let i = 0; i < data.length; i++) { const v = data[i]; if (v >= lo && v <= hi) this.sensors.add(i); }
+    // (Y los automatismos de energía: blocks-v12.js, AUTO12.)
+    this.autos = new Set();
+    const al = Math.min(...AUTO12.items), ah = Math.max(...AUTO12.items) + 1;
+    for (let i = 0; i < data.length; i++) { const v = data[i]; if (v >= al && v <= ah && BLOCKS[v].auto) this.autos.add(i); }
+  }
+
+  // ---------- Automatismos de energía (blocks-v12.js, AUTO12) ----------
+  // Su ajuste (en world.shape): el índice en auto.codes; sin ajuste, el de autoDefault.
+  autoCode(x, y, z, d) {
+    const c = this.world.shape.get(this.cellKey(x, y, z));
+    return Number.isInteger(c) && c >= 0 && c < d.auto.codes ? c : { timer: 3, presence: 2, hour: 8 }[d.auto.kind];
+  }
+  autoLabel(d, c) {
+    if (d.auto.kind === 'timer') return 'Temporizador: un pulso cada ' + AUTO12.timerSecs[c] + ' s';
+    if (d.auto.kind === 'presence') return 'Sensor de presencia: alguien a menos de ' + AUTO12.presenceR[c] + ' bloques';
+    const h = c % 24, n = AUTO12.hourDur[Math.floor(c / 24)], hh = (v) => String(v % 24).padStart(2, '0') + ':00';
+    return 'Programador: de ' + hh(h) + ' a ' + hh(h + n) + ' (' + n + (n > 1 ? ' horas' : ' hora') + ')';
+  }
+  // ¿Tiene que estar encendido ahora?
+  autoWant(x, y, z, d) {
+    const c = this.autoCode(x, y, z, d);
+    if (d.auto.kind === 'timer') return this.ticker.time % AUTO12.timerSecs[c] < 0.5;
+    if (d.auto.kind === 'presence') {
+      const R = AUTO12.presenceR[c], cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
+      const near = (p) => p && Math.hypot(p.x - cx, p.y + 0.9 - cy, p.z - cz) < R;
+      if (near(this.player.pos)) return true;
+      if (this.net && this.net.active && this.net.bodies().some(near)) return true;
+      return !!(this.mobs && this.mobs.list.some((m) => near(m.pos)));
+    }
+    const hours = (this.skyState().t * 24 + 6) % 24, h = c % 24, n = AUTO12.hourDur[Math.floor(c / 24)];
+    return (hours - h + 24) % 24 < n;
+  }
+  updateAutos(dt) {
+    this.autoTimer = (this.autoTimer || 0) - dt;
+    if (this.autoTimer > 0 || !this.autos || !this.autos.size) return;
+    this.autoTimer = 0.25;
+    const w = this.world;
+    for (const k of this.autos) {
+      const x = k % w.sx, z = Math.floor(k / w.sx) % w.sz, y = Math.floor(k / (w.sx * w.sz));
+      const d = BLOCKS[w.get(x, y, z)];
+      if (!d.auto) { this.autos.delete(k); continue; }
+      const want = this.autoWant(x, y, z, d);
+      if (want !== d.power.on) { this.setBlock(x, y, z, d.auto.base + (want ? 1 : 0)); this.updatePower(x, y, z); }
+    }
   }
 
   updateSensors(dt) {
@@ -4897,8 +4993,9 @@ class Game {
         while (this.tickAcc >= 1) { this.tickAcc--; this.randomTicks(); }
         this.updatePlates(dt);
         this.updateSensors(dt);
+        this.updateAutos(dt);
       }
-      if (this.time.mode === 'ciclo') this.time.t = (this.time.t + dt / (CONFIG.time.dayLengthMinutes * 60)) % 1;
+      if (this.time.mode === 'ciclo') { const t = this.time.t + dt / (CONFIG.time.dayLengthMinutes * 60); if (t >= 1) this.time.day = (this.time.day || 0) + 1; this.time.t = t % 1; }
 
       this.autosaveTimer += dt;
       if (CONFIG.game.autosaveMinutes > 0 && this.autosaveTimer > CONFIG.game.autosaveMinutes * 60) { this.autosaveTimer = 0; this.autosave(); }
@@ -4993,6 +5090,8 @@ class Game {
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.debris.update(dt);
+    this.treeFall.update(dt);
+    this.tools.update(dt);
     this.updateHand(dt);
     this.updateEnvironment(dt, eye);
     const tf4 = performance.now();
@@ -5162,7 +5261,7 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding ? 1 : 0, h: itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
@@ -5187,7 +5286,10 @@ class Game {
       this.handId = id;
     }
     const p = this.player;
+    // Cada golpe nuevo (swingT vuelve a 1) se cuenta: el muñeco de tercera persona y los demás jugadores lo repiten.
+    if (this.swingT > (this.prevSwingT || 0) + 0.05) this.swingN = ((this.swingN || 0) + 1) % 1000;
     this.swingT = Math.max(0, this.swingT - dt * 5);
+    this.prevSwingT = this.swingT;
     const s = Math.sin(this.swingT * Math.PI);
     const bob = p.walkDist * 2.2;
     const ex = Math.floor(p.pos.x), ey = Math.floor(p.pos.y + PLAYER_EYE), ez = Math.floor(p.pos.z);
@@ -5239,6 +5341,15 @@ class Game {
 
   updateTimeButton() { $('btnTime').textContent = 'Hora: ' + TIME_MODES[this.time.mode]; }
 
+  // Estaciones (seasons.js): automática (pasan solas) o una fija.
+  cycleSeason() {
+    const order = ['auto', ...SEASON_ORDER];
+    this.time.season = order[(order.indexOf(this.time.season || 'auto') + 1) % order.length];
+    this.updateSeasonButton();
+    this.toast('Estación: ' + SEASON_NAMES[this.time.season] + (this.time.season === 'auto' ? ' (ahora, ' + SEASON_NAMES[Seasons.current(this.time)].toLowerCase() + ')' : ''));
+  }
+  updateSeasonButton() { const b = $('btnSeason'); if (b) b.textContent = 'Estación: ' + SEASON_NAMES[(this.time && this.time.season) || 'auto']; }
+
   updateEnvironment(dt, eye) {
     this.weather.updateSky(dt);
     const st = this.skyState();
@@ -5255,6 +5366,8 @@ class Game {
     // El horizonte lejano se rehace cada 20 s como mucho si ha cambiado algo.
     this.horizonT -= dt;
     if (this.horizonDirty && this.horizonT <= 0) { this.horizonDirty = false; this.horizonT = 5; this.env.rebuildHorizon(); }
+    // Estaciones (seasons.js): cuánto de cada una (al sombreador); en invierno, nieva en vez de llover.
+    const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();
@@ -5513,7 +5626,7 @@ class Game {
     if (this.worldStats) this.worldStats.bulk++;
     const w = this.world, sx = w.sx, sz = w.sz;
     const idx = [], old = [], paintOld = [], shapeOld = [];
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     const mixed = this.bulkMix;
     this.bulkMix = false;
     fill((x, y, z, id) => {
@@ -5525,9 +5638,10 @@ class Game {
       if (w.paint.size && !canPaint(id)) this.notePaint(i, paintOld);
       if (w.shape.size) this.noteShape(i, shapeOld);
       w.set(x, y, z, id);
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
     });
     if (!idx.length) return 0;
+    if (this.tools && this.tools.guide) this.tools.guide.dirty = true;
     this.horizonDirty = true;
     if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
@@ -5546,15 +5660,12 @@ class Game {
     this.chunks.markRange(x0 - 2, 0, z0 - 2, x1 + 2, w.sy - 1, z1 + 2);   // (2: las barandillas y los bancos miran hasta ahí)
     this.refreshFar(x0, -1, z0, x1, z1);
     this.rebuildSigns(); // borra los textos de carteles que ya no existen
-    // Luz de bloques: se recalcula entera y se rehacen los chunks donde cambió.
-    const before = w.light.slice();
-    w.computeBlockLight();
-    const L = w.light, layer = sx * sz;
-    for (let i = 0; i < L.length; i++) {
-      if (L[i] === before[i]) continue;
+    // Luz de bloques: se recalcula en la zona tocada (más el alcance de la luz) y se rehacen los chunks donde cambió.
+    const layer = sx * sz;
+    w.relightBox(x0, y0, z0, x1, y1, z1, (i) => {
       const x = i % sx, z = ((i - x) / sx) % sz, y = (i - x - z * sx) / layer;
       this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
-    }
+    });
     return idx.length;
   }
 
@@ -5627,7 +5738,9 @@ class Game {
     body.appendChild(el('p', 'dlgText', 'Usan la selección (Z y X) y el bloque de la mano: ' + BLOCKS[hand].name + '.'));
     const grid = body.appendChild(el('div', 'toolGrid'));
     const tool = (label, help, fn) => {
-      const b = grid.appendChild(el('button', 'mc-btn', label));
+      const card = grid.appendChild(el('div', 'toolCard'));
+      const b = card.appendChild(el('button', 'mc-btn', label));
+      card.appendChild(el('div', 'toolCardNote', help));
       b.title = help;
       b.onclick = () => { this.closeDialog(); this.lock(); fn(); };
     };
@@ -5703,12 +5816,12 @@ class Game {
     bMaze.onclick = () => { this.closeDialog(); this.lock(); this.mazeTool(); };
     // Tejado automático sobre la selección.
     body.appendChild(el('div', 'optGroup', 'Tejado'));
-    body.appendChild(el('p', 'dlgNote', 'Marca con Z y X la casa hasta lo alto de los muros: el tejado se pone encima. Con un bloque normal en la mano (madera, piedra...) se cierran los hastiales del tejado a dos aguas.'));
+    body.appendChild(el('p', 'dlgNote', 'Marca con Z y X la casa hasta lo alto de los muros: el tejado se pone encima, sobre la planta de la casa (también en L, en U o en T: cada ala con su tejado). Con un bloque normal en la mano (madera, piedra...) se cierran los hastiales y lo que queda entre el muro y el tejado. La mansarda: dos hileras muy empinadas y encima un tejado suave.'));
     const rrow = body.appendChild(el('div', 'row'));
     const mk = (opts, val) => { const s = rrow.appendChild(el('select', 'mc-input')); for (const [v, t] of opts) s.appendChild(el('option', '', t)).value = v; s.value = val; return s; };
     const rs = this.roofSettings || (this.roofSettings = { mat: 0, style: 'gable', pitch: 'steep', eave: true });
     const sMat = mk(ROOF8.map((r, i) => [String(i), r.name]), String(rs.mat));
-    const sStyle = mk([['gable', 'A dos aguas'], ['hip', 'A cuatro aguas']], rs.style);
+    const sStyle = mk([['gable', 'A dos aguas'], ['hip', 'A cuatro aguas'], ['shed', 'A un agua (sube hacia donde miras)'], ['mansard', 'Mansarda']], rs.style);
     const sPitch = mk([['steep', 'Empinado'], ['soft', 'Suave'], ['spire', 'Aguja (muy empinado)']], rs.pitch);
     const eaveL = rrow.appendChild(el('label', 'optRow'));
     const sEave = eaveL.appendChild(el('input')); sEave.type = 'checkbox'; sEave.checked = rs.eave;
@@ -5719,6 +5832,82 @@ class Game {
       this.closeDialog(); this.lock();
       this.buildRoof(rs);
     };
+    // Terreno, terrazas, regla, rejilla y guía (versión 12: buildtools.js).
+    const T12 = this.tools;
+    // Casa completa (versión 12: buildtools.js).
+    body.appendChild(el('div', 'optGroup', 'Casa completa'));
+    body.appendChild(el('p', 'dlgNote', 'Marca con Z y X, en el suelo, las esquinas de la casa (mejor en suelo llano: si no, haz antes una plataforma). Para una casa en L, en U o en T, dibuja antes el contorno en el suelo con una fila de bloques cualquiera y márcalo entero. El estilo rellena las opciones; luego puedes cambiar cada una. Altura entre techos: con media altura (2,5, 3,5...) el techo es de media losa. La puerta sale en el lado más cerca de ti. Ctrl+Z la quita entera.'));
+    const hs = this.houseSettings || (this.houseSettings = Object.assign({ style: 'medieval', floors: 2, shape: 'gable', pitch: 'steep', hBase: 3, hUp: 2.5, chimney: true }, T12.houseStyles().medieval));
+    const HM = T12.houseMaterials(), HSt = T12.houseStyles();
+    if (!HSt[hs.style]) hs.style = 'medieval';
+    const hgrid = body.appendChild(el('div', 'houseGrid'));
+    const hsel = (label, opts, val, onchange) => {
+      const row = hgrid.appendChild(el('label', 'optRow')); row.appendChild(el('span', '', label));
+      const s = row.appendChild(el('select', 'mc-input'));
+      for (const [v, t] of opts) s.appendChild(el('option', '', t)).value = String(v);
+      s.value = String(val); if (onchange) s.onchange = onchange; return s;
+    };
+    const fields = {};
+    const fillStyle = (st) => { for (const k of ['wall', 'ground', 'corner', 'floor', 'roof', 'win']) if (fields[k]) fields[k].value = String(st[k]); };
+    fields.style = hsel('Estilo', Object.entries(HSt).map(([k, v]) => [k, v.name]), hs.style, () => fillStyle(HSt[fields.style.value]));
+    fields.wall = hsel('Muros', [[-1, 'El bloque de la mano'], ...HM.wall], hs.wall);
+    fields.ground = hsel('Planta baja', [[0, 'Como los muros'], ...HM.wall], hs.ground);
+    fields.corner = hsel('Esquinas', [[0, 'Como los muros'], ...HM.wall], hs.corner);
+    fields.floor = hsel('Suelos', HM.floor, hs.floor);
+    fields.roof = hsel('Tejado', ROOF8.map((r, i) => [i, r.name]), hs.roof);
+    fields.shape = hsel('Forma', [['gable', 'A dos aguas'], ['hip', 'A cuatro aguas'], ['mansard', 'Mansarda'], ['shed', 'A un agua']], hs.shape);
+    fields.pitch = hsel('Inclinación', [['steep', 'Liso (empinado)'], ['soft', 'Suave'], ['spire', 'Aguja (muy empinado)']], hs.pitch);
+    fields.win = hsel('Ventanas', T12.houseWindows().map((v) => [v[0], v[1]]), hs.win);
+    fields.floors = hsel('Plantas', [1, 2, 3, 4].map((n) => [n, n + (n > 1 ? ' plantas' : ' planta')]), hs.floors);
+    const hh = [2.5, 3, 3.5, 4, 4.5].map((v) => [v, String(v).replace('.', ',') + ' bloques']);
+    fields.hBase = hsel('Techo planta baja', hh, hs.hBase);
+    fields.hUp = hsel('Techo de las de arriba', hh, hs.hUp);
+    fields.chimney = hsel('Chimenea', [['1', 'Con chimenea y hogar'], ['0', 'Sin chimenea']], hs.chimney ? '1' : '0');
+    body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Hacer casa')).onclick = () => {
+      Object.assign(hs, { style: fields.style.value, wall: +fields.wall.value, ground: +fields.ground.value, corner: +fields.corner.value, floor: +fields.floor.value,
+        roof: +fields.roof.value, shape: fields.shape.value, pitch: fields.pitch.value, win: fields.win.value, floors: +fields.floors.value,
+        hBase: +fields.hBase.value, hUp: +fields.hUp.value, chimney: fields.chimney.value === '1' });
+      this.closeDialog(); this.lock();
+      if (!this.guestBlocked('tools')) T12.house(hs);
+    };
+    body.appendChild(el('div', 'optGroup', 'Pincel de terreno'));
+    body.appendChild(el('p', 'dlgNote', 'Clic derecho donde apuntes (mantenlo pulsado): sube, baja, allana (a la altura de donde empiezas) o suaviza el suelo, más en el centro que en el borde. Solo mueve terreno (hierba, tierra, piedra, arena...): lo que tiene encima casas, árboles o vías no se toca. En el pincel: 1-4 cambia de modo, [ y ] el radio; Retroceso lo deja. Cada trazo se deshace con Ctrl+Z.'));
+    const brow = body.appendChild(el('div', 'row'));
+    const sRad = brow.appendChild(el('select', 'mc-input'));
+    for (const r of TOOLS12.brushRadius) sRad.appendChild(el('option', '', 'Radio ' + r)).value = String(r);
+    sRad.value = String(T12.brush.r);
+    for (const [op, label] of Object.entries(T12.brushNames())) {
+      const b = brow.appendChild(el('button', 'mc-btn', label));
+      b.onclick = () => { this.closeDialog(); this.lock(); T12.startBrush(op, +sRad.value); };
+    }
+    body.appendChild(el('div', 'optGroup', 'Plataforma y terrazas'));
+    body.appendChild(el('p', 'dlgNote', 'Con muros de contención del bloque de la mano (o de ladrillo de piedra). Plataforma: marca con Z y X la zona, a la altura del suelo que quieres; queda llana, cortando o rellenando, con muro donde el terreno de al lado queda más alto o más bajo. Terrazas: marca la ladera; queda en escalones que siguen las curvas de nivel.'));
+    const trow = body.appendChild(el('div', 'row'));
+    const sStep = trow.appendChild(el('select', 'mc-input'));
+    for (const n of [1, 2, 3, 4, 5]) sStep.appendChild(el('option', '', 'Escalones de ' + n)).value = String(n);
+    sStep.value = String(T12.terraceStep || 2);
+    const parL = trow.appendChild(el('label', 'optRow'));
+    const sPar = parL.appendChild(el('input')); sPar.type = 'checkbox'; sPar.checked = !!T12.parapet;
+    parL.appendChild(el('span', '', 'Pretil (un bloque más de muro)'));
+    const trow2 = body.appendChild(el('div', 'row'));
+    const terraceOpts = () => { T12.terraceStep = +sStep.value; T12.parapet = sPar.checked; return { step: +sStep.value, parapet: sPar.checked }; };
+    trow2.appendChild(el('button', 'mc-btn', 'Hacer plataforma')).onclick = () => { const o = terraceOpts(); this.closeDialog(); this.lock(); if (!this.guestBlocked('tools')) T12.platform(o); };
+    trow2.appendChild(el('button', 'mc-btn', 'Hacer terrazas')).onclick = () => { const o = terraceOpts(); this.closeDialog(); this.lock(); if (!this.guestBlocked('tools')) T12.terraces(o); };
+    body.appendChild(el('div', 'optGroup', 'Regla y rejilla'));
+    body.appendChild(el('p', 'dlgNote', 'Regla: clic derecho en un bloque y luego en otro; encima de la barra salen las medidas (bloques de uno a otro, distancia, pendiente). Rejilla: líneas en el suelo al que apuntas, con una más marcada cada tantos bloques, para alinear.'));
+    const rgrow = body.appendChild(el('div', 'row'));
+    rgrow.appendChild(el('button', 'mc-btn', 'Regla')).onclick = () => { this.closeDialog(); this.lock(); T12.setMode('ruler'); this.toast('Regla: clic derecho en dos bloques · Retroceso salir'); };
+    const sGrid = rgrow.appendChild(el('select', 'mc-input'));
+    for (const n of [2, 4, 5, 8, 10, 16]) sGrid.appendChild(el('option', '', 'Marcas cada ' + n)).value = String(n);
+    sGrid.value = String(T12.gridStep);
+    rgrow.appendChild(el('button', 'mc-btn', T12.gridOn ? 'Quitar rejilla' : 'Poner rejilla')).onclick = () => { const on = !T12.gridOn; T12.setGrid(on, +sGrid.value); this.closeDialog(); this.lock(); this.toast(on ? 'Rejilla puesta' : 'Rejilla quitada'); };
+    body.appendChild(el('div', 'optGroup', 'Modo guía'));
+    body.appendChild(el('p', 'dlgNote', 'Para levantar a mano una construcción guardada: en Construcciones guardadas (I), botón Guía. Se ve en transparente lo que falta y en rojo lo que sobra.' + (T12.guide ? ' Ahora: "' + T12.guide.name + '".' : '')));
+    const grow = body.appendChild(el('div', 'row'));
+    const sLay = grow.appendChild(el('select', 'mc-input'));
+    for (const [v, t] of [['all', 'Ver todo lo que falta'], ['layer', 'Ver solo la capa más baja que falta']]) sLay.appendChild(el('option', '', t)).value = v;
+    sLay.value = T12.guideLayers ? 'layer' : 'all';
+    sLay.onchange = () => { T12.guideLayers = sLay.value === 'layer'; if (T12.guide) { T12.guide.layers = T12.guideLayers; T12.guide.dirty = true; } };
     // Rampa automática sobre la selección.
     body.appendChild(el('div', 'optGroup', 'Rampa'));
     body.appendChild(el('p', 'dlgNote', 'Marca con Z y X el suelo donde va la rampa: sube hacia donde estás mirando, a lo largo de la selección, y se rellena por debajo.'));
@@ -5737,6 +5926,43 @@ class Game {
       this.closeDialog(); this.lock();
       this.buildRamp(ps, dirFromLook(look.x, look.z));
     };
+    // Ordenado en pestañas: a la izquierda, la lista de herramientas por grupos; a la derecha, solo la elegida (se recuerda
+    // la última). Se monta con lo de arriba: cada título (optGroup) empieza una sección.
+    const kids = [...body.children], intro = kids.shift(), secs = [{ name: 'Formas', nodes: [] }];
+    for (const n of kids) { if (n.classList.contains('optGroup')) secs.push({ name: n.textContent, nodes: [n] }); else secs[secs.length - 1].nodes.push(n); }
+    const GROUPS = [['Construir', ['Formas', 'Casa completa', 'Tejado', 'Cúpula grande', 'Curvas', 'Rampa']], ['Pintar', ['Pincel mezclado', 'Simetría', 'Jardín']],
+      ['Terreno', ['Pincel de terreno', 'Plataforma y terrazas']], ['Medir y guiar', ['Regla y rejilla', 'Modo guía']]];
+    const known = new Set(GROUPS.flatMap((gp) => gp[1])), extra = secs.filter((sc) => !known.has(sc.name)).map((sc) => sc.name);
+    if (extra.length) GROUPS.push(['Otras', extra]);
+    $('dialog').firstElementChild.classList.add('wide', 'toolsDlg');
+    body.innerHTML = '';
+    body.appendChild(intro);
+    // Buscador: deja en la lista solo las herramientas cuyo nombre o texto lo contiene (y enseña la primera).
+    const norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    for (const sc of secs) sc.text = norm(sc.name + ' ' + sc.nodes.map((n) => n.textContent).join(' '));
+    const lay = body.appendChild(el('div', 'toolsLayout')), side = lay.appendChild(el('div', 'toolsSide')), pane = lay.appendChild(el('div', 'toolsPane'));
+    const btns = {};
+    const show = (name) => {
+      const sc = secs.find((x) => x.name === name) || secs[0];
+      this.toolsTab = sc.name; pane.innerHTML = '';
+      if (sc.name === 'Formas') pane.appendChild(el('div', 'optGroup', 'Formas'));
+      for (const n of sc.nodes) pane.appendChild(n);
+      for (const k in btns) btns[k].classList.toggle('on', k === sc.name);
+      pane.scrollTop = 0;
+    };
+    const find = side.appendChild(el('input', 'mc-input toolsFind')); find.placeholder = 'Buscar...';
+    find.oninput = () => {
+      const q = norm(find.value.trim()); let first = null;
+      for (const sc of secs) { const ok = !q || sc.text.includes(q); if (btns[sc.name]) btns[sc.name].classList.toggle('hidden', !ok); if (ok && !first) first = sc.name; }
+      for (const gEl of side.querySelectorAll('.toolsSideGroup')) { let n = gEl.nextElementSibling, any = false; while (n && n.classList.contains('toolsTab')) { if (!n.classList.contains('hidden')) any = true; n = n.nextElementSibling; } gEl.classList.toggle('hidden', !any); }
+      if (first && q) show(first);
+    };
+    find.onkeydown = (e) => e.stopPropagation();
+    for (const [gname, names] of GROUPS) {
+      side.appendChild(el('div', 'toolsSideGroup', gname));
+      for (const nm of names) if (secs.some((x) => x.name === nm)) { const b = side.appendChild(el('button', 'toolsTab', nm)); b.onclick = () => show(nm); btns[nm] = b; }
+    }
+    show(this.toolsTab || 'Formas');
     const close = body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Cerrar'));
     close.onclick = () => { this.closeDialog(); this.lock(); };
   }
@@ -5827,56 +6053,8 @@ class Game {
 
   // Tejado sobre la selección: a dos aguas (cumbrera a lo largo del lado largo) o a cuatro aguas; empinado
   // (sube 1 por bloque) o suave (medio bloque por bloque); con alero de 1 bloque. Solo ocupa huecos vacíos.
-  buildRoof(o) {
-    const s = this.selBounds();
-    if (!s) { this.toast('Marca antes las dos esquinas de la casa (Z y X)'); return; }
-    const r = ROOF8[o.mat], w = this.world, ov = o.eave ? 1 : 0;
-    const X0 = s.x0 - ov, X1 = s.x1 + ov, Z0 = s.z0 - ov, Z1 = s.z1 + ov, base = s.y1 + 1;
-    if ((X1 - X0 + 1) * (Z1 - Z0 + 1) > 40000) { this.toast('Casa demasiado grande para el tejado automático'); return; }
-    const alongX = X1 - X0 >= Z1 - Z0; // a dos aguas: la cumbrera va a lo largo del lado largo
-    const hand = itemOf(this.hotbar[this.slot]), hd = BLOCKS[hand];
-    const gableFill = o.style === 'gable' && hd.shape === 'cube' && hd.opaque && hd.solid ? hand : 0;
-    const dirTo = (dx, dz) => dirIndex(Math.sign(dx), Math.sign(dz));
-    const n = this.bulk((put) => {
-      const set = (x, y, z, id) => { if (w.inBounds(x, y, z) && toolCanReplace(w.get(x, y, z))) put(x, y, z, id); };
-      for (let z = Z0; z <= Z1; z++) for (let x = X0; x <= X1; x++) {
-        const ax = Math.min(x - X0, X1 - x), az = Math.min(z - Z0, Z1 - z);
-        const midX = x - X0 === X1 - x, midZ = z - Z0 === Z1 - z;
-        let t, dir = -1, ridgeAxis = -1; // dir: lado alto de la pieza; ridgeAxis: 0 = cumbrera a lo largo de x, 1 = de z
-        if (o.style === 'gable') {
-          if (alongX) { t = az; if (midZ) ridgeAxis = 0; else dir = dirTo(0, (Z0 + Z1) / 2 - z); }
-          else { t = ax; if (midX) ridgeAxis = 1; else dir = dirTo((X0 + X1) / 2 - x, 0); }
-        } else {
-          t = Math.min(ax, az);
-          if (az < ax) { if (midZ) ridgeAxis = 0; else dir = dirTo(0, (Z0 + Z1) / 2 - z); }
-          else if (ax < az) { if (midX) ridgeAxis = 1; else dir = dirTo((X0 + X1) / 2 - x, 0); }
-          else if (midX && midZ) ridgeAxis = 0; // la punta de un tejado cuadrado
-          else if (midZ) ridgeAxis = 0;
-          else if (midX) ridgeAxis = 1;
-          else dir = dirTo(0, (Z0 + Z1) / 2 - z); // esquina: la forma de la pieza se ajusta sola
-        }
-        if (o.pitch === 'spire') {
-          // Aguja: cada anillo sube 2 bloques (pieza baja y alta); la punta, con la aguja estrecha.
-          const y = base + 2 * t;
-          if (ridgeAxis >= 0 && midX && midZ) { set(x, y, z, r.narrow[0]); set(x, y + 1, z, r.narrow[1]); set(x, y + 2, z, r.narrow[2]); }
-          else if (ridgeAxis >= 0) set(x, y, z, r.ridge + ridgeAxis);
-          else { set(x, y, z, r.spireLow + dir); set(x, y + 1, z, r.spireHigh + dir); }
-        } else if (o.pitch === 'steep') {
-          const y = base + t;
-          set(x, y, z, ridgeAxis >= 0 ? r.ridge + ridgeAxis : r.steep + dir);
-        } else {
-          const y = base + Math.floor(t / 2);
-          set(x, y, z, ridgeAxis >= 0 ? r.slab : (t % 2 ? r.softHigh : r.softLow) + dir);
-        }
-        // Hastiales: los extremos de los muros, por debajo del tejado, con el bloque de la mano.
-        if (gableFill && ((alongX && (x === s.x0 || x === s.x1) && z >= s.z0 && z <= s.z1) || (!alongX && (z === s.z0 || z === s.z1) && x >= s.x0 && x <= s.x1))) {
-          const top = o.pitch === 'spire' ? base + 2 * t : o.pitch === 'steep' ? base + t : base + Math.floor(t / 2);
-          for (let y = base; y < top; y++) set(x, y, z, gableFill);
-        }
-      }
-    });
-    this.toast(`Tejado de ${r.name}: ${n} bloques`);
-  }
+  // Tejado automático (Más herramientas): buildtools.js, sobre la planta de verdad de la casa.
+  buildRoof(o) { return this.tools.roof(o); }
 
   // Rampa sobre la selección: empieza en el suelo de la selección (su altura más baja) y sube en la dirección
   // d (hacia donde se miraba), 1 bloque cada o.n, a lo largo de toda la selección. Solo ocupa huecos vacíos.

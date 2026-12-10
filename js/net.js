@@ -201,10 +201,11 @@ class Avatar {
   buildBody(c) {
     if (this.body) {
       this.group.remove(this.body);
-      this.body.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      this.body.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map !== Textures.texture) o.material.map.dispose(); o.material.dispose(); } });
     }
     const body = this.body = new THREE.Group();
     this.group.add(body);
+    this.heldMatOwn = null;
     const U = 1.8 / 32, arm = c.build === 'ancha' ? 4 : 3, tex = this.paintSkin(c, arm), S = 64;
     const mats = this.mats = [];
     const mat = (col) => { const m = new THREE.MeshBasicMaterial({ color: col }); mats.push([m, m.color.clone()]); return m; };
@@ -221,7 +222,9 @@ class Avatar {
       return new THREE.Mesh(geo, skinMat);
     };
     // Extremidad: gira desde arriba.
-    const limb = (f, w, x, top) => { const p = new THREE.Group(); p.position.set(x * U, top * U, 0); const m = skinned(f, w, 12, 4); m.position.y = -6 * U; p.add(m); body.add(p); return p; };
+    const limb = (f, w, x, top, parent = body) => { const p = new THREE.Group(); p.position.set(x * U, top * U, 0); const m = skinned(f, w, 12, 4); m.position.y = -6 * U; p.add(m); parent.add(p); return p; };
+    // Lo de cintura para arriba gira desde la cadera (al agacharse se inclina; las piernas no).
+    const upper = this.upper = new THREE.Group(); upper.position.y = 12 * U; body.add(upper);
     const part = (w, h, d, col, x, y, z, pivotTop) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col));
       if (!pivotTop) { m.position.set(x, y, z); body.add(m); return m; }
@@ -231,14 +234,17 @@ class Avatar {
     const S2 = this.skinUV;
     this.legL = limb(S2.legL, 4, -2, 12);
     this.legR = limb(S2.legR, 4, 2, 12);
-    const trunk = skinned(S2.body, 8, 12, 4); trunk.position.y = 18 * U; body.add(trunk);
+    const trunk = skinned(S2.body, 8, 12, 4); trunk.position.y = 6 * U; upper.add(trunk);
     const ax = 4 + arm / 2;
-    this.armL = limb(S2.armL, arm, -ax, 24);
-    this.armR = limb(S2.armR, arm, ax, 24);
+    this.armL = limb(S2.armL, arm, -ax, 12, upper);
+    this.armR = limb(S2.armR, arm, ax, 12, upper);
+    // Lo que lleva en la mano (setHeld): cuelga de la mano derecha.
+    this.heldGrip = new THREE.Group(); this.heldGrip.position.set(0, -10 * U, -1 * U); this.armR.add(this.heldGrip);
+    this.heldId = -1; this.heldMesh = null;
     if (c.body === 'vestido') part(0.5, 0.46, 0.29, c.shirt, 0, 0.48, 0);
     if (c.body === 'vestido') part(0.58, 0.28, 0.35, dark(c.shirt, 0.88), 0, 0.15, 0);
-    if (c.cape === 'si') { this.cape = part(0.42, 0.95, 0.04, c.capeColor, 0, 24 * U, 0.145, true); } else this.cape = null;
-    this.head = new THREE.Group(); this.head.position.set(0, 24 * U, 0); body.add(this.head);
+    if (c.cape === 'si') { this.cape = part(0.42, 0.95, 0.04, c.capeColor, 0, 12 * U, 0.145, true); body.remove(this.cape); upper.add(this.cape); } else this.cape = null;
+    this.head = new THREE.Group(); this.head.position.set(0, 12 * U, 0); upper.add(this.head);
     const headBox = skinned(S2.head, 8, 8, 8); headBox.position.y = 4 * U; this.head.add(headBox);
     if (c.hair === 'cresta' && c.hat === 'no') onHead(0.12, 0.08, 0.5, c.hairColor, 0, 0.48, 0);
     // Sombreros.
@@ -255,33 +261,131 @@ class Avatar {
 
   set(ev) {
     this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn; this.sitting = !!ev.si;
+    this.flying = !!ev.fl;
+    if (Number.isFinite(ev.h)) this.setHeld(ev.h);
+    // Golpe con el brazo (romper, poner, atacar): llega un contador que sube con cada golpe.
+    if (Number.isFinite(ev.sw)) { if (this.swingN !== undefined && ev.sw !== this.swingN) this.swingP = 0; this.swingN = ev.sw; }
     if (!this.seen) { this.pos.copy(this.target); this.yaw = this.targetYaw; this.seen = true; this.group.visible = true; }
     this.follow.push(this.pos, this.yaw, ev.x, ev.y, ev.z, ev.yaw, netNow());
   }
 
+  // Lo que lleva en la mano: el mismo modelo que en primera persona (bloque pequeño y girado; herramientas y armas,
+  // empuñadas y hacia delante; plantas y cosas planas, de canto).
+  setHeld(id) {
+    id = BLOCKS[id] ? id : 0;
+    if (id === this.heldId) return;
+    this.heldId = id;
+    if (this.heldMesh) { this.heldGrip.remove(this.heldMesh); this.heldMesh.geometry.dispose(); this.heldMesh = null; }
+    if (!id) return;
+    if (!Avatar.heldMat) Avatar.heldMat = new THREE.MeshBasicMaterial({ map: Textures.texture, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    if (!this.heldMatOwn) { this.heldMatOwn = Avatar.heldMat.clone(); this.mats.push([this.heldMatOwn, new THREE.Color(1, 1, 1)]); }
+    const d = BLOCKS[id], m = new THREE.Mesh(buildItemGeometry(id), this.heldMatOwn), w = d.weapon;
+    this.aim = 0;   // 1: arma de fuego de una mano (pistola); 2: de dos manos (arcabuz, mosquete, ballesta...)
+    if (w) m.geometry.computeBoundingBox();
+    const bb = w && m.geometry.boundingBox;
+    if (w && /^Arco/.test(w.name)) {
+      // El arco, de pie y de canto, cogido por el centro.
+      m.scale.setScalar(0.7); m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0, -0.06);
+    } else if (w && w.ammo && !w.throwIt) {
+      // Armas de fuego y ballesta (tumbadas en su modelo, con el cañón hacia -z): a lo largo del brazo, que apunta, cogidas
+      // por la culata (la mano, en el último tercio).
+      const k = 0.55, zg = bb.max.z - 0.3 * (bb.max.z - bb.min.z);
+      m.scale.setScalar(k); m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(0, -zg * k, 0.05);
+      this.aim = bb.max.z - bb.min.z > 1.2 ? 2 : 1;
+    } else if (w) {
+      // Armas de mano (de pie en su modelo: la hoja arriba, el mango abajo): cogidas por el mango, la hoja de canto y algo
+      // levantada hacia delante. La lanza y la jabalina, por un tercio del asta.
+      const k = 0.7, long = bb.max.y - bb.min.y > 1.5, yg = bb.min.y + (long ? 0.33 : 0.1) * (bb.max.y - bb.min.y), up = 0.45;
+      m.scale.setScalar(k); m.rotation.set(-Math.PI / 2 + up, Math.PI / 2, 0);
+      // (el punto del mango, girado, queda en la mano)
+      m.position.set(0, -yg * k * Math.sin(up), yg * k * Math.cos(up));
+    } else if (d.shape === 'cross' || d.flatIcon || (d.paint && d.paint.kind)) {
+      m.scale.setScalar(0.42); m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0.02, -0.12);
+    } else if (d.shape !== 'cube') {
+      // Piezas que no son un bloque entero (antorchas, faroles, vallas...): más grandes, de pie.
+      m.scale.setScalar(0.55); m.rotation.set(0, Math.PI / 4, 0); m.position.set(0, -0.02, -0.12);
+    } else {
+      m.scale.setScalar(0.28); m.rotation.set(0.35, Math.PI / 4, 0); m.position.set(0, -0.05, -0.1);
+    }
+    this.heldGrip.add(m);
+    this.heldMesh = m;
+  }
+
   // snap: sin suavizado (el muñeco propio, que tiene que ir pegado a la cámara).
+  // Movimientos como los del jugador de las versiones nuevas de Minecraft: el paso crece y se apaga poco a poco (más
+  // largo al correr), los brazos se mecen un poco aunque esté quieto, el cuerpo se gira hacia donde anda y la cabeza
+  // mira donde mira la cámara (el cuerpo solo la sigue si gira mucho), al agacharse se inclina, y el brazo derecho
+  // lleva lo que tiene en la mano y da el golpe al romper, poner o atacar.
   update(dt, brightness, snap) {
     if (!this.seen) return;
     const bx = this.pos.x, bz = this.pos.z;
     if (snap) { this.pos.copy(this.target); this.yaw = this.targetYaw; } else this.yaw = this.follow.step(dt, this.pos);
-    const speed = Math.hypot(this.pos.x - bx, this.pos.z - bz) / Math.max(dt, 1e-3);
-    this.phase += speed * dt * 2.2;
-    const sw = Math.sin(this.phase) * Math.min(0.8, speed * 0.25);
-    this.legL.rotation.x = sw; this.legR.rotation.x = -sw; this.armL.rotation.x = -sw; this.armR.rotation.x = sw;
-    // Sentado: las piernas, hacia delante (el muñeco mira a -z: girar +90° en x las lleva hacia delante); los brazos, un poco.
-    if (this.sitting) { this.legL.rotation.x = this.legR.rotation.x = Math.PI / 2; this.armL.rotation.x = this.armR.rotation.x = 0.45; }
-    if (this.cape) this.cape.rotation.x = 0.08 + Math.min(0.7, speed * 0.1);
-    // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo. Antes iba
-    // con el signo cambiado y en tercera persona la cabeza miraba arriba al mirar abajo, y al revés.
-    this.head.rotation.x = this.pitch * 0.8;
+    const vx = (this.pos.x - bx) / Math.max(dt, 1e-3), vz = (this.pos.z - bz) / Math.max(dt, 1e-3), speed = Math.hypot(vx, vz);
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    this.time = (this.time || 0) + dt;
+    // Amplitud del paso: sube y baja suave (no a saltos con cada paquete de red).
+    const amtT = this.sitting || this.flying ? 0 : Math.min(1, speed / 4.3);
+    this.amt = (this.amt || 0) + (amtT - (this.amt || 0)) * Math.min(1, dt * 8);
+    this.phase += Math.min(speed, 9) * dt * 2.6;
+    const amt = this.amt, sw = Math.sin(this.phase);
+    // Cuerpo y cabeza.
+    if (this.bodyYaw === undefined) this.bodyYaw = this.yaw;
+    if (speed > 0.6 && !this.sitting) {
+      let mv = Math.atan2(-vx, -vz);
+      if (Math.abs(wrap(mv - this.yaw)) > Math.PI / 2 + 0.2) mv += Math.PI;   // (andando hacia atrás, el cuerpo sigue de frente)
+      this.bodyYaw += wrap(mv - this.bodyYaw) * Math.min(1, dt * 9);
+    }
+    const lim = this.sitting ? 0.9 : 1.25, rel = wrap(this.yaw - this.bodyYaw);
+    if (Math.abs(rel) > lim) this.bodyYaw = wrap(this.yaw - Math.sign(rel) * lim);
+    else if (speed <= 0.6 && Math.abs(rel) > 0.85) this.bodyYaw += wrap(this.yaw - this.bodyYaw) * Math.min(1, dt * 3);
+    this.head.rotation.y = wrap(this.yaw - this.bodyYaw);
+    // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo.
+    const lean = this.sneak && !this.sitting ? 0.45 : 0;
+    this.upper.rotation.x = -lean;
+    this.head.rotation.x = Math.max(-1.4, Math.min(1.4, this.pitch)) + lean;
+    // Piernas y brazos.
+    const legA = this.flying ? 0 : sw * 1.05 * amt;
+    this.legL.rotation.x = legA; this.legR.rotation.x = -legA;
+    this.legL.position.z = this.legR.position.z = lean ? 0.2 : 0;
+    const idleX = Math.sin(this.time * 1.35) * 0.05, idleZ = Math.cos(this.time * 1.8) * 0.05 + 0.05;
+    const armA = sw * 0.85 * amt, holding = this.heldId > 0;
+    this.armL.rotation.set(-armA + idleX + lean * 0.6, 0, -idleZ);
+    this.armR.rotation.set((holding ? armA * 0.5 + 0.32 : armA) - idleX + lean * 0.6, 0, idleZ);
+    // Apuntando con un arma de fuego: el brazo derecho (y el izquierdo, si es de dos manos) hacia donde mira la cabeza.
+    if (this.aim && !this.sitting) {
+      const ay = this.head.rotation.y, ax = Math.PI / 2 + Math.max(-1, Math.min(1, this.pitch)) - lean * 0.6;
+      this.armR.rotation.set(ax, ay - 0.05, 0);
+      if (this.aim === 2) this.armL.rotation.set(ax + 0.05, ay + 0.55, 0);
+    }
+    if (this.flying) { this.legL.rotation.x = 0.15; this.legR.rotation.x = 0.05; this.armL.rotation.x = 0.1; if (!this.aim) this.armR.rotation.x = holding ? 0.4 : 0.1; }
+    // Sentado: las piernas, hacia delante (girar +90° en x las lleva hacia delante); los brazos, un poco.
+    if (this.sitting) { this.legL.rotation.x = this.legR.rotation.x = Math.PI / 2; this.armL.rotation.x = 0.45; this.armR.rotation.x = holding ? 0.75 : 0.45; this.legL.position.z = this.legR.position.z = 0; }
+    // El golpe: el brazo sube por delante y baja cruzando, y el cuerpo acompaña un poco el giro.
+    let twist = 0;
+    if (this.swingP !== undefined && this.swingP < 1) {
+      this.swingP = Math.min(1, this.swingP + dt / 0.3);
+      const p = this.swingP, f1 = Math.pow(1 - p, 4), f2 = Math.sin((1 - f1) * Math.PI), f3 = Math.sin(p * Math.PI) * (0.7 + Math.max(-0.6, Math.min(0.6, this.pitch))) * 0.75;
+      if (this.aim) {
+        // Con un arma de fuego, el disparo: un golpe de retroceso hacia arriba (en los dos brazos, si es de dos manos).
+        const kick = Math.sin(Math.min(1, p * 2.5) * Math.PI) * 0.3;
+        this.armR.rotation.x += kick; if (this.aim === 2) this.armL.rotation.x += kick;
+      } else {
+        twist = Math.sin(Math.sqrt(p) * Math.PI * 2) * 0.2;
+        this.armR.rotation.x += f2 * 1.2 + f3;
+        this.armR.rotation.y += twist * 2;
+        this.armR.rotation.z += Math.sin(p * Math.PI) * 0.4;
+      }
+    }
+    this.upper.rotation.y = twist;
+    if (this.cape) this.cape.rotation.x = 0.08 + Math.min(0.7, speed * 0.1) + lean;
     this.group.position.set(this.pos.x, this.pos.y - (this.sneak ? 0.15 : 0), this.pos.z);
-    this.group.rotation.y = this.yaw;
+    this.group.rotation.y = this.bodyYaw;
     if (brightness !== undefined) for (const [m, c] of this.mats) m.color.copy(c).multiplyScalar(Math.max(0.12, brightness));
   }
 
   dispose(scene) {
     scene.remove(this.group);
-    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map !== Textures.texture) o.material.map.dispose(); o.material.dispose(); } });
   }
 }
 
@@ -423,12 +527,12 @@ class Net {
     this.sendTimer -= dt;
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
-      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding ? 1 : 0 };
+      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding ? 1 : 0, h: itemOf(g.hotbar[g.slot] || 0), sw: g.swingN || 0, fl: p.flying ? 1 : 0 };
       const key = JSON.stringify(pos);
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {
         this.timeTimer -= 0.1;
-        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
+        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
         this.mobTimer -= 0.1;
         if (this.mobTimer <= 0 && g.mobs.enabled) {
           // Solo los que están cerca de algún invitado (a más de 96 bloques no se ven): con cientos de peces en el
@@ -539,7 +643,8 @@ class Net {
       }
       case 'time':
         if (!this.isClient) break;
-        g.time.t = ev.tt; g.time.mode = ev.mode; g.liquidMode = ev.liq || g.liquidMode;
+        g.time.t = ev.tt; g.time.mode = ev.mode;
+        if (Number.isFinite(ev.day)) g.time.day = ev.day; if (ev.season in SEASON_NAMES && ev.season !== g.time.season) { g.time.season = ev.season; g.updateSeasonButton(); } g.liquidMode = ev.liq || g.liquidMode;
         g.weather.mode = 'variable'; g.weather.raining = !!ev.rain; g.weather.storm = !!ev.storm; g.weather.timer = 1e9;
         break;
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;

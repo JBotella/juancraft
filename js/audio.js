@@ -140,7 +140,50 @@ const Sound = (() => {
     burst({ type: 'lowpass', f: 90, q: 0.5 }, 0.7 * v, 3.2, 0.4, sfx, delay + 0.4);
   }
 
-  function splash() { burst({ type: 'lowpass', f: 1200, q: 0.5 }, 0.5, 0.5, 0.8); }
+  // Ruido filtrado con el filtro barriendo de f0 a f1 y ataque a medida (para el agua).
+  function waterNoise(type, f0, f1, q, gain, attack, dur, when = 0, rate = 1) {
+    if (!ctx || mode === 'silencio') return;
+    const t = ctx.currentTime + when;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rate;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(sfx);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+  }
+
+  // Tono que se desliza de f0 a f1: las gotas y las burbujas suenan así (el "plip" del agua sube de tono).
+  function waterChirp(f0, f1, dur, gain, when = 0) {
+    if (!ctx || mode === 'silencio') return;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g); g.connect(sfx); o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  // Chapuzón; s (0-1), la fuerza: según lo rápido que se cae. Por partes, como uno de verdad:
+  // el golpe contra el agua (un chasquido que se apaga hacia los graves y un golpe sordo), el "gluc" de la cavidad
+  // de aire que se cierra (un tono que sube), el agua que se levanta y vuelve a caer (un rumor ancho) con las gotas
+  // que caen después (muchos "plip" cortos y agudos, más al principio) y unas burbujas graves al final.
+  function splash(s = 0.6) {
+    s = Math.max(0.15, Math.min(1, s));
+    const r = () => Math.random();
+    waterNoise('bandpass', 3200, 500, 0.7, 0.25 + 0.45 * s, 0.002, 0.16 + 0.1 * s);
+    waterChirp(130, 45, 0.25, 0.25 + 0.35 * s);
+    waterChirp(180 + 80 * r(), 650 + 350 * r(), 0.08 + 0.04 * s, 0.12 + 0.18 * s, 0.03 + 0.03 * r());
+    if (s > 0.4) waterChirp(260 + 120 * r(), 900 + 400 * r(), 0.07, 0.1 * s, 0.09 + 0.04 * r());
+    waterNoise('bandpass', 1400, 800, 0.45, 0.12 + 0.3 * s, 0.04, 0.45 + 0.7 * s, 0.02);
+    waterNoise('lowpass', 700, 250, 0.4, 0.1 + 0.2 * s, 0.05, 0.6 + 0.5 * s, 0.04);
+    const drops = Math.round(5 + 22 * s), span = 0.5 + 0.8 * s;
+    for (let i = 0; i < drops; i++) {
+      const f = 700 + 1900 * r();
+      waterChirp(f, f * (1.4 + 0.6 * r()), 0.025 + 0.03 * r(), (0.03 + 0.06 * s) * (0.5 + r()), 0.12 + span * r() * r());
+    }
+    for (let i = 0; i < 2 + Math.round(3 * s); i++) { const f = 140 + 220 * r(); waterChirp(f, f * 2.2, 0.06, 0.05 + 0.05 * s, 0.35 + 0.8 * r()); }
+  }
   function door(open) { burst({ type: 'bandpass', f: 500, q: 2 }, 0.5, 0.15, open ? 1.1 : 0.9); tone(open ? 120 : 95, 0.12, 0.2); }
   function click() { burst({ type: 'bandpass', f: 3000, q: 3 }, 0.4, 0.04); }
   function fizz() { burst({ type: 'highpass', f: 3000, q: 0.3 }, 0.25, 0.6); }
@@ -167,6 +210,18 @@ const Sound = (() => {
   }
 
   function pop() { burst({ type: 'bandpass', f: 700, q: 3 }, 0.25, 0.08, 0.8 + Math.random() * 0.4); }
+  // Silbido de una bomba que cae: un tono que baja (de agudo a grave) durante dur segundos, cada vez más fuerte.
+  function whistle(dur, when = 0, dist = 0) {
+    if (!ctx || mode === 'silencio') return;
+    const t = ctx.currentTime + when, v = Math.max(0.05, 1 - dist / 120) * 0.12;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(520, t + dur);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 7; vg.gain.value = 14; vib.connect(vg); vg.connect(o.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.4, t + 0.3); g.gain.linearRampToValueAtTime(v, t + dur * 0.95); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(sfx); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+  }
+
   function explosion(dist) {
     const g = Math.max(0.15, 1 - dist / 40);
     burst({ type: 'lowpass', f: 500, q: 0.7 }, 1.0 * g, 1.6, 0.6);
@@ -349,7 +404,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, bell, init, cycleMode, block, splash, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

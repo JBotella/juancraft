@@ -25,6 +25,12 @@ const SIEGE_AMMO = {
   jabalina: { type: 'arrow', name: 'Jabalina', size: 0.08, long: 1.5, color: 0x8a6a40, small: true },
   granada: { type: 'blast', name: 'Granada', size: 0.2, color: 0x26262a, blast: 1, explosive: true },
   incendiaria: { type: 'fire', name: 'Bomba incendiaria', size: 0.2, color: 0xc06a28, fire: true, blast: 0.8 },
+  // Bombas de caída libre (se sueltan volando: caen con la velocidad que llevas, sin impulso).
+  bombacaida: { type: 'blast', name: 'Bomba de caída libre', size: 0.24, long: 0.8, color: 0x3c4434, blast: 1, explosive: true },
+  // Las potentes: estallan como la TNT y los explosivos (Game.blastAt): un cráter de radio s.bigR, con cascotes y temblor.
+  bombagrande: { type: 'blast', name: 'Bomba potente', size: 0.3, long: 1.1, color: 0x3c4434, blast: 1, explosive: true, big: true },
+  bombafuego: { type: 'fire', name: 'Bomba incendiaria de caída', size: 0.26, long: 0.9, color: 0xa04a20, blast: 1, fire: true, big: true, bigFire: 0.35 },
+  racimo: { type: 'blast', name: 'Bombeta de racimo', size: 0.16, long: 0.45, color: 0x3c4434, blast: 1, explosive: true },
   cohete: { type: 'blast', name: 'Cohete', size: 0.2, long: 1.1, color: 0xa02824, blast: 1.2, explosive: true, fire: true },
 };
 const SIEGE_GRAVITY = 22;
@@ -204,10 +210,12 @@ class Siege {
     const am = SIEGE_AMMO[ammoId], count = s.count || am.scatter || 1;
     for (let i = 0; i < count; i++) {
       const j = s.spread || (am.scatter ? 0.09 : 0);
+      // Las de racimo se abren al soltarlas: a cada una, un empujón de lado (la velocidad propia es casi cero).
+      const kick = s.drop && count > 1 ? [Math.cos(i / count * 6.283) * s.spread * 30, Math.sin(i / count * 6.283) * s.spread * 30] : [0, 0];
       this.shots.push({
         x: a.x, y: a.y, z: a.z, gravity: a.gravity, ammoId, power: s.blast || s.damage, own, mine, t: 0, pierce: am.pierce || 0, dmg: s.dmg, gun: !!s.gun, bolt: s.bolt || 2.5, kind: am.type,
-        vx: a.vx * (1 + (Math.random() - 0.5) * j * 2), vy: a.vy * (1 + (Math.random() - 0.5) * j * 2), vz: a.vz * (1 + (Math.random() - 0.5) * j * 2),
-        spin: Math.random() * 6, mesh: this.makeMesh(am),
+        vx: a.vx * (1 + (Math.random() - 0.5) * j * 2) + kick[0], vy: a.vy * (1 + (Math.random() - 0.5) * j * 2), vz: a.vz * (1 + (Math.random() - 0.5) * j * 2) + kick[1],
+        spin: Math.random() * 6, mesh: this.makeMesh(am), bigR: a.r || 0, air: a.air || 0,
       });
     }
     this.fireFx(a, s);
@@ -227,6 +235,15 @@ class Siege {
     const g = this.g, P = g.particles;
     const dist = Math.hypot(a.x - g.player.pos.x, a.y - g.player.pos.y, a.z - g.player.pos.z);
     if (s.key && BLOCKS[s.key].weapon) {
+      if (s.drop) {
+        // El silbido de la bomba al caer: desde poco después de soltarla hasta que llega al suelo (si cae lo bastante).
+        const w = g.world; let y = Math.floor(a.y);
+        while (y > 0 && w.get(Math.floor(a.x), y, Math.floor(a.z)) === B.AIR) y--;
+        const h = a.y - (y + 1), G = a.gravity, t = (a.vy + Math.sqrt(a.vy * a.vy + 2 * G * Math.max(0, h))) / G;
+        Sound.click();
+        if (t > 0.9 && Sound.whistle) Sound.whistle(t - 0.25, 0.25, dist);
+        return;
+      }
       if (!s.gun) { Sound.click(); return; }
       Sound.explosion(dist + 26);
       if (CONFIG.graphics.particles) {
@@ -321,6 +338,11 @@ class Siege {
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < -2 || s.x < -40 || s.z < -40 || s.x > w.sx + 40 || s.z > w.sz + 40 || s.t > 20) return true;
       const cx = Math.floor(s.x), cy = Math.floor(s.y), cz = Math.floor(s.z), id = w.get(cx, cy, cz);
+      // En el aire: estalla al bajar hasta air bloques sobre lo primero que tenga debajo (bajando).
+      if (s.air && s.vy < 0 && s.mine) {
+        let k = 1; while (k <= s.air && w.get(cx, cy - k, cz) === B.AIR) k++;
+        if (k <= s.air && cy - k >= 0 && id === B.AIR) { this.impact(s, cx, cy, cz, am); return true; }
+      }
       if (BLOCKS[id].liquid) { // chapuzón: el proyectil se hunde sin hacer daño
         if (BLOCKS[id].liquidKind === 'water') { g.bubbles && g.bubbles(s.x, cy + 0.9, s.z, 12, 0.8); Sound.splash && Sound.splash(); }
         return true;
@@ -370,6 +392,23 @@ class Siege {
   // ---------- Armas del jugador ----------
   heldWeapon() { return BLOCKS[this.g.hotbar[this.g.slot]].weapon || null; }
 
+  // Bomba regulable: la potencia elegida (radio de la explosión, en bloques), que se cambia con el clic derecho.
+  bombR(w) { const rr = w.radii, i = this.bombI === undefined ? rr.indexOf(w.bigR) : this.bombI; return rr[Math.max(0, Math.min(rr.length - 1, i))]; }
+  cycleBomb(w, step) {
+    const rr = w.radii, cur = rr.indexOf(this.bombR(w));
+    this.bombI = (cur + step + rr.length) % rr.length;
+    this.bombToast(w);
+  }
+  // Dónde estalla: al tocar el suelo, o en el aire, a una altura sobre el suelo de la mitad del radio (al menos 2): el
+  // cráter es menos hondo y la onda barre más lo que hay encima del suelo (casas, árboles, murallas).
+  airBurstH(r) { return Math.max(2, Math.round(r / 2)); }
+  toggleAirBurst() { this.airBurst = !this.airBurst; this.bombToast(this.heldWeapon()); }
+  bombToast(w) {
+    const r = this.bombR(w);
+    this.g.toast('Bomba regulable: ' + r + ' bloques de radio, ' + (this.airBurst ? 'estalla en el aire (a ' + this.airBurstH(r) + ' del suelo)' : 'estalla al tocar el suelo'));
+    Sound.click(); this.g.swingT = 1;
+  }
+
   // Clic izquierdo con un arma en la mano (también mientras se mantiene pulsado).
   useWeapon(w) {
     const g = this.g, now = performance.now();
@@ -381,6 +420,18 @@ class Siege {
     g.swingT = 1;
     const dir = g.lastDir, eye = g.lastEye;
     if (!dir || !eye) return;
+    if (w.ammo && w.drop) {
+      // Se suelta bajo los pies, con la velocidad que llevas (volando, cae por delante si vas deprisa). En el suelo, se
+      // deja caer delante, a un paso.
+      const p = g.player, v = p.vel || { x: 0, y: 0, z: 0 }, on = p.onGround && !p.flying;
+      const a = on ? { x: p.pos.x + dir.x * 1.2, y: p.pos.y + 0.5, z: p.pos.z + dir.z * 1.2, vx: dir.x * 2, vy: 1, vz: dir.z * 2, gravity: w.gravity }
+        : { x: p.pos.x, y: p.pos.y - 0.6, z: p.pos.z, vx: v.x, vy: Math.min(0, v.y) - 1, vz: v.z, gravity: w.gravity };
+      a.r = w.radii ? this.bombR(w) : w.bigR || 0;
+      if (w.radii && this.airBurst) a.air = this.airBurstH(a.r);
+      this.launch(a, w.ammo, w, null, true);
+      g.net.queue({ t: 'sg', x: a.x, y: a.y, z: a.z, vx: a.vx, vy: a.vy, vz: a.vz, g: a.gravity, a: w.ammo, w: w.key, c: null, r: a.r });
+      return;
+    }
     if (w.ammo) {
       const ox = eye.x + dir.x * 0.6, oy = eye.y + dir.y * 0.6 - 0.08, oz = eye.z + dir.z * 0.6, lift = w.throwIt ? 0.12 : 0;
       const a = { x: ox, y: oy, z: oz, vx: dir.x * w.speed, vy: (dir.y + lift) * w.speed, vz: dir.z * w.speed, gravity: w.gravity };
@@ -553,6 +604,11 @@ class Siege {
   // Golpe contra el mundo. Devuelve true si el proyectil se acaba aquí.
   impact(s, x, y, z, am) {
     const g = this.g, w = g.world;
+    // Las bombas potentes: como un explosivo (si la TNT no explota, en Opciones, se quedan en una explosión pequeña).
+    if (am.big && s.bigR > 0 && CONFIG.physics.tntExplodes !== false) {
+      g.blastAt(x, y, z, { explosive: { kind: 'blast', r: s.bigR, fire: am.bigFire, super: s.bigR >= 16 } });
+      return true;
+    }
     if (am.small) {
       // El cristal se rompe sin frenar el proyectil; lo demás lo para.
       const glass = soundMaterial(BLOCKS[w.get(x, y, z)]) === 'glass';

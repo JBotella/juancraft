@@ -1,7 +1,7 @@
 'use strict';
 
 // =====================================================================
-//  Cascotes (versión 13): trozos de bloque que salen volando, giran, rebotan y se rompen. Solo se ven: no cambian el
+//  Cascotes (versión 12): trozos de bloque que salen volando, giran, rebotan y se rompen. Solo se ven: no cambian el
 //  mundo (los derrumbes de verdad siguen en collapse.js). Salen de las explosiones (burst), de los trozos que empiezan a
 //  caer en un derrumbe (crumble) y del escombro al llegar al suelo (dust). Con las partículas desactivadas, no hay.
 // =====================================================================

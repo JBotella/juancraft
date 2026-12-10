@@ -67,7 +67,7 @@ class World {
   }
 
   // Cajas para apuntar, romper y las grietas: las de dibujo, salvo en las piezas que las tienen giradas (vías: box.m,
-  // blocks-v13.js), que dan unas sencillas (def.pickFn).
+  // blocks-v12.js), que dan unas sencillas (def.pickFn).
   pickBoxes(x, y, z, id) {
     const def = BLOCKS[id];
     if (def.pickFn) return def.pickFn(this.getFn, x, y, z, id);
@@ -193,6 +193,47 @@ class World {
     this.propagateLight(q, null);
   }
 
+  // Recalcula la luz de bloques solo en la caja (x0..x1, y0..y1, z0..z1) que ha cambiado, más el alcance de la luz
+  // alrededor (lo de más lejos no puede notar el cambio). Se usa tras las herramientas en vez de computeBlockLight, que
+  // recorre el mundo entero (unos 67 millones de celdas) y daba tirones. onChange(i) avisa de cada celda cuya luz cambia.
+  // Devuelve false si la caja es tan grande que sale más a cuenta recalcularlo todo (y entonces lo hace).
+  relightBox(x0, y0, z0, x1, y1, z1, onChange) {
+    const { sx, sy, sz, data, light, tint } = this, layer = sx * sz;
+    let M = 0;
+    for (let k = 0; k < LIGHT_EMIT.length; k++) if (LIGHT_EMIT[k] > M) M = LIGHT_EMIT[k];
+    const ax = Math.max(0, x0 - M), ay = Math.max(0, y0 - M), az = Math.max(0, z0 - M);
+    const bx = Math.min(sx - 1, x1 + M), by = Math.min(sy - 1, y1 + M), bz = Math.min(sz - 1, z1 + M);
+    const W = bx - ax + 1, H = by - ay + 1, D = bz - az + 1;
+    if (W * H * D > data.length / 3) {
+      const before = light.slice();
+      this.computeBlockLight();
+      for (let i = 0; i < light.length; i++) if (light[i] !== before[i]) onChange(i);
+      return false;
+    }
+    // 1. Guardar lo de antes y vaciar la caja; 2. las fuentes de luz de dentro, y la luz que entra desde el borde de
+    // fuera (no cambia: está más lejos que el alcance de la luz), se reparten de nuevo; 3. avisar de lo que ha cambiado.
+    const before = new Uint8Array(W * H * D), q = [];
+    for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) {
+      let i = (y * sz + z) * sx + ax, k = ((y - ay) * D + (z - az)) * W;
+      for (let x = ax; x <= bx; x++, i++, k++) {
+        before[k] = light[i];
+        const e = LIGHT_EMIT[data[i]];
+        light[i] = e;
+        if (e) { tint[i] = LIGHT_COLOR[data[i]]; q.push(i); }
+      }
+    }
+    const edge = (x, y, z) => { if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return; const i = (y * sz + z) * sx + x; if (light[i] > 1) q.push(i); };
+    for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) { edge(ax - 1, y, z); edge(bx + 1, y, z); }
+    for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) { edge(x, y, az - 1); edge(x, y, bz + 1); }
+    for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) { edge(x, ay - 1, z); edge(x, by + 1, z); }
+    this.propagateLight(q, null);
+    for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) {
+      let i = (y * sz + z) * sx + ax, k = ((y - ay) * D + (z - az)) * W;
+      for (let x = ax; x <= bx; x++, i++, k++) if (light[i] !== before[k]) onChange(i);
+    }
+    return true;
+  }
+
   // Expande la luz desde las celdas de la cola. onChange(i) avisa de cada celda modificada.
   propagateLight(q, onChange) {
     const { sx, sy, sz, data, light, tint } = this;
@@ -261,11 +302,13 @@ class World {
     if (!this.inBounds(x, y, z)) return false;
     const i = (y * this.sz + z) * this.sx + x;
     if (this.data[i] === id) return false;
+    const prev = this.data[i];
     this.data[i] = id;
     if (!WETTABLE[id] && this.wet.size) this.wet.delete(i); // un bloque que no puede tener agua dentro la pierde
     // Lo que no es un bloque entero (aire, al romperlo) pierde la pintura de sus caras.
     if (this.paint.size && !canPaint(id)) for (let f = 0; f < 6; f++) this.paint.delete(i * 6 + f);
-    if (this.shape.size && !BLOCKS[id].shapeCarrier) this.shape.delete(i);   // y la forma, lo que no es una pieza
+    // y la forma, lo que no es una pieza (los automatismos de energía, al encenderse o apagarse, guardan su ajuste)
+    if (this.shape.size && !BLOCKS[id].shapeCarrier && !(BLOCKS[id].auto && BLOCKS[prev].auto && BLOCKS[id].auto.base === BLOCKS[prev].auto.base)) this.shape.delete(i);
     const col = z * this.sx + x;
     const h = this.heightMap[col];
     if (BLOCKS[id].blocksLight) {

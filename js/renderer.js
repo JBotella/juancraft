@@ -682,9 +682,20 @@ function createEnvironment(world) {
   const hMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   hMat.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = hUniforms.uCam; sh.uniforms.uInner = hUniforms.uInner;
-    sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWXZ = position.xz;');
-    sh.fragmentShader = 'uniform vec3 uCam;\nuniform float uInner;\nvarying vec2 vWXZ;\n' +
+    sh.vertexShader = 'attribute float hUp;\nvarying vec2 vWXZ;\nvarying float vHUp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWXZ = position.xz;\n  vHUp = hUp;');
+    sh.fragmentShader = 'uniform vec3 uCam;\nuniform float uInner;\nvarying vec2 vWXZ;\nvarying float vHUp;\n' +
       sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (distance(vWXZ, uCam.xz) < uInner) discard;');
+    // Las estaciones (seasons.js), a lo lejos también: lo verde, pardo en otoño; y en invierno, nevado lo que mira hacia
+    // arriba (vHUp) y las laderas verdes (de lejos, de un monte se ven sobre todo los lados), pero no las paredes de torres y
+    // castillos; el agua, nunca.
+    if (typeof Seasons !== 'undefined') {
+      sh.uniforms.uSeason = Seasons.uniforms.uSeason;
+      sh.fragmentShader = 'uniform vec4 uSeason;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
+        '  bool hGreen = diffuseColor.g > diffuseColor.r * 1.1 && diffuseColor.g > diffuseColor.b;\n' +
+        '  float hLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n' +
+        '  if (hGreen) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.55, 0.18) * hLum * 2.0, uSeason.z * 0.7);\n' +
+        '  if (!(diffuseColor.b > diffuseColor.r * 1.2 && diffuseColor.b > diffuseColor.g)) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.97), uSeason.w * 0.85 * max(vHUp, hGreen ? 0.75 : 0.0));');
+    }
   };
   disposables.push(hMat);
   const horizon = new THREE.Group();
@@ -771,10 +782,10 @@ function createEnvironment(world) {
     return c.col;
   }
   function hBuildTile(ti, tj) {
-    const pos = [], col = [], idx = [];
+    const pos = [], col = [], idx = [], up = [];   // (up: 1 en las caras de arriba, para la nieve de las estaciones)
     const quad = (pts, rgb, k) => {
-      const base = pos.length / 3;
-      for (const p of pts) { pos.push(p[0], p[1], p[2]); col.push(rgb[0] * k, rgb[1] * k, rgb[2] * k); }
+      const base = pos.length / 3, flat = pts.every((q) => q[1] === pts[0][1]) ? 1 : 0;
+      for (const p of pts) { pos.push(p[0], p[1], p[2]); col.push(rgb[0] * k, rgb[1] * k, rgb[2] * k); up.push(flat); }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
     const n = HT / HC;
@@ -841,6 +852,7 @@ function createEnvironment(world) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('hUp', new THREE.Float32BufferAttribute(up, 1));
     g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, hMat);

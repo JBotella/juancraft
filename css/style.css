@@ -573,3 +573,34 @@ body:has(#menu:not(.hidden)) #handHint { display: none; }
 .glLostBox h2 { margin: 0 0 10px; font-size: 18px; }
 .glLostBox p { margin: 0 0 16px; line-height: 1.4; }
 .glLostBox button { padding: 8px 18px; font: inherit; cursor: pointer; }
+
+/* Herramientas de la versión 12 (buildtools.js): qué modo está activo (pincel, guía, regla) y sus datos. */
+#toolInfo {
+  position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); max-width: 92vw;
+  font-size: 15px; padding: 4px 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--panel); text-shadow: 2px 2px 0 var(--shadow);
+}
+#toolInfo.hidden { display: none; }
+
+/* Casa completa (Más herramientas): las opciones, una por fila (la etiqueta a la izquierda). */
+.houseGrid { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.houseGrid .optRow { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 10px; }
+.houseGrid .optRow span { white-space: nowrap; }
+.houseGrid select { width: 100%; min-width: 0; }
+
+/* Más herramientas: la lista de herramientas a la izquierda (por grupos) y la elegida a la derecha. */
+.panel.dlg.wide.toolsDlg { max-width: 1120px; width: 92vw; }
+.toolsLayout { display: grid; grid-template-columns: 230px 1fr; gap: 16px; margin: 6px 0 8px; height: min(72vh, 680px); }
+.toolsFind { width: 100%; box-sizing: border-box; margin-bottom: 4px; font-size: 17px; }
+.toolCard { display: flex; flex-direction: column; gap: 3px; }
+.toolCard .mc-btn { width: 100%; }
+.toolCardNote { font-size: 14px; color: #bbb; line-height: 1.25; padding: 0 2px; }
+.toolsSide { overflow-y: auto; padding-right: 6px; border-right: 1px solid #555; }
+.toolsSideGroup { font-size: 14px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin: 8px 0 2px; }
+.toolsSideGroup:first-child { margin-top: 0; }
+.toolsTab { display: block; width: 100%; text-align: left; font: inherit; font-size: 18px; color: #ddd; background: transparent; border: 1px solid transparent; padding: 3px 8px; margin: 0; cursor: pointer; }
+.toolsTab.hidden, .toolsSideGroup.hidden { display: none; }
+.toolsTab:hover { background: rgba(255, 255, 255, 0.08); }
+.toolsTab.on { background: rgba(255, 255, 128, 0.14); border-color: #ffff80; color: #ffff80; }
+.toolsPane { overflow-y: auto; padding-right: 8px; }
+.toolsPane > .optGroup:first-child { margin-top: 0; }

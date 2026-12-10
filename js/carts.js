@@ -1,7 +1,7 @@
 'use strict';
 
 // =====================================================================
-//  Vagonetas (blocks-v13.js: RAIL13, TRACK13). No son bloques: van sueltas sobre las vías y se guardan con la partida.
+//  Vagonetas (blocks-v12.js: RAIL12, TRACK12). No son bloques: van sueltas sobre las vías y se guardan con la partida.
 //  - Con la vagoneta en la mano, clic derecho en una vía: se pone ahí.
 //  - Clic derecho en ella: te subes. W empuja hacia donde miras, S frena. Agachado (Mayús), te bajas.
 //  - Clic izquierdo: un empujón. Agachado + clic izquierdo: se quita.
@@ -76,15 +76,15 @@ class Carts {
     let key, spec;
     if (d.trackKit) {
       const kd = d.trackKit;
-      key = 'k' + kd.k + ':' + kd.q + ':' + (x - kd.dx) + ',' + y + ',' + (z - kd.dz);
+      key = 'k' + kd.k + ':' + kd.q + ':' + (x - kd.dx) + ',' + (y - (kd.dy || 0)) + ',' + (z - kd.dz);
       if (this.cache.has(key)) return this.cache.get(key);
-      for (const [a, b, c, cid] of RAIL13.kitCells(kd, x, y, z)) if (w.get(a, b, c) !== cid) return null;
-      spec = TRACK13.kitSpecAt(kd, x, y, z);
+      for (const [a, b, c, cid] of RAIL12.kitCells(kd, x, y, z)) if (w.get(a, b, c) !== cid) return null;
+      spec = TRACK12.kitSpecAt(kd, x, y, z);
     } else if (d.rail) {
-      const sk = TRACK13.shapeKey(w.getFn, x, y, z, id);
+      const sk = TRACK12.shapeKey(w.getFn, x, y, z, id);
       key = 'r' + x + ',' + y + ',' + z + ':' + sk + ':' + id;
       if (this.cache.has(key)) return this.cache.get(key);
-      spec = TRACK13.moveSpec(TRACK13.DYN[sk], x, y, z);
+      spec = TRACK12.moveSpec(TRACK12.DYN[sk], x, y, z);
     } else return null;
     const p = this.build(spec, key);
     p.boost = d.boostRail ? (d.boostRail.on ? 1 : -1) : 0;   // vía impulsora: 1 encendida, -1 apagada
@@ -95,15 +95,15 @@ class Carts {
 
   // Ejes de la vía cada dieciseisavo: punto de rodadura (lo alto de los raíles), arriba y adelante; s, lo recorrido.
   build(spec, key) {
-    const L = TRACK13.lengthOf(spec), n = Math.max(2, Math.ceil(L * 16)) + 1;
+    const L = TRACK12.lengthOf(spec), n = Math.max(2, Math.ceil(L * 16)) + 1;
     const P = new Float64Array(n * 3), U = new Float64Array(n * 3), Tg = new Float64Array(n * 3), S = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const f = TRACK13.frame(spec, i / (n - 1));
-      for (let k = 0; k < 3; k++) { P[i * 3 + k] = f.p[k] + f.up[k] * TRACK13.RIDE; U[i * 3 + k] = f.up[k]; Tg[i * 3 + k] = f.t[k]; }
+      const f = TRACK12.frame(spec, i / (n - 1));
+      for (let k = 0; k < 3; k++) { P[i * 3 + k] = f.p[k] + f.up[k] * TRACK12.RIDE; U[i * 3 + k] = f.up[k]; Tg[i * 3 + k] = f.t[k]; }
       if (i) S[i] = S[i - 1] + Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2], P[i * 3 + 2] - P[i * 3 - 1]);
     }
     const end = (u, sign) => {
-      const p = TRACK13.at(spec, u), f = TRACK13.frame(spec, u), h = Math.hypot(f.t[0], f.t[2]) || 1;
+      const p = TRACK12.at(spec, u), f = TRACK12.frame(spec, u), h = Math.hypot(f.t[0], f.t[2]) || 1;
       return { x: p[0], y: p[1], z: p[2], hx: sign * f.t[0] / h, hz: sign * f.t[2] / h };
     };
     return { key, n, P, U, T: Tg, S, len: S[n - 1], ends: [end(0, -1), end(1, 1)], rho: spec.kind === 'arc' ? spec.r : Infinity, spec };
@@ -117,7 +117,7 @@ class Carts {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
     const k = S[hi] > S[lo] ? (s - S[lo]) / (S[hi] - S[lo]) : 0, i = lo * 3, j = hi * 3;
     const mix = (A) => [A[i] + (A[j] - A[i]) * k, A[i + 1] + (A[j + 1] - A[i + 1]) * k, A[i + 2] + (A[j + 2] - A[i + 2]) * k];
-    const up = TRACK13.v.norm(mix(pc.U)), t = TRACK13.v.norm(mix(pc.T));
+    const up = TRACK12.v.norm(mix(pc.U)), t = TRACK12.v.norm(mix(pc.T));
     const u = s / (pc.len || 1), beta = pc.spec.bank ? pc.spec.bank * Math.sin(Math.PI * u) : 0;
     return { p: mix(pc.P), up, t, beta };
   }
@@ -216,18 +216,18 @@ class Carts {
 
   geometry() {
     if (this.geo) return this.geo;
-    const boxes = RAIL13.cartBoxes.map(([q, t]) => [[q[0] / 16 - 0.5, q[1] / 16, q[2] / 16 - 0.5, q[3] / 16 - 0.5, q[4] / 16, q[5] / 16 - 0.5], t]);
+    const boxes = RAIL12.cartBoxes.map(([q, t]) => [[q[0] / 16 - 0.5, q[1] / 16, q[2] / 16 - 0.5, q[3] / 16 - 0.5, q[4] / 16, q[5] / 16 - 0.5], t]);
     return (this.geo = this.g.movers.build([{ boxes }]));
   }
 
-  // La de cada tipo (las cajas de blocks-v13.js): la de carga, con tablas a los lados; la locomotora; la del cañón (sin el
+  // La de cada tipo (las cajas de blocks-v12.js): la de carga, con tablas a los lados; la locomotora; la del cañón (sin el
   // tubo, que apunta por su cuenta: barrelGeometry).
   geometryFor(kind) {
     const map = this.geos || (this.geos = new Map());
     if (!kind) return this.geometry();
     if (map.has(kind)) return map.get(kind);
-    const list = kind === 'big' ? BLOCKS[RAIL13.bigCart].boxes.map((q) => [[q.b[0] * 16, q.b[1] * 16, q.b[2] * 16, q.b[3] * 16, q.b[4] * 16, q.b[5] * 16], q.t])
-      : kind === 'loco' ? RAIL13.locoBoxes : RAIL13.cannonBoxes;
+    const list = kind === 'big' ? BLOCKS[RAIL12.bigCart].boxes.map((q) => [[q.b[0] * 16, q.b[1] * 16, q.b[2] * 16, q.b[3] * 16, q.b[4] * 16, q.b[5] * 16], q.t])
+      : kind === 'loco' ? RAIL12.locoBoxes : RAIL12.cannonBoxes;
     const boxes = list.map(([q, t]) => [[q[0] / 16 - 0.5, q[1] / 16, q[2] / 16 - 0.5, q[3] / 16 - 0.5, q[4] / 16, q[5] / 16 - 0.5], t]);
     const geo = this.g.movers.build([{ boxes }]);
     map.set(kind, geo);
@@ -236,7 +236,7 @@ class Carts {
 
   barrelGeometry() {
     if (this.geoBarrel) return this.geoBarrel;
-    const boxes = RAIL13.cannonBarrel.map(([q, t]) => [q.map((v) => v / 16), t]);
+    const boxes = RAIL12.cannonBarrel.map(([q, t]) => [q.map((v) => v / 16), t]);
     return (this.geoBarrel = this.g.movers.build([{ boxes }]));
   }
 
@@ -250,7 +250,7 @@ class Carts {
       c.t = [c.t[0] / h, 0, c.t[2] / h]; c.up = [0, 1, 0]; c.beta = 0;
       f = { up: c.up, t: c.t };
     }
-    this.orient(c, f.up, c.front < 0 ? TRACK13.v.mul(f.t, -1) : f.t);
+    this.orient(c, f.up, c.front < 0 ? TRACK12.v.mul(f.t, -1) : f.t);
   }
 
   // El dibujo, en (c.x, c.y, c.z) con esos ejes (lo hace si aún no lo tiene).
@@ -266,7 +266,7 @@ class Carts {
       this.g.scene.add(c.mesh);
       c.lightT = 0;
     }
-    const r = TRACK13.v.cross(up, t);
+    const r = TRACK12.v.cross(up, t);
     c.mesh.matrix.makeBasis(new THREE.Vector3(r[0], r[1], r[2]), new THREE.Vector3(up[0], up[1], up[2]), new THREE.Vector3(t[0], t[1], t[2]));
     c.mesh.matrix.setPosition(c.x, c.y, c.z);
     c.mesh.matrixWorldNeedsUpdate = true;
@@ -276,7 +276,7 @@ class Carts {
   // El tubo del cañón: hacia donde mira quien va en ella (dentro de lo que se puede apuntar) o, si no va nadie, a lo largo
   // de la vía.
   aimBarrel(c, up, t) {
-    const v = TRACK13.v;
+    const v = TRACK12.v;
     let d = c.aim;
     if (!d) d = t;
     const o = v.add([c.x, c.y, c.z], v.mul(up, 1.12)), z = v.norm(d), x = v.norm(v.cross([0, 1, 0], z)), y = v.cross(z, x);
@@ -329,7 +329,7 @@ class Carts {
     this.showSpeed(false);
     if (this.remote) { this.ask('dismount', { i: c.id }); c.rider = 0; }
     // De pie al lado de la vía, si hay sitio; si no, encima de la vagoneta.
-    const r = TRACK13.v.cross(c.up, c.t), fy = Math.floor(c.y + 0.3);
+    const r = TRACK12.v.cross(c.up, c.t), fy = Math.floor(c.y + 0.3);
     const free = (x, y, z) => !BLOCKS[w.get(x, y, z)].solid && !BLOCKS[w.get(x, y + 1, z)].solid;
     for (const k of [1.1, -1.1]) {
       const x = c.x + r[0] * k, z = c.z + r[2] * k;
@@ -545,7 +545,7 @@ class Carts {
     c.squealT = 0.18;
     if (Math.hypot(c.x - g.player.pos.x, c.z - g.player.pos.z) < 24) Sound.fizz();
     if (!g.particles || !CONFIG.graphics.particles) return;
-    const r = TRACK13.v.cross(c.up, c.t), spark = Particles.wholeTile(T_SPARK);
+    const r = TRACK12.v.cross(c.up, c.t), spark = Particles.wholeTile(T_SPARK);
     for (const k of [-0.45, 0.45]) for (let i = 0; i < 3; i++) {
       g.particles.spawn({ x: c.x + r[0] * k, y: c.y + 0.05, z: c.z + r[2] * k, vx: (Math.random() - 0.5) * 2 - c.t[0] * c.v * 0.2, vy: 1 + Math.random() * 1.5,
         vz: (Math.random() - 0.5) * 2 - c.t[2] * c.v * 0.2, life: 0.35, size: 0.06, grav: 9, uv: spark, r: 1, g: 0.85, b: 0.5, kind: 2 });
@@ -607,7 +607,7 @@ class Carts {
     c.smokeT = (c.smokeT || 0) - dt;
     if (c.smokeT > 0) return;
     c.smokeT = 0.16 - thr * 0.08;
-    const v = TRACK13.v, tf = v.mul(c.t, c.front), p = v.add(v.add([c.x, c.y, c.z], v.mul(c.up, 1.22)), v.mul(tf, 0.34));
+    const v = TRACK12.v, tf = v.mul(c.t, c.front), p = v.add(v.add([c.x, c.y, c.z], v.mul(c.up, 1.22)), v.mul(tf, 0.34));
     if (g.particles && CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), gray = 0.55 + Math.random() * 0.25;
       g.particles.spawn({ x: p[0], y: p[1], z: p[2], vx: (Math.random() - 0.5) * 0.4 - tf[0] * c.v * 0.3, vy: 1.6 + thr, vz: (Math.random() - 0.5) * 0.4 - tf[2] * c.v * 0.3,
@@ -641,7 +641,7 @@ class Carts {
     const g = this.g, c = this.riding, s = this.cannonSpec();
     if (!c || !c.cannon || !s) return;
     if (c.cannon.reload > 0) { g.toast('Aún está recargando'); return; }
-    const v = TRACK13.v, dir = this.aimFrom(g.lastDir || { x: 0, y: 0, z: -1 }), ammoId = CANNON_AMMO[c.cannon.ammo % CANNON_AMMO.length][0];
+    const v = TRACK12.v, dir = this.aimFrom(g.lastDir || { x: 0, y: 0, z: -1 }), ammoId = CANNON_AMMO[c.cannon.ammo % CANNON_AMMO.length][0];
     const o = v.add(v.add([c.x, c.y, c.z], v.mul(c.up, 1.12)), v.mul(dir, 1));
     const a = { x: o[0], y: o[1], z: o[2], vx: dir[0] * s.speed, vy: dir[1] * s.speed, vz: dir[2] * s.speed, gravity: SIEGE_GRAVITY * 0.35 };
     g.siege.launch(a, ammoId, s, null, true);
@@ -683,7 +683,7 @@ class Carts {
   // Choques entre las vagonetas cercanas: como dos bolas iguales a lo largo de la línea que las une (con algo de rebote);
   // luego se separan lo que se metían una en la otra.
   collide(near) {
-    const v = TRACK13.v;
+    const v = TRACK12.v;
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
       const a = near[i], b = near[j];
       if (!a.piece || !b.piece || a.links.includes(b)) continue;   // (las enganchadas no chocan: las lleva couple)
@@ -804,7 +804,7 @@ class Carts {
       if (!this.replyTo) g.swingT = 1;
       return;
     }
-    const r = TRACK13.v.cross(c.up, c.t), y = Math.floor(c.y - 0.05);
+    const r = TRACK12.v.cross(c.up, c.t), y = Math.floor(c.y - 0.05);
     const spots = [[c.x + r[0], y, c.z + r[2]], [c.x - r[0], y, c.z - r[2]], [c.x, y + 1, c.z]].map(([a, b, d]) => [Math.floor(a), b, Math.floor(d)]);
     const spot = spots.find(([a, b, d]) => w.inBounds(a, b, d) && isReplaceable(w.get(a, b, d)) && !g.intersectsPlayer(a, b, d, c.cargo));
     if (!spot) { this.say('No hay sitio al lado de la vía para descargarla'); return; }
@@ -819,7 +819,7 @@ class Carts {
 
   // Sitios libres para dejar n bloques al lado de la vía: a los dos lados, apilados hasta 3 de alto, y luego más lejos.
   unloadSpots(c, n) {
-    const g = this.g, w = g.world, r = TRACK13.v.cross(c.up, c.t), y = Math.floor(c.y - 0.05), out = [], seen = new Set();
+    const g = this.g, w = g.world, r = TRACK12.v.cross(c.up, c.t), y = Math.floor(c.y - 0.05), out = [], seen = new Set();
     for (let k = 1; k <= 3 && out.length < n; k++) for (const side of [1, -1]) for (let h = 0; h < 3 && out.length < n; h++) {
       const a = Math.floor(c.x + r[0] * side * k), d = Math.floor(c.z + r[2] * side * k), b = y + h, key = a + ',' + b + ',' + d;
       if (seen.has(key)) continue;
@@ -1022,7 +1022,7 @@ class Carts {
   // Las enganchadas: misma velocidad a lo largo de la barra que las une y su distancia (si están más lejos o más cerca, se
   // acercan o se separan poco a poco por la vía). Varias vueltas, para que un tren largo se ajuste entero.
   couple(close) {
-    const v = TRACK13.v, here = new Set(close);
+    const v = TRACK12.v, here = new Set(close);
     for (let it = 0; it < 4; it++) for (const a of close) for (const b of a.links) {
       if (a.id > b.id || !here.has(b) || !a.piece || !b.piece) continue;
       const d = [b.x - a.x, b.y - a.y, b.z - a.z], dist = v.len3(d);
@@ -1139,7 +1139,7 @@ class Carts {
       } else c.follow.push(c.pos3, 0, x, y, z, 0, now);
       // (Ejes: de los de ahora a los nuevos; una vía recorrida al revés da la vuelta a t, y la vagoneta es igual por los dos lados.)
       let tn = [t0, t1, t2];
-      if (!c.loco && TRACK13.v.dot(tn, c.t) < 0) tn = TRACK13.v.mul(tn, -1);   // (la locomotora no es igual por los dos lados)
+      if (!c.loco && TRACK12.v.dot(tn, c.t) < 0) tn = TRACK12.v.mul(tn, -1);   // (la locomotora no es igual por los dos lados)
       c.tFrom = c.t.slice(); c.uFrom = c.up.slice(); c.tTo = tn; c.uTo = [u0, u1, u2];
       c.v = v; c.fuse = flags & 2 ? 1 : 0; c.squealT = flags & 4 ? 0.2 : 0; c.rider = rider || 0;
       if (c.loco) c.loco.thr = flags & 32 ? Math.max(0.05, (Number(load) || 0) / 100) : 0;
@@ -1162,7 +1162,7 @@ class Carts {
   }
 
   followRemote(dt) {
-    const g = this.g, P = g.player.pos, close = [], v = TRACK13.v;
+    const g = this.g, P = g.player.pos, close = [], v = TRACK12.v;
     for (const c of this.list) {
       if (!c.follow) continue;
       c.follow.step(dt, c.pos3);

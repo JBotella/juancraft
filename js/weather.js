@@ -91,7 +91,7 @@ class Weather {
     const b = world.biomeAt(x, z);
     if (b === BIOME.DESERT || b === BIOME.SAVANNA && Math.random() < 0.5) return 2;
     const peak = world.waterLevel + Math.max(30, (world.sy - world.waterLevel) * 0.45);
-    return COLD_BIOMES.has(b) || y > peak ? 1 : 0;
+    return COLD_BIOMES.has(b) || y > peak || this.winter ? 1 : 0;   // (winter: el invierno de las estaciones, game.js)
   }
 
   update(dt, world, cam, daylight = 1) {

@@ -289,9 +289,9 @@ roble oscuro, cerezo, acacia, mangle y jungla (con la textura de sus tablones):
 - También están las tejas en bloque, las escaleras de tejado de antes y los aleros (losas).
 
 **Tejado automático:** en el modo construcción (**G**) marca con **Z** y **X** la casa hasta lo alto de los
-muros, pulsa **Tab** y en *Tejado* elige material, forma (**a dos aguas** o **a cuatro aguas**),
+muros, pulsa **Tab** y en *Tejado* elige material, forma (**a dos aguas**, **a cuatro aguas**, **a un agua** o **mansarda**),
 inclinación (**empinado**, **suave** o **aguja**, muy empinado y acabado en punta, para torres) y si quieres **alero** de un bloque. *Hacer tejado* lo construye
-encima, con sus esquinas y su cumbrera. En el tejado a dos aguas, si tienes en la mano un bloque normal
+encima, con sus esquinas y su cumbrera, sobre la planta de la casa (también en L, en U o en T: ver la versión 12). En el tejado a dos aguas, si tienes en la mano un bloque normal
 (tablones, piedra...), cierra con él los triángulos de los extremos (hastiales). Solo ocupa huecos vacíos y se
 deshace con **Ctrl+Z**.
 
@@ -475,7 +475,7 @@ las cumbres **nieva**; en el desierto no cae nada. La lluvia y la nieve no atrav
 ### Sonido
 
 Todo el sonido se genera en el propio juego: pasos y golpes según el material (piedra, madera,
-hierba, arena, grava, nieve, lana, cristal, metal), puertas, chapuzones, fuego, lava, explosiones,
+hierba, arena, grava, nieve, lana, cristal, metal), puertas, chapuzones (con el golpe, el "gluc", el agua que cae, las gotas y las burbujas, y más fuertes cuanto más rápido caes), fuego, lava, explosiones,
 lluvia y una **música tranquila** que suena de vez en cuando. Con la tecla **M** o el botón *Sonido*:
 efectos y música, solo efectos o silencio. Los volúmenes están en `config.js` (`audio`).
 
@@ -1182,9 +1182,13 @@ Son como un WorldEdit sencillo:
 | **O** | **Gira** la copia 90° (las escaleras, antorchas, puertas… giran con ella) |
 | **U** o **Ctrl+Z** | **Deshace** la última operación: de las herramientas o un bloque puesto o quitado a mano (hasta 30 seguidas). Ctrl+Z funciona también fuera del modo construcción |
 | **I** | **Construcciones guardadas:** guardar la copia con un nombre, cargar, exportar, importar y borrar |
-| **Tab** | **Más herramientas** (ventana): reemplazar, muros, caja hueca, cilindro, anillo, esfera, cúpula y simetría |
+| **Tab** | **Más herramientas** (ventana): reemplazar, muros, caja hueca, cilindro, anillo, esfera, cúpula, simetría, tejado, casa completa, pincel de terreno, plataforma y terrazas, regla, rejilla y modo guía |
+| **Retroceso** | Deja el modo plantilla, el pincel de terreno, la guía o la regla |
 
 **Más herramientas (Tab):** todas usan la selección y el bloque de la mano.
+La ventana tiene a la izquierda la lista de herramientas, por grupos (*Construir*, *Pintar*, *Terreno*, *Medir y
+guiar*), y a la derecha la elegida; recuerda la última que usaste. Arriba de la lista, **Buscar**: escribe una palabra
+(«losa», «escalera», «muro»...) y quedan solo las herramientas que hablan de ello.
 - **Reemplazar:** apunta al tipo de bloque que quieres cambiar *antes* de pulsar Tab; cambia todos los de
   la selección por el de la mano.
 - **Muros** (las 4 paredes), **Caja hueca** (paredes, suelo y techo).
@@ -1712,6 +1716,7 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 - **Personaje** (menú de pausa): sigue el modelo de Minecraft, con una skin pintada de 64x64. Eliges complexión (esbelta o ancha), piel, pelo, barba, ropa, sombrero y capa. Es el muñeco que ves en tercera persona y el que ven los demás en red.
 - **C** o **F5**: primera persona, tercera por detrás, tercera de frente. En modo construcción la C sigue copiando; ahí usa F5.
 - **Alt + rueda** o *Opciones > Vista*: distancia de la cámara. La cámara no atraviesa paredes.
+- Cómo se mueve el muñeco (versión 12): ver *Personaje en tercera persona: movimientos y lo que llevas en la mano*.
 - **Chapados** (*Pinturas → Chapados*): la piedra y el ladrillo de cada material (sillería, sillería gótica, piedra de
   catedral, toba, mármol, ladrillo romano...) como pintura, con la misma textura que el bloque. Sirven para vestir
   cualquier cara, o la piedra de un mirador o una cúpula, y que quede igual que el material de al lado. Se quitan con la
@@ -1793,6 +1798,7 @@ Elige varios bloques con su proporción. Con pincel, el clic derecho cambia los 
 ### Clima y hora
 - **Clima** (tecla Y o menú de pausa): Variable, Despejado, Nublado, Niebla ligera, Niebla, Niebla densa, Lluvia y Tormenta. La niebla llega y se va poco a poco.
 - **Hora** (tecla N o menú de pausa): Ciclo automático, Siempre de día, Siempre atardecer, Siempre de noche y Siempre amanecer.
+- **Estación** (menú de pausa): Automática, Primavera, Verano, Otoño o Invierno. Ver *Estaciones del año*.
 
 ### Sauna e incienso (Muebles > Sauna e incienso)
 - **Estufa de sauna:** pequeña, con poco alcance y menos vapor: llena una estancia de hasta unos 8 x 8 bloques. **Generador de vapor:** potente y de mucho alcance (unos 20 bloques); para espacios grandes.
@@ -1808,6 +1814,26 @@ Se llevan en la mano y se usan con el **clic izquierdo** (mantenerlo pulsado rep
 - **Arcos y ballestas:** arco, arco largo y ballesta. Más potencia, más tiempo entre tiros.
 - **Armas de fuego:** pistola de chispa, arcabuz, mosquete y trabuco (dispara una rociada).
 - **Arrojadizas:** cuchillo, jabalina, granada y bomba incendiaria. Las dos últimas rompen bloques o prenden fuego; en red requieren el permiso de TNT y fuego.
+- **De caída libre** (en *Arrojadizas*): la **bomba de caída libre** y las **bombas de racimo**. Se usan **volando**:
+  con el clic izquierdo se sueltan bajo los pies y caen con la velocidad que llevas (si vas deprisa, caen por delante,
+  como desde un avión), silbando cada vez más grave hasta que llegan al suelo. La bomba abre un buen cráter; las de
+  racimo son seis más pequeñas que se abren en corro. Con los pies en el suelo, se deja caer un paso por delante
+  (¡apártate!). En red requieren el permiso de TNT.
+- **Bombas potentes** (también de caída libre): estallan como la TNT y los explosivos, con cascotes, humo y temblor.
+
+  | Bomba | Radio de la explosión |
+  |---|---|
+  | Bomba incendiaria de caída | 4 bloques, y prende fuego alrededor |
+  | Bomba de dinamita | 6 bloques |
+  | Bomba pesada | 10 bloques |
+  | **Bomba regulable** | La que elijas: con ella en la mano, **clic derecho** sube la potencia (3, 5, 8, 12, 16, 24, 32, 48 o 64 bloques de radio) y **Mayús + clic derecho** la baja. Sale un aviso con la elegida |
+
+  La regulable puede estallar **al tocar el suelo** o **en el aire**: con ella en la mano, **clic central** (la rueda) o
+  **Ctrl + clic derecho** cambia de uno a otro. En el aire estalla al bajar a la mitad del radio sobre el suelo (al
+  menos 2 bloques): el cráter es mucho menos hondo y la onda barre lo que hay encima (casas, árboles, murallas).
+
+  Si en *Opciones* la TNT no explota, las potentes no rompen nada. Una de 32, 48 o 64 abre un cráter enorme: suéltala
+  desde bien alto y aléjate.
 
 Los proyectiles caen con la distancia. **Todas las armas rompen bloques**: cada golpe suma daño, con grietas, hasta romperlo. Cuesta más cuanto más duro es el material y más floja el arma; filos y flechas rinden poco contra la piedra, y el mosquete rompe casi todo de un tiro. El cristal se rompe sin frenar el proyectil. La obsidiana y el lecho de roca aguantan, y las máquinas de asedio se desgastan poco a poco. Se apaga en *Opciones > Reglas del mundo*, en «Las armas rompen bloques».
 
@@ -2220,9 +2246,50 @@ En la pantalla de **F3** hay dos líneas más, para saber qué hace ir lento el 
 Si el juego va a tirones, mira qué número se dispara: si es **espera** (con dibujo bajo), es la tarjeta gráfica; si es
 **trozos** o **dibujo**, el procesador; si es **red**, el multijugador.
 
-## Novedades de la versión 13
+## Novedades de la versión 12
 
-La versión 13 parte de la 12: las partidas y construcciones se abren igual.
+La versión 12 parte de la 11: las partidas, las construcciones guardadas y los bloques del editor de la 11 se abren igual.
+
+### Automatismos de energía (pestaña *Energía* → *Automatismos*)
+
+Fuentes de energía que se encienden solas, como los sensores de día y de noche: dan energía a lo que tienen al lado y a
+los cables (lámparas, puertas, trampillas, puertas de valla, pistones, vías impulsoras...). **Clic derecho** cambia su
+ajuste, que se guarda con la partida.
+
+| Bloque | Qué hace | Ajuste (clic derecho) |
+|---|---|---|
+| **Temporizador** | Da un pulso de medio segundo cada tantos segundos | 1, 2, 3, 5 (al ponerlo), 10, 20, 30 o 60 s |
+| **Sensor de presencia** | Encendido mientras haya alguien (tú, otro jugador o un animal) cerca | A menos de 2, 3, 5 (al ponerlo), 8 o 12 bloques |
+| **Programador horario** | Encendido desde una hora del juego, durante unas horas | Clic **arriba**: la hora (de 00:00 a 23:00; al ponerlo, 08:00). Clic en un **lado**: cuántas horas (1, 2, 4, 8 o 12) |
+
+Las **campanas** ahora tocan al llegarles la energía: con un programador al lado, suenan a esa hora; con un temporizador,
+cada tantos segundos. Ejemplos: un programador a las 08:00 con una puerta abre la muralla por la mañana; un sensor de
+presencia junto a una puerta de hierro hace una puerta automática; un temporizador con una lámpara, un faro que parpadea.
+
+### Árboles que caen al talarlos
+
+Al romper un tronco de un árbol, todo lo que tiene encima (el resto del tronco, las ramas y la copa) se inclina hacia
+donde miras y cae entero, cada vez más deprisa. Al llegar al suelo, el tronco se queda tumbado (bloques de tronco que se
+pueden recoger) y las hojas se deshacen en pedazos. Lo de debajo del corte (el tocón) se queda; si cae contra una
+cuesta, se apoya en ella.
+
+No cae nada si el tronco es parte de una construcción (toca tablones, piedra, cristal...) ni si sigue sujeto por otro
+lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la caída y el tronco tumbado). Se quita en
+*Opciones → Reglas del mundo → Los árboles caen al talarlos*.
+
+### Estaciones del año (menú de pausa → *Estación*)
+
+| Estación | Cómo se ve |
+|---|---|
+| **Primavera** | La hierba y las hojas, de un verde más vivo; florecillas de colores salpicadas por la hierba y alguna flor blanca o rosa en los árboles |
+| **Verano** | Como siempre |
+| **Otoño** | Las hojas de los árboles de hoja caduca, amarillas, naranjas o rojas (cada bloque la suya); la hierba, más parda |
+| **Invierno** | Los árboles de hoja caduca, casi pelados (los abetos y pinos siguen verdes); nieve encima de todo lo que da al cielo: suelo, tejados, copas, murallas... Bajo techo no hay, y junto a antorchas, faroles, hogueras y lava se derrite. Nieva en vez de llover. De lejos, el paisaje también se ve nevado |
+
+Con **Automática**, pasan solas: cada estación dura los días de juego que diga *Opciones → Día y noche → Días que dura
+cada estación* (3 al principio), y se funde poco a poco con la siguiente. Los mundos de antes empiezan en primavera.
+El mundo no cambia: es solo cómo se ve (la nieve no son bloques), así que se puede cambiar de estación cuando se quiera.
+La estación y el día en que va el mundo se guardan con la partida, y en red todos ven la del anfitrión.
 
 ### Vías y vagonetas (pestaña *Vías*)
 
@@ -2232,6 +2299,9 @@ La versión 13 parte de la 12: las partidas y construcciones se abren igual.
   Empiezan en la celda donde apuntas, hacia donde miras. Las **peraltadas** (radio 2,5 en adelante) se inclinan hacia
   dentro, hasta 12° en el centro de la curva, como en un tren de verdad: el raíl de fuera va más alto.
 - **Cuestas suaves:** suben un bloque en 2 o en 4 (pon un escalón debajo del final).
+- **Cuestas empinadas:** al revés que las suaves, suben 2 o 4 bloques en uno (la de 4, casi una pared). Ocupan una
+  columna de celdas, una encima de otra: pon delante un muro de esa altura con la vía encima. Para subirlas, la vagoneta
+  necesita ir lanzada; bajándolas, coge mucha velocidad.
 - Las curvas y cuestas de un clic se quitan enteras al romper cualquiera de sus piezas, y se unen con la vía suelta.
 - **Vagoneta:** con ella en la mano, clic derecho en una vía. Clic derecho en ella: te subes. **W** empuja hacia
   donde miras, **S** frena, **Mayús** te baja al lado de la vía. Clic izquierdo: un empujón; agachado, la quitas.
@@ -2313,7 +2383,7 @@ La versión 13 parte de la 12: las partidas y construcciones se abren igual.
   metralla. Los proyectiles son los de las armas de asedio: rompen lo que tocan (si las armas pueden romper bloques).
 - En multijugador, la locomotora y el cañón también funcionan para los invitados (el disparo lo ven todos).
 - Parámetros (gravedad, rozamiento, empuje, freno, velocidad máxima, agarre en curva, impulso, rebote): `CART`, al principio de
-  `js/carts.js`. Las piezas: `js/blocks-v13.js`.
+  `js/carts.js`. Las piezas: `js/blocks-v12.js`.
 
 ### Explosiones en cadena con las armas
 
@@ -2373,6 +2443,137 @@ mundo. Antes, a veces se quedaba solo el cielo, sin bloques ni texturas. Ahora:
 - Cada vez se apunta en `saves/errores.txt` (qué tarjeta, la distancia, la resolución, los triángulos y la memoria),
   para saber qué pasó.
 
+### Tejado automático sobre la planta de la casa, y a un agua y mansarda (*Más herramientas → Tejado*)
+
+El tejado automático ya no cubre siempre el rectángulo de la selección: mira **la planta de verdad** de la casa (lo que
+queda dentro de los muros, a la altura de lo alto de la selección). En una casa en **L**, en **U** o en **T** cada ala
+lleva su tejado:
+
+- **A dos aguas:** cada ala con la cumbrera a lo largo de su lado largo.
+- **A cuatro aguas:** faldones por todos los lados, con limatesas en las esquinas y **limahoyas** en los rincones.
+- **A un agua** (nueva): una sola pendiente que sube **hacia donde miras** al darle a *Hacer tejado*.
+- **Mansarda** (nueva): dos hileras muy empinadas abajo y, encima, un tejado suave; a la francesa.
+
+Con un bloque normal en la mano se cierran los hastiales y lo que queda entre lo alto del muro y el tejado. Si los
+muros tienen huecos arriba del todo (la planta «se escapa»), o si marcas una plataforma sin muros, cubre la selección
+entera, como antes.
+
+### Pincel de terreno (*Más herramientas → Pincel de terreno*)
+
+Para dar forma al suelo sin ir bloque a bloque. Elige el radio (de 2 a 12) y el modo; el juego vuelve y cada **clic
+derecho** (mantenlo pulsado y ve moviendo la vista) trabaja donde apuntas, más fuerte en el centro que en el borde. Un
+círculo verde marca su alcance.
+
+| Modo (tecla) | Qué hace |
+|---|---|
+| **Subir** (1) | Levanta el suelo: montículos y colinas redondeadas |
+| **Bajar** (2) | Lo hunde: hoyos, valles, estanques |
+| **Allanar** (3) | Lo lleva a la altura de donde empezaste el trazo: corta lo alto y rellena lo bajo |
+| **Suavizar** (4) | Iguala cada columna con las de al lado: quita escalones sueltos y picos |
+
+- **[** y **]** cambian el radio; **1-4** el modo; **Retroceso** deja el pincel. Encima de la barra se ve el modo.
+- Solo mueve **terreno** (hierba, tierra, piedra, arena, grava, arcilla, nieve...). Lo que tiene encima una casa, un
+  árbol, una vía o cualquier otra cosa no se toca. Las flores y la hierba alta suben y bajan con el suelo.
+- Lo que sube es del material de debajo (tierra bajo la hierba, arena bajo la arena) y arriba queda el de encima.
+- **Ctrl+Z** deshace el trazo entero (todo lo que hiciste desde que pulsaste hasta que soltaste).
+
+### Plataforma y terrazas con muros de contención (*Más herramientas → Plataforma y terrazas*)
+
+Los muros son del bloque que tienes en la mano si es un bloque normal (adoquín, ladrillo, piedra...); si no, de
+ladrillo de piedra.
+
+- **Hacer plataforma:** marca con **Z** y **X** la zona, con la esquina de abajo **a la altura del suelo que quieres**.
+  Queda llana a esa altura (corta lo que sobra, rellena lo que falta), y donde el terreno de al lado queda más alto o
+  más bajo se levanta un **muro de contención**. Para asentar una casa en una ladera.
+- **Hacer terrazas:** marca la ladera. Queda en **escalones** de 1 a 5 bloques de alto que siguen las curvas de nivel
+  (como bancales), con su muro entre uno y otro.
+- **Pretil:** un bloque más de muro por encima del suelo, en el borde de arriba de cada muro.
+- Como el pincel, solo mueven terreno, y cada una se deshace con **Ctrl+Z**.
+
+### Modo guía: levantar a mano una construcción guardada
+
+En **Construcciones guardadas** (tecla **I**), el botón **Guía** de cada una la pone como un **holograma** para
+construirla tú, bloque a bloque, en vez de pegarla:
+
+1. Un recuadro cian enseña dónde quedará; **O** la gira. **Clic derecho** la deja fija.
+2. Se ven en transparente, con su forma y su textura, **los bloques que faltan**; los que sobran o no son los que van,
+   con un **recuadro rojo**. Cuando pones el bloque bueno, su hueco desaparece.
+3. Encima de la barra: el **porcentaje hecho**, la capa más baja que falta y, si apuntas a un hueco, **el bloque que va
+   ahí**. La **rueda** (clic central) en ese hueco lo coge a la mano.
+4. En *Más herramientas → Modo guía* se puede ver **solo la capa más baja que falta**, para ir piso a piso.
+5. **Retroceso** quita la guía.
+
+### Regla y rejilla (*Más herramientas → Regla y rejilla*)
+
+- **Regla:** clic derecho en un bloque y luego en otro. Una línea azul los une y encima de la barra salen los bloques
+  de uno a otro en cada eje (contando los dos, como al construir: *5 × 4 × 4*), la distancia, la distancia en
+  horizontal y la pendiente. Mientras no pones el segundo, mide hasta donde apuntas. Otro clic derecho empieza otra
+  medida; **Retroceso** la quita.
+- **Rejilla:** líneas en el suelo al que apuntas (48 × 48 bloques), una por bloque y una más marcada, en amarillo,
+  cada 2, 4, 5, 8, 10 o 16. Van alineadas con el mundo, así que sirven para repartir columnas, ventanas o casas a la
+  misma distancia. *Quitar rejilla* la quita.
+
+### Casa completa (*Más herramientas → Casa completa*)
+
+Una casa entera de una vez, sobre la planta que marques:
+
+1. En el modo construcción (**G**), marca con **Z** y **X**, **en el suelo**, las dos esquinas de la casa (de 5 × 5 a
+   48 × 48). Mejor en suelo llano; en una ladera, haz antes una **plataforma**.
+2. Para una casa en **L**, en **U** o en **T**: dibuja antes en el suelo el contorno con una fila de bloques
+   cualquiera (lana, tierra...) y marca con Z y X todo lo que ocupa. La casa sigue ese contorno; los bloques del
+   dibujo se quedan en los muros.
+3. **Tab** → *Casa completa*: elige las opciones y *Hacer casa*.
+
+| Opción | Qué elige |
+|---|---|
+| **Estilo** | Un punto de partida que rellena las demás: de piedra, entramado (piedra abajo y madera arriba), enlucida con sillería, de ladrillo, de montaña y del sur (encalada). El material de los muros se elige aparte, y luego se puede cambiar cada opción |
+| **Muros** | El material: ladrillo de piedra (también musgoso), toba, piedra de catedral (lisa, oscura), sillería, ladrillo, ladrillo romano, arenisca, mármol, granito, cuarzo, enlucidos, adobe, tablones, troncos... o **el bloque de la mano** |
+| **Planta baja** | Otro material para la planta de abajo (y los cimientos), o como los muros |
+| **Esquinas** | Otro material para las esquinas (sillería, troncos...), o como los muros |
+| **Suelos** | Tablones de roble, abeto, abedul, roble oscuro o cerezo, parqué oscuro, piedra o mármol |
+| **Tejado, forma e inclinación** | Cualquier material de tejado, a dos aguas, a cuatro aguas, mansarda o a un agua, y liso, suave o de aguja |
+| **Ventanas** | De madera con contraventanas, de madera, blancas con contraventanas, paneles de cristal o sin ventanas |
+| **Plantas** | De 1 a 4 |
+| **Techo planta baja** y **de las de arriba** | La altura libre del suelo al techo: 2,5, 3, 3,5, 4 o 4,5 bloques. Con media altura el techo es una **media losa** (en la mitad de arriba del bloque), como se hacen a mano; con altura entera, un bloque entero del material del suelo. Con 4 o más, las ventanas son de dos de alto |
+| **Chimenea** | Con chimenea y hogar, o sin ella |
+
+La casa lleva cimientos hasta el suelo firme; muros; las ventanas repartidas por igual en cada tramo de muro, centradas
+entre sus esquinas, con sus contraventanas por fuera; la **puerta** en el muro más cerca de donde estás, con una
+antorcha al lado; **escalera de madera** pegada a un muro, de tantos escalones como sube cada planta, con el primer
+escalón a un bloque del muro de enfrente; con más de dos plantas, los tramos van de ida y vuelta: al llegar arriba hay
+un rellano y el tramo siguiente sube al lado, en sentido contrario, de modo que nunca queda encima del de abajo y no se
+choca con la cabeza (si no cabe, de mano); un **farol** colgado del techo en cada planta; la **chimenea** (una hoguera junto a un muro y la chimenea
+de piedra que atraviesa el tejado por donde es más alto, con su remate con tapa y una aguja) y el **tejado** con alero y
+hastiales del material de los muros. Despeja la hierba, las flores y la tierra que estorben, pero no toca otras
+construcciones. **Ctrl+Z** quita la casa entera, tejado y chimenea incluidos.
+
+### Personaje en tercera persona: movimientos y lo que llevas en la mano
+
+El muñeco (el tuyo en tercera persona, **C** o **F5**, y el de los demás jugadores en red) se mueve ahora como el de
+las versiones nuevas de Minecraft:
+
+- **Lleva en la mano derecha lo que tienes en la barra:** los bloques, pequeños y girados; las plantas, las antorchas
+  y las cosas planas, de canto; el arco, de pie. Con algo en la mano, ese brazo va un poco adelantado.
+- **Las armas, empuñadas:** espadas, dagas, hachas y mazas, cogidas por el mango, con la hoja de canto y algo levantada
+  hacia delante; la lanza y la jabalina, por un tercio del asta. Las de fuego y la ballesta se **apuntan**: el brazo
+  (los dos, en el arcabuz, el mosquete, el trabuco y la ballesta) levantado hacia donde mira la cabeza, con el arma
+  cogida por la culata y el cañón por delante.
+- **Golpe con el brazo** al romper, poner o atacar: sube por delante y baja cruzando, y el cuerpo acompaña el giro. Con
+  un arma de fuego, al disparar, un golpe de retroceso hacia arriba.
+- **La cabeza mira donde miras y el cuerpo va por su cuenta:** al andar se gira hacia donde vas (andando hacia atrás
+  sigue de frente), y parado solo sigue a la cabeza cuando esta se gira mucho.
+- **El paso** crece y se apaga poco a poco, y es más largo al correr. Parado, los brazos se mecen un poco.
+- **Agachado** se inclina hacia delante; **volando**, piernas y brazos quietos; **sentado**, como antes.
+- En red los demás ven lo mismo: lo que llevas en la mano, tus golpes y si vuelas.
+
+### Las herramientas grandes ya no dan tirones
+
+Rellenar, vaciar, pegar, el tejado, las terrazas... recalculaban la luz de antorchas y lámparas de **todo el mundo**
+(unos 67 millones de celdas en un mundo de 512 × 256 × 512): un parón de casi medio segundo cada vez. Ahora solo la
+recalculan en la zona tocada y hasta 15 bloques alrededor (lo más lejos que llega una luz): unos 8 milésimas de
+segundo. La luz sale igual. Lo único que puede cambiar es el color de alguna celda que queda justo a la misma
+distancia de una luz blanca y de una de color, que ya pasaba igual al poner bloques a mano.
+
 ### Pistones (pestaña *Energía → Pistones*)
 
 - **Pistón:** con energía (palanca, botón, placa, sensor, cable o bloque de energía al lado) saca la cabeza y empuja
@@ -2382,10 +2583,6 @@ mundo. Antes, a veces se quedaba solo el cielo, sin bloques ni texturas. Ahora:
 - Lo que no es macizo (plantas, antorchas, vías...) se rompe al empujarlo. No se mueven la roca madre, la obsidiana,
   las piezas de varios bloques (puertas, camas, portones, carteles, esculturas, curvas de vía...) ni otro pistón
   abierto. Los bloques movidos conservan su forma, su pintura y su agua.
-
-## Novedades de la versión 12
-
-La versión 12 parte de la 11: las partidas, las construcciones guardadas y los bloques del editor de la 11 se abren igual.
 
 ### Más sitio para texturas
 

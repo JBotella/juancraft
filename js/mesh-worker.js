@@ -11,7 +11,7 @@ var Textures = { UVS: [] };
 // (Con la marca del arranque que trae su dirección, ?v=...: siempre los archivos de ahora, no los de la caché.)
 {
   const v = self.location.search || '';
-  importScripts(...['config.js', 'noise.js', 'blocks.js', 'audio.js', 'blocks-modern.js', 'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-v11.js', 'blocks-v12.js', 'blocks-v13.js', 'blocks-data.js', 'blocks-user.js', 'world.js', 'mesher.js'].map((f) => f + v));
+  importScripts(...['config.js', 'noise.js', 'blocks.js', 'audio.js', 'blocks-modern.js', 'blocks-v7.js', 'blocks-v9.js', 'blocks-v10.js', 'blocks-v11.js', 'blocks-v12.js', 'blocks-data.js', 'blocks-user.js', 'world.js', 'mesher.js'].map((f) => f + v));
 }
 
 function makeView(v) {

@@ -1,11 +1,11 @@
 'use strict';
 
 // =====================================================================
-//  Ascensores (versión 13): una plataforma de 3 × 3 (o 2 × 2) que sube y baja por un hueco, llevando a quien va encima.
-//  - Se pone con el objeto «Ascensor» (blocks-v13.js: liftItem) encima de un bloque: queda apoyada en él.
+//  Ascensores (versión 12): una plataforma de 3 × 3 (o 2 × 2) que sube y baja por un hueco, llevando a quien va encima.
+//  - Se pone con el objeto «Ascensor» (blocks-v12.js: liftItem) encima de un bloque: queda apoyada en él.
 //  - Clic derecho en la plataforma: va al piso siguiente hacia arriba (o, si ya está en el más alto, al más bajo).
 //    Agachado + clic izquierdo: se quita.
-//  - Los pisos («paradas»): los de los botones de ascensor (blocks-v13.js: liftCall) que tiene cerca, y los dos finales
+//  - Los pisos («paradas»): los de los botones de ascensor (blocks-v12.js: liftCall) que tiene cerca, y los dos finales
 //    del hueco (donde choca con algo macizo). Un botón llama a la plataforma a su piso (el suelo que tiene delante).
 //  - Es maciza para el jugador por encima (te lleva) y para en seco si se topa con un bloque (o con tu cabeza).
 //  - En red, la mueve el anfitrión y la manda a los demás; lo que hace un invitado se lo pide (como las vagonetas).
@@ -79,12 +79,12 @@ class Lifts {
     const map = this.geos || (this.geos = new Map());
     if (map.has(size)) return map.get(size);
     const t = LIFT.thick, boxes = [], e = 0.06;
-    for (let a = 0; a < size; a++) for (let c = 0; c < size; c++) boxes.push([[a, -t, c, a + 1, 0, c + 1], LIFT13.floor]);
+    for (let a = 0; a < size; a++) for (let c = 0; c < size; c++) boxes.push([[a, -t, c, a + 1, 0, c + 1], LIFT12.floor]);
     // Marco de hierro por abajo y una franja amarilla y negra en el borde de arriba.
-    boxes.push([[0, -t - 0.08, 0, size, -t, e], LIFT13.frame], [[0, -t - 0.08, size - e, size, -t, size], LIFT13.frame],
-      [[0, -t - 0.08, 0, e, -t, size], LIFT13.frame], [[size - e, -t - 0.08, 0, size, -t, size], LIFT13.frame]);
-    for (let a = 0; a < size; a++) boxes.push([[a, 0, 0, a + 1, 0.02, 0.1], LIFT13.stripe], [[a, 0, size - 0.1, a + 1, 0.02, size], LIFT13.stripe],
-      [[0, 0, a, 0.1, 0.02, a + 1], LIFT13.stripe], [[size - 0.1, 0, a, size, 0.02, a + 1], LIFT13.stripe]);
+    boxes.push([[0, -t - 0.08, 0, size, -t, e], LIFT12.frame], [[0, -t - 0.08, size - e, size, -t, size], LIFT12.frame],
+      [[0, -t - 0.08, 0, e, -t, size], LIFT12.frame], [[size - e, -t - 0.08, 0, size, -t, size], LIFT12.frame]);
+    for (let a = 0; a < size; a++) boxes.push([[a, 0, 0, a + 1, 0.02, 0.1], LIFT12.stripe], [[a, 0, size - 0.1, a + 1, 0.02, size], LIFT12.stripe],
+      [[0, 0, a, 0.1, 0.02, a + 1], LIFT12.stripe], [[size - 0.1, 0, a, size, 0.02, a + 1], LIFT12.stripe]);
     const geo = this.g.movers.build([{ boxes }]);
     map.set(size, geo);
     return geo;

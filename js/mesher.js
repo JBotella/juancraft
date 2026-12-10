@@ -180,7 +180,7 @@ class MeshBuilder {
     const cu = (LU[0] + LU[2]) / 2, cv = (LV[0] + LV[2]) / 2;
     const w = this.wave, uvA = this.uv, du = r[2] - r[0], dv = r[3] - r[1];
     // box.m (opcional): la caja, girada y movida dentro del bloque (las traviesas y los raíles de las vías en curva, cuesta
-    // o peralte: blocks-v13.js). [r00, r01, r02, tx, r10, r11, r12, ty, r20, r21, r22, tz]: punto = R · (lx, ly, lz) + t.
+    // o peralte: blocks-v12.js). [r00, r01, r02, tx, r10, r11, r12, ty, r20, r21, r22, tz]: punto = R · (lx, ly, lz) + t.
     const m = box.m;
     for (let i = 0; i < 4; i++) {
       const k = c[i];
