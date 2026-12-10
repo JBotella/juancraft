@@ -305,7 +305,8 @@ Prueba las **vagonetas en multijugador** (`js\carts.js` y `js\net.js`) en el jue
 mismo servidor, una de anfitrión y otra de invitado, y comprueba que el invitado ve las del anfitrión y puede poner
 una, empujarla, cargar la de carga, montarse y conducir (la mueve el anfitrión con sus mandos), bajarse y quitarla, y
 que el otro lo ve todo. También que el invitado pone y arranca una locomotora, dispara la vagoneta cañón (el anfitrión
-ve el proyectil) y manda un ascensor de plataforma al piso siguiente. Tarda unos 30 segundos.
+ve el proyectil) y manda un ascensor de plataforma al piso siguiente, y que el invitado ve en la mano del anfitrión lo que lleva y
+sus golpes. Tarda unos 30 segundos.
 
 ## `node tools\probar-juego.js`
 
@@ -314,7 +315,10 @@ entero y no se puede probar solo con los bloques. Que un surtidor o una barandil
 lejos (en otro trozo del mundo) del que depende su forma; sentarse en bancos, taburetes y tronos (altura, hacia dónde
 se mira, el muñeco sentado, levantarse, que agachado no sienta); que el sonido del agua y del fuego suena sin errores; y
 las vagonetas, las puertas lógicas (sus tablas de verdad), la locomotora (estación), la vagoneta cañón, el ascensor de
-plataforma y los cascotes de las explosiones.
+plataforma, los cascotes de las explosiones y las herramientas de construcción de la versión 12 (tejado sobre una casa en
+L, pincel de terreno con su deshacer, terrazas, regla, rejilla, modo guía y casa completa), que la luz recalculada solo en
+la zona tocada sale igual que recalculándola entera, y el muñeco de tercera persona (lo que lleva en la mano, el golpe,
+la cabeza y el cuerpo).
 Tarda unos segundos.
 
 ## `node tools\comparar-capturas.js [--guardar] [escenas...]`

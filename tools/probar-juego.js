@@ -770,7 +770,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       const file = path.join(juego.carpeta, 'tirones.txt'), txt = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
       comp('registro de tirones: apunta solo los fotogramas lentos (2 de 3), con su causa, y los escribe en saves/tirones.txt',
         // (Los tirones de verdad que da el juego mientras se prueba también llegan al fichero: al menos los dos de la prueba.)
-        r.n === 2 && /RESUMEN: [2-9] tirones/.test(txt) && /trozos [1-9]/.test(txt) && /dibujo [1-9]/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
+        r.n === 2 && /RESUMEN: ([2-9]|[1-9][0-9]+) tirones/.test(txt) && /trozos [1-9]/.test(txt) && /dibujo [1-9]/.test(txt) && /Tarjeta gráfica:/.test(txt), JSON.stringify(r) + ' ' + (txt ? txt.split('\n')[7] : 'sin fichero'));
     }
 
     // ---------- Súper TNT: lo que queda suelto tras una explosión grande se derrumba ----------
@@ -863,10 +863,10 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('planta de jardín: con clic encima se apila otra igual, que se sostiene en la de abajo (y sin ella, no)', r.arriba && r.sostiene && !r.sola, JSON.stringify(r));
     }
 
-    // ---------- Vías y vagonetas (versión 13): curvas de un clic (con peralte), cuestas, conducir, guardar ----------
+    // ---------- Vías y vagonetas (versión 12): curvas de un clic (con peralte), cuestas, conducir, guardar ----------
     {
       const o = await ev(`(async () => {
-        const c = {}, R = RAIL13.rail;
+        const c = {}, R = RAIL12.rail;
         for (let x = -6; x < 24; x++) for (let z = -14; z < 12; z++) c[x + ',0,' + z] = B.STONE;
         for (let z = 1; z < 9; z++) c['0,1,' + z] = R;                       // recta hacia el norte...
         for (let x = 13; x < 24; x++) for (let z = -6; z < 0; z++) c[x + ',1,' + z] = B.STONE;   // (el escalón de la cuesta)
@@ -909,11 +909,47 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       await ev('__mcrf.carts.reset()');
     }
 
-    // ---------- Pistones (versión 13): empujan una fila, vuelven sin energía; el pegajoso se trae el bloque ----------
+    // ---------- Vías: cuestas empinadas (suben 2 o 4 en 1): se ponen de un clic, se sube y se baja por ellas ----------
+    {
+      const o = await ev(`(async () => {
+        const c = {}, R = RAIL12.rail;
+        for (let x = -6; x < 10; x++) for (let z = -16; z < 12; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 1; z < 10; z++) c['0,1,' + z] = R;                              // abajo, hacia el norte
+        for (let z = -12; z < 0; z++) { c['0,1,' + z] = B.STONE; c['0,2,' + z] = B.STONE; c['0,3,' + z] = R; }   // arriba, 2 más alto
+        for (let z = 1; z < 10; z++) c['5,1,' + z] = R;                              // la de 4 en 1
+        for (let z = -6; z < 0; z++) { for (let y = 1; y <= 4; y++) c['5,' + y + ',' + z] = B.STONE; c['5,5,' + z] = R; }
+        return await __mcrf.captureScene({ cells: c });
+      })()`);
+      await juego.fotogramas(5);
+      const W = (x, y, z) => [x + o.ox, y + o.oy, z + o.oz], S = (a) => JSON.stringify(a);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, C = g.carts, n = (q) => BLOCKS.findIndex((d) => d && d.name === q), out = {};
+        const pon = (name, at, dir) => { g.hotbar[g.slot] = n(name); g.lastDir = dir; const [x, y, z] = at; g.target = { x, y: y - 1, z, id: w.get(x, y - 1, z), n: [0, 1, 0], t: 1 }; g.targetCart = null; g.player.sneaking = false; g.placeBlock(); };
+        pon('Cuesta empinada de vía (sube 2 en 1)', ${S(W(0, 1, 0))}, { x: 0, y: 0, z: -1 });
+        pon('Cuesta empinada de vía (sube 4 en 1)', ${S(W(5, 1, 0))}, { x: 0, y: 0, z: -1 });
+        const k = (x, y, z) => !!BLOCKS[w.get(x, y, z)].trackKit;
+        out.puestas = k(...${S(W(0, 1, 0))}) && k(...${S(W(0, 2, 0))}) && k(...${S(W(5, 1, 0))}) && k(...${S(W(5, 4, 0))});
+        // Sube (con impulso) la de 2 en 1 hasta la vía de arriba.
+        let c = C.add(C.pieceAt(...${S(W(0, 1, 6))}), 0.5); c.v = -14;
+        for (let i = 0; i < 600; i++) C.step(c, 1 / 60, null);
+        out.subeY = +(c.y - ${o.oy}).toFixed(2); out.subeZ = +(c.z - ${o.oz}).toFixed(2); C.remove(c);
+        // Baja la de 4 en 1 desde arriba casi parada: llega abajo deprisa.
+        c = C.add(C.pieceAt(...${S(W(5, 5, -3))}), 0.5); c.v = 4; let vmax = 0;
+        for (let i = 0; i < 240 && c.z < ${o.oz + 3}; i++) { C.step(c, 1 / 60, null); vmax = Math.max(vmax, Math.abs(c.v)); }
+        out.bajaY = +(c.y - ${o.oy}).toFixed(2); out.vmax = +vmax.toFixed(1); C.remove(c);
+        // Al romper una pieza, se quita entera (las 4 celdas).
+        const [x, y, z] = ${S(W(5, 3, 0))}; g.target = { x, y, z, id: w.get(x, y, z), n: [0, 1, 0], t: 1 }; g.targetMob = null; g.breakBlock();
+        out.quitada = [1, 2, 3, 4].every((yy) => !k(${o.ox + 5}, ${o.oy} + yy, ${o.oz}));
+        return out; })()`);
+      comp('vías: las cuestas empinadas (2 y 4 en 1) se ponen de un clic, la vagoneta las sube con impulso y las baja deprisa; se quitan enteras',
+        r.puestas && r.subeY > 3 && r.subeY < 3.3 && r.subeZ < -1 && r.bajaY < 1.4 && r.vmax > 8 && r.quitada, JSON.stringify(r));
+      await ev('__mcrf.carts.reset()');
+    }
+
+    // ---------- Pistones (versión 12): empujan una fila, vuelven sin energía; el pegajoso se trae el bloque ----------
     {
       const o = await ev(`(() => { const c = {}; for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
-        c['-4,1,-2'] = PISTON13.kinds[0].ret; c['-3,1,-2'] = B.BRICK; c['-2,1,-2'] = B.PLANKS; c['-1,1,-2'] = B.STONE;
-        c['-4,1,1'] = PISTON13.kinds[1].ret; c['-3,1,1'] = B.BRICK; c['-4,1,3'] = PISTON13.kinds[0].ret; c['-3,1,3'] = B.BEDROCK;
+        c['-4,1,-2'] = PISTON12.kinds[0].ret; c['-3,1,-2'] = B.BRICK; c['-2,1,-2'] = B.PLANKS; c['-1,1,-2'] = B.STONE;
+        c['-4,1,1'] = PISTON12.kinds[1].ret; c['-3,1,1'] = B.BRICK; c['-4,1,3'] = PISTON12.kinds[0].ret; c['-3,1,3'] = B.BEDROCK;
         return __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, w = g.world, n = (x, y, z) => w.get(x + ${o.ox}, y + ${o.oy}, z + ${o.oz});
@@ -922,7 +958,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         const ini = [fila(-2), fila(1), fila(3)];
         luz(-2, 1); luz(1, 1); luz(3, 1); const on = [fila(-2), fila(1), fila(3)];
         luz(-2, 0); luz(1, 0); luz(3, 0); const off = [fila(-2), fila(1), fila(3)];
-        const K = PISTON13.kinds;
+        const K = PISTON12.kinds;
         return {
           empuja: on[0][0] === K[0].ext && on[0][1] === K[0].head && on[0].slice(2).join() === ini[0].slice(1, 4).join(),
           vuelve: off[0][0] === K[0].ret && off[0][1] === 0 && off[0].slice(2).join() === ini[0].slice(1, 4).join(),
@@ -933,16 +969,16 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         r.empuja && r.vuelve && r.pegajoso && r.rocaMadre, JSON.stringify(r));
     }
 
-    // ---------- Vía impulsora, choques entre vagonetas y pistón que empuja una vagoneta (versión 13) ----------
+    // ---------- Vía impulsora, choques entre vagonetas y pistón que empuja una vagoneta (versión 12) ----------
     {
       const o = await ev(`(async () => {
-        const c = {}, R = RAIL13.rail;
+        const c = {}, R = RAIL12.rail;
         for (let x = -2; x < 30; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
         for (let x = 0; x < 24; x++) c[x + ',1,0'] = R;                      // fila de la estación: vía con una impulsora en x = 12
-        c['12,1,0'] = RAIL13.boost + 1;
+        c['12,1,0'] = RAIL12.boost + 1;
         for (let x = 0; x < 24; x++) c[x + ',1,3'] = R;                      // fila de los choques
         for (let x = 0; x < 4; x++) c[x + ',1,-3'] = R;                      // fila del pistón: la vía acaba en x = 4...
-        c['5,1,-3'] = PISTON13.kinds[0].ret + 1;                              // ...y el pistón mira hacia ella (hacia x-)
+        c['5,1,-3'] = PISTON12.kinds[0].ret + 1;                              // ...y el pistón mira hacia ella (hacia x-)
         return await __mcrf.captureScene({ cells: c });
       })()`);
       await juego.fotogramas(5);
@@ -978,7 +1014,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vagoneta: la vista gira con ella en las curvas; sin límite de 50 km/h (la frena el aire) ----------
     {
       const r = await ev(`(async () => {
-        const c = {}, R = RAIL13.rail, n = (q) => BLOCKS.findIndex((d) => d && d.name === q);
+        const c = {}, R = RAIL12.rail, n = (q) => BLOCKS.findIndex((d) => d && d.name === q);
         for (let x = -30; x < 30; x++) for (let z = -30; z < 30; z++) c[x + ',0,' + z] = B.STONE;
         for (let z = 1; z < 20; z++) c['0,1,' + z] = R;
         const o = await __mcrf.captureScene({ cells: c }), g = __mcrf;
@@ -999,7 +1035,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     {
       const r = await ev(`(async () => {
         const c = {}; for (let x = -12; x < 12; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -11; x < 12; x++) c[x + ',1,0'] = RAIL13.rail;
+        for (let x = -11; x < 12; x++) c[x + ',1,0'] = RAIL12.rail;
         const o = await __mcrf.captureScene({ cells: c }), C = __mcrf.carts; C.reset();
         const mk = (x) => C.add(C.pieceAt(o.ox + x, o.oy + 1, o.oz), 0.5);
         const a = mk(-8), b = mk(-6), d = mk(-4);
@@ -1019,11 +1055,11 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         && r.cargados === '1,2,1' && r.sueltos === '0,1,1', JSON.stringify(r));
     }
 
-    // ---------- Vagonetas cargadas y con TNT (versión 13) ----------
+    // ---------- Vagonetas cargadas y con TNT (versión 12) ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -12; x < 13; x++) { c[x + ',1,0'] = RAIL13.rail; c[x + ',1,6'] = RAIL13.rail; c[x + ',1,-6'] = RAIL13.rail; }
-        c['0,1,-6'] = RAIL13.boost + 1; c['0,1,-5'] = POWER7.block;
+        for (let x = -12; x < 13; x++) { c[x + ',1,0'] = RAIL12.rail; c[x + ',1,6'] = RAIL12.rail; c[x + ',1,-6'] = RAIL12.rail; }
+        c['0,1,-6'] = RAIL12.boost + 1; c['0,1,-5'] = POWER7.block;
         return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts, w = g.world; C.reset();
@@ -1042,7 +1078,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         C.reset();
         const t1 = mk(-8, 6, B.TNT); mk(4, 6); t1.v = 9;
         for (let i = 0; i < 120; i++) C.update(1 / 60);
-        out.tntChoque = C.list.length === 1 && w.get(${o.ox} + 3, ${o.oy + 1}, ${o.oz} + 6) !== RAIL13.rail;
+        out.tntChoque = C.list.length === 1 && w.get(${o.ox} + 3, ${o.oy + 1}, ${o.oz} + 6) !== RAIL12.rail;
         C.reset();
         g.updatePower(${o.ox}, ${o.oy + 1}, ${o.oz} - 5);
         const t3 = mk(-4, -6, B.TNT); t3.v = 3; let lit = false;
@@ -1063,7 +1099,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vagonetas con otros explosivos: mina, perforadora con el detonador, incendiaria ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -14; z < 14; z++) for (let y = -10; y < 1; y++) c[x + ',' + y + ',' + z] = B.STONE;
-        for (let x = -12; x < 13; x++) for (const z of [-10, -5, 5]) c[x + ',1,' + z] = RAIL13.rail;
+        for (let x = -12; x < 13; x++) for (const z of [-10, -5, 5]) c[x + ',1,' + z] = RAIL12.rail;
         return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts, w = g.world, id = (n) => BLOCKS.findIndex((d) => d && d.name === n && d.explosive); C.reset();
@@ -1086,7 +1122,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vagonetas con fuegos artificiales: el detonador los lanza desde la vagoneta, que queda vacía ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL12.rail; return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset(); g.rockets = [];
         const bat = BLOCKS.findIndex((d) => d && d.firework && d.firework.shots > 1), cohete = BLOCKS.findIndex((d) => d && d.firework && d.firework.shots === 1);
@@ -1101,7 +1137,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Empujar una vagoneta andando (es maciza: por detrás la empujas, por un lado no la atraviesas, encima de pie) ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
-        for (let z = -7; z < 8; z++) c['0,1,' + z] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+        for (let z = -7; z < 8; z++) c['0,1,' + z] = RAIL12.rail; return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts, p = g.player, w = g.world; C.reset(); p.flying = false;
         const ctl = { forward: true, back: false, left: false, right: false, jump: false, sneak: false, sprint: false };
@@ -1122,8 +1158,8 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vía impulsora encendida: la que llega deprisa sale más deprisa (no se queda en la velocidad de lanzamiento) ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL13.rail;
-        for (const x of [0, 1, 2]) { c[x + ',1,0'] = RAIL13.boost + 1; c[x + ',1,1'] = POWER7.block; }
+        for (let x = -15; x < 16; x++) c[x + ',1,0'] = RAIL12.rail;
+        for (const x of [0, 1, 2]) { c[x + ',1,0'] = RAIL12.boost + 1; c[x + ',1,1'] = POWER7.block; }
         return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset();
@@ -1137,7 +1173,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vías y vagonetas que se quedan sin apoyo: la vía cae, la curva de un clic se rompe entera, la vagoneta cae ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -16; x < 16; x++) for (let z = -14; z < 6; z++) for (let y = -2; y < 1; y++) c[x + ',' + y + ',' + z] = B.STONE;
-        for (let x = -6; x <= 6; x++) { c[x + ',4,0'] = B.STONE; c[x + ',5,0'] = RAIL13.rail; }
+        for (let x = -6; x <= 6; x++) { c[x + ',4,0'] = B.STONE; c[x + ',5,0'] = RAIL12.rail; }
         return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(async () => { const g = __mcrf, w = g.world, C = g.carts, n = (q) => BLOCKS.findIndex((d) => d && d.name === q); C.reset(); g.collapse.mode = 'no';
@@ -1171,7 +1207,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
 
     // ---------- Choques entre vagonetas en una esquina y contra el final de la vía: rebotan, no se quedan metidas ni pegadas ----------
     {
-      const o = await ev(`(async () => { const c = {}, R = RAIL13.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
+      const o = await ev(`(async () => { const c = {}, R = RAIL12.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
         for (let z = 0; z < 13; z++) c['0,1,' + z] = R; for (let x = 1; x < 13; x++) c[x + ',1,0'] = R;
         for (let x = -12; x <= -6; x++) c[x + ',1,-8'] = R;
         return await __mcrf.captureScene({ cells: c }); })()`);
@@ -1190,10 +1226,10 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
 
     // ---------- Desvío, vía detectora, vía de descarga y vagoneta de carga ----------
     {
-      const o = await ev(`(async () => { const c = {}, R = RAIL13.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
-        for (let z = 1; z <= 8; z++) c['0,1,' + z] = R; c['0,1,0'] = RAIL13.switchRail + 0; for (let z = -8; z <= -1; z++) c['0,1,' + z] = R; for (let x = 1; x <= 8; x++) c[x + ',1,0'] = R;
-        for (let x = -8; x <= 8; x++) c[x + ',1,10'] = R; c['0,1,10'] = RAIL13.detector + 1; c['0,1,11'] = POWER7.wire; c['1,1,11'] = POWER7.wire;
-        for (let x = -10; x <= 10; x++) c[x + ',1,-12'] = R; c['2,1,-12'] = RAIL13.unload + 1;
+      const o = await ev(`(async () => { const c = {}, R = RAIL12.rail; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) c[x + ',0,' + z] = B.STONE;
+        for (let z = 1; z <= 8; z++) c['0,1,' + z] = R; c['0,1,0'] = RAIL12.switchRail + 0; for (let z = -8; z <= -1; z++) c['0,1,' + z] = R; for (let x = 1; x <= 8; x++) c[x + ',1,0'] = R;
+        for (let x = -8; x <= 8; x++) c[x + ',1,10'] = R; c['0,1,10'] = RAIL12.detector + 1; c['0,1,11'] = POWER7.wire; c['1,1,11'] = POWER7.wire;
+        for (let x = -10; x <= 10; x++) c[x + ',1,-12'] = R; c['2,1,-12'] = RAIL12.unload + 1;
         return await __mcrf.captureScene({ cells: c }); })()`);
       await juego.fotogramas(5);
       const r = await ev(`(async () => { const g = __mcrf, C = g.carts, w = g.world; g.player.pos.set(${o.ox} - 6, ${o.oy + 6}, ${o.oz} + 18); g.player.flying = true;
@@ -1228,7 +1264,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       const r = await ev(`(async () => { const g = __mcrf, w = g.world, wait = (ms) => new Promise((res) => setTimeout(res, ms)), out = {};
         const y = ${o.oy + 1}, P = POWER7.block; g.playing = true;
         for (let k = 0; k < 4; k++) {
-          const x = ${o.ox} - 9 + k * 6, z = ${o.oz}, base = LOGIC13.items[k];
+          const x = ${o.ox} - 9 + k * 6, z = ${o.oz}, base = LOGIC12.items[k];
           g.setBlock(x, y, z, base); g.updatePower(x, y, z);   // mirando al norte: izquierda x-1, derecha x+1, detrás z+1
           let s = '';
           for (const [l, rr, b] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1]]) {
@@ -1245,7 +1281,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Locomotora: tira del tren, para en la estación y sigue al encenderla ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL13.rail; c['6,1,0'] = RAIL13.boost + 1;
+        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL12.rail; c['6,1,0'] = RAIL12.boost + 1;
         return await __mcrf.captureScene({ cells: c }); })()`);
       const r = await ev(`(async () => { const g = __mcrf, C = g.carts, run = (n) => { for (let i = 0; i < n; i++) C.update(1 / 60); };
         g.player.pos.set(${o.ox}, ${o.oy + 6}, ${o.oz} + 8); g.player.flying = true; C.reset();
@@ -1255,7 +1291,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         L.front = Math.sign(L.t[0]) || 1; L.loco.gear = 1; L.loco.thr = 0.75;
         run(150); const vMax = +Math.abs(L.v).toFixed(1);
         run(300); const parada = { x: +(L.x - ${o.ox}).toFixed(1), v: +L.v.toFixed(2), orden: L.x > a.x && a.x > b.x };
-        g.setBlock(${o.ox} + 6, y, ${o.oz}, RAIL13.boost + 3);
+        g.setBlock(${o.ox} + 6, y, ${o.oz}, RAIL12.boost + 3);
         run(90); const sigue = +(L.x - ${o.ox}).toFixed(1);
         const sv = JSON.parse(JSON.stringify(C.serialize())); C.load(sv); const L2 = C.list.find((c) => c.loco);
         const guardada = !!L2 && L2.loco.thr === 0.75 && L2.links.length === 1;
@@ -1267,7 +1303,7 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vagoneta cañón ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL13.rail;
+        for (let x = -18; x <= 18; x++) c[x + ',1,0'] = RAIL12.rail;
         return await __mcrf.captureScene({ cells: c }); })()`);
       const r = await ev(`(async () => { const g = __mcrf, C = g.carts, S = g.siege; C.reset(); g.playing = true;
         const c = C.add(C.pieceAt(${o.ox}, ${o.oy + 1}, ${o.oz}), 0.5, 0, null, 'cannon');
@@ -1285,17 +1321,17 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -8; x < 8; x++) for (let z = -8; z < 8; z++) c[x + ',0,' + z] = B.STONE;
         for (const fy of [4, 9]) for (let x = -5; x <= -1; x++) for (let z = -1; z <= 3; z++) c[x + ',' + fy + ',' + z] = B.STONE;
-        for (const by of [1, 5, 10]) { c['-3,' + by + ',1'] = B.STONE; c['-2,' + by + ',1'] = LIFT13.button + 3; }
+        for (const by of [1, 5, 10]) { c['-3,' + by + ',1'] = B.STONE; c['-2,' + by + ',1'] = LIFT12.button + 3; }
         for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) c[x + ',14,' + z] = B.STONE;
         return await __mcrf.captureScene({ cells: c }); })()`);
       const r = await ev(`(async () => { const g = __mcrf, L = g.lifts, P = g.player.pos, oy = ${o.oy}; g.playing = true; L.reset();
         const run = (n) => { for (let i = 0; i < n; i++) { L.update(1 / 30); L.collidePlayer(); } };
-        g.hotbar[g.slot] = LIFT13.big; g.lastDir = { x: 0, y: -1, z: -0.1 };
+        g.hotbar[g.slot] = LIFT12.big; g.lastDir = { x: 0, y: -1, z: -0.1 };
         g.target = { x: ${o.ox} + 1, y: oy, z: ${o.oz} + 1, id: B.STONE, n: [0, 1, 0], t: 1 }; g.targetCart = null; g.targetLift = null; g.player.sneaking = false; g.placeBlock();
         const l = L.list[0]; if (!l) return { puesta: false };
         const out = { paradas: L.stops(l).map((y) => +(y - oy).toFixed(2)) };
         g.player.flying = false; P.set(${o.ox} + 1.5, l.y, ${o.oz} + 1.5); g.player.vel.set(0, 0, 0);
-        g.interact({ x: ${o.ox} - 2, y: oy + 10, z: ${o.oz} + 1, id: LIFT13.button + 3 }); run(120);
+        g.interact({ x: ${o.ox} - 2, y: oy + 10, z: ${o.oz} + 1, id: LIFT12.button + 3 }); run(120);
         out.llamado = [+(l.y - oy).toFixed(2), +(P.y - oy).toFixed(2)];
         L.go(l); run(60); out.siguiente = +(l.y - oy).toFixed(2);
         L.go(l); run(200); out.vuelta = +(l.y - oy).toFixed(2);
@@ -1321,9 +1357,9 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Cada objeto de vagoneta pone la suya ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -8; x < 8; x++) for (let z = -3; z < 3; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -7; x <= 7; x++) c[x + ',1,0'] = RAIL13.rail; return await __mcrf.captureScene({ cells: c }); })()`);
+        for (let x = -7; x <= 7; x++) c[x + ',1,0'] = RAIL12.rail; return await __mcrf.captureScene({ cells: c }); })()`);
       const r = await ev(`(() => { const g = __mcrf, C = g.carts; C.reset(); const out = {};
-        [['normal', RAIL13.cart], ['carga', RAIL13.bigCart], ['tnt', RAIL13.tntCart], ['loco', RAIL13.loco], ['cannon', RAIL13.cannonCart]].forEach(([k, id], i) => {
+        [['normal', RAIL12.cart], ['carga', RAIL12.bigCart], ['tnt', RAIL12.tntCart], ['loco', RAIL12.loco], ['cannon', RAIL12.cannonCart]].forEach(([k, id], i) => {
           g.hotbar[g.slot] = id; C.placeOn({ x: ${o.ox} - 6 + i * 3, y: ${o.oy + 1}, z: ${o.oz} });
           const c = C.list[C.list.length - 1]; out[k] = c ? (c.kind || 'normal') + (c.cargo === B.TNT ? '+tnt' : '') : null; });
         C.reset(); return out; })()`);
@@ -1334,8 +1370,8 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
     // ---------- Vías impulsoras en tira: la energía pasa de una a otra ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -14; x < 14; x++) for (let z = -4; z < 4; z++) c[x + ',0,' + z] = B.STONE;
-        for (let x = -10; x <= 9; x++) c[x + ',1,0'] = RAIL13.boost + 1;
-        for (let x = -12; x <= -11; x++) c[x + ',1,0'] = RAIL13.rail; for (let x = 10; x <= 12; x++) c[x + ',1,0'] = RAIL13.rail;
+        for (let x = -10; x <= 9; x++) c[x + ',1,0'] = RAIL12.boost + 1;
+        for (let x = -12; x <= -11; x++) c[x + ',1,0'] = RAIL12.rail; for (let x = 10; x <= 12; x++) c[x + ',1,0'] = RAIL12.rail;
         return await __mcrf.captureScene({ cells: c }); })()`);
       const r = await ev(`(async () => { const g = __mcrf, w = g.world, y = ${o.oy + 1}, z = ${o.oz}, X = (i) => ${o.ox} - 10 + i;
         const estado = () => { let s = ''; for (let i = 0; i < 20; i++) { const d = BLOCKS[w.get(X(i), y, z)]; s += !d.boostRail ? '-' : d.boostRail.on ? '1' : '0'; } return s; };
@@ -1367,6 +1403,255 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       const despues = await ev(vis), vuelto = await ev(`!__mcrf.glDown && !__mcrf.renderer.getContext().isContextLost()`);
       await ev(`(__mcrf.playing = false, __mcrf.captureMode = true, 0)`);
       comp('tarjeta gráfica perdida: el juego espera sin dibujar y, al volver, rehace todo el mundo', antes > 0 && parado && vuelto && despues === antes, JSON.stringify({ antes, parado, vuelto, despues }));
+    }
+
+    // ---------- Herramientas de construcción (buildtools.js): tejado en L, pincel de terreno, terrazas, guía, regla y rejilla ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -30; x < 30; x++) for (let z = -20; z < 20; z++) { const h = x >= 0 ? Math.floor(x / 5) : 0; for (let y = 0; y <= h; y++) c[x + ',' + y + ',' + z] = y === h ? B.GRASS : B.DIRT; }
+        const inL = (x, z) => (x >= 0 && x <= 10 && z >= 0 && z <= 6) || (x >= 0 && x <= 6 && z >= 7 && z <= 12);
+        for (let x = 0; x <= 10; x++) for (let z = 0; z <= 12; z++) if (inL(x, z) && [[1,0],[-1,0],[0,1],[0,-1]].some(([a, b]) => !inL(x + a, z + b))) for (let y = 1; y <= 3; y++) c[(x - 28) + ',' + y + ',' + (z - 16)] = B.PLANKS;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, T = g.tools, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {};
+        g.playing = true; g.hotbar[g.slot] = B.PLANKS;
+        const top = (x, z) => { const c = T.surface(O[0] + x, O[2] + z); return c ? c.y - O[1] : null; };
+        // Tejado a cuatro aguas sobre la casa en L: nada sobre el rincón de fuera de la L, y la planta tiene 11x7 + 7x6 celdas.
+        g.sel.a = [O[0] - 28, O[1] + 1, O[2] - 16]; g.sel.b = [O[0] - 18, O[1] + 3, O[2] - 4];
+        out.planta = T.footprint(g.selBounds()).size;
+        out.tejado = g.buildRoof({ mat: 0, style: 'hip', pitch: 'steep', eave: false });
+        let fuera = 0; for (let y = 4; y < 12; y++) fuera += w.get(O[0] - 20, O[1] + y, O[2] - 6) !== B.AIR ? 1 : 0;
+        out.rincon = fuera; out.sobreAla = false; for (let y = 4; y < 12; y++) if (w.get(O[0] - 25, O[1] + y, O[2] - 6) !== B.AIR) out.sobreAla = true;
+        g.sel.a = g.sel.b = null;
+        // Pincel: subir (más en el centro), deshacer el trazo entero, allanar y no tocar la casa.
+        T.startBrush('raise', 3);
+        g.target = { x: O[0] - 10, y: O[1], z: O[2], n: [0, 1, 0] };
+        for (let i = 0; i < 6; i++) T.rightClick(0.22);
+        T.endStroke();
+        out.centro = top(-10, 0); out.borde = top(-7, 0); out.fuera = top(-5, 0);
+        const pila = g.undoStack.length; g.undo(); out.deshecho = top(-10, 0); out.pila = pila;
+        T.brush.op = 'flatten'; T.brush.r = 4; g.target = { x: O[0] + 10, y: O[1] + 2, z: O[2], n: [0, 1, 0] };
+        for (let i = 0; i < 12; i++) T.rightClick(0.22); T.endStroke();
+        out.llano = [7, 9, 10, 11, 13].map((x) => top(x, 0));
+        const encima = w.get(O[0] - 25, O[1] + 4, O[2] - 16); T.brush.op = 'raise'; g.target = { x: O[0] - 25, y: O[1] + 3, z: O[2] - 16, n: [0, 1, 0] }; for (let i = 0; i < 4; i++) T.rightClick(0.22); T.endStroke();
+        out.casa = w.get(O[0] - 25, O[1] + 2, O[2] - 16) === B.PLANKS && w.get(O[0] - 25, O[1] + 4, O[2] - 16) === encima;
+        T.exit(); out.salir = T.mode;
+        // Terrazas de 3 en la ladera (x 5..25), con muro de adoquín.
+        g.hotbar[g.slot] = B.COBBLE;
+        g.sel.a = [O[0] + 5, O[1] + 1, O[2] + 5]; g.sel.b = [O[0] + 25, O[1] + 5, O[2] + 15];
+        T.terraces({ step: 3, parapet: false });
+        const alturas = new Set(); let muros = 0;
+        for (let x = 6; x <= 24; x++) { const t = top(x, 10); if (t === null) muros++; else alturas.add(t); }
+        out.terrazas = [...alturas].sort(); out.muros = muros;
+        g.sel.a = g.sel.b = null;
+        // Regla
+        T.setMode('ruler'); g.target = { x: O[0], y: O[1] + 5, z: O[2], n: [0, 1, 0] }; T.rightClick(0);
+        g.target = { x: O[0] + 4, y: O[1] + 8, z: O[2] + 3, n: [0, 1, 0] }; T.rightClick(0); T.update(0.016);
+        out.regla = document.getElementById('toolInfo').textContent; T.exit();
+        // Rejilla
+        T.setGrid(true, 4); T.update(0.016); out.rejilla = !!(T.gridMesh && T.gridMesh.parent); T.setGrid(false); out.sinRejilla = !T.gridMesh;
+        // Guía: un murete de 3x2 de ladrillo.
+        g.clipboard = { sx: 3, sy: 2, sz: 1, data: new Array(6).fill(B.BRICK), signs: [], wet: [], paint: [], shape: [] };
+        T.startGuide('Murete', false);
+        g.target = { x: O[0] - 12, y: O[1], z: O[2] + 10, n: [0, 1, 0] };
+        T.rightClick(0); const G = T.guide; out.puesta = G.at && G.at.join(',') === [O[0] - 13, O[1] + 1, O[2] + 10].join(',');
+        T.update(0.3); out.g0 = [G.done, G.total, !!G.mesh];
+        g.setBlock(G.at[0], G.at[1], G.at[2], B.BRICK); g.setBlock(G.at[0] + 1, G.at[1], G.at[2], B.STONE);
+        T.update(0.3); out.g1 = [G.done, G.total, G.layer];
+        let rojo = 0; G.mesh.traverse((m) => { if (m.isLineSegments) rojo = m.geometry.attributes.position.count / 24; }); out.rojo = rojo;
+        g.hotbar[g.slot] = B.DIRT; g.target = { x: G.at[0] + 2, y: G.at[1] - 1, z: G.at[2], n: [0, 1, 0] };
+        out.coger = T.guidePick() && itemOf(g.hotbar[g.slot]) === B.BRICK;
+        T.exit(); out.fin = !T.guide && !G.mesh;
+        g.playing = false; return out; })()`);
+      comp('tejado automático sobre una casa en L: cubre la planta (no el rincón de fuera) con faldones en las dos alas',
+        r.planta === 77 + 42 && r.tejado > 100 && r.rincon === 0 && r.sobreAla, JSON.stringify({ planta: r.planta, tejado: r.tejado, rincon: r.rincon, sobreAla: r.sobreAla }));
+      comp('pincel de terreno: sube más en el centro, un trazo se deshace entero, allana a la altura de donde empiezas y no toca las casas',
+        r.centro > r.borde && r.borde > 0 && r.fuera === 0 && r.deshecho === 0 && r.pila >= 1 && r.llano.every((v) => v === 2) && r.casa && r.salir === null,
+        JSON.stringify({ centro: r.centro, borde: r.borde, fuera: r.fuera, deshecho: r.deshecho, llano: r.llano, casa: r.casa }));
+      comp('terrazas: la ladera queda en escalones de 3 con muros de contención entre ellos', r.terrazas.length >= 2 && r.terrazas.every((v, i, a) => !i || v - a[i - 1] === 3) && r.muros >= 1, JSON.stringify({ terrazas: r.terrazas, muros: r.muros }));
+      comp('regla y rejilla: medidas entre dos bloques; la rejilla se pone y se quita', /5 × 4 × 4/.test(r.regla) && /5,8/.test(r.regla) && /60 %/.test(r.regla) && r.rejilla && r.sinRejilla, r.regla);
+      comp('modo guía: se pone con el clic derecho, cuenta lo hecho, marca en rojo lo que sobra y la rueda coge el bloque que va',
+        r.puesta && r.g0.join() === '0,6,true' && r.g1.join() === '1,6,0' && r.rojo === 1 && r.coger && r.fin, JSON.stringify({ puesta: r.puesta, g0: r.g0, g1: r.g1, rojo: r.rojo, coger: r.coger, fin: r.fin }));
+    }
+
+    // ---------- Luz tras las herramientas: solo en la zona tocada, igual que recalcularla entera ----------
+    {
+      await ev(`(async () => { await __mcrf.captureScene({ cells: { '0,0,0': B.STONE } }); return 0; })()`);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world; let rnd = 3; const R = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+        g.bulk((put) => { for (let i = 0; i < 600; i++) put(8 + Math.floor(R() * 48), 10 + Math.floor(R() * 20), 8 + Math.floor(R() * 48), R() < 0.3 ? B.TORCH : B.STONE); });
+        let mal = 0;
+        for (let n = 0; n < 10; n++) {
+          const x = 10 + Math.floor(R() * 40), y = 12 + Math.floor(R() * 14), z = 10 + Math.floor(R() * 40), s = 1 + Math.floor(R() * 6), id = [B.AIR, B.STONE, B.TORCH, B.GLASS][n % 4];
+          g.bulk((put) => { for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) for (let c = 0; c < s; c++) put(x + a, y + b, z + c, id); });
+          const mine = w.light.slice(); w.computeBlockLight();
+          for (let i = 0; i < mine.length; i++) if (mine[i] !== w.light[i]) mal++;
+        }
+        return mal; })()`);
+      comp('herramientas: la luz recalculada solo en la zona tocada sale igual que recalculándola entera', r === 0, r + ' celdas distintas');
+    }
+
+    // ---------- Casa completa: rectangular y sobre un contorno en L dibujado ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -32; x < 32; x++) for (let z = -32; z < 32; z++) c[x + ',0,' + z] = B.GRASS;
+        const inL = (x, z) => (x >= 0 && x <= 12 && z >= 0 && z <= 7) || (x >= 0 && x <= 6 && z >= 8 && z <= 14);
+        for (let x = -1; x <= 13; x++) for (let z = -1; z <= 15; z++) if (inL(x, z) && [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].some(([a, b]) => !inL(x + a, z + b))) c[(x + 4) + ',1,' + (z - 14)] = B.WOOL_WHITE;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, T = g.tools, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {};
+        g.playing = true; g.undoStack.length = 0;
+        const cuenta = (x0, x1, z0, z1) => { const n = { puerta: 0, escalera: 0, farol: 0, lana: 0, chimenea: 0 }, ESC = T.named('Escaleras de madera'), CH = T.named('Remate de chimenea con tapa (piedra)'); for (let y = O[1]; y < O[1] + 40; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const id = w.get(x, y, z), it = itemOf(id); if (it === B.DOOR) n.puerta++; if (it === B.LADDER || it === ESC) n.escalera++; if (id === CH) n.chimenea++; if (it === B.LANTERN) n.farol++; if (id === B.WOOL_WHITE) n.lana++; } return n; };
+        g.player.pos.set(O[0] - 14, O[1] + 1, O[2] + 20);
+        g.sel.a = [O[0] - 24, O[1], O[2] + 6]; g.sel.b = [O[0] - 14, O[1], O[2] + 14];
+        out.a = T.house(Object.assign({}, T.houseStyles().medieval, { floors: 2, shape: 'gable' })) > 0;
+        out.ca = cuenta(O[0] - 26, O[0] - 12, O[2] + 4, O[2] + 16);
+        // La puerta, en el muro de cara al jugador (z + 14), mirando hacia dentro.
+        let pz = null; for (let x = O[0] - 24; x <= O[0] - 14; x++) for (let z = O[2] + 6; z <= O[2] + 14; z++) if (itemOf(w.get(x, O[1] + 1, z)) === B.DOOR) pz = z;
+        out.puertaDelante = pz === O[2] + 14;
+        out.techo = false; for (let y = O[1] + 9; y < O[1] + 22; y++) if (w.get(O[0] - 21, y, O[2] + 10) !== B.AIR) out.techo = true;
+        g.player.pos.set(O[0] + 10, O[1] + 1, O[2] + 10);
+        g.sel.a = [O[0] + 3, O[1], O[2] - 15]; g.sel.b = [O[0] + 17, O[1], O[2] + 1];
+        out.b = T.house(Object.assign({}, T.houseStyles().entramado, { floors: 3, shape: 'hip', pitch: 'soft', hBase: 3, hUp: 2.5 })) > 0;
+        // Se sube andando (con las físicas del juego) del rellano de abajo a la última planta, sin chocar con nada.
+        { const H = T.lastHouse, p = g.player, pts = [H.stair.keep[0]]; for (const f of H.stair.flights) { for (const c of f.cells) pts.push(c); for (const c of f.landing) pts.push(c); }
+          p.pos.set(pts[0][0] + 0.5, H.y0 + 1, pts[0][1] + 0.5); p.vel.set(0, 0, 0); p.flying = false;
+          for (let i = 1; i < pts.length; i++) for (let k = 0; k < 120; k++) { const dx = pts[i][0] + 0.5 - p.pos.x, dz = pts[i][1] + 0.5 - p.pos.z; if (Math.hypot(dx, dz) < 0.15) break; p.yaw = Math.atan2(-dx, -dz); p.update(1 / 60, { forward: true }, w); }
+          out.subida = Math.round(p.pos.y) === H.levels[H.levels.length - 1].yb; }
+        // (2,5 de techo arriba: la segunda planta empieza 4 más arriba y su techo es media losa a 3 de su suelo)
+        out.losa = !!BLOCKS[w.get(O[0] + 12, O[1] + 7, O[2] - 10)].slab && w.get(O[0] + 12, O[1] + 6, O[2] - 10) === B.AIR;
+        out.cb = cuenta(O[0] + 2, O[0] + 18, O[2] - 16, O[2] + 2);
+        out.rincon = w.get(O[0] + 14, O[1] + 2, O[2] - 3) === B.AIR && w.get(O[0] + 14, O[1] + 14, O[2] - 3) === B.AIR;   // (fuera de la L: nada)
+        out.deshacer = g.undoStack.length;
+        g.undo(); out.quitada = cuenta(O[0] + 2, O[0] + 18, O[2] - 16, O[2] + 2);
+        g.playing = false; g.sel.a = g.sel.b = null; return out; })()`);
+      comp('casa completa: puerta de cara a ti, escalera de madera entre plantas (se sube andando hasta arriba), un farol por planta, chimenea, tejado, y en L sigue el contorno dibujado; Ctrl+Z la quita entera',
+        r.a && r.b && r.ca.puerta === 2 && r.ca.escalera === 4 && r.ca.farol === 2 && r.ca.chimenea === 1 && r.puertaDelante && r.techo &&
+        r.losa && r.subida && r.cb.puerta === 2 && r.cb.escalera === 4 + 3 && r.cb.farol === 3 && r.cb.chimenea === 1 && r.cb.lana === 0 && r.rincon && r.deshacer === 2 && r.quitada.lana > 0 && r.quitada.puerta === 0,
+        JSON.stringify(r));
+    }
+
+    // ---------- Tercera persona: lo que llevas en la mano, el golpe, la cabeza y el cuerpo ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.GRASS; return await __mcrf.captureScene({ cells: c }); })()`);
+      await ev(`(() => { const g = __mcrf; g.captureMode = false; g.playing = true; g.viewMode = 1; g.player.pos.set(${o.ox} + 0.5, ${o.oy} + 1, ${o.oz} + 0.5); g.player.yaw = 0; g.hotbar[g.slot] = B.BRICK; g.updateHotbar(); return 0; })()`);
+      await juego.fotogramas(20);
+      const r = await ev(`(async () => { const g = __mcrf, a = g.selfAvatar, out = {};
+        out.mano = a && a.heldId === B.BRICK && !!a.heldMesh && a.heldMesh.parent === a.heldGrip;
+        out.brazoAdelante = a.armR.rotation.x > 0.2;
+        g.swingT = 1;
+        await new Promise((res) => setTimeout(res, 120));
+        out.golpe = a.swingP > 0 && a.swingP < 1 && a.armR.rotation.x > 0.6;
+        g.player.yaw = 1.0;
+        await new Promise((res) => setTimeout(res, 150));
+        out.cabeza = +a.head.rotation.y.toFixed(2);
+        g.player.yaw = 2.6;
+        await new Promise((res) => setTimeout(res, 300));
+        out.cuerpoSigue = Math.abs(a.head.rotation.y) <= 1.26 && Math.abs(Math.atan2(Math.sin(a.bodyYaw - 2.6), Math.cos(a.bodyYaw - 2.6))) < 1.3;
+        g.hotbar[g.slot] = 0; g.updateHotbar();
+        await new Promise((res) => setTimeout(res, 100));
+        out.manoVacia = a.heldId === 0 && !a.heldMesh;
+        g.viewMode = 0; g.playing = false; g.captureMode = true;
+        return out; })()`);
+      comp('tercera persona: el bloque en la mano, el golpe del brazo, la cabeza gira sin el cuerpo y el cuerpo la sigue si gira mucho',
+        r.mano && r.brazoAdelante && r.golpe && r.cabeza > 0.8 && r.cuerpoSigue && r.manoVacia, JSON.stringify(r));
+    }
+
+    // ---------- Bombas de caída libre: se sueltan volando, caen y explotan en el suelo ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) { c[x + ',0,' + z] = B.GRASS; c[x + ',-1,' + z] = B.DIRT; } return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], p = g.player, out = {};
+        g.captureMode = false; g.playing = true;
+        const cuenta = () => { let n = 0; for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) for (let y = -1; y <= 0; y++) if (w.get(O[0] + x, O[1] + y, O[2] + z) === B.AIR) n++; return n; };
+        const suelta = async (name, x, clicks) => {
+          const id = BLOCKS.findIndex((d) => d && d.name === name); g.hotbar[g.slot] = id; g.updateHotbar();
+          for (let i = 0; i < (clicks || 0); i++) g.siege.cycleBomb(BLOCKS[id].weapon, -1);
+          p.flying = true; p.pos.set(O[0] + x + 0.5, O[1] + 16, O[2] + 0.5); p.vel.set(0, 0, 0);
+          g.siege.weaponReady = 0; const before = cuenta(); g.lastDir = new THREE.Vector3(0, 0, -1); g.lastEye = p.pos.clone();
+          g.siege.useWeapon(BLOCKS[id].weapon);
+          const n = g.siege.shots.length, t0 = performance.now();
+          await new Promise((res) => { const iv = setInterval(() => { if (!g.siege.shots.length || performance.now() - t0 > 4000) { clearInterval(iv); res(); } }, 50); });
+          return { tiros: n, huecos: cuenta() - before, alto: +(p.pos.y - O[1]).toFixed(1) };
+        };
+        out.bomba = await suelta('Bomba de caída libre', -6);
+        out.racimo = await suelta('Bombas de racimo', 6);
+        // (las potentes, como la TNT: la de dinamita, radio 6; la regulable, bajada dos veces: de 8 a 3)
+        out.dinamita = await suelta('Bomba de dinamita', -12 + 4);
+        out.regulable = await suelta('Bomba regulable', 8, 2);
+        // (en el aire: estalla a 2 del suelo, sin tocarlo; un radio de 3 casi no lo alcanza)
+        g.siege.toggleAirBurst(); out.aire = await suelta('Bomba regulable', 0); g.siege.toggleAirBurst();
+        out.max = Math.max(...BLOCKS[BLOCKS.findIndex((d) => d && d.name === 'Bomba regulable')].weapon.radii);
+        p.flying = false; g.playing = false; g.captureMode = true; return out; })()`);
+      comp('bombas de caída libre: volando, la bomba cae y abre un cráter; la de racimo suelta 6 que se abren; la de dinamita, mucho más; la regulable, según la potencia elegida',
+        r.bomba.tiros === 1 && r.bomba.huecos > 15 && r.racimo.tiros === 6 && r.racimo.huecos > 12 && r.bomba.alto === 16 && r.dinamita.huecos > 1.5 * r.bomba.huecos && r.regulable.huecos > 5 && r.regulable.huecos < r.dinamita.huecos && r.aire.huecos < r.regulable.huecos && r.max === 64, JSON.stringify(r));
+    }
+
+    // ---------- Estaciones: pasan solas con los días (o una fija); en invierno nieva; el sombreador compila ----------
+    {
+      await ev(`(async () => { const c = {}; for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.GRASS; await __mcrf.captureScene({ cells: c }); return 0; })()`);
+      const r = await ev(`(() => { const g = __mcrf, out = {}, d = CONFIG.time.seasonDays;
+        g.time.season = 'auto';
+        out.dias = [0, 1, 2, 3].map((k) => { g.time.day = k * d + 0.2 * d; g.time.t = 0; return Seasons.current(g.time); }).join(',');
+        g.time.day = d * 0.9; const w = Seasons.weights(g.time); out.fundido = w[0] > 0 && w[1] > 0 && Math.abs(w[0] + w[1] - 1) < 1e-6;
+        g.time.season = 'invierno'; g.updateEnvironment(0.016, g.camera.position); out.nieva = g.weather.winter === true && Seasons.uniforms.uSeason.value.w === 1;
+        out.cls = !!Seasons.classTexture();
+        g.cycleSeason(); out.boton = g.time.season === 'auto' && /Automática/.test(document.getElementById('btnSeason').textContent);
+        g.time.season = 'verano'; g.updateEnvironment(0.016, g.camera.position); out.verano = !g.weather.winter;
+        return out; })()`);
+      comp('estaciones: primavera, verano, otoño e invierno pasan con los días (fundiéndose), en invierno nieva y el botón las cambia',
+        r.dias === 'primavera,verano,otono,invierno' && r.fundido && r.nieva && r.cls && r.boton && r.verano && !juego.errores.some((e) => /shader|Shader|GLSL/.test(e)), JSON.stringify(r));
+    }
+
+    // ---------- Árboles que caen al talarlos (treefall.js); las construcciones con troncos, no ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 24; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.GRASS;
+        for (let y = 1; y <= 6; y++) c['0,' + y + ',0'] = B.LOG;
+        for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = 5; y <= 8; y++) if (!(x === 0 && z === 0 && y <= 6) && Math.abs(x) + Math.abs(z) + Math.max(0, y - 7) < 4) c[x + ',' + y + ',' + z] = B.LEAVES;
+        for (let y = 1; y <= 5; y++) c['12,' + y + ',0'] = B.LOG;
+        c['13,3,0'] = B.PLANKS;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {};
+        g.playing = true; g.player.sneaking = false; g.targetMob = g.targetCart = g.targetLift = null; g.lastDir = new THREE.Vector3(1, 0, 0);
+        const hojas = () => { let n = 0; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = 4; y <= 9; y++) if (w.get(O[0] + x, O[1] + y, O[2] + z) === B.LEAVES) n++; return n; };
+        out.hojasAntes = hojas();
+        g.target = { x: O[0], y: O[1] + 2, z: O[2], id: B.LOG, n: [0, 1, 0] }; g.breakBlock();
+        out.cayendo = g.treeFall.list.length; out.tocon = w.get(O[0], O[1] + 1, O[2]) === B.LOG; out.arribaVacio = w.get(O[0], O[1] + 5, O[2]) === B.AIR;
+        for (let i = 0; i < 200 && g.treeFall.list.length; i++) g.treeFall.update(0.03);
+        out.caido = g.treeFall.list.length === 0;
+        let tumbados = 0; for (let x = 1; x <= 9; x++) if (w.get(O[0] + x, O[1] + 1, O[2]) === B.LOG) tumbados++;
+        out.tumbados = tumbados; out.hojasDespues = hojas();
+        g.target = { x: O[0] + 12, y: O[1] + 2, z: O[2], id: B.LOG, n: [0, 1, 0] }; g.breakBlock();
+        out.casaQuieta = g.treeFall.list.length === 0 && w.get(O[0] + 12, O[1] + 5, O[2]) === B.LOG;
+        return out; })()`);
+      comp('árboles: al talar uno, lo de encima cae hacia donde miras y queda tumbado; las hojas se deshacen; una construcción de troncos no se cae',
+        r.hojasAntes > 20 && r.cayendo === 1 && r.tocon && r.arribaVacio && r.caido && r.tumbados >= 3 && r.hojasDespues === 0 && r.casaQuieta, JSON.stringify(r));
+    }
+
+    // ---------- Automatismos de energía (AUTO12): temporizador, sensor de presencia y programador horario (con campana) ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B.STONE;
+        c['0,1,0'] = AUTO12.timer; c['1,1,0'] = DECOR2.lamp;
+        c['0,1,6'] = AUTO12.presence; c['1,1,6'] = DECOR2.lamp;
+        c['6,1,0'] = AUTO12.hour; c['7,1,0'] = DECOR2.lamp; c['6,2,0'] = MOVE12.bell;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {}, net = g.net;
+        g.scanSensors(); const lamp = (x, z) => w.get(O[0] + x, O[1] + 1, O[2] + z) === DECOR2.lamp + 1;
+        const run = (t) => { g.autoTimer = 0; g.ticker.time = t; g.updateAutos(0.3); };
+        // Temporizador: cada 5 s (lo de partida), medio segundo encendido; el ajuste se guarda al encenderse y apagarse.
+        g.player.pos.set(O[0] - 10, O[1] + 1, O[2] - 10);
+        run(10.1); out.pulso = lamp(1, 0); run(12); out.apagado = !lamp(1, 0);
+        g.target = { x: O[0], y: O[1] + 1, z: O[2], id: w.get(O[0], O[1] + 1, O[2]), n: [0, 1, 0] }; g.interact(g.target);
+        out.ajuste = g.autoCode(O[0], O[1] + 1, O[2], BLOCKS[AUTO12.timer]) === 4;
+        run(20.2); out.cada10 = lamp(1, 0) && g.autoCode(O[0], O[1] + 1, O[2], BLOCKS[w.get(O[0], O[1] + 1, O[2])]) === 4; run(25.2); out.no25 = !lamp(1, 0);
+        // Presencia: lejos, apagado; al acercarse, se enciende.
+        run(30); out.lejos = !lamp(1, 6); g.player.pos.set(O[0] + 0.5, O[1] + 1, O[2] + 8.5); run(31); out.cerca = lamp(1, 6);
+        // Programador: a las 8:00 durante 1 hora (lo de partida): la lámpara se enciende y la campana toca.
+        const at = (h) => { g.time.mode = 'ciclo'; g.time.t = ((h - 6 + 24) % 24) / 24; };
+        at(7.5); run(40); out.antes = !lamp(7, 0);
+        const m = g.movers; let rung = 0; const ring = m.ring.bind(m); m.ring = (...a) => { rung++; return ring(...a); };
+        at(8.3); run(41); out.hora = lamp(7, 0); out.campana = rung === 1;
+        at(9.5); run(42); out.despues = !lamp(7, 0);
+        g.target = { x: O[0] + 6, y: O[1] + 1, z: O[2], id: w.get(O[0] + 6, O[1] + 1, O[2]), n: [1, 0, 0] }; g.interact(g.target);
+        at(9.5); run(43); out.dosHoras = lamp(7, 0);
+        g.time.mode = 'dia';
+        return out; })()`);
+      comp('automatismos: el temporizador da pulsos (cada 5 s, o lo que se ajuste), el sensor de presencia te nota cerca y el programador enciende y hace sonar la campana a su hora',
+        Object.values(r).every((v) => v === true), JSON.stringify(r));
     }
 
     if (juego.errores.length) console.log('Errores en el juego:\n  ' + [...new Set(juego.errores)].slice(0, 5).join('\n  '));

@@ -11,7 +11,7 @@ const comp = (q, ok, d) => { if (!ok) fallos++; console.log((ok ? 'OK  ' : 'MAL 
   let A;
   try {
     A = await abrirJuego({ ancho: 640, alto: 400 });
-    const o = await A.ev(`(async () => { const c = {}, R = RAIL13.rail; for (let x = -30; x < 30; x++) for (let z = -6; z < 10; z++) c[x + ',0,' + z] = B.STONE;
+    const o = await A.ev(`(async () => { const c = {}, R = RAIL12.rail; for (let x = -30; x < 30; x++) for (let z = -6; z < 10; z++) c[x + ',0,' + z] = B.STONE;
       for (let x = -28; x <= 28; x++) { c[x + ',1,0'] = R; c[x + ',1,4'] = R; }
       const o = await __mcrf.captureScene({ cells: c }), g = __mcrf;
       g.carts.reset(); g.carts.add(g.carts.pieceAt(o.ox - 20, o.oy + 1, o.oz), 0.5); g.carts.add(g.carts.pieceAt(o.ox + 10, o.oy + 1, o.oz + 4), 0.5, 0, null, true);
@@ -78,7 +78,7 @@ const comp = (q, ok, d) => { if (!ok) fallos++; console.log((ok ? 'OK  ' : 'MAL 
     await en(I, '(C.dismount(), 0)');
 
     // Ascensor de plataforma
-    await en(A, `(() => { const c = {}; g.lifts.reset(); g.lifts.add(${o.ox} - 2, ${o.oy} + 1.25, ${o.oz} - 5, 3); g.setBlock(${o.ox} - 4, ${o.oy} + 6, ${o.oz} - 3, B.STONE); g.setBlock(${o.ox} - 3, ${o.oy} + 6, ${o.oz} - 3, LIFT13.button + 3); return 0; })()`);
+    await en(A, `(() => { const c = {}; g.lifts.reset(); g.lifts.add(${o.ox} - 2, ${o.oy} + 1.25, ${o.oz} - 5, 3); g.setBlock(${o.ox} - 4, ${o.oy} + 6, ${o.oz} - 3, B.STONE); g.setBlock(${o.ox} - 3, ${o.oy} + 6, ${o.oz} - 3, LIFT12.button + 3); return 0; })()`);
     await esperar(800);
     r = await en(I, 'g.lifts.list.length');
     comp('el invitado ve el ascensor de plataforma del anfitrión', r === 1, r);
@@ -87,6 +87,11 @@ const comp = (q, ok, d) => { if (!ok) fallos++; console.log((ok ? 'OK  ' : 'MAL 
     r = [await en(A, `+(g.lifts.list[0].y - ${o.oy}).toFixed(2)`), await en(I, `+(g.lifts.list[0].y - ${o.oy}).toFixed(2)`)];
     comp('el invitado lo manda al piso siguiente: sube en el anfitrión y el invitado lo ve subir', r[0] === 6 && Math.abs(r[1] - 6) < 0.3, r.join(' / '));
 
+    // Lo que lleva en la mano y el golpe del brazo, en el muñeco que ven los demás.
+    await en(A, '(g.hotbar[g.slot] = B.BRICK, g.updateHotbar(), g.swingT = 1, 0)');
+    await esperar(900);
+    r = await en(I, `(() => { const a = [...g.net.avatars.values()][0]; return a ? [a.heldId === B.BRICK ? 1 : 0, a.heldMesh ? 1 : 0, a.swingN > 0 ? 1 : 0] : null; })()`);
+    comp('el invitado ve en la mano del anfitrión lo que lleva (un ladrillo) y su golpe', r && r.join() === '1,1,1', JSON.stringify(r));
     const errores = A.errores.concat(I.errores);
     comp('sin errores en las dos ventanas', !errores.length, errores.slice(0, 3).join(' | '));
   } catch (e) {

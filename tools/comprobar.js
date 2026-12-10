@@ -174,6 +174,22 @@ const fueraDeCasilla = ejec(`(function () {
 console.log('texturas de las cajas: revisadas (' + fueraDeCasilla.unen + ' piezas que se unen, junto a ' + fueraDeCasilla.postes + ' columnas)');
 for (const m of fueraDeCasilla.malos.slice(0, 20)) avisa(m);
 
+// ---------- 6. Que ningún bloque cambie de número ----------
+// Los mundos guardan números de bloque: si se mete un bloque nuevo en medio de un archivo (y no al final de la última
+// versión), todos los de después se corren y los mundos guardados se ven con otros bloques. tools/ids-bloques.json
+// guarda el nombre de cada número; los que había deben seguir igual. Los nuevos (al final) se apuntan solos.
+{
+  const fs = require('fs'), path = require('path'), ref = path.join(__dirname, 'ids-bloques.json');
+  const ahora = ejec('BLOCKS.slice(0, NEXT_ID).map((d) => (d ? d.name : null))');
+  const antes = fs.existsSync(ref) ? JSON.parse(fs.readFileSync(ref, 'utf8')) : null;
+  let mal = 0;
+  if (antes) for (let i = 0; i < Math.min(antes.length, ahora.length); i++) if (antes[i] !== ahora[i]) { if (mal++ < 5) avisa('el bloque ' + i + ' era «' + antes[i] + '» y ahora es «' + ahora[i] + '»: algún bloque nuevo se ha metido en medio (debe ir al final de la última versión); los mundos guardados se verían mal'); }
+  if (antes && ahora.length < antes.length) { mal++; avisa('hay menos números de bloque que antes (' + ahora.length + ' de ' + antes.length + '): se ha quitado algún bloque'); }
+  if (mal > 5) avisa('... y ' + (mal - 5) + ' bloques más cambiados de número');
+  if (!mal && (!antes || ahora.length > antes.length)) fs.writeFileSync(ref, JSON.stringify(ahora));
+  console.log('números de bloque: ' + (mal ? mal + ' cambiados' : 'los de antes, iguales') + (antes && !mal && ahora.length > antes.length ? ' (' + (ahora.length - antes.length) + ' nuevos, apuntados)' : ''));
+}
+
 // ---------- Resultado ----------
 console.log('');
 if (!problemas.length) { console.log('TODO BIEN'); process.exit(0); }
