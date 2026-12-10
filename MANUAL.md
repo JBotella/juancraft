@@ -2309,6 +2309,9 @@ La estación y el día en que va el mundo se guardan con la partida, y en red to
   columna de celdas, una encima de otra: pon delante un muro de esa altura con la vía encima. Para subirlas, la vagoneta
   necesita ir lanzada; bajándolas, coge mucha velocidad.
 - Las curvas y cuestas de un clic se quitan enteras al romper cualquiera de sus piezas, y se unen con la vía suelta.
+- **Las vías se pisan:** andando por encima vas a la altura de los raíles, y las cuestas de 45° y las suaves se suben
+  andando, como una rampa. Las empinadas (2 y 4 en 1) se **trepan**, como una escalera de mano: pegado a ellas, avanza
+  o salta para subir, agáchate para quedarte quieto y, si no haces nada, bajas despacio. Los animales también las pisan.
 - **Vagoneta:** con ella en la mano, clic derecho en una vía. Clic derecho en ella: te subes. **W** empuja hacia
   donde miras, **S** frena, **Mayús** te baja al lado de la vía. Clic izquierdo: un empujón; agachado, la quitas.
   Cae sola por las cuestas y cuesta arriba pierde velocidad; al final de la vía se para. En las peraltadas la vista

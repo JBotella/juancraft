@@ -60,6 +60,15 @@ class Player {
           else if (kind === 'lava') this.inLava = true;
           else if (BLOCKS[id].climbable) this.onLadder = true;
         }
+    // Las cuestas de vía empinadas (blocks-v12.js: climbRamp) se trepan como una escalera de mano: basta con estar pegado
+    // a ellas (se pisan, así que no se puede estar dentro).
+    if (!this.onLadder) {
+      const E = 0.2;
+      for (let y = Math.floor(p.y); y <= Math.floor(p.y + PLAYER_HEIGHT - 0.4) && !this.onLadder; y++)
+        for (let z = Math.floor(p.z - PLAYER_HALF - E); z <= Math.floor(p.z + PLAYER_HALF + E) && !this.onLadder; z++)
+          for (let x = Math.floor(p.x - PLAYER_HALF - E); x <= Math.floor(p.x + PLAYER_HALF + E); x++)
+            if (BLOCKS[world.get(x, y, z)].climbRamp) { this.onLadder = true; break; }
+    }
     const n = Math.hypot(cx, cz);
     if (n > 0 || cy) this.flow = { x: n ? cx / n : 0, z: n ? cz / n : 0, y: cy < 0 ? -1 : 0 };
   }

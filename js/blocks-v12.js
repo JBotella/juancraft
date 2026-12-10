@@ -4079,6 +4079,8 @@ ST12.add('Energía', 'Ascensores de plataforma', [LIFT12.big, LIFT12.small, LIFT
   const add = [];
   for (const H of [2, 4]) {
     const k = RAIL12.makeKit('Cuesta empinada de vía (' + H + ' en 1)', RAIL12.steepSpec(H), true);
+    // (Andando no se sube: se trepa, como una escalera de mano. Player.checkLiquids: climbRamp.)
+    for (const c of TRACK12.KITS[k].cells) for (const [, , cid] of c) BLOCKS[cid].climbRamp = true;
     add.push(RAIL12.kitItem('Cuesta empinada de vía (sube ' + H + ' en 1)', k, H, null, RAIL12.steepIcon(H)));
   }
   RAIL12.slopes.push(...add);
@@ -4134,4 +4136,41 @@ const AUTO12 = { items: [] };
     return sh(d < 6.3 ? [225, 225, 215] : [96, 96, 104], n);
   });
   ST12.add('Energía', 'Automatismos', AUTO12.items);
+}
+
+// ---------- Andar por las vías (World.collisionBoxes) ----------
+// Las vías no son macizas (las vagonetas las siguen por su cuenta), pero se pisan: un suelo a la altura de los raíles
+// que sigue la vía. En las cuestas, una rampa de escalones finos (de cuarto de bloque): las de 45° y las suaves se suben
+// andando; las empinadas (2 y 4 en 1) frenan como una pared. Cajas en cuartos de bloque, según dónde pasa la vía por la
+// celda (en las curvas, solo por donde va la vía, no la celda entera).
+{
+  const cache = new Map(), N = 4, TOP = 2 / 16, WIDE = 0.36;   // (WIDE: lo ancho de la vía, a cada lado del centro)
+  TRACK12.walkBoxes = (get, x, y, z, def) => {
+    let key, spec;
+    if (def.trackKit) { key = 'k' + def.id; spec = TRACK12.kitSpecAt(def.trackKit, x, y, z); }
+    else { const sk = TRACK12.shapeKey(get, x, y, z, def.id); key = def.id + ':' + sk; spec = TRACK12.moveSpec(TRACK12.DYN[sk] || TRACK12.DYN.L0, x, y, z); }
+    if (cache.has(key)) return cache.get(key);
+    // Puntos de la vía (relativos a la celda) y, en cada cuarto de la celda, la altura de la vía más cercana.
+    const pts = [], n = Math.max(24, Math.ceil(TRACK12.lengthOf(spec) * 24));
+    for (let i = 0; i <= n; i++) { const p = TRACK12.at(spec, i / n); pts.push([p[0] - x, p[1] - y, p[2] - z]); }
+    const boxes = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
+      // La altura de la vía en este cuarto: en unos cuantos puntos suyos (esquinas, bordes y centro), la del punto de la
+      // vía más cercano (en horizontal), si la vía pasa a menos de WIDE; se queda con la más alta. (Antes se tomaba lo más
+      // alto de alrededor, también por delante: en las cuestas, el escalón salía más alto que lo que se sube andando.)
+      let h = -1;
+      for (const qu of [u0, (u0 + u1) / 2, u1]) for (const qv of [v0, (v0 + v1) / 2, v1]) {
+        let best = Infinity, by = 0;
+        for (const [px, py, pz] of pts) { const d = (px - qu) * (px - qu) + (pz - qv) * (pz - qv); if (d < best) { best = d; by = py; } }
+        if (best <= WIDE * WIDE) h = Math.max(h, by + TOP);
+      }
+      if (h <= 0.01) continue;
+      boxes.push({ b: [u0, 0, v0, u1, Math.min(1, h), v1] });
+    }
+    const out = boxes.length ? boxes : null;
+    if (cache.size > 2000) cache.clear();
+    cache.set(key, out);
+    return out;
+  };
 }

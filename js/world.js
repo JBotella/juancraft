@@ -55,7 +55,8 @@ class World {
     if (x < 0 || z < 0 || x >= this.sx || z >= this.sz || y < 0) return FULL_BOX;
     if (y >= this.sy) return null;
     const def = BLOCKS[this.data[(y * this.sz + z) * this.sx + x]];
-    if (!def.solid) return null;
+    // (Las vías no son macizas, pero se pisan: blocks-v12.js, TRACK12.walkBoxes.)
+    if (!def.solid) return (def.rail || def.trackKit) && typeof TRACK12 !== 'undefined' && TRACK12.walkBoxes ? TRACK12.walkBoxes(this.getFn, x, y, z, def) : null;
     return this.shapeBoxes(x, y, z, def.id, true) || FULL_BOX;
   }
 

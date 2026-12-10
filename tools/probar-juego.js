@@ -945,6 +945,35 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       await ev('__mcrf.carts.reset()');
     }
 
+    // ---------- Vías que se pisan: suelo a la altura de los raíles, rampa en las cuestas; las empinadas, pared ----------
+    {
+      const o = await ev(`(async () => { const c = {}, R = RAIL12.rail, n = (q) => BLOCKS.findIndex((d) => d && d.name === q);
+        for (let x = -12; x < 16; x++) for (let z = -16; z < 12; z++) c[x + ',0,' + z] = B.STONE;
+        // Calle 0: vía plana y una cuesta de 45° (la de al lado, un bloque más arriba, sobre un escalón).
+        for (let z = 2; z < 8; z++) c['0,1,' + z] = R; c['0,1,1'] = R;
+        for (let z = -6; z < 1; z++) { c['0,1,' + z] = B.STONE; c['0,2,' + z] = R; }
+        // Calle 5: cuesta suave de 1 en 4. Calle 10: cuesta empinada de 4 en 1.
+        for (let z = 1; z < 8; z++) c['5,1,' + z] = R;
+        for (let z = -10; z < -3; z++) { c['5,1,' + z] = B.STONE; c['5,2,' + z] = R; }
+        for (const [a, b, cc, id] of BLOCKS[n('Cuesta suave de vía (sube 1 en 4)')].kit.cells(5, 1, 0, 0)) c[a + ',' + b + ',' + cc] = id;
+        for (let z = 1; z < 8; z++) c['10,1,' + z] = R;
+        for (let z = -6; z < 0; z++) { for (let y = 1; y <= 4; y++) c['10,' + y + ',' + z] = B.STONE; c['10,5,' + z] = R; }
+        for (const [a, b, cc, id] of BLOCKS[n('Cuesta empinada de vía (sube 4 en 1)')].kit.cells(10, 1, 0, 0)) c[a + ',' + b + ',' + cc] = id;
+        return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(() => { const g = __mcrf, p = g.player, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {};
+        const walk = (x, z, secs) => { p.flying = false; p.pos.set(O[0] + x + 0.5, O[1] + 1.5, O[2] + z + 0.5); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0;
+          const ys = []; for (let i = 0; i < secs * 60; i++) { p.update(1 / 60, { forward: true }, w); ys.push(p.pos.y - O[1]); } return ys; };
+        // (El primer escalón de la cuesta de 45°: bajo, menos de lo que se sube andando; en la partida city se atascaba.)
+        const bx = w.collisionBoxes(O[0], O[1] + 1, O[2] + 1), row = (f) => Math.max(...bx.filter(f).map((q) => q.b[4])); out.escalon = +Math.min(row((q) => q.b[2] < 0.01), row((q) => q.b[5] > 0.99)).toFixed(2);
+        let ys = walk(0, 6, 0.5); out.plana = +ys[ys.length - 1].toFixed(3);
+        ys = walk(0, 6, 3); out.sube45 = +Math.max(...ys).toFixed(2); out.z45 = +(p.pos.z - O[2]).toFixed(1);
+        ys = walk(5, 6, 4); out.subeSuave = +Math.max(...ys).toFixed(2); out.zs = +(p.pos.z - O[2]).toFixed(1);
+        ys = walk(10, 6, 6); out.empinada = +Math.max(...ys).toFixed(2); out.ze = +(p.pos.z - O[2]).toFixed(1);
+        return out; })()`);
+      comp('vías: se pisan (a la altura de los raíles), la cuesta de 45° y la suave se suben andando y la empinada se trepa como una escalera',
+        r.escalon < 0.45 && r.plana > 1.1 && r.plana < 1.25 && r.sube45 > 2.1 && r.z45 < -1 && r.subeSuave > 2.1 && r.zs < -5 && r.empinada > 5 && r.ze < -0.5, JSON.stringify(r));
+    }
+
     // ---------- Pistones (versión 12): empujan una fila, vuelven sin energía; el pegajoso se trae el bloque ----------
     {
       const o = await ev(`(() => { const c = {}; for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = B.STONE;
