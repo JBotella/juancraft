@@ -118,7 +118,7 @@ const ri = src.indexOf('function raycast('), rf = src.indexOf('\n}\n', src.index
 const rc = vm.createContext({ Math, Infinity, B: { AIR: 0 }, BLOCKS: { 0: {}, 1: { selectable: true } } });
 vm.runInContext(src.slice(ri, rf), rc);
 let pasos = 0;
-rc.mundo = { sx: 1024, sy: 128, sz: 1024, shapeBoxes: () => null,
+rc.mundo = { sx: 1024, sy: 128, sz: 1024, shapeBoxes: () => null, pickBoxes: () => null,
   get(x, y, z) { pasos++; if (x < 0 || z < 0 || x >= 1024 || z >= 1024 || y >= 128) return 0; return x === 950 && y === 64 ? 1 : 0; } };
 let h = vm.runInContext('raycast(mundo, { x: 50.5, y: 64.5, z: 500.5 }, { x: 1, y: 0, z: 0 }, 1100)', rc);
 comp('raycast a 900 bloques', h && h.t.toFixed(1) + ' en x=' + h.x, '899.5 en x=950');

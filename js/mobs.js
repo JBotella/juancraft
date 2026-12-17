@@ -317,7 +317,7 @@ class Mobs {
     for (let by = Math.floor(y) - 1; by < Math.ceil(y + h); by++)
       for (let bz = Math.floor(z - hw); bz < Math.ceil(z + hw); bz++)
         for (let bx = Math.floor(x - hw); bx < Math.ceil(x + hw); bx++) {
-          const boxes = world.collisionBoxes(bx, by, bz);
+          const boxes = world.collisionBoxes(bx, by, bz) || (world.ice && world.iceBox(bx, by, bz, m.pos.y));
           if (!boxes) continue;
           for (const { b } of boxes)
             if (x + hw > bx + b[0] && x - hw < bx + b[3] && y + h > by + b[1] && y < by + b[4] && z + hw > bz + b[2] && z - hw < bz + b[5]) return true;

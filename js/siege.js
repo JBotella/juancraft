@@ -792,6 +792,7 @@ class Siege {
   // Polvo, humo y golpe: también lo ven los demás jugadores.
   blastFx(x, y, z, am, r) {
     const g = this.g, p = g.player, dist = Math.hypot(p.pos.x - x, p.pos.y - y, p.pos.z - z);
+    if (am.explosive) this.g.winter.smash(x, y, z, r + 1);
     if (am.explosive) Sound.explosion(dist, r); else { Sound.block('break', 'stone'); Sound.explosion(dist, Math.min(1.5, Math.max(0.7, r))); }
     if (CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), n = am.explosive ? 34 : 14, l = g.brightnessAt(Math.floor(x), Math.max(0, Math.floor(y)), Math.floor(z)) * 0.75;

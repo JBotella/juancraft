@@ -1,5 +1,6 @@
 'use strict';
 
+const ICE_BOX = [{ b: [0, 0, 0, 1, 0.9375, 1], skip: -1 }];
 const FULL_BOX = [{ b: [0, 0, 0, 1, 1, 1], skip: -1 }];
 // Vecinos desde los que el agua moja un bloque con forma: los cuatro lados y arriba.
 const DIRS6_W = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -86,6 +87,14 @@ class World {
     // (Las vías no son macizas, pero se pisan: blocks-v12.js, TRACK12.walkBoxes.)
     if (!def.solid) return (def.rail || def.trackKit) && typeof TRACK12 !== 'undefined' && TRACK12.walkBoxes ? TRACK12.walkBoxes(this.getFn, x, y, z, def) : null;
     return this.shapeBoxes(x, y, z, def.id, true) || FULL_BOX;
+  }
+
+  // Hielo de un estanque en invierno (winter.js): la caja de la celda de agua (x, y, z) si está helada y los pies (feet) están
+  // por encima; desde abajo no hace de techo (no se queda nadie atrapado). null si no.
+  iceBox(x, y, z, feet) {
+    if (!this.ice || x < 0 || z < 0 || x >= this.sx || z >= this.sz) return null;
+    const c = z * this.sx + x;
+    return this.ice[c] && this.iceY[c] === y && feet >= y + 0.9374 ? ICE_BOX : null;
   }
 
   // Cajas de un bloque con forma (escaleras, vallas... dependen de sus vecinas); null si es un cubo.
@@ -403,6 +412,7 @@ class World {
     // y la forma, lo que no es una pieza (los automatismos de energía, al encenderse o apagarse, guardan su ajuste)
     if (this.shape.size && !BLOCKS[id].shapeCarrier && !(BLOCKS[id].auto && BLOCKS[prev].auto && BLOCKS[id].auto.base === BLOCKS[prev].auto.base)) this.shape.delete(i);
     const col = z * this.sx + x;
+    if (BLOCKS[id].liquid || BLOCKS[prev].liquid) this.waterVer = (this.waterVer || 0) + 1;   // (el hielo de los estanques: winter.js)
     if ((RAIN_STOP[id] || RAIN_STOP[prev]) && y >= this.rainMap[col]) this.rainDirty.add(col);
     const h = this.heightMap[col];
     if (BLOCKS[id].blocksLight) {

@@ -62,6 +62,7 @@ const revisa = (bs) => {
 const chocanCaras = (bs) => {
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
     const A = bs[i], Bx = bs[j], a = A.b, b = Bx.b;
+    if ((A.m || Bx.m) && JSON.stringify(A.m) !== JSON.stringify(Bx.m)) continue;   // (giradas cada una a su manera, como las traviesas de una curva: sus caras no están en el mismo plano)
     for (let ax = 0; ax < 3; ax++) {
       const u = (ax + 1) % 3, v = (ax + 2) % 3;
       // ¿Se pisan en las otras dos direcciones?

@@ -1711,6 +1711,98 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         !r.mal.length && r.v22 > r.v11 && r.v11 > r.v4 && r.radio === 10 && !r.suelo && !r.otra && r.sonido, JSON.stringify(r));
     }
 
+    // ---------- F7: calidad de gráficos; F8: estación ----------
+    {
+      const r = await ev(`(() => { const g = __mcrf, out = { cal: [], est: [] }, antes = {}, jugando = g.playing, est = g.time.season, guardada = localStorage.getItem(Settings.CUSTOM_KEY);
+        for (const d of SETTINGS_DEF) if (d.key) antes[d.key] = Settings.get(d.path);
+        const pulsa = (code) => document.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, cancelable: true })), nombre = () => document.getElementById('toast').textContent.split(': ')[1];
+        g.playing = true; localStorage.removeItem(Settings.CUSTOM_KEY);
+        g.applyQuality(QUALITY_PRESETS.alta); for (let i = 0; i < 3; i++) { pulsa('F7'); out.cal.push(nombre()); }
+        CONFIG.graphics.resolution = 0.9; CONFIG.graphics.mirrorReflections = false;                  // una mezcla propia
+        for (let i = 0; i < 6; i++) { pulsa('F7'); out.cal.push(nombre()); }
+        out.mia = CONFIG.graphics.resolution === 0.9 && CONFIG.graphics.mirrorReflections === false && !Settings.qualityNow();
+        g.time.season = 'auto'; for (let i = 0; i < 5; i++) { pulsa('F8'); out.est.push(g.time.season); }
+        for (const d of SETTINGS_DEF) if (d.key && Settings.get(d.path) !== antes[d.key]) { Settings.set(d.path, antes[d.key]); g.applySetting(d.key); }
+        Settings.save(); if (guardada) localStorage.setItem(Settings.CUSTOM_KEY, guardada); else localStorage.removeItem(Settings.CUSTOM_KEY);
+        g.time.season = est; g.updateSeasonButton(); g.playing = jugando; return out; })()`);
+      comp('F7 pasa por los niveles de calidad sin perder la mezcla propia; F8, por las estaciones',
+        r.cal.join() === 'Ultra,Automática,Baja,Baja,Media,Alta,Ultra,Automática,Personalizada' && r.mia && r.est.join() === 'primavera,verano,otono,invierno,auto', JSON.stringify(r));
+    }
+
+    // ---------- Teclas configurables (keys.js) ----------
+    {
+      const r = await ev(`(() => { const g = __mcrf, out = {}, jugando = g.playing, antes = CONFIG.player.keys, build = g.buildMode, vistas = [], bk = g.buildKey, est = g.time.season;
+        const pulsa = (code) => document.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, cancelable: true }));
+        g.playing = true; g.buildMode = false; Keys.resetAll(); g.time.season = 'auto';
+        out.ok = Keys.set('season', 'KeyU').ok; pulsa('KeyU'); out.nueva = g.time.season === 'primavera'; pulsa('F8'); out.vieja = g.time.season === 'primavera';
+        const c = Keys.set('season', 'F7'); out.cambio = c.ok && /F|U/.test(c.text) && Keys.bound.get('quality') === 'KeyU';
+        out.guarda = CONFIG.player.keys.includes('season:F7'); Keys.bound = null; Keys.load(); out.lee = Keys.bound.get('season') === 'F7';
+        out.prohibida = !Keys.set('season', 'Escape').ok && !Keys.set('season', 'Digit1').ok;
+        out.mover = !Keys.set('fill', 'KeyW').ok;
+        // En construcción mandan las de construcción; los derrumbes, en otra tecla, no vacían la selección.
+        Keys.resetAll(); Keys.set('collapse', 'F9'); g.buildMode = true; g.buildKey = (k) => vistas.push(k);
+        const col = CONFIG.physics.realisticCollapse, res = Keys.resolve('F9', true); out.contexto = res.code === 'KeyK' && !res.build && Keys.resolve('KeyK', true).build;
+        Keys.set('fill', 'F10'); pulsa('F10'); pulsa('KeyL'); out.obra = vistas.join() === 'KeyL';
+        g.buildKey = bk; delete g.buildKey; Keys.resetAll(); out.normal = Keys.resolve('KeyL', true).build && Keys.resolve('KeyK', false).code === 'KeyK' && CONFIG.player.keys === '';
+        CONFIG.player.keys = antes; Settings.save(); Keys.load(); g.buildMode = build; g.time.season = est; g.updateSeasonButton(); g.playing = jugando; return out; })()`);
+      comp('teclas configurables: la nueva funciona y la vieja no, se cambian entre sí si ya estaba cogida, las de construcción van aparte, se guardan y se puede volver a las de siempre',
+        Object.values(r).every((v) => v === true), JSON.stringify(r));
+    }
+
+    // ---------- Mini brújula (F9) ----------
+    {
+      const r = await ev(`(() => { const g = __mcrf, out = {}, jugando = g.playing, c = document.getElementById('compass'), antes = CONFIG.game.compass;
+        const mira = (x, z) => { const d = Compass.heading(Math.atan2(-x, -z)); return d + Compass.point(d); };
+        out.rumbos = [mira(0, -1), mira(1, 0), mira(0, 1), mira(-1, 0), mira(1, -1), mira(-1, -1)].join();
+        out.f3 = [0.3, 2, -2.5].every((y) => dirFromLook(-Math.sin(y), -Math.cos(y)) === Math.round(Compass.heading(y) / 90) % 4);
+        const pulsa = () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'F9', key: 'F9', cancelable: true })), ve = () => !c.classList.contains('hidden');
+        g.playing = true; const a = ve(); pulsa(); const b = ve(); pulsa(); out.tecla = a === antes && b === !a && ve() === a; g.playing = jugando; return out; })()`);
+      comp('mini brújula: señala bien los rumbos (como el F3) y se pone y se quita con F9', r.rumbos === '0N,90E,180S,270O,45NE,315NO' && r.f3 && r.tecla, JSON.stringify(r));
+    }
+
+    // ---------- Ambiente: árboles talados, eco e invierno (hielo, huellas y vaho) ----------
+    {
+      const c = {}, TRONCO = id('Tronco de roble') > 0 ? id('Tronco de roble') : ejec('B.LOG'), HOJAS = ejec('B.LEAVES'), AGUA = ejec('B.WATER'), CRISTAL = ejec('B.GLASS');
+      for (let x = -28; x < 28; x++) for (let z = -28; z < 28; z++) c[x + ',0,' + z] = B_OBS;
+      // Dos estanques iguales, el segundo bajo un techo de cristal.
+      for (const [X, techo] of [[0, 0], [9, 1]]) for (let x = 0; x < 6; x++) for (let z = 0; z < 6; z++) { c[(X + x) + ',0,' + z] = AGUA; c[(X + x) + ',-1,' + z] = B_OBS; if (techo) c[(X + x) + ',6,' + z] = CRISTAL; }
+      // Una nave de piedra cerrada, de 15 x 9 x 15 por dentro.
+      for (let x = -24; x <= -8; x++) for (let z = -24; z <= -8; z++) for (let y = 1; y <= 10; y++) if (y === 10 || x === -24 || x === -8 || z === -24 || z === -8) c[x + ',' + y + ',' + z] = PIEDRA;
+      for (const [X, alto] of [[-20, 4], [-20, 14]]) { const Z = alto > 9 ? 18 : 6; for (let y = 1; y <= alto; y++) c[X + ',' + y + ',' + Z] = TRONCO; for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = alto + 1; y <= alto + 2; y++) c[(X + x) + ',' + y + ',' + (Z + z)] = HOJAS; }
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {}, W = g.winter, p = g.player, est = g.time.season;
+        const { hit, giveWay, swish, echo } = Sound; let golpes = [], cruje = [], sopla = [], eco = null;
+        Sound.hit = (...a) => golpes.push(a); Sound.giveWay = (...a) => cruje.push(a); Sound.swish = (...a) => sopla.push(a); Sound.echo = (a, b) => { eco = [a, b]; };
+        // Árboles: el pequeño y el grande.
+        const tala = (z) => { golpes = []; cruje = []; sopla = []; p.pos.set(O[0] - 14, O[1] + 1, O[2] + z); w.set(O[0] - 20, O[1] + 1, O[2] + z, B.AIR); const ok = g.treeFall.fell(O[0] - 20, O[1] + 1, O[2] + z, new THREE.Vector3(0, 0, -1));
+          let antes = golpes.length; for (let i = 0; i < 900 && g.treeFall.list.length; i++) { antes = golpes.length; g.treeFall.update(1 / 60); } return { ok, antes, cruje: cruje.map((a) => a[1]), sopla: sopla.length, madera: golpes.filter((a) => a[0] === 'wood').length, v: Math.max(0, ...golpes.map((a) => a[2])) }; };
+        const a = tala(6), b = tala(18); out.arboles = a.ok && b.ok && !a.antes && !b.antes && a.cruje.length === 1 && b.cruje.length === 2 && b.cruje[0] > a.cruje[0] && a.sopla === 1 && b.madera > a.madera && b.v > a.v;
+        if (!out.arboles) out.arb = [a, b];
+        // Eco: en la nave, sí; al aire libre, no.
+        const mide = (x, y, z) => { p.pos.set(O[0] + x, O[1] + y, O[2] + z); g.echo = null; for (let i = 0; i < ECHO_DIRS.length; i++) g.updateEcho(); return eco; };
+        const n = mide(-15.5, 1, -15.5), f = mide(0.5, 1, 14.5); out.eco = n[0] > 0.6 && n[1] > 6 && f[0] === 0; out.nave = n; out.fuera = f[0];
+        Object.assign(Sound, { hit, giveWay, swish, echo });
+        // Invierno.
+        g.time.season = 'invierno'; Seasons.update(g.time); W.reset(); W.timer = 0; W.update(0.01);
+        const hay = (x, z) => !!w.iceBox(O[0] + x, O[1], O[2] + z, O[1] + 1);
+        out.hielo = hay(2, 2) && hay(0, 5) && !hay(11, 2) && !hay(-3, 2);
+        const max = WINTER.pondMax; WINTER.pondMax = 20; W.freeze(); out.grande = !hay(2, 2); WINTER.pondMax = max; W.freeze();
+        const quieto = {}, cae = (h) => { p.flying = false; p.vel.set(0, 0, 0); p.pos.set(O[0] + 3, O[1] + 1 + h, O[2] + 3); for (let i = 0; i < 120; i++) { p.update(1 / 60, quieto, w); W.update(1 / 60); } return p.pos.y - O[1]; };
+        out.encima = Math.abs(cae(0.5) - 0.9375) < 0.01 && p.onGround && !p.inWater;
+        out.rompe = cae(8) < 0.5 && !hay(3, 3) && hay(0, 0);
+        // Saliendo a nado por debajo del hielo no empuja hacia abajo.
+        W.holes.clear(); W.freeze(); p.pos.set(O[0] + 3, O[1] + 0.2, O[2] + 3); p.vel.set(0, 0, 0); let baja = false, y0 = p.pos.y; for (let i = 0; i < 90; i++) { p.update(1 / 60, { jump: true }, w); if (p.pos.y < y0 - 0.4) baja = true; y0 = p.pos.y; } out.sale = !baja && p.pos.y > O[1] + 0.9;
+        out.bomba = W.smash(O[0] + 3, O[1] + 1, O[2] + 3, 2) > 8;
+        // Huellas: en la nieve, sí; en la nave o en verano, no; y se borran.
+        out.huella = W.step(O[0] - 3.5, O[1] + 1, O[2] + 3.5, 0, 0.34, false) && !W.step(O[0] - 15.5, O[1] + 1, O[2] - 15.5, 0, 0.34, false) && W.mesh.visible;
+        for (let i = 0; i < 260; i++) { W.fadeT = 0; W.update(0.001); } out.borra = !W.mesh.visible;
+        const n0 = g.particles.n; W.puff(O[0], O[1] + 3, O[2], 1, 0, 1); out.vaho = g.particles.n === n0 + 3 && W.cold(O[0] - 4, O[1] + 2, O[2] + 4) && !W.cold(O[0] - 15, O[1] + 2, O[2] - 15);
+        g.time.season = 'verano'; Seasons.update(g.time); W.update(0.01); out.verano = !w.ice && !W.step(O[0] - 3.5, O[1] + 1, O[2] + 3.5, 0, 0.34, false);
+        g.time.season = est; Seasons.update(g.time); W.reset(); p.flying = true; return out; })()`);
+      comp('ambiente: los árboles crujen y golpean según su tamaño, hay eco en una sala grande y no fuera, y en invierno hay hielo en los estanques, huellas y vaho',
+        ['arboles', 'eco', 'hielo', 'grande', 'encima', 'rompe', 'sale', 'bomba', 'huella', 'borra', 'vaho', 'verano'].every((k) => r[k] === true), JSON.stringify(r));
+    }
+
     // ---------- El sonido de cascotes y escombros al caer ----------
     {
       const TAB = id('Tablones de roble') > 0 ? id('Tablones de roble') : ejec('B.PLANKS'), c = {};

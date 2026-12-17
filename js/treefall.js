@@ -120,7 +120,9 @@ class TreeFall {
     for (const [, b] of logs) top = Math.max(top, b - y + 1);
     const axis = new THREE.Vector3(fz, 0, -fx);
     this.list.push({ group, geo, mat, axis, px, py, pz, fx, fz, logs, leaves: bare ? [] : leaves, th: 0.04, om: 0, L: top, x, y, z });
-    Sound.block('break', 'wood');
+    // Cruje antes de irse abajo: más rato y más grave cuanto mayor es el árbol.
+    const [far, pan] = g.debris.ear(px, py + 2, pz);
+    Sound.giveWay('wood', logs.length * 3, far, pan);
   }
 
   // Dónde queda el centro de la celda (a, b, c) del árbol con el giro th.
@@ -151,6 +153,13 @@ class TreeFall {
         if (f.th >= Math.PI / 2) hit = true;
       }
       f.group.quaternion.setFromAxisAngle(f.axis, f.th);
+      // A medio caer, la copa barre el aire; y los árboles grandes crujen otra vez.
+      if (!f.swept && f.th > 0.45) {
+        f.swept = true;
+        const [tx, ty, tz] = this.where(f, f.x, f.y + f.L, f.z, f.th), [far, pan] = this.g.debris.ear(tx, ty, tz);
+        Sound.swish(f.L, f.leaves.length, far, pan);
+        if (f.L > 9) Sound.giveWay('wood', f.logs.length, far, pan);
+      }
       if (hit) this.land(f);
     }
   }
@@ -185,8 +194,10 @@ class TreeFall {
       }
       for (let i = 0; i < Math.min(6, put.length); i++) { const [X, Y, Z, id] = put[Math.floor(Math.random() * put.length)]; D.dust(X, Y, Z, id); }
     }
-    const P = g.player.pos, far = Math.hypot(f.px - P.x, f.py - P.y, f.pz - P.z);
-    if (far < 48) { Sound.block('break', 'wood'); if (f.leaves.length) Sound.block('break', 'grass'); }
+    // El golpe: cada tronco, según lo deprisa que llega (la punta, más), y las hojas. Sound los junta en uno.
+    for (const [a, b, c, id] of f.logs) { const [qx, qy, qz] = this.where(f, a, b, c, f.th); D.knock(qx, qy, qz, id, 1, Math.min(22, 3 + f.om * (b - f.y + 1))); }
+    for (let i = 0; i < f.leaves.length; i += 4) { const [a, b, c, id] = f.leaves[i], [qx, qy, qz] = this.where(f, a, b, c, f.th); D.knock(qx, qy, qz, id, 0.8, Math.min(16, f.om * (b - f.y + 1))); }
+    { const P = g.player.pos, far = Math.hypot(f.px - P.x, f.py - P.y, f.pz - P.z); g.shake(Math.min(0.12, f.logs.length * 0.006) * Math.max(0, 1 - far / 30), 0.4); }
     this.landed = (this.landed || 0) + 1;
   }
 }

@@ -35,7 +35,7 @@ class Player {
   }
 
   checkLiquids(world) {
-    this.inWater = this.inLava = this.onLadder = false;
+    this.inWater = this.inLava = this.onLadder = this.onIce = false;
     this.flow = null;
     const p = this.pos;
     // Corriente: el agua que corre va hacia donde su nivel es mayor (más lejos del manantial) y cae si debajo hay agua o
@@ -56,7 +56,8 @@ class Player {
         for (let x = Math.floor(p.x - PLAYER_HALF); x <= Math.floor(p.x + PLAYER_HALF); x++) {
           const id = world.get(x, y, z);
           const kind = BLOCKS[id].liquidKind || (world.wetAt(x, y, z) ? 'water' : null);
-          if (kind === 'water') { this.inWater = true; flowAt(x, y, z, id); }
+          if (kind === 'water' && world.iceBox(x, y, z, p.y)) this.onIce = true;   // (de pie en un estanque helado: winter.js)
+          else if (kind === 'water') { this.inWater = true; flowAt(x, y, z, id); }
           else if (kind === 'lava') this.inLava = true;
           else if (BLOCKS[id].climbable) this.onLadder = true;
         }
@@ -97,7 +98,7 @@ class Player {
     if (!this.flying && this.inWater) speed *= PC.swimSpeedFactor;
     if (!this.flying && this.inLava) speed *= PC.swimSpeedFactor * 0.7;
 
-    const accel = (this.onGround || this.flying || liquid) ? 18 : 6;
+    const accel = this.onIce && !this.flying ? 4.5 : (this.onGround || this.flying || liquid) ? 18 : 6;
     const k = Math.min(1, accel * dt);
     this.vel.x += (fx * speed - this.vel.x) * k;
     this.vel.z += (fz * speed - this.vel.z) * k;
@@ -186,7 +187,7 @@ class Player {
     for (let y = Math.floor(minY) - 1; y < Math.ceil(maxY); y++)
       for (let z = Math.floor(minZ); z < Math.ceil(maxZ); z++)
         for (let x = Math.floor(minX); x < Math.ceil(maxX); x++) {
-          const boxes = world.collisionBoxes(x, y, z);
+          const boxes = world.collisionBoxes(x, y, z) || (world.ice && world.iceBox(x, y, z, this.pos.y));
           if (!boxes) continue;
           for (const { b } of boxes) {
             if (maxX > x + b[0] && minX < x + b[3] && maxY > y + b[1] && minY < y + b[4] && maxZ > z + b[2] && minZ < z + b[5]) return true;
@@ -207,7 +208,7 @@ class Player {
     for (let y = Math.floor(minY) - 1; y < Math.ceil(maxY); y++)
       for (let z = Math.floor(minZ); z < Math.ceil(maxZ); z++)
         for (let x = Math.floor(minX); x < Math.ceil(maxX); x++) {
-          const boxes = world.collisionBoxes(x, y, z);
+          const boxes = world.collisionBoxes(x, y, z) || (world.ice && axis === 'y' && d < 0 && world.iceBox(x, y, z, minY - d));   // (el hielo solo para al caer sobre él)
           if (!boxes) continue;
           for (const { b } of boxes) {
             const bx0 = x + b[0], by0 = y + b[1], bz0 = z + b[2], bx1 = x + b[3], by1 = y + b[4], bz1 = z + b[5];
@@ -219,6 +220,7 @@ class Player {
           }
         }
     if (!hit) return;
+    if (axis === 'y' && d < 0) this.landSpeed = Math.max(this.landSpeed || 0, -this.vel.y);
     this.vel[axis] = 0;
     if (axis === 'y' && d < 0) this.onGround = true;
     if (axis !== 'y') this.hitWall = true;

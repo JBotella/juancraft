@@ -91,7 +91,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = Keys.text(text);
   return e;
 }
 
@@ -162,6 +162,13 @@ function updateDelay(id, liquidMode) {
   }
 }
 
+// Direcciones de los rayos del eco (Game.updateEcho): alrededor y hacia arriba, inclinados y en vertical.
+const ECHO_REACH = 32;
+const ECHO_DIRS = [];
+for (const [up, n] of [[0.05, 8], [0.6, 6], [1.8, 5]]) for (let i = 0; i < n; i++) ECHO_DIRS.push(new THREE.Vector3(Math.cos((i + up) * Math.PI * 2 / n), up, Math.sin((i + up) * Math.PI * 2 / n)).normalize());
+ECHO_DIRS.push(new THREE.Vector3(0, 1, 0));
+const ECHO_HARD = { stone: 1, metal: 1, glass: 0.95, wood: 0.7, gravel: 0.65, sand: 0.5, grass: 0.35, snow: 0.3, wool: 0.1, cloth: 0.1 };
+
 // Raycast por voxeles (Amanatides & Woo).
 function raycast(world, o, dir, maxDist) {
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
@@ -217,10 +224,10 @@ function rayBox(o, d, b) {
 }
 
 // Sustituye el color por vértice por la mezcla de luz del sol (r) y luz de bloques (g).
-// seasonal: también las estaciones (seasons.js): solo los bloques sólidos (no el agua ni el cristal).
+// seasonal: también las estaciones (seasons.js): los bloques sólidos (true) y el agua ('agua': el hielo); el cristal, no.
 function patchLighting(mat, uniforms, seasonal) {
   // Distinta clave de programa según las opciones, para que Three recompile al cambiarlas.
-  mat.customProgramCacheKey = () => 'mcrf-' + CONFIG.graphics.animatedTextures + (seasonal ? '-est' : '');
+  mat.customProgramCacheKey = () => 'mcrf-' + CONFIG.graphics.animatedTextures + (seasonal ? (seasonal === 'agua' ? '-agua' : '-est') : '');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSkyLight = uniforms.uSkyLight;
     sh.uniforms.uTime = uniforms.uTime;
@@ -243,7 +250,7 @@ function patchLighting(mat, uniforms, seasonal) {
       sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
       sh.uniforms.uSeaRain = Seasons.uniforms.uSeaRain; sh.uniforms.uSeaRainSize = Seasons.uniforms.uSeaRainSize;
       sh.vertexShader = Seasons.vertex + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + Seasons.vertexMain);
-      sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', Seasons.fragment() + '#include <color_fragment>');
+      sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', (seasonal === 'agua' ? Seasons.ice() : Seasons.fragment()) + '#include <color_fragment>');
     }
     sh.fragmentShader = 'uniform vec3 uSkyLight;\nuniform vec3 uDynTint;\nvarying vec3 vTint;\nvarying float vDyn;\n' + sh.fragmentShader.replace('#include <color_fragment>',
       'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
@@ -274,6 +281,7 @@ const MIST_COLOR = new THREE.Color(0xd8d2d8); // bruma del amanecer
 class Game {
   constructor() {
     this.canvas = $('game');
+    this.autoRes = new AutoRes();
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.autoClear = false;
@@ -304,7 +312,7 @@ class Game {
     this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uDynPos: { value: new THREE.Vector3() }, uDynLight: { value: 0 }, uDynTint: { value: new THREE.Color(1, 1, 1) } };
     this.viewMode = 0; // 0 = primera persona, 1 = tercera por detrás, 2 = tercera de frente
     patchLighting(this.materials.solid, this.lightUniforms, true);
-    patchLighting(this.materials.water, this.lightUniforms);
+    patchLighting(this.materials.water, this.lightUniforms, 'agua');
     patchLighting(this.materials.glass, this.lightUniforms);
 
     // Cristal espejo: refleja una imagen del entorno tomada desde el jugador cada poco tiempo.
@@ -362,6 +370,7 @@ class Game {
     this.buildMode = false;
     this.particles = new Particles(this.scene, Textures.texture, CONFIG.graphics.maxParticles);
     this.weather = new Weather(this.scene);
+    this.winter = new Winter(this);   // hielo, huellas y vaho (winter.js)
     this.mobs = new Mobs(this.scene);
     this.net = new Net(this);
     this.siege = new Siege(this);
@@ -430,7 +439,8 @@ class Game {
     this.bindEvents();
     this.bindMapEvents();
     this.minimap = new Minimap($('minimap'));
-    $('minimap').classList.toggle('hidden', !CONFIG.game.minimap);
+    this.compass = new Compass($('compass'));
+    this.showCorner();
     this.resize();
     this.applyRenderDistance();
   }
@@ -630,7 +640,7 @@ class Game {
     if (ItemHelp.pinned()) { if (el) el.classList.remove('show'); ItemHelp.showPinned(ItemHelp.of(id, this.invWhere().get(itemOf(id)))); return; }
     if (!el || !CONFIG.game.handHints || !id) return;
     const h = ItemHelp.of(id);
-    el.textContent = (h.hint ? h.hint + '  ·  ' : '') + 'F6: cómo se usa';
+    el.textContent = (h.hint ? h.hint + '  ·  ' : '') + Keys.name('handHelp') + ': cómo se usa';
     el.classList.add('show');
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => el.classList.remove('show'), 3500);
@@ -654,7 +664,7 @@ class Game {
 
   toast(text) {
     const el = $('toast');
-    el.textContent = text;
+    el.textContent = Keys.text(text);
     el.classList.add('show');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -849,32 +859,48 @@ class Game {
       if (this.editor) return;
       if (this.inventoryOpen) {
         if (document.activeElement === $('invSearch')) return;
-        if (e.code === 'KeyB' || e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); this.closeInventory(); }
+        if (Keys.resolve(e.code).id === 'inventory' || e.code === 'Escape') { e.preventDefault(); this.closeInventory(); }
         return;
       }
       if (this.mapOpen) {
         if (document.activeElement === $('mapName')) { if (e.key === 'Enter' || e.key === 'Escape') $('mapName').blur(); return; }
-        if (e.code === 'KeyT' || e.code === 'Escape') { e.preventDefault(); this.closeMap(); }
+        if (Keys.resolve(e.code).id === 'map' || e.code === 'Escape') { e.preventDefault(); this.closeMap(); }
         return;
       }
       if (this.chatOpen) return; // se está escribiendo en el chat (ver openChat)
       if (!this.playing) return;
       if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) this.undo(); return; }
+      // La tecla pulsada, traducida a la de siempre de su acción (keys.js): de aquí en adelante, code. Manejando una máquina de
+      // asedio, la del zoom es el zoom aunque se esté en el modo construcción; girar la plantilla, también fuera de él.
+      let K = Keys.resolve(e.code, this.buildMode);
+      if (K.build && this.siege.on && Keys.resolve(e.code).id === 'zoom') K = Keys.resolve(e.code);
+      if (!this.buildMode && (this.stamp || this.tools.mode === 'guide') && Keys.resolve(e.code, true).id === 'turn') K = Keys.resolve(e.code, true);
+      const code = K.code;
+      if (code !== e.code && !e.ctrlKey && !e.metaKey) e.preventDefault();
       // Chat (multijugador): la tecla de debajo de Esc (º en el teclado español).
-      if (e.code === 'Backquote' && this.net.active) { e.preventDefault(); if (!e.repeat) this.openChat(); return; }
-      if (e.code === 'F3') { e.preventDefault(); this.showDebug = !this.showDebug; $('debug').classList.toggle('hidden', !this.showDebug); return; }
+      if (code === 'Backquote' && this.net.active) { e.preventDefault(); if (!e.repeat) this.openChat(); return; }
+      if (code === 'F3') { e.preventDefault(); this.showDebug = !this.showDebug; $('debug').classList.toggle('hidden', !this.showDebug); return; }
       // Modo foto: sin interfaz ni mano. F2: captura de pantalla.
-      if (e.code === 'F4' && !e.altKey) { // mostrar u ocultar el minimapa (se recuerda, como en Opciones)
+      if (code === 'F4' && !e.altKey) { // mostrar u ocultar el minimapa (se recuerda, como en Opciones)
         e.preventDefault();
         if (!e.repeat) { this.changeSetting(SETTINGS_DEF.find((d) => d.key === 'minimap'), !CONFIG.game.minimap); this.toast(CONFIG.game.minimap ? 'Minimapa visible' : 'Minimapa oculto'); }
         return;
       }
-      if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
-      if (e.code === 'F6') { e.preventDefault(); if (!e.repeat) this.toggleHandHelp(); return; }
+      if (code === 'F9') { // la mini brújula, igual
+        e.preventDefault();
+        if (!e.repeat) { this.changeSetting(SETTINGS_DEF.find((d) => d.key === 'compass'), !CONFIG.game.compass); this.toast(CONFIG.game.compass ? 'Brújula visible' : 'Brújula oculta'); }
+        return;
+      }
+      if (code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
+      if (code === 'F7') { e.preventDefault(); if (!e.repeat) this.cycleQuality(); return; }
+      if (code === 'F8') { e.preventDefault(); if (!e.repeat) this.cycleSeason(); return; }
+      if (code === 'F6') { e.preventDefault(); if (!e.repeat) this.toggleHandHelp(); return; }
       if (e.code === 'Escape' && ItemHelp.pinned()) { e.preventDefault(); ItemHelp.hide(); return; }
-      if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
+      if (code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F5'].includes(e.code)) e.preventDefault();
-      this.keys[e.code] = true;
+      if (K.build) { if (!e.repeat) { if (K.id === 'tools') { document.exitPointerLock(); this.openToolsDialog(); } else this.buildKey(code); } return; }
+      this.keys[code] = true;
+      (this.held || (this.held = {}))[e.code] = code;   // (al soltarla, la misma: entre medias puede haber cambiado de modo)
       if (e.repeat) return;
       if (this.playing && this.tools.key(e.code)) return;   // (el pincel de terreno: 1-4 y [ ])
       if (e.code.startsWith('Digit')) {
@@ -883,7 +909,7 @@ class Game {
         else if (this.carts.riding && this.carts.riding.cannon && n >= 1 && n <= 3) this.carts.pickAmmo(n - 1);
         else if (n >= 1 && n <= 9) this.selectSlot(n - 1);
       }
-      switch (e.code) {
+      switch (code) {
         case 'KeyB': case 'KeyE': this.openInventory(); break;
         case 'F5': this.cycleView(); break;
         case 'KeyF':
@@ -907,14 +933,9 @@ class Game {
         case 'KeyY': this.cycleWeather(); break;
         case 'KeyG': this.toggleBuildMode(); break;
         case 'KeyT': this.openMap(); break;
-        case 'KeyZ': case 'KeyX': case 'KeyL': case 'KeyK': case 'KeyC': case 'KeyP': case 'KeyO': case 'KeyU': case 'KeyH': case 'KeyI':
-          if (this.siege.on && e.code === 'KeyZ') break; // manejando una máquina, Z es el zoom
-          if (this.buildMode || ((this.stamp || this.tools.mode === 'guide') && e.code === 'KeyO')) this.buildKey(e.code);
-          else if (e.code === 'KeyC') this.cycleView(); // fuera del modo construcción, C cambia de cámara
-          else if (e.code === 'KeyK') this.cycleCollapse(); // fuera del modo construcción, K cambia los derrumbes
-          break;
+        case 'KeyC': this.cycleView(); break;       // (en el modo construcción, C y K son otra cosa: buildKey)
+        case 'KeyK': this.cycleCollapse(); break;
         case 'Backspace': if (this.tools.exit()) break; if (this.stamp) { this.stamp = null; this.toast('Modo plantilla desactivado'); } break;
-        case 'Tab': if (this.buildMode) { document.exitPointerLock(); this.openToolsDialog(); } break;
         case 'KeyW': case 'ArrowUp': {
           // Doble toque de W: correr.
           const now = performance.now();
@@ -930,7 +951,7 @@ class Game {
         }
       }
     });
-    document.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    document.addEventListener('keyup', (e) => { const h = this.held && this.held[e.code]; this.keys[h === undefined ? e.code : h] = false; });
   }
 
   toggleFly() {
@@ -940,7 +961,18 @@ class Game {
     this.toast(this.player.flying ? 'Modo vuelo activado' : 'Modo vuelo desactivado');
   }
 
-  pixelRatio() { return Math.min(window.devicePixelRatio, 2) * CONFIG.graphics.resolution; }
+  pixelRatio() { return Math.min(window.devicePixelRatio, 2) * CONFIG.graphics.resolution * (this.autoRes ? this.autoRes.scale : 1); }
+  // Resolución automática (autores.js): mira cómo va cada fotograma y, si toca, la cambia al empezar el siguiente (cambiarla
+  // borra la imagen: justo después de dibujar, parpadearía).
+  watchResolution(parts) {
+    if (document.hidden || !this.playing || this.photoMode || performance.now() < (this.stutterSkipUntil || 0)) { this.autoRes.clear(); return; }
+    if (this.autoRes.frame(CONFIG.graphics.autoResolution, parts.total, parts.total - parts.espera)) this.autoResChanged = true;
+  }
+  applyPixelRatio() {
+    this.autoResChanged = false;
+    this.renderer.setPixelRatio(this.pixelRatio());
+    if (this.particles) this.particles.setScale(window.innerHeight * this.renderer.getPixelRatio(), this.camera.fov);
+  }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -979,6 +1011,7 @@ class Game {
     this.carts.reset();
     this.lifts.reset();
     this.debris.reset();
+    this.winter.reset();
     this.treeFall.reset();
     this.blastFx.reset();
     this.tools.setMode(null);   // (sin pincel, guía ni regla en el mundo nuevo)
@@ -1219,8 +1252,42 @@ class Game {
   openControlsDialog() {
     const body = this.openDialog('Controles');
     $('dialog').firstElementChild.classList.add('wide');
-    body.appendChild($('helpTpl').content.cloneNode(true));
-    body.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => this.closeDialog();
+    body.appendChild(el('p', 'dlgNote keysNote', 'Pulsa en una tecla para cambiarla. Las amarillas son las que has cambiado.'));
+    const msg = body.appendChild(el('p', 'dlgNote keysMsg', '')), list = body.appendChild(el('div', 'keysList'));
+    let box = null, waiting = null;
+    const stop = () => { if (waiting) { window.removeEventListener('keydown', waiting.on, true); window.removeEventListener('mousedown', waiting.off, true); waiting = null; } draw(); };
+    const ask = (a, b) => {
+      if (waiting) stop();
+      b = list.querySelector('[data-action="' + a.id + '"]');
+      b.textContent = 'Pulsa una tecla…'; b.classList.add('asking');
+      msg.textContent = '«' + a.label + '»: pulsa la tecla nueva (Esc, dejarla como está).';
+      const on = (e) => {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.repeat) return;
+        const r = e.code === 'Escape' ? { text: '' } : Keys.set(a.id, e.code);
+        stop(); msg.textContent = r.text;
+      };
+      const off = (e) => { if (!(e.target instanceof Element) || e.target !== b) { stop(); msg.textContent = ''; } };
+      waiting = { on, off };
+      window.addEventListener('keydown', on, true); window.addEventListener('mousedown', off, true);
+    };
+    const draw = () => {
+      list.textContent = '';
+      for (const a of KEY_ACTIONS) {
+        if (a.group) { box = list.appendChild(el('div', 'keysGroup')); box.appendChild(el('h3', '', a.group + (a.group === 'Modo construcción' ? ' (' + Keys.name('build') + ')' : ''))); continue; }
+        const row = box.appendChild(el('div', 'keyRow')), b = row.appendChild(el('button', 'mc-btn keyBtn', Keys.names(a.id)));
+        row.insertBefore(el('span', '', a.label), b);
+        b.dataset.action = a.id;
+        b.classList.toggle('mine', Keys.bound.get(a.id) !== a.code);
+        b.onclick = () => ask(a, b);
+      }
+      box = list.appendChild(el('div', 'keysGroup')); box.appendChild(el('h3', '', 'Ratón y otras (fijas)'));
+      for (const [k, t] of FIXED_CONTROLS) { const row = box.appendChild(el('div', 'keyRow')); row.appendChild(el('b', '', k)); row.appendChild(el('span', '', t)); }
+    };
+    draw();
+    const row = body.appendChild(el('div', 'row'));
+    row.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => { if (waiting) stop(); this.closeDialog(); };
+    row.appendChild(el('button', 'mc-btn', 'Teclas de siempre')).onclick = () => { if (waiting) stop(); Keys.resetAll(); draw(); msg.textContent = 'Todas las teclas, como al principio.'; };
   }
 
   confirmDialog(text, okLabel) {
@@ -2030,6 +2097,7 @@ class Game {
       b.onclick = () => { this.optTab = i; this.openOptions(true); };
     });
     for (const d of groups[this.optTab].items) {
+      if (d.type === 'hidden') continue;
       if (d.type === 'quality') { this.qualityRow(pane, d); continue; }
       const row = pane.appendChild(el('label', 'optRow'));
       row.appendChild(el('span', '', d.label));
@@ -2103,17 +2171,27 @@ class Game {
     input.onchange = () => {
       const p = QUALITY_PRESETS[input.value];
       if (!p) return;
-      for (const s of SETTINGS_DEF) {
-        if (!s.key || !(s.key in p.v) || Settings.get(s.path) === p.v[s.key]) continue;
-        Settings.set(s.path, p.v[s.key]);
-        this.applySetting(s.key);
-      }
-      Settings.save();
+      this.applyQuality(p);
       const top = body.scrollTop;
       this.openOptions(true);
       const box = this.qualitySelect.closest('.dlgBody') || this.qualitySelect.parentNode.parentNode;
       box.scrollTop = top;
     };
+  }
+
+  applyQuality(p) {
+    for (const s of SETTINGS_DEF) {
+      if (!s.key || !(s.key in p.v) || Settings.get(s.path) === p.v[s.key]) continue;
+      Settings.set(s.path, p.v[s.key]);
+      this.applySetting(s.key);
+    }
+    Settings.save();
+  }
+  // F7: pasa al siguiente nivel de calidad.
+  cycleQuality() {
+    const p = Settings.nextQuality();
+    this.applyQuality(p);
+    this.toast('Calidad de gráficos: ' + p.name);
   }
 
   applySetting(key) {
@@ -2130,7 +2208,7 @@ class Game {
         this.resize();
         break;
       case 'sound': case 'music': Sound.applyVolumes(); break;
-      case 'resolution': this.renderer.setPixelRatio(this.pixelRatio()); this.resize(); break;
+      case 'resolution': case 'autoRes': this.autoRes.reset(); this.renderer.setPixelRatio(this.pixelRatio()); this.resize(); break;
       case 'smooth': case 'connected': if (this.chunks) this.chunks.rebuildAll(this.player.pos); break;
       case 'anim': for (const m of Object.values(this.materials)) m.needsUpdate = true; break;
       case 'mirror':
@@ -2138,10 +2216,11 @@ class Game {
         this.materials.mirror.needsUpdate = true;
         break;
       case 'mobs': if (this.mobs) this.mobs.setEnabled(CONFIG.mobs.enabled); break;
-      case 'minimap': $('minimap').classList.toggle('hidden', !CONFIG.game.minimap); break;
+      case 'minimap': case 'compass': this.showCorner(); break;
       case 'farTerrain': this.applyRenderDistance(); break;
       case 'lightLevel': setBlockLightCurve(CONFIG.graphics.lightLevel); if (this.chunks) this.chunks.rebuildAll(this.player.pos); break;
       case 'glowLevel': if (this.glows) for (const g of this.glows) g.visible = CONFIG.graphics.glowLevel > 0; break;
+      case 'keys': Keys.load(); break;
       case 'allowFlying': if (!CONFIG.player.allowFlying && this.player) this.player.flying = false; break;
       case 'collapse': this.updateCollapseButton(); break;
     }
@@ -2544,6 +2623,7 @@ class Game {
       const roof = this.world.openSky(ex, ey, ez) ? 1 : 0.35;
       Sound.ambient('rain', snowy ? 0 : this.weather.intensity * roof);
     }
+    this.updateEcho();
     Sound.updateMusic();
     const pl = this.player;
     if (this.playing) {
@@ -2551,7 +2631,7 @@ class Game {
         this.stepAcc += pl.walkDist - this.lastWalk;
         if (this.stepAcc > (pl.sneaking ? 1.1 : 1.6)) {
           this.stepAcc = 0;
-          Sound.block('step', soundMaterial(BLOCKS[this.world.get(Math.floor(pl.pos.x), Math.floor(pl.pos.y - 0.05), Math.floor(pl.pos.z))]));
+          Sound.block('step', pl.onIce ? 'glass' : soundMaterial(BLOCKS[this.world.get(Math.floor(pl.pos.x), Math.floor(pl.pos.y - 0.05), Math.floor(pl.pos.z))]));
         }
       }
       if (pl.inWater && !this.wasInWater && pl.vel.y < -1) { Sound.splash(-pl.vel.y / 16); this.bubbles(pl.pos.x, pl.pos.y + 0.4, pl.pos.z, 14, 0.9); }
@@ -4867,6 +4947,7 @@ class Game {
       }
     }
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (E.kind !== 'show') this.winter.smash(cx, cy, cz, Math.min(40, r + 1));
     Sound.explosion(dist, E.kind === 'show' ? 1.5 : E.kind === 'drill' ? Math.max(3, r) : r);
     // Las grandes: fogonazo, bola de fuego y humo que tapa el cráter mientras se rehace (blastfx.js).
     if (E.kind !== 'show' && E.kind !== 'cut' && E.kind !== 'drill' && r >= BLASTFX.minR && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, !!E.super);
@@ -4923,6 +5004,7 @@ class Game {
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (r >= BLASTFX.minR && !wet && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, r >= 30);
+    this.winter.smash(cx, cy, cz, r + 1);
     Sound.explosion(dist, r);
     this.shake(Math.min(0.35, 0.05 + r * 0.03) * Math.max(0, 1 - dist / (r * 6 + 10)), 0.6);
     if (dist < r * 2 && dist > 0.01) {
@@ -4969,6 +5051,7 @@ class Game {
   frame(now) {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
+    if (this.autoResChanged) this.applyPixelRatio();
     this.frames++;
     this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }
@@ -4986,7 +5069,7 @@ class Game {
       if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
-      this.zooming = !!k.KeyZ && (!this.buildMode || !!this.siege.on);
+      this.zooming = !!k.KeyZ;   // (en el modo construcción, Z no llega aquí: marca una esquina)
       const fovTarget = this.zooming ? CONFIG.player.fov / CONFIG.view.zoomFactor : CONFIG.player.fov + (p.sprinting ? CONFIG.player.sprintFovBoost : 0);
       if (Math.abs(this.camera.fov - fovTarget) > 0.05) {
         this.camera.fov += (fovTarget - this.camera.fov) * Math.min(1, dt * 10);
@@ -5114,6 +5197,7 @@ class Game {
     this.ambient.update(dt);
     this.movers.update(dt);
     this.nature.update(dt, eye);
+    if (CONFIG.game.compass) this.compass.update(this.player.yaw);
     if (this.playing && CONFIG.game.minimap) this.minimap.update(dt, this.world, this.player, this.net.active ? this.net.others() : []);
     // Con el mapa abierto en multijugador, los demás se mueven: se redibuja dos veces por segundo.
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
@@ -5144,6 +5228,7 @@ class Game {
     parts.espera = Math.max(0, parts.total - (t5 - t0));
     P.last = t0;
     this.noteStutter(parts);
+    this.watchResolution(parts);
     for (const [k, v] of Object.entries(parts)) { P.acc[k] = (P.acc[k] || 0) + v; P.max[k] = Math.max(P.max[k] || 0, v); }
     P.n++; P.time += parts.total / 1000;   // segundos reales, no los de la física
     if (P.time >= 1) {
@@ -5384,6 +5469,22 @@ class Game {
   }
   updateSeasonButton() { const b = $('btnSeason'); if (b) b.textContent = 'Estación: ' + SEASON_NAMES[(this.time && this.time.season) || 'auto']; }
 
+  // Eco (Sound.echo): rayos desde la cabeza hacia los lados y hacia arriba, uno por fotograma, para saber si se está en un
+  // sitio cerrado, lo lejos que quedan sus paredes y de qué son (la piedra resuena; la lana, la nieve o las hojas, apenas).
+  updateEcho() {
+    const E = this.echo || (this.echo = { i: 0, n: 0, far: 0, hard: 0, wet: 0, size: 0 });
+    if (CONFIG.audio.echo === false) { if (E.wet) { E.wet = 0; Sound.echo(0, 0); } return; }
+    const r = raycast(this.world, this.player.eye, ECHO_DIRS[E.i], ECHO_REACH);
+    if (r) { E.n++; E.far += r.t; const h = ECHO_HARD[soundMaterial(BLOCKS[r.id])]; E.hard += h === undefined ? 1 : h; }
+    if (++E.i < ECHO_DIRS.length) return;
+    const closed = E.n / E.i, far = E.n ? E.far / E.n : 0, hard = E.n ? E.hard / E.n : 0;
+    // (Con menos de tres cuartos de los rayos parados es un sitio abierto: no hay eco.)
+    E.wet = this.eyeLiquid ? 0 : Math.max(0, Math.min(1, (closed - 0.72) / 0.23)) * hard * hard * Math.max(0, Math.min(1, (far - 1.4) / 5));
+    E.size = far;
+    E.i = E.n = E.far = E.hard = 0;
+    Sound.echo(E.wet, E.size);
+  }
+
   updateEnvironment(dt, eye) {
     this.weather.updateSky(dt);
     const st = this.skyState();
@@ -5402,6 +5503,7 @@ class Game {
     if (this.horizonDirty && this.horizonT <= 0) { this.horizonDirty = false; this.horizonT = 5; this.env.rebuildHorizon(); }
     // Estaciones (seasons.js): cuánto de cada una (al sombreador); en invierno, nieva en vez de llover.
     const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
+    this.winter.update(dt);
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
@@ -6436,6 +6538,11 @@ class Game {
     this.chunks.updateVisibility(p.pos, RENDER_DISTANCES[this.renderDist].d);
   }
 
+  // El minimapa y la brújula de la esquina, según las opciones (body: para que los paneles se aparten; style.css).
+  showCorner() {
+    for (const [id, on, cls] of [['minimap', CONFIG.game.minimap, 'conMinimapa'], ['compass', CONFIG.game.compass, 'conBrujula']]) { $(id).classList.toggle('hidden', !on); document.body.classList.toggle(cls, !!on); }
+  }
+
   togglePhotoMode() {
     this.photoMode = !this.photoMode;
     document.body.classList.toggle('photo', this.photoMode);
@@ -6473,7 +6580,7 @@ class Game {
     this.glLosses = (this.glLosses || 0) + 1;
     const ri = this.drawInfo || {}, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) + ' MB' : '?';
     ErrorLog.report('Tarjeta gráfica perdida (vez ' + this.glLosses + ', a los ' + Math.round((performance.now() - this.startedAt) / 60000) + ' min): ' + this.gpuName +
-      ' · distancia ' + (RENDER_DISTANCES[this.renderDist] || {}).name + ' · resolución ' + CONFIG.graphics.resolution + ' · pantalla ' + innerWidth + 'x' + innerHeight + ' x' + devicePixelRatio +
+      ' · distancia ' + (RENDER_DISTANCES[this.renderDist] || {}).name + ' · resolución ' + CONFIG.graphics.resolution + (this.autoRes.scale < 1 ? ' (automática: ' + Math.round(this.autoRes.scale * 100) + ' %)' : '') + ' · pantalla ' + innerWidth + 'x' + innerHeight + ' x' + devicePixelRatio +
       ' · triángulos ' + (ri.triangles || '?') + ' · llamadas ' + (ri.calls || '?') + ' · memoria ' + mem + ' · reflejos ' + (CONFIG.graphics.mirrorReflections ? 'sí' : 'no') + ' · ' + navigator.userAgent);
     this.toast('La tarjeta gráfica se ha reiniciado: esperando a que vuelva…');
     clearTimeout(this.glTimer);
@@ -6604,6 +6711,7 @@ window.addEventListener('pagehide', () => { try { if (window.__mcrf) window.__mc
 (async function boot() {
   const g = window.__mcrf = (() => {
     Settings.load(); // opciones guardadas por el jugador, encima de config.js
+    Keys.load();     // y sus teclas (keys.js)
     Textures.build();
     return new Game();
   })();

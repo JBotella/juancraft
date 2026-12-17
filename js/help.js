@@ -162,7 +162,7 @@ const ItemHelp = {
     c.style.top = Math.max(8, Math.min(innerHeight - H - 8, rect.top - 6)) + 'px';
   },
   showPinned(h) {
-    const c = this.fill(h, 'F6 o Esc: cerrar');
+    const c = this.fill(h, Keys.name('handHelp') + ' o Esc: cerrar');
     c.className = 'show pinned';
     c.style.left = ''; c.style.top = ''; c.style.right = '';
   },

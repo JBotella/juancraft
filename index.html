@@ -26,15 +26,15 @@
     <div id="siegeHud" class="hidden"></div>
     <div id="targetHud" class="hidden"><div id="targetName"></div><div id="targetBar"><div id="targetFill"></div></div><div id="targetText"></div></div>
     <div id="buildPanel" class="hidden">
-      <div class="bpTitle">Modo construcción (G)</div>
-      <div><b>Z</b> / <b>X</b> esquina 1 / 2</div>
-      <div><b>L</b> rellenar con el bloque de la mano (con una pintura: pintar lo que mira hacia ti)</div>
-      <div><b>K</b> vaciar selección</div>
-      <div><b>C</b> copiar · <b>P</b> pegar · <b>O</b> girar copia</div>
-      <div><b>H</b> drenar agua y lava de la selección</div>
-      <div><b>I</b> guardar / cargar construcciones</div>
-      <div><b>U</b> deshacer</div>
-      <div><b>Tab</b> más: reemplazar, muros, cilindro, esfera, simetría</div>
+      <div class="bpTitle">Modo construcción (<span data-k="build">G</span>)</div>
+      <div><b data-k="selA">Z</b> / <b data-k="selB">X</b> esquina 1 / 2</div>
+      <div><b data-k="fill">L</b> rellenar con el bloque de la mano (con una pintura: pintar lo que mira hacia ti)</div>
+      <div><b data-k="clear">K</b> vaciar selección</div>
+      <div><b data-k="copy">C</b> copiar · <b data-k="paste">P</b> pegar · <b data-k="turn">O</b> girar copia</div>
+      <div><b data-k="drain">H</b> drenar agua y lava de la selección</div>
+      <div><b data-k="builds">I</b> guardar / cargar construcciones</div>
+      <div><b data-k="undo">U</b> deshacer</div>
+      <div><b data-k="tools">Tab</b> más: reemplazar, muros, cilindro, esfera, simetría</div>
       <pre id="buildInfo"></pre>
     </div>
   </div>
@@ -57,12 +57,12 @@
       </div>
       <div class="menuSep">Ajustes rápidos</div>
       <div class="quickGrid">
-        <button id="btnTime" class="mc-btn" title="Tecla N">Hora: Ciclo automático</button>
-        <button id="btnSeason" class="mc-btn" title="Primavera, verano, otoño e invierno: automática (pasan solas) o una fija">Estación: Automática</button>
-        <button id="btnWeather" class="mc-btn" title="Tecla Y">Clima: Variable</button>
-        <button id="btnCollapse" class="mc-btn" title="Lo que se queda colgando en el aire al destruir algo se cae (tecla K)">Derrumbes: No</button>
-        <button id="btnLiquids" class="mc-btn" title="Tecla J">Líquidos: Modernos</button>
-        <button id="btnSound" class="mc-btn" title="Tecla M">Sonido: Efectos y música</button>
+        <button id="btnTime" class="mc-btn" data-ktitle="time">Hora: Ciclo automático</button>
+        <button id="btnSeason" class="mc-btn" title="Primavera, verano, otoño e invierno: automática (pasan solas) o una fija" data-ktitle="season">Estación: Automática</button>
+        <button id="btnWeather" class="mc-btn" data-ktitle="weather">Clima: Variable</button>
+        <button id="btnCollapse" class="mc-btn" title="Lo que se queda colgando en el aire al destruir algo se cae" data-ktitle="collapse">Derrumbes: No</button>
+        <button id="btnLiquids" class="mc-btn" data-ktitle="liquids">Líquidos: Modernos</button>
+        <button id="btnSound" class="mc-btn" data-ktitle="sound">Sonido: Efectos y música</button>
         <button id="btnControls" class="mc-btn">Controles...</button>
       </div>
       <!-- Los abre la ventana "Editores..." -->
@@ -72,23 +72,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Ayuda de los controles: la enseña la ventana "Controles..." del menú de pausa. -->
-  <template id="helpTpl">
-      <div class="help">
-        <div><b>WASD</b> moverse · <b>W W / Q</b> correr</div><div><b>Espacio</b> saltar / nadar</div>
-        <div><b>Ratón izq.</b> romper</div><div><b>Ratón der.</b> colocar</div>
-        <div><b>Rueda / 1-9</b> elegir bloque</div><div><b>Ratón central</b> copiar bloque</div>
-        <div><b>B / E</b> menú de bloques</div><div><b>F</b> distancia de visión</div>
-        <div><b>Doble espacio / V</b> volar</div><div><b>Mayús</b> agacharse / bajar volando</div>
-        <div><b>R</b> reaparecer</div><div><b>Intro</b> fijar aparición</div>
-        <div><b>Clic der.</b> usar puertas, camas...</div><div><b>G</b> herramientas de construcción</div>
-        <div><b>C / F5</b> cambiar cámara · <b>Z</b> zoom (con la distancia a lo que apuntas)</div><div><b>Alt + rueda</b> distancia de cámara</div>
-        <div><b>N</b> hora · <b>Y</b> clima · <b>K</b> derrumbes</div><div><b>J</b> agua y lava · <b>M</b> sonido</div>
-        <div><b>T</b> mapa · <b>F4</b> minimapa · <b>F6</b> cómo se usa</div><div><b>F3</b> depuración · <b>Esc</b> pausa</div>
-        <div><b>F1</b> modo foto · <b>F2</b> captura</div><div><b>I</b> construcciones guardadas (en modo G)</div>
-      </div>
-  </template>
 
   <div id="editor" class="hidden"></div>
 
@@ -111,6 +94,7 @@
   </div>
 
   <canvas id="minimap" class="hidden" width="160" height="160"></canvas>
+  <canvas id="compass" class="hidden" width="144" height="170"></canvas>
   <div id="mapOverlay" class="overlay hidden">
     <div class="mapPanel">
       <div class="mapWrap"><canvas id="mapCanvas"></canvas></div>
@@ -145,6 +129,8 @@
   <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');</script>
   <script src="js/config.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/autores.js"></script>
+  <script src="js/keys.js"></script>
   <script src="js/noise.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/audio.js"></script>
@@ -165,6 +151,7 @@
   <script src="js/saves.js"></script>
   <script src="js/particles.js"></script>
   <script src="js/weather.js"></script>
+  <script src="js/winter.js"></script>
   <script src="js/mobs.js"></script>
   <script src="js/map.js"></script>
   <script src="js/net.js"></script>

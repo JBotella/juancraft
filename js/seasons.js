@@ -70,7 +70,7 @@ const Seasons = {
     const U = this.uniforms;
     if (!world) { this.rainWorld = null; U.uSeaRainSize.value.set(0, 0); return; }
     world.flushRain();
-    if (this.rainWorld === world && this.rainVer === world.rainVer) return;
+    if (this.rainWorld === world && this.rainVer === world.rainVer && this.iceVer === world.iceVer) return;
     const { sx, sz, rainMap } = world;
     let tex = U.uSeaRain.value;
     if (!tex || tex.image.width !== sx || tex.image.height !== sz) {
@@ -79,10 +79,28 @@ const Seasons = {
       tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     }
     const d = tex.image.data;
-    for (let i = 0; i < rainMap.length; i++) { const h = rainMap[i] + 1; d[i * 4] = h & 255; d[i * 4 + 1] = h >> 8; }
+    for (let i = 0; i < rainMap.length; i++) { const h = rainMap[i] + 1; d[i * 4] = h & 255; d[i * 4 + 1] = h >> 8; d[i * 4 + 2] = world.ice && world.ice[i] ? 255 : 0; }   // (y en el azul, si su agua está helada: winter.js)
     tex.needsUpdate = true;
     U.uSeaRainSize.value.set(sx, sz);
-    this.rainWorld = world; this.rainVer = world.rainVer;
+    this.rainWorld = world; this.rainVer = world.rainVer; this.iceVer = world.iceVer;
+  },
+
+  // El hielo de los estanques (winter.js), en el sombreador del agua: la superficie, con la textura del hielo, casi opaca y
+  // con nieve a rodales.
+  ice() {
+    const N = ATLAS_COLS, t = BLOCKS[B.ICE].tex[2], u = (t % N).toFixed(1), v = (N - 1 - Math.floor(t / N)).toFixed(1);
+    return `
+  if (uSeason.w > 0.5 && uSeaRainSize.x > 0.0 && abs(normalize(cross(dFdx(vSeaPos), dFdy(vSeaPos))).y) > 0.9) {
+    vec2 icC = floor(vSeaPos.xz);
+    if (icC.x >= 0.0 && icC.y >= 0.0 && icC.x < uSeaRainSize.x && icC.y < uSeaRainSize.y && texture2D(uSeaRain, (icC + 0.5) / uSeaRainSize).b > 0.5 && seaOpen(vSeaPos.xz, floor(vSeaPos.y - 0.02)) > 0.5) {
+      vec2 icP = floor(vSeaPos.xz * 16.0) / 16.0;
+      vec4 icT = texture2D(map, (vec2(${u}, ${v}) + (floor(fract(vSeaPos.xz) * 16.0) + 0.5) / 16.0) / ${N.toFixed(1)});
+      float icN = sin(icP.x * 0.9 + sin(icP.y * 0.7) * 1.7) + sin(icP.y * 1.1 + sin(icP.x * 0.6) * 1.9) + 0.9 * seaHash(vec3(icP, 3.0));
+      float icS = smoothstep(1.0, 1.5, icN);
+      diffuseColor = vec4(mix(mix(icT.rgb, vec3(0.8, 0.9, 1.0), 0.35), vec3(0.93, 0.95, 0.99), icS), mix(0.9, 1.0, icS));
+    }
+  }
+`;
   },
 
   // El trozo de sombreador: se aplica al color de la textura, antes de la luz. vSeaPos: la posición en el mundo.

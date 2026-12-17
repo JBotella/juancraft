@@ -51,6 +51,7 @@ const CONFIG = {
     allowFlying: true,     // Permitir volar (doble espacio o V).
     fov: 70,               // Campo de visión en grados (50 a 110).
     mouseSensitivity: 1.0, // Sensibilidad del ratón (multiplicador).
+    keys: '',              // Teclas cambiadas en la ventana Controles («acción:tecla», separadas por comas; js/keys.js).
     invertMouseY: false,   // Invertir el eje vertical del ratón.
   },
 
@@ -93,6 +94,7 @@ const CONFIG = {
     treeGrowth: 1,       // Rapidez con que crecen los brotes: 1 = normal (unos 27 min de media) ... 10 = diez veces más rápido.
     treeInstant: false,  // Crecimiento instantáneo: el brote se hace árbol nada más plantarlo (manda sobre treeGrowth).
     plantsGrow: true,    // El cactus y la caña de azúcar crecen (hasta 3 bloques).
+    pondsFreeze: true,         // En invierno, los estanques se hielan (se puede andar por encima; winter.js).
     copperOxidizes: true, // El cobre se va oxidando (verde) con el tiempo.
     fireSpreads: true,     // El fuego se propaga y se apaga solo (false = fuego decorativo, siempre quieto).
     fireBurnsBlocks: true, // El fuego destruye la madera, la lana, las hojas... que quema.
@@ -111,6 +113,7 @@ const CONFIG = {
     musicVolume: 0.35, // Volumen de la música (0 a 1). La tecla M cambia entre todo / solo efectos / silencio.
     ambientVolume: 0.6, // Volumen de los sonidos de ambiente: fuego, lluvia, agua (0 a 1).
     stepVolume: 0.7,   // Volumen de los pasos (0 a 1).
+    echo: true,        // Eco de los efectos en cuevas y salas grandes.
     natureSounds: true, // Pájaros de día; grillos, ranas y búhos de noche (según el bioma). Usan el volumen del ambiente.
   },
 
@@ -125,8 +128,10 @@ const CONFIG = {
 
   graphics: {
     resolution: 1,         // Resolución de dibujo (1 = la de la pantalla; menos = más rápido, más = más nítido).
+    autoResolution: 'no', // Si la tarjeta gráfica no llega, bajar la resolución sola: 'no', 'nitida' (hasta el 75 %) o 'fluida' (hasta el 45 %).
     smoothLighting: true,  // Iluminación suave: esquinas sombreadas y transiciones de luz (false = estilo clásico).
     dynamicLights: true,   // Llevar una antorcha en la mano ilumina alrededor.
+    winterDetails: true,   // Huellas en la nieve y vaho al respirar con frío (winter.js).
     connectedTextures: true, // El cristal se une sin líneas entre bloques iguales.
     animatedTextures: true, // Agua, lava y fuego animados.
     particles: true,        // Partículas (romper bloques, humo, llamas, chispas).
@@ -162,6 +167,7 @@ const CONFIG = {
     autosaveMinutes: 0,        // Minutos entre autoguardados (0 = desactivado).
     renderDistance: 'Normal',  // Distancia inicial: 'Lejana', 'Normal', 'Corta' o 'Mínima'.
     loadLastSave: true,        // Al abrir el juego, cargar la última partida guardada.
+    compass: true,             // Mini brújula en la esquina (también en Opciones y con F9).
     minimap: false,            // Mostrar un minimapa en la esquina (también en Opciones).
     handHints: true,           // Al cambiar de pieza, una línea con cómo se usa encima de la barra rápida (F6: la ayuda entera).
   },
@@ -225,6 +231,7 @@ const CONFIG = {
   fix(c.audio, 'stepVolume', 0, 1);
   fix(c.graphics, 'mirrorResolution', 32, 512, true);
   fix(c.graphics, 'resolution', 0.25, 2);
+  if (!['no', 'nitida', 'fluida'].includes(c.graphics.autoResolution)) c.graphics.autoResolution = 'no';
   if (c.physics.collapseMode === true) c.physics.collapseMode = 'todo';   // por si se pone un sí/no
   if (c.physics.collapseMode === false) c.physics.collapseMode = 'no';
   if (!['no', 'asedio', 'todo'].includes(c.physics.collapseMode)) c.physics.collapseMode = 'no';

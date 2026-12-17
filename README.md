@@ -131,6 +131,9 @@ js/worldgen.js    biomas, árboles, cuevas y pueblos
 js/audio.js       sonido y música generados
 js/particles.js   partículas
 js/weather.js     lluvia y nieve
+js/winter.js      invierno: hielo de los estanques, huellas en la nieve y vaho
+js/keys.js        teclas configurables (ventana Controles)
+js/autores.js     resolución automática
 js/settings.js    ventana de Opciones (guardadas en el navegador)
 js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa

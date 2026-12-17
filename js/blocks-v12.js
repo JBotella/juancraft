@@ -4294,3 +4294,47 @@ const CURB12 = { items: [] };
   }
   ST12.add('Formas', 'Bordillos bajos', CURB12.items, 'Verjas y púas');
 }
+
+// ---------- Caras que parpadeaban ----------
+// Piezas con cajas que comparten una cara en el mismo plano pero pintada distinto (herrajes sobre un marco, traviesas de las
+// vías...): la tarjeta gráfica no sabe cuál poner delante y las va alternando. Aquí la de abajo se mete unas milésimas de
+// bloque (STEP: no se nota) y la última que se dibuja queda delante, como estaba pensado. tools/probar-combinaciones.js lo vigila.
+const FLICKER12 = { STEP: 0.004, done: new WeakMap() };
+FLICKER12.fix = (bs) => {
+  if (!Array.isArray(bs) || bs.length < 2) return bs;
+  const known = FLICKER12.done.get(bs);
+  if (known) return known;
+  const n = bs.length, level = new Uint8Array(n * 6), O = [0, 0, 0], S = [1, 1, 1];
+  const turned = (bx) => (bx.m ? JSON.stringify(bx.m) : '');
+  let any = false;
+  for (let i = n - 2; i >= 0; i--) for (let ax = 0; ax < 3; ax++) {
+    const a = bs[i].b, u = (ax + 1) % 3, v = (ax + 2) % 3, gi = turned(bs[i]);
+    for (const side of [0, 3]) {
+      let used = 0;   // (qué capas tienen ya las de delante con las que choca)
+      for (let j = i + 1; j < n; j++) {
+        const b = bs[j].b;
+        if (Math.abs(a[ax + side] - b[ax + side]) > 1e-6 || gi !== turned(bs[j])) continue;   // (giradas cada una a su manera: no comparten plano)
+        if (Math.min(a[u + 3], b[u + 3]) - Math.max(a[u], b[u]) <= 0.01 || Math.min(a[v + 3], b[v + 3]) - Math.max(a[v], b[v]) <= 0.01) continue;
+        const A = bs[i], Bx = bs[j], oa = A.o || O, ob = Bx.o || O, sa = A.s || S, sb = Bx.s || S;
+        if (A.t === Bx.t && Math.abs(oa[u] - ob[u]) < 1e-6 && Math.abs(oa[v] - ob[v]) < 1e-6 && sa[u] === sb[u] && sa[v] === sb[v]) continue;   // (se pintan igual)
+        used |= 1 << level[j * 6 + ax + side];
+      }
+      let k = 0;
+      while (used & (1 << k)) k++;
+      if (k) { level[i * 6 + ax + side] = k; any = true; }
+    }
+  }
+  let out = bs;
+  if (any) out = bs.map((bx, i) => {
+    let b = null;
+    for (let f = 0; f < 6; f++) if (level[i * 6 + f]) { b = b || bx.b.slice(); const ax = f % 3; b[f] += (f < 3 ? 1 : -1) * Math.min(level[i * 6 + f] * FLICKER12.STEP, (bx.b[ax + 3] - bx.b[ax]) * 0.3); }
+    return b ? Object.assign({}, bx, { b }) : bx;
+  });
+  FLICKER12.done.set(bs, out); FLICKER12.done.set(out, out);
+  return out;
+};
+for (const d of BLOCKS) {
+  if (!d || d.shape !== 'boxes' || !/^(Mirador |Vía|Curva |Cuesta |Desvío|Vagoneta|Cohete )/.test(d.name)) continue;
+  if (d.boxes) d.boxes = FLICKER12.fix(d.boxes);
+  if (d.shapeFn) { const fn = d.shapeFn; d.shapeFn = (get, x, y, z, id, collide) => { const bs = fn(get, x, y, z, id, collide); return collide ? bs : FLICKER12.fix(bs); }; }
+}

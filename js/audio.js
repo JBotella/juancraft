@@ -24,7 +24,7 @@ function soundMaterial(def) {
 }
 
 const Sound = (() => {
-  let ctx = null, master = null, sfx = null, music = null, noiseBuf = null, reverb = null;
+  let ctx = null, master = null, sfx = null, dry = null, music = null, noiseBuf = null, reverb = null;
   let mode = 'todo';
   const loops = {};
   let nextPhrase = 0;
@@ -52,6 +52,7 @@ const Sound = (() => {
     ctx = new AC();
     master = ctx.createGain(); master.connect(ctx.destination);
     sfx = ctx.createGain(); sfx.gain.value = CONFIG.audio.soundVolume; sfx.connect(master);
+    dry = ctx.createGain(); dry.gain.value = CONFIG.audio.soundVolume; dry.connect(master);
     music = ctx.createGain(); music.gain.value = CONFIG.audio.musicVolume; music.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -367,6 +368,16 @@ const Sound = (() => {
     if (n > 6) burst({ type: 'lowpass', f: 260, q: 0.8 }, 1.2 * g, dur, 0.5, out, S.delay);
   }
   let nextCrack = 0;
+  // La copa de un árbol al caer: un soplo de hojas que crece y se corta con el golpe (L: lo alto del árbol).
+  function swish(L, leaves, dist, pan = 0) {
+    if (!ctx || mode === 'silencio' || dist > HITS.reach || !leaves) return;
+    const S = hitShape(2, 1, dist), out = placed(S, pan), t = ctx.currentTime + S.delay, dur = Math.min(1.4, 0.35 + L * 0.05);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; f.Q.value = 0.5;
+    f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + dur);
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.3 * S.gain * Math.min(1, 0.3 + leaves / 80), t + dur * 0.85); g.gain.linearRampToValueAtTime(0, t + dur + 0.1);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random()); src.stop(t + dur + 0.15);
+  }
   // El rumor de fondo mientras cae un derrumbe grande (level, 0-1). Si se deja de llamar (pausa, otro mundo), se apaga solo.
   let rubble = null;
   function rumble(level) {
@@ -380,6 +391,28 @@ const Sound = (() => {
     rubble.gain.cancelScheduledValues(t);
     rubble.gain.setTargetAtTime(Math.min(1, level) * 0.9, t, 0.12);
     rubble.gain.setTargetAtTime(0, t + 0.35, 0.3);
+  }
+
+  // ---------- Eco ----------
+  // En una cueva o una sala grande, los efectos resuenan: se manda parte de ellos a una reverberación. wet (0-1): cuánto;
+  // size: lo lejos que están las paredes (bloques), que decide si es la corta (una sala) o la larga (una cueva, una nave).
+  let rooms = null;
+  function echo(wet, size) {
+    if (!ctx || (!rooms && wet < 0.02)) return;
+    if (!rooms) rooms = [[1.1, 2.6, 3200], [3.4, 2.2, 1700]].map(([secs, fall, cut]) => {
+      const c = ctx.createConvolver(), ir = ctx.createBuffer(2, Math.round(ctx.sampleRate * secs), ctx.sampleRate), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch), pre = Math.round(ctx.sampleRate * (secs > 2 ? 0.045 : 0.012)); for (let i = pre; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, fall); }
+      c.buffer = ir; g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = cut;
+      c.connect(f); f.connect(g); g.connect(master);
+      return { c, g, on: false };
+    });
+    const big = Math.max(0, Math.min(1, (size - 5) / 10)), t = ctx.currentTime;
+    rooms.forEach((r, i) => {
+      const v = wet * (i ? big : 1 - big) * 0.55;
+      if (v > 0.01 && !r.on) { sfx.connect(r.c); r.on = true; }
+      if (v <= 0.01 && r.on && r.g.gain.value < 0.005) { sfx.disconnect(r.c); r.on = false; }   // (sin eco, que no gaste)
+      r.g.gain.setTargetAtTime(v > 0.01 ? v : 0, t, 0.35);
+    });
   }
 
   // Sonidos continuos (fuego, lluvia, agua): un ruido en bucle con el volumen que indique el juego. El del fuego, casi al
@@ -415,7 +448,7 @@ const Sound = (() => {
       else if (name === 'fire') { f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.3; } // fuego: rumor grave, casi nada
       else { f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 0.6; }
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f); f.connect(g); g.connect(sfx);
+      src.connect(f); f.connect(g); g.connect(dry);   // (sin eco: un rumor seguido, resonando, sería un zumbido)
       src.start();
       l = loops[name] = { src, g };
     }
@@ -444,7 +477,7 @@ const Sound = (() => {
   // Volúmenes cambiados desde Opciones.
   function applyVolumes() {
     if (!ctx) return;
-    sfx.gain.value = CONFIG.audio.soundVolume;
+    sfx.gain.value = CONFIG.audio.soundVolume; dry.gain.value = CONFIG.audio.soundVolume;
     applyMode();
   }
 
@@ -557,7 +590,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

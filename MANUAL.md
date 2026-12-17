@@ -96,6 +96,9 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 
 ## 2. Controles
 
+Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en el menú de pausa → *Controles...* (ver
+*Cambiar las teclas*, debajo de la tabla), y allí salen también las del modo construcción.
+
 | Tecla | Acción |
 |---|---|
 | W A S D (o flechas) | Moverse |
@@ -125,9 +128,31 @@ Navegadores probados: Chrome y Edge. Firefox también debería funcionar.
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
 | F4 | Muestra u oculta el minimapa |
 | F6 | Cómo se usa lo que llevas en la mano (otra vez F6, o Esc, la cierra) |
+| F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
+| F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
+| F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
+
+### Mini brújula
+
+En la esquina de arriba a la derecha (a la izquierda del minimapa, si está puesto). La marca amarilla de arriba es hacia donde
+miras y la esfera gira contigo: la aguja roja y la **N** señalan el norte. Debajo, el rumbo en letras y en grados (0° norte,
+90° este, 180° sur, 270° oeste), el mismo que da el F3. Se pone y se quita con **F9** o en *Opciones → Vista → Mini brújula
+en la esquina*; el modo foto (F1) la esconde.
+
+### Cambiar las teclas
+
+En el menú de pausa → *Controles...* está la lista de todas las teclas, también las del **modo construcción** (Z, X, L, K,
+C, P...). Haz clic en una y pulsa la nueva; con **Esc** se deja como estaba.
+
+- Si la nueva ya la usaba otra acción, **se cambian entre sí**: ninguna se queda sin tecla, y te dice cuál ha pasado a cuál.
+- Las del modo construcción van aparte: la misma letra puede hacer una cosa construyendo y otra fuera (como Z, C o K).
+  Solo las de moverse no se pueden repetir en construcción, porque allí también se anda.
+- Las cambiadas salen en amarillo. **Teclas de siempre** las devuelve todas a como estaban.
+- No se pueden elegir Esc, los números, Ctrl, Alt, F11, F12 ni los corchetes. El ratón no se cambia.
+- Se guardan en este navegador, como las demás opciones, y los avisos del juego dicen la tecla que tengas puesta.
 
 ### Menú de bloques
 
@@ -524,8 +549,8 @@ efectos y música, solo efectos o silencio. Los volúmenes están en `config.js`
 El botón **Opciones...** permite cambiar sin tocar `config.js`. Las secciones están en una columna a la
 izquierda; al elegir una, a la derecha salen sus ajustes:
 
-- **Vista:** distancia de visión, campo de visión y minimapa.
-- **Controles:** sensibilidad e inversión del ratón.
+- **Vista:** distancia de visión, campo de visión, minimapa y mini brújula.
+- **Controles:** sensibilidad e inversión del ratón. (Las teclas, en el menú de pausa → *Controles...*)
 - **Movimiento:** velocidades de andar, correr, volar y volar rápido; altura del salto, subir andando
   (escalón), gravedad, velocidad nadando, efecto de vista al correr y permitir volar.
 - **Construir:** alcance, rotura instantánea, rapidez al romper y pausa entre golpes.
@@ -1444,6 +1469,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `sandFalls` | true | La arena y la grava caen si no tienen nada debajo. |
 | `grassGrows` | true | La tierra al sol se convierte en hierba y la hierba tapada vuelve a ser tierra. |
 | `saplingsGrow` | true | Los brotes plantados al sol se convierten en árboles (ver *Brotes de cada árbol*). |
+| `pondsFreeze` | true | En invierno, los estanques se hielan y se puede andar por encima (ver *Estaciones del año*). |
 | `treeInstant` | false | Crecimiento instantáneo: el brote se hace árbol nada más plantarlo (si cabe y le da el cielo). Manda sobre `treeGrowth`: en *Opciones*, mientras está marcado, el deslizador de rapidez está desactivado. |
 | `treeGrowth` | 1 | Rapidez de crecimiento de los brotes, de 1 (normal, unos 27 min de media) a 10 (diez veces más rápido). También en *Opciones → Reglas del mundo*. |
 | `plantsGrow` | true | El cactus y la caña de azúcar crecen hasta 3 bloques. |
@@ -1476,6 +1502,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 |---|---|---|
 | `soundVolume` | 0.8 | Volumen de los efectos (0 a 1). |
 | `musicVolume` | 0.35 | Volumen de la música (0 a 1). |
+| `echo` | true | Eco de los efectos en cuevas y salas grandes. |
 | `natureSounds` | true | Pájaros de día y grillos, ranas y búhos de noche, según el bioma. Suenan con el volumen del ambiente (`ambientVolume`). |
 
 ### 5.6d Gráficos — `graphics`
@@ -1490,6 +1517,8 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `mirrorResolution` | 128 | Nitidez del reflejo: 64, 128 o 256 (más nítido = más lento). |
 | `fireflies` | true | Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales. |
 | `fallingLeaves` | true | Hojas que caen de los árboles (pétalos en el cerezal), más con viento y tormenta. Necesita `particles`. |
+| `winterDetails` | true | Huellas en la nieve y vaho al respirar con frío. |
+| `autoResolution` | `'no'` | Resolución automática: `'no'`, `'nitida'` (baja poco) o `'fluida'` (baja lo que haga falta). |
 | `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera. |
 
 ### 5.6e Animales — `mobs`
@@ -1515,6 +1544,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `autosaveMinutes` | 3 | Minutos entre autoguardados. 0 = desactivado (tendrás que guardar a mano). |
 | `renderDistance` | `'Normal'` | Distancia de visión inicial: `'Total'` (todo el mundo con los bloques de verdad: pesa, y en mundos grandes, mucho), `'Lejana'` (256), `'Normal'` (128), `'Corta'` (64) o `'Mínima'` (32). Durante el juego se cambia con F. |
 | `loadLastSave` | true | Al abrir, cargar la última partida. Con `false` se crea un mundo nuevo cada vez. |
+| `compass` | true | Mini brújula en la esquina superior derecha (F9). |
 | `minimap` | false | Minimapa en la esquina superior derecha. |
 
 ### 5.8 Servidor (en `jugar.bat`)
@@ -1676,11 +1706,13 @@ Para cambios que no están en `config.js`:
 | Dibujo de las texturas | `js\textures.js` |
 | Forma del terreno, árboles, cuevas y minerales | `js\world.js`, función `generate()` |
 | Distancias de visión disponibles | `js\game.js`, `RENDER_DISTANCES` |
-| Teclas | `js\game.js`, función `bindEvents()` |
+| Teclas | La lista, con su nombre y la de siempre: `js\keys.js`, `KEY_ACTIONS`; lo que hace cada una: `js\game.js`, `bindEvents()` y `buildKey()` |
+| Resolución automática | `js\autores.js`, constantes `AUTO_RES` |
 | Física del personaje | `js\player.js` |
 | Bloques nuevos (maderas, piedras, plantas, adornos, chimeneas…) y sus texturas | `js\blocks-modern.js` (añadir siempre **al final**) |
 | Biomas, árboles, cuevas y pueblos | `js\worldgen.js` |
 | Lluvia y nieve | `js\weather.js` |
+| Hielo de los estanques, huellas y vaho | `js\winter.js`, constantes `WINTER` |
 | Sonidos y música | `js\audio.js` |
 | Partículas | `js\particles.js` |
 | Fuego, TNT, lámparas, camas y carteles | `js\game.js` (`fireTick`, `explode`, `powered`, `sleep`, `editSign`) |
@@ -1776,7 +1808,11 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 ### Funciones al estilo OptiFine
 OptiFine es un mod de Minecraft Java y no se puede instalar en JuanCraft; estas funciones están hechas dentro del juego:
 
-- **Calidad de gráficos** (*Opciones > Gráficos*): Baja, Media, Alta y Ultra, o Personalizada.
+- **Calidad de gráficos** (*Opciones > Gráficos*): Baja, Media, Alta, Ultra y Automática, o Personalizada. Con **F7** se cambia mientras juegas.
+- **Resolución automática** (*Opciones > Gráficos > Bajar la resolución sola si no va fluido*; al principio, *No*): si la tarjeta gráfica no llega,
+  baja un poco la resolución hasta que el juego va fino, y la vuelve a subir cuando sobra. Se elige si puede bajar
+  solo hasta el 75 % (más nítido) o hasta el 45 % (más fluido). Nunca pasa de la que tengas puesta en *Resolución*. Si lo que va lento es el procesador, no la toca
+  (no serviría de nada). El nivel **Automática** es Ultra con esto puesto, hasta el 45 %.
 - **Resolución** ajustable, del 50 % al 150 %.
 - **Cristal unido**: el cristal y los paneles se conectan sin líneas entre bloques iguales.
 - **Zoom**: mantén **Z** (fuera del modo construcción).
@@ -2286,11 +2322,14 @@ donde miras y cae entero, cada vez más deprisa. Al llegar al suelo, el tronco s
 pueden recoger) y las hojas se deshacen en pedazos. Lo de debajo del corte (el tocón) se queda; si cae contra una
 cuesta, se apoya en ella.
 
+Suena según su tamaño: cruje al empezar a vencerse (los grandes, más rato y más grave, y otra vez a media caída), la copa
+barre el aire y el golpe es más fuerte cuanto más tronco y más deprisa llega. Se oye por el lado donde está.
+
 No cae nada si el tronco es parte de una construcción (toca tablones, piedra, cristal...) ni si sigue sujeto por otro
 lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la caída y el tronco tumbado). Se quita en
 *Opciones → Reglas del mundo → Los árboles caen al talarlos*.
 
-### Estaciones del año (menú de pausa → *Estación*)
+### Estaciones del año (tecla F8 o menú de pausa → *Estación*)
 
 | Estación | Cómo se ve |
 |---|---|
@@ -2303,6 +2342,26 @@ Con **Automática**, pasan solas: cada estación dura los días de juego que dig
 cada estación* (3 al principio), y se funde poco a poco con la siguiente. Los mundos de antes empiezan en primavera.
 El mundo no cambia: es solo cómo se ve (la nieve no son bloques), así que se puede cambiar de estación cuando se quiera.
 La estación y el día en que va el mundo se guardan con la partida, y en red todos ven la del anfitrión.
+
+En **invierno**, además:
+
+- **Estanques helados:** el agua quieta a cielo abierto se hiela si el estanque es de hasta 800 bloques de superficie
+  (fuentes, estanques, fosos pequeños). El mar, los lagos, los ríos y el agua que corre, no; ni bajo techo, ni junto a una
+  antorcha u otra luz que dé calor. Se puede **andar por encima** (resbala un poco). Se **rompe** si caes fuerte sobre él
+  (desde unos 3 bloques), con una explosión cerca o con una barca, y en menos de un minuto se vuelve a helar. Por debajo no
+  hace de techo: se puede salir nadando.
+- **Huellas** en la nieve: las tuyas y las de los animales cercanos. Se borran en algo más de minuto y medio (nevando, antes).
+- **Vaho** al respirar, tú y los animales, si hace frío y estás a cielo abierto y lejos de una fuente de calor.
+
+Todo es de ver y pisar: no cambia bloques ni se guarda. Se quita en *Opciones → Reglas del mundo → En invierno, los estanques
+se hielan* y en *Opciones → Gráficos → Huellas en la nieve y vaho con el frío* (la calidad *Baja* quita lo segundo).
+
+### Eco en cuevas y salas grandes
+
+En un sitio cerrado, las explosiones, los golpes, los pasos y demás efectos resuenan. Cuanto más grande, más largo es el eco
+(una habitación, apenas; una catedral o una cueva, bastante), y depende de las paredes: la piedra y el metal resuenan; la
+madera, menos; la lana, la nieve y las hojas, casi nada. Al aire libre no hay. La música y los rumores seguidos (lluvia,
+fuego, agua) no llevan eco. Se quita en *Opciones → Sonido → Eco en cuevas y salas grandes*.
 
 ### Vías y vagonetas (pestaña *Vías*)
 

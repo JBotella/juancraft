@@ -14,11 +14,13 @@ const SETTINGS_DEF = [
   { key: 'zoomFactor', path: ['view', 'zoomFactor'], label: 'Zoom (mantener Z)', type: 'range', min: 2, max: 10, step: 0.5, unit: '×' },
   { key: 'zoomRange', path: ['view', 'zoomRange'], label: 'Con el zoom, la distancia a lo que apuntas', type: 'check' },
   { key: 'minimap', path: ['game', 'minimap'], label: 'Minimapa en la esquina (F4)', type: 'check' },
+  { key: 'compass', path: ['game', 'compass'], label: 'Mini brújula en la esquina (F9)', type: 'check' },
   { key: 'handHints', path: ['game', 'handHints'], label: 'Al cambiar de pieza, cómo se usa (F6: la ayuda entera)', type: 'check' },
   { key: 'farTerrain', path: ['graphics', 'farTerrain'], label: 'Horizonte lejano (ver más lejos)', type: 'check' },
   { group: 'Controles' },
   { key: 'mouse', path: ['player', 'mouseSensitivity'], label: 'Sensibilidad del ratón', type: 'range', min: 0.2, max: 3, step: 0.1 },
   { key: 'invertY', path: ['player', 'invertMouseY'], label: 'Invertir el ratón (arriba/abajo)', type: 'check' },
+  { key: 'keys', path: ['player', 'keys'], type: 'hidden' },   // (se cambian en la ventana Controles: keys.js)
   { group: 'Movimiento' },
   { key: 'walkSpeed', path: ['player', 'walkSpeed'], label: 'Velocidad andando', type: 'range', min: 1, max: 30, step: 0.5, unit: ' bloques/s' },
   { key: 'sprintSpeed', path: ['player', 'sprintSpeed'], label: 'Velocidad corriendo', type: 'range', min: 1, max: 50, step: 0.5, unit: ' bloques/s' },
@@ -57,16 +59,20 @@ const SETTINGS_DEF = [
   // disabledBy: esta opción no se puede tocar mientras la otra esté marcada (el instantáneo manda sobre la rapidez).
   { key: 'treeGrowth', path: ['physics', 'treeGrowth'], label: 'Rapidez de crecimiento de los árboles', type: 'range', min: 1, max: 10, step: 1, unit: '×', disabledBy: 'treeInstant' },
   { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus y caña crecen', type: 'check' },
+  { key: 'ponds', path: ['physics', 'pondsFreeze'], label: 'En invierno, los estanques se hielan', type: 'check' },
   { key: 'copper', path: ['physics', 'copperOxidizes'], label: 'El cobre se oxida', type: 'check' },
   { group: 'Sonido' },
   { key: 'sound', path: ['audio', 'soundVolume'], label: 'Volumen de efectos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'music', path: ['audio', 'musicVolume'], label: 'Volumen de la música', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'steps', path: ['audio', 'stepVolume'], label: 'Volumen de los pasos', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
   { key: 'ambient', path: ['audio', 'ambientVolume'], label: 'Volumen del ambiente (fuego, lluvia, agua, naturaleza)', type: 'range', min: 0, max: 1, step: 0.05, pct: true },
+  { key: 'echo', path: ['audio', 'echo'], label: 'Eco en cuevas y salas grandes', type: 'check' },
   { key: 'natureSounds', path: ['audio', 'natureSounds'], label: 'Sonidos de la naturaleza (pájaros, grillos, ranas, búhos)', type: 'check' },
   { group: 'Gráficos' },
   { type: 'quality', label: 'Calidad de gráficos' },
   { key: 'resolution', path: ['graphics', 'resolution'], label: 'Resolución', type: 'range', min: 0.5, max: 1.5, step: 0.05, pct: true },
+  { key: 'autoRes', path: ['graphics', 'autoResolution'], label: 'Bajar la resolución sola si no va fluido', type: 'select',
+    options: [['no', 'No (siempre la elegida)'], ['nitida', 'Sí, sin bajar mucho (hasta el 75 %)'], ['fluida', 'Sí, lo que haga falta (hasta el 45 %)']] },
   { key: 'smooth', path: ['graphics', 'smoothLighting'], label: 'Iluminación suave', type: 'check' },
   { key: 'connected', path: ['graphics', 'connectedTextures'], label: 'Cristal unido (sin líneas entre bloques)', type: 'check' },
   { key: 'dynamic', path: ['graphics', 'dynamicLights'], label: 'Luz dinámica (antorcha en la mano)', type: 'check' },
@@ -79,6 +85,7 @@ const SETTINGS_DEF = [
   { key: 'mirror', path: ['graphics', 'mirrorReflections'], label: 'Reflejos del cristal espejo', type: 'check' },
   { key: 'fireflies', path: ['graphics', 'fireflies'], label: 'Luciérnagas de noche', type: 'check' },
   { key: 'fallingLeaves', path: ['graphics', 'fallingLeaves'], label: 'Hojas y pétalos que caen', type: 'check' },
+  { key: 'winterDetails', path: ['graphics', 'winterDetails'], label: 'Huellas en la nieve y vaho con el frío', type: 'check' },
   { key: 'rainbow', path: ['graphics', 'rainbow'], label: 'Arcoíris al acabar de llover', type: 'check' },
   { group: 'Mundo' },
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Animales', type: 'check' },
@@ -89,10 +96,12 @@ const SETTINGS_DEF = [
 // Calidad de gráficos: cada nivel fija estas opciones de golpe. No se guarda aparte: el selector enseña el nivel
 // que coincide con las opciones actuales, o "Personalizada" si no coincide ninguno.
 const QUALITY_PRESETS = {
-  baja: { name: 'Baja', v: { renderDistance: 'Corta', farTerrain: false, resolution: 0.7, smooth: false, anim: false, particles: false, glowLevel: 0, clouds: 'planas', morningFog: false, mirror: false, fireflies: false, fallingLeaves: false } },
-  media: { name: 'Media', v: { renderDistance: 'Normal', farTerrain: true, resolution: 0.85, smooth: true, anim: true, particles: true, glowLevel: 0.15, clouds: 'planas', morningFog: false, mirror: false } },
-  alta: { name: 'Alta', v: { renderDistance: 'Normal', farTerrain: true, resolution: 1, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },
-  ultra: { name: 'Ultra', v: { renderDistance: 'Lejana', farTerrain: true, resolution: 1.25, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true } },
+  baja: { name: 'Baja', v: { autoRes: 'no', renderDistance: 'Corta', farTerrain: false, resolution: 0.7, smooth: false, anim: false, particles: false, glowLevel: 0, clouds: 'planas', morningFog: false, mirror: false, fireflies: false, fallingLeaves: false, winterDetails: false } },
+  media: { name: 'Media', v: { autoRes: 'no', renderDistance: 'Normal', farTerrain: true, resolution: 0.85, smooth: true, anim: true, particles: true, glowLevel: 0.15, clouds: 'planas', morningFog: false, mirror: false, fireflies: true, fallingLeaves: true, winterDetails: true } },
+  alta: { name: 'Alta', v: { autoRes: 'no', renderDistance: 'Normal', farTerrain: true, resolution: 1, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true, fireflies: true, fallingLeaves: true, winterDetails: true } },
+  ultra: { name: 'Ultra', v: { autoRes: 'no', renderDistance: 'Lejana', farTerrain: true, resolution: 1.25, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true, fireflies: true, fallingLeaves: true, winterDetails: true } },
+  // (Como Ultra, pero la resolución baja sola cuando la tarjeta gráfica no llega, y vuelve a subir cuando sobra: autores.js.)
+  auto: { name: 'Automática', v: { autoRes: 'fluida', renderDistance: 'Lejana', farTerrain: true, resolution: 1.25, smooth: true, anim: true, particles: true, glowLevel: 0.3, clouds: '3d', morningFog: true, mirror: true, fireflies: true, fallingLeaves: true, winterDetails: true } },
 };
 
 const Settings = {
@@ -117,6 +126,24 @@ const Settings = {
     for (const [id, p] of Object.entries(QUALITY_PRESETS))
       if (SETTINGS_DEF.every((d) => !d.key || !(d.key in p.v) || this.get(d.path) === p.v[d.key])) return id;
     return '';
+  },
+
+  // Siguiente nivel para la tecla F7: { name, v }. Si lo que hay es una mezcla propia (Personalizada), se recuerda antes de
+  // cambiarla, y sale otra vez al dar la vuelta (después de Automática): así no se pierde.
+  CUSTOM_KEY: 'mcrf.customQuality',
+  nextQuality() {
+    const ids = Object.keys(QUALITY_PRESETS), now = this.qualityNow();
+    if (!now) {
+      const v = {};
+      for (const d of SETTINGS_DEF) if (d.key && d.key in QUALITY_PRESETS.baja.v) v[d.key] = this.get(d.path);
+      try { localStorage.setItem(this.CUSTOM_KEY, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ }
+      return QUALITY_PRESETS[ids[0]];
+    }
+    const i = ids.indexOf(now) + 1;
+    if (i < ids.length) return QUALITY_PRESETS[ids[i]];
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(this.CUSTOM_KEY)); } catch (e) { v = null; }
+    return v && typeof v === 'object' ? { name: 'Personalizada', v } : QUALITY_PRESETS[ids[0]];
   },
 
   // Lo que difiere de config.js (solo eso se guarda).
