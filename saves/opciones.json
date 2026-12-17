@@ -1,5 +1,6 @@
 {
   "renderDistance": "Lejana",
+  "compass": false,
   "flySprintSpeed": 25,
   "instantBreak": true,
   "tntPower": 5,
@@ -8,6 +9,7 @@
   "treeInstant": true,
   "sound": 0.35,
   "resolution": 1.25,
+  "autoRes": "fluida",
   "dynamic": false,
   "lightLevel": "normal",
   "mobs": false

@@ -860,3 +860,267 @@
 
 [10/12/2026, 17:30:23] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
 
+[10/12/2026, 17:59:59] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[10/12/2026, 18:24:46] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[10/12/2026, 18:56:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[10/12/2026, 18:59:06] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:01:47] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:05:10] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:08:24] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:09:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:13:46] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:24:36] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:36:08] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 18:54:27] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[12/12/2026, 19:34:04] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 9:55:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:00:46] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:06:34] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:08:40] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:19:30] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:23:01] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 10:28:36] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 11:32:19] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 11:39:51] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 11:44:28] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 11:48:07] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 11:49:57] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:03:42] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:05:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:11:57] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:13:12] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:22:17] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 12:59:29] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 13:02:43] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 13:03:52] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 13:25:06] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 14:32:23] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 14:57:50] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 14:59:35] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 15:03:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 15:07:05] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 15:09:24] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 15:16:31] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 18:17:33] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 18:23:08] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[14/12/2026, 21:33:42] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:07:26] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:22:39] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:29:33] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:33:16] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:35:01] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:40:40] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:43:29] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 9:45:33] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 11:38:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 11:41:22] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 11:45:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 14:58:58] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:07:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:12:29] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:20:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:39:10] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:41:05] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:42:19] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 15:44:58] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 16:11:43] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 16:44:37] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 17:48:31] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 18:03:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 18:06:19] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 18:07:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[15/12/2026, 18:14:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 8:47:03] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 8:49:55] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 8:55:41] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 9:00:58] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 9:02:11] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 9:22:46] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 9:26:49] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:06:13] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:16:07] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:22:42] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:29:20] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:33:47] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:36:55] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:52:46] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 12:59:17] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 13:33:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 13:44:40] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:01:43] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:09:35] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:11:01] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:43:33] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:48:43] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 15:55:26] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 16:10:11] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 16:19:19] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 16:25:28] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 17:35:36] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 18:17:24] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 18:22:57] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 18:29:11] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 18:36:59] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[16/12/2026, 18:38:09] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 9:41:30] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 9:48:57] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:00:19] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:03:48] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:10:00] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:23:20] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:35:09] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:40:11] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:43:54] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:50:27] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:52:02] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 10:53:33] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:08:21] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:11:09] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:15:02] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:16:57] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:18:03] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 11:56:52] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 12:56:07] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 14:58:52] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:05:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:17:45] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:26:01] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:31:44] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:37:06] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 15:52:17] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 16:17:21] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 16:20:15] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 16:44:40] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+
+[17/12/2026, 17:30:51] ResizeObserver loop completed with undelivered notifications. (http://localhost:8080/:0)
+

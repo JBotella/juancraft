@@ -1,43 +1,34 @@
 Registro de tirones de Juancraft: cada fotograma que tardó más de 33 ms (se nota como un tirón).
-Desde: 10/12/2026, 17:53:12 · 3.0 minutos · 10618 fotogramas medidos
+Desde: 17/12/2026, 18:36:25 · 0.7 minutos · 2289 fotogramas medidos
 Tarjeta gráfica: ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)
 Pantalla: 1350 x 761 (x1), resolución de dibujo 1.25 · procesadores: 12 · hilos de mallas: 4
 Distancia de visión: Lejana · iluminación suave sí · luz en la mano no · partículas sí · nubes 3d · horizonte lejano sí · reflejos sí
 Mundo: 512 x 256 x 512 · navegador: AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
 
-RESUMEN: 26 tirones · por causa: espera 24, limpieza de memoria 2 · el peor: 84 ms a las 17:55:44 (espera)
+RESUMEN: 21 tirones · por causa: espera 19, limpieza de memoria 2 · el peor: 161 ms a las 18:36:31 (limpieza de memoria)
 
 hora        ms  causa               lógica    red trozos dibujo espera   pendientes/en hilos  triángulos llamadas  memoria  posición
-17:53:27    34  espera                   0      0      0      5     29   0/0                    1385 mil      447   989 MB  337, 35, 300
-17:53:33    34  espera                   0      0      0      4     29   0/0                    1686 mil      421  1029 MB  299, 35, 296
-17:53:34    34  espera                   0      0      0      3     31   0/0                    1653 mil      404  1027 MB  296, 35, 296
-17:54:17    33  espera                   1      0      0      7     26   0/0                    1621 mil      454  1063 MB  337, 36, 277
-17:54:20    33  espera                   0      0      0      2     31   0/0                     132 mil       83  1060 MB  334, 39, 282
-17:54:46    34  espera (en menú de pausa)     0      0      0      5     29   0/0                    1658 mil      428  1096 MB  312, 52, 254
-17:54:46    34  espera (en menú de pausa)     0      0      0      5     29   0/0                    1658 mil      428  1098 MB  312, 52, 254
-17:54:49    34  espera (en menú de pausa)     0      0      0      5     29   0/0                    1658 mil      428  1111 MB  312, 52, 254
-17:54:52    46  limpieza de memoria (en menú de pausa)     0      0      0      3     43   0/0                    1658 mil      428   390 MB  312, 52, 254
-17:54:52    34  espera (en menú de pausa)     0      0      0      4     31   0/0                    1658 mil      428   391 MB  312, 52, 254
-17:54:53    33  espera (en menú de pausa)     0      0      0      3     31   0/0                    1658 mil      428   392 MB  312, 52, 254
-17:55:09    33  espera (en menú de pausa)     0      0      0      4     29   0/0                    1658 mil      428   395 MB  312, 52, 254
-17:55:15    35  espera (en menú de pausa)     0      0      0      4     31   0/0                    1658 mil      428   396 MB  312, 52, 254
-17:55:15    33  espera (en menú de pausa)     0      0      0      6     27   0/0                    1658 mil      428   397 MB  312, 52, 254
-17:55:24    42  espera (en inventario)     0      0      0      3     39   0/0                    1282 mil      284   406 MB  253, 52, 317
-17:55:25    34  espera (en inventario)     0      0      0      3     31   0/0                    1316 mil      290   410 MB  253, 52, 317
-17:55:26    33  espera (en inventario)     0      0      0      3     30   0/0                    1316 mil      290   410 MB  253, 52, 317
-17:55:27    33  espera                   1      0      0      5     27   0/0                    1198 mil      292   413 MB  251, 52, 318
-17:55:36    34  espera                   0      0      0      2     31   0/0                    1217 mil      294   419 MB  251, 52, 318
-17:55:43    34  espera                   0      0      0      5     29   0/0                    1531 mil      409   432 MB  249, 52, 256
-17:55:44    84  espera                   5      0      0      6     73   396/12                 1558 mil      529   404 MB  249, 52, 240
-17:55:44    37  espera                   1      1      0      7     28   369/12                 1579 mil      554   402 MB  249, 52, 239
-17:55:45    33  espera                   1      0      5     11     17   140/12                 1529 mil      660   445 MB  249, 52, 236  · 66015 trozos marcados (agua 0, bloques 5284, luz 5131, herramientas 1)
-17:55:50    33  espera                   0      0      0      6     27   0/0                    1507 mil      633   463 MB  249, 51, 236
-17:55:58    33  espera                   0      3      2      4     25   6/12                   1586 mil      427   403 MB  253, 51, 257  · 99996 trozos marcados (agua 0, bloques 24652, luz 24652)
-17:55:59    33  limpieza de memoria      0      2      3      4     24   1/12                   1591 mil      414   433 MB  260, 61, 261  · 97394 trozos marcados (agua 0, bloques 23486, luz 23486)
-
-Cada minuto: fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó (sin menús).
-  17:53   media  59 fps   peor segundo  23 fps     3 tirones   jugando  95 %
-  17:54   media  60 fps   peor segundo  58 fps    10 tirones   jugando  38 %
+18:36:31   161  limpieza de memoria (en menú de pausa)     1      0      6      6    149   0/12                   2445 mil      727   979 MB  351, 33, 119
+18:36:31    43  espera                   1      0      5      6     32   0/12                   2461 mil      741   993 MB  351, 33, 119
+18:36:32    33  espera                   1      0      6      6     21   0/12                   2327 mil      792  1009 MB  351, 33, 119
+18:36:32    42  espera                   1      0      6      6     30   0/11                   2333 mil      793  1009 MB  351, 33, 119
+18:36:35    34  espera                   1      0      6      7     20   0/12                   1735 mil      902  1032 MB  350, 33, 121
+18:36:37    33  espera                   1      0      6      9     17   0/4                    1864 mil     1081  1063 MB  350, 33, 121
+18:36:37    33  espera                   1      0      6     10     17   0/11                   1886 mil     1104  1068 MB  350, 33, 121
+18:36:38    34  limpieza de memoria      1      0      6      6     20   0/6                    1934 mil     1158  1056 MB  350, 33, 121
+18:36:39    33  espera                   1      0      6      8     19   0/10                   1844 mil     1193  1064 MB  350, 33, 121
+18:36:45    33  espera                   1      0      0     12     21   0/0                    1820 mil     1340  1098 MB  350, 33, 121
+18:36:46    43  espera (en inventario)     1      0      0      7     35   0/0                    1820 mil     1340  1103 MB  350, 33, 121
+18:36:46    47  espera (en inventario)     0      0      0      9     38   0/0                    1820 mil     1340  1107 MB  350, 33, 121
+18:36:46    34  espera (en inventario)     0      0      0      8     25   0/0                    1820 mil     1340  1111 MB  350, 33, 121
+18:36:47    34  espera (en inventario)     1      0      0     10     23   0/0                    1820 mil     1340  1104 MB  350, 33, 121
+18:36:49    33  espera (en menú de pausa)     0      0      0     11     21   0/0                    1820 mil     1340  1108 MB  350, 33, 121
+18:36:52    33  espera (en ventana «Opciones»)     1      0      0     10     23   0/0                    1820 mil     1340  1095 MB  350, 33, 121
+18:36:53    34  espera (en ventana «Opciones»)     0      0      0      9     24   0/0                    1820 mil     1340  1097 MB  350, 33, 121
+18:36:54    34  espera (en menú de pausa)     0      0      0     10     23   0/0                    1820 mil     1340  1098 MB  350, 33, 121
+18:36:55    33  espera                   1      0      0     10     22   0/0                    1820 mil     1340  1101 MB  350, 33, 121
+18:36:59    33  espera                   1      0      0      9     23   0/0                    1812 mil     1336  1105 MB  350, 33, 121
+18:37:06    50  espera (en menú de pausa)     0      0      0     12     37   0/0                    1811 mil     1332  1113 MB  350, 33, 121
 
 Las causas (lo que más tardó en ese fotograma, como en F3):
   trozos: construir las mallas del mundo (al moverte o al cambiar bloques). Ayuda bajar la distancia de visión.
