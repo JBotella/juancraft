@@ -23,6 +23,12 @@ const HELP_EXTRA = [
     'Cerca de una campana, da las horas.'], 'Clic con otro: tamaño · sin él: luz'],
   [/^Reloj de pared$/, ['Se cuelga en una pared; las agujas marcan la hora del juego.', 'Con otro en la mano, clic en él: el grande, con péndulo.'], 'Clic con otro: el grande'],
   [/^Reloj de pie$/, ['Con otro en la mano, clic en él: el alto.'], 'Clic con otro: el alto'],
+  [/^Bordillo bajo/, [
+    'Muy bajo y macizo (la mitad que una losa): para bordear estanques, parterres y caminos. Va por el lado del bloque hacia el que miras.',
+    'Clic derecho: pasa del lado al centro, al lado de enfrente y otra vez al centro. Los que pongas junto a uno por el centro, también por el centro.',
+    'Con otro igual en la mano, clic en uno puesto mirando hacia otro lado del bloque: le añade ese lado. Las esquinas se cierran solas.',
+    'Un clic con una pintura lo pinta entero; agachado (o Ctrl), todo el bordillo seguido.'], 'Clic derecho: lado o centro'],
+  [/^Bomba(s de racimo| de caída libre| de dinamita| pesada| regulable| incendiaria de caída)/, ['Volando, con ella en la mano, se ve por dónde caerá: la trayectoria, el punto de caída y un círculo hasta donde llega.']],
   [/^Campana/, ['Clic derecho: suena (también para los demás jugadores). Cerca de un reloj de torre, da las horas.']],
   [/^(Aspas de molino|Molino multipala|Rueda hidráulica|Noria de cangilones|Piedra de molino|Veleta|Tiovivo|Noria de feria)/, ['Se mueve sola. Empuja si te pones en medio.']],
   [/^Noria de cangilones/, ['Vierte el agua en una acequia que tenga al lado.']],

@@ -241,6 +241,7 @@ function patchLighting(mat, uniforms, seasonal) {
       '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;');
     if (seasonal) {
       sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
+      sh.uniforms.uSeaRain = Seasons.uniforms.uSeaRain; sh.uniforms.uSeaRainSize = Seasons.uniforms.uSeaRainSize;
       sh.vertexShader = Seasons.vertex + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + Seasons.vertexMain);
       sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', Seasons.fragment() + '#include <color_fragment>');
     }
@@ -252,7 +253,7 @@ function patchLighting(mat, uniforms, seasonal) {
 // Bloques cuya forma depende de otros a más de un bloque (ver Game.refreshFar): barandillas rectas y de escalera, bancos que
 // se unen.
 const FAR_SHAPE = new Uint8Array(MAX_BLOCK_IDS);
-for (let i = 0; i < BLOCKS.length; i++) { const d = BLOCKS[i]; if (d && (d.railKind || d.benchJoin)) FAR_SHAPE[i] = 1; }
+for (let i = 0; i < BLOCKS.length; i++) { const d = BLOCKS[i]; if (d && (d.railKind || d.benchJoin || d.lowCurb)) FAR_SHAPE[i] = 1; }
 
 // Asientos: bancos, sillas, taburetes, sofás y tronos (clic derecho: sentarse; ver Game.sitOn).
 const SEAT = new Uint8Array(MAX_BLOCK_IDS);
@@ -2236,7 +2237,7 @@ class Game {
           }
           if (!type || type === 'mover' || type === 'autolamp') return;   // (lo que se mueve y las farolas, más lejos: abajo)
           // Velas al aire libre con temporal: se apagan (de vez en cuando, no todas a la vez).
-          if (def.candleOff && storm && w.isLit(x, y + 1, z) && Math.random() < 0.12) blowOut.push([x, y, z, def.candleOff]);
+          if (def.candleOff && storm && w.openSky(x, y + 1, z) && Math.random() < 0.12) blowOut.push([x, y, z, def.candleOff]);
           if (type === 'lava') {
             if (w.get(x, y + 1, z) !== B.AIR) return;
             lava++;
@@ -2539,8 +2540,8 @@ class Game {
     // Lluvia: se oye menos bajo techo; la nieve no suena.
     {
       const pl0 = this.player.pos, ex = Math.floor(pl0.x), ez = Math.floor(pl0.z), ey = Math.floor(pl0.y + 1.6);
-      const snowy = COLD_BIOMES.has(this.world.biomeAt(ex, ez)) || this.world.biomeAt(ex, ez) === BIOME.DESERT;
-      const roof = this.world.isLit(ex, ey, ez) ? 1 : 0.35;
+      const snowy = COLD_BIOMES.has(this.world.biomeAt(ex, ez)) || this.world.biomeAt(ex, ez) === BIOME.DESERT || this.weather.winter;
+      const roof = this.world.openSky(ex, ey, ez) ? 1 : 0.35;
       Sound.ambient('rain', snowy ? 0 : this.weather.intensity * roof);
     }
     Sound.updateMusic();
@@ -3470,6 +3471,11 @@ class Game {
         return;
       }
     }
+    // Bordillo bajo (blocks-v12.js) sobre otro igual que va por el lado, mirando hacia un lado libre del bloque: lo añade.
+    if (def.lowCurb && tdef.lowCurb && tdef.item === def.item && tdef.lowCurb.mask) {
+      const to = CURB12.idOf(def.item, tdef.lowCurb.mask | (1 << dirFromLook(this.lastDir.x, this.lastDir.z)));
+      if (to !== h.id) { this.setBlock(h.x, h.y, h.z, to); Sound.block('place', soundMaterial(def)); this.swingT = 1; return; }
+    }
     // Pintura, papel pintado o suelo (blocks-v11.js): pinta la cara apuntada (agachado, toda la superficie seguida).
     // La rasqueta y la palanqueta quitan lo suyo.
     if (def.paint || def.scraper) { this.paintFace(h, id, def); this.swingT = 1; return; }
@@ -3546,6 +3552,7 @@ class Game {
       const bd = BLOCKS[w.get(x, y - 1, z)];
       if (bd.lowSpearGate) place = BLOCKS[place].gate.base + ((w.get(x, y - 1, z) - bd.gate.base) & 7);
     }
+    if (BLOCKS[place].lowCurb) place = CURB12.follow(w.getFn, x, y, z, place);   // (al lado de uno por el centro, por el centro)
     const pdef = BLOCKS[place];
     if (pdef.solid && this.intersectsPlayer(x, y, z, place)) return;
     // Piezas de dos bloques que crecen hacia arriba (balcón cerrado: blocks-v12.js): la de arriba va encima, si cabe.
@@ -3654,6 +3661,7 @@ class Game {
       w.shape.set(i, c);
       sent.push(i, c);
       const x = i % w.sx, z = Math.floor(i / w.sx) % w.sz, y = Math.floor(i / (w.sx * w.sz));
+      w.rainDirty.add(z * w.sx + x);   // (una pieza de cúpula: lo que tapa depende de su forma)
       this.chunks.markRange(x, y, z, x, y + 1, z);   // (y lo de encima, que puede bajar hasta tocarla: una linterna)
     }
     if (sent.length && this.net.active && !this.net.applying) this.net.queue({ t: 'sp', l: sent });
@@ -3807,6 +3815,7 @@ class Game {
   interact(h) {
     const def = BLOCKS[h.id];
     if (def.interact === 'big') { this.toggleBig(h.x, h.y, h.z); return; }
+    if (def.interact === 'curb') { this.setBlock(h.x, h.y, h.z, def.curbNext); Sound.block('place', soundMaterial(def)); return; }   // bordillo bajo: lado o centro
     if (def.interact === 'switch') { this.setBlock(h.x, h.y, h.z, def.switchTo); Sound.click(); return; }
     if (def.interact === 'liftCall') { this.lifts.call(h.x, h.y, h.z); return; }   // botón de ascensor (lifts.js)
     if (def.interact === 'siege') {
@@ -4606,7 +4615,7 @@ class Game {
     }
     // Se apaga antes si no tiene nada que quemar debajo; a veces consume lo que tiene debajo.
     // La lluvia apaga el fuego que está a cielo abierto.
-    if (this.weather.intensity > 0.5 && w.isLit(x, y, z) && this.weather.precipitationAt(w, x, z, y) === 0 && Math.random() < 0.5) {
+    if (this.weather.intensity > 0.5 && w.openSky(x, y, z) && this.weather.precipitationAt(w, x, z, y) === 0 && Math.random() < 0.5) {
       this.setBlock(x, y, z, B.AIR);
       return;
     }
@@ -4686,7 +4695,7 @@ class Game {
       if (r.y < r.top) continue;
       this.rockets.splice(i, 1);
       const p = this.player.pos, dist = Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z);
-      Sound.explosion(dist + 14);
+      Sound.explosion(dist + 14, 3);
       if (!on) continue;
       const add = (vx, vy, vz, c, life, size, grav, drag) => P.spawn({ x: r.x, y: r.y, z: r.z, vx, vy, vz, life, size, grav, drag, uv: spark, r: c[0], g: c[1], b: c[2], kind: 2 });
       const dirs = (n, f) => { for (let k = 0; k < n; k++) { const u = r.rnd() * 2 - 1, a = r.rnd() * Math.PI * 2, q = Math.sqrt(1 - u * u); f(Math.cos(a) * q, u, Math.sin(a) * q, k); } };
@@ -4858,7 +4867,7 @@ class Game {
       }
     }
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    Sound.explosion(E.kind === 'show' ? dist + 8 : dist);
+    Sound.explosion(dist, E.kind === 'show' ? 1.5 : E.kind === 'drill' ? Math.max(3, r) : r);
     // Las grandes: fogonazo, bola de fuego y humo que tapa el cráter mientras se rehace (blastfx.js).
     if (E.kind !== 'show' && E.kind !== 'cut' && E.kind !== 'drill' && r >= BLASTFX.minR && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, !!E.super);
     if (E.kind !== 'show') this.shake(Math.min(0.6, 0.04 + r * 0.025) * Math.max(0, 1 - dist / (r * 6 + 10)), Math.min(2.5, 0.4 + r * 0.04));
@@ -4914,7 +4923,7 @@ class Game {
     const p = this.player, dx = p.pos.x - cx, dy = p.pos.y + 0.9 - cy, dz = p.pos.z - cz;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (r >= BLASTFX.minR && !wet && CONFIG.graphics.particles) this.blastFx.start(cx, cy, cz, r, r >= 30);
-    Sound.explosion(dist);
+    Sound.explosion(dist, r);
     this.shake(Math.min(0.35, 0.05 + r * 0.03) * Math.max(0, 1 - dist / (r * 6 + 10)), 0.6);
     if (dist < r * 2 && dist > 0.01) {
       const k = (1 - dist / (r * 2)) * 16;
@@ -5112,6 +5121,8 @@ class Game {
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.debris.update(dt);
+    this.collapse.rumble();
+    Sound.flushHits();   // (los golpes de cascotes y escombros de este momento, juntos)
     this.treeFall.update(dt);
     this.blastFx.update(dt);
     this.tools.update(dt);
@@ -5391,6 +5402,7 @@ class Game {
     if (this.horizonDirty && this.horizonT <= 0) { this.horizonDirty = false; this.horizonT = 5; this.env.rebuildHorizon(); }
     // Estaciones (seasons.js): cuánto de cada una (al sombreador); en invierno, nieva en vez de llover.
     const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
+    if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();

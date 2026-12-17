@@ -2434,6 +2434,16 @@ const SETTLE = new Set();
   };
   const SKIP = ['slab', 'vslab', 'stair', 'roof', 'ridge', 'support', 'door', 'trapdoor', 'portcullis', 'big', 'ghost', 'siege', 'curtain',
     'chimney', 'greenhouse', 'dome', 'chamferSides', 'acequia', 'andColumn', 'elevator', 'wave', 'liquid', 'panel', 'bigPainting', 'painting2', 'plant', 'mirror', 'stairRail', 'chainLike', 'stairSpear', 'stairRailing'];
+  // Hace que una pieza baje hasta lo que tiene debajo (también las de más abajo en este archivo: los bordillos bajos).
+  ST12.settle = (id) => {
+    const def = BLOCKS[id], orig = def.shapeFn;
+    SETTLE.add(id);
+    def.shapeFn = (get, x, y, z, i, collide) => {
+      const bs = orig ? orig(get, x, y, z, i, collide) : def.boxes;
+      const g = gapBelow(get, x, y, z, bs);
+      return g ? lower(bs, g) : bs;
+    };
+  };
   for (let id = 1; id < BLOCKS.length; id++) {
     const def = BLOCKS[id];
     if (!def || def.id !== id || def.shape !== 'boxes' || !def.boxes || !def.boxes.length) continue;
@@ -2441,13 +2451,7 @@ const SETTLE = new Set();
     // Solo lo que se apoya en el suelo: alguna de sus cajas empieza abajo del todo (o es una barandilla recta: una cerrada,
     // sin pilares, no tiene nada abajo del todo, pero se apoya igual).
     if (!def.boxes.some(({ b }) => b[1] < 0.01) && def.railKind !== 'flat') continue;
-    SETTLE.add(id);
-    const orig = def.shapeFn;
-    def.shapeFn = (get, x, y, z, i, collide) => {
-      const bs = orig ? orig(get, x, y, z, i, collide) : def.boxes;
-      const g = gapBelow(get, x, y, z, bs);
-      return g ? lower(bs, g) : bs;
-    };
+    ST12.settle(id);
   }
 }
 
@@ -4173,4 +4177,120 @@ const AUTO12 = { items: [] };
     cache.set(key, out);
     return out;
   };
+}
+
+// ---------- Bordillos bajos ----------
+// Una barandilla muy baja y maciza, de 4 dieciseisavos de alto (la mitad que una losa) y otros tantos de grueso: para
+// bordear estanques, parterres y caminos. Va por un lado del bloque (hacia el que se mira al ponerla) o por el centro:
+// clic derecho la pasa de un lado al centro, al lado de enfrente y otra vez al centro. Aquí, al final, para no mover los
+// ids de antes. 19 estados por material (lowCurb): mask - 1 (1 a 15: por qué lados va, un bit por lado de DIR_XZ) y
+// 15 + f (por el centro, viniendo del lado f).
+const CURB12 = { items: [] };
+{
+  const H = 4, T = 4, A = 8 - T / 2, Z = 8 + T / 2;
+  const opp = (d) => (d + 2) % 4;
+  CURB12.idOf = (item, mask) => item + mask - 1;
+  CURB12.centerOf = (item, f) => item + 15 + f;
+  const curbAt = (get, x, y, z) => BLOCKS[get(x, y, z)].lowCurb;
+  // Lados por los que va de verdad: los suyos y, si va por uno solo, también el de la esquina (cuando el de al lado, hacia
+  // dentro, va por el lado perpendicular): así se cierra solo el borde de un estanque.
+  // (c: el bordillo, por si todavía no está puesto.)
+  const sidesAt = (get, x, y, z, c = curbAt(get, x, y, z)) => {
+    if (!c || !c.mask) return 0;
+    const f = [1, 2, 4, 8].indexOf(c.mask);
+    if (f < 0) return c.mask;
+    const [ix, iz] = DIR_XZ[opp(f)], n = curbAt(get, x + ix, y, z + iz);
+    return n && n.mask ? c.mask | (n.mask & ((1 << ((f + 1) % 4)) | (1 << ((f + 3) % 4)))) : c.mask;
+  };
+  // Las cajas no se pisan (los lados x van entre los lados z): sin caras repetidas que parpadeen. inner: esquinas hacia
+  // dentro, un taco en el bloque de la diagonal ([dx, dz]: hacia qué bloque vecino; o: la textura, corrida lo mismo).
+  const cache = new Map();
+  const sideBoxes = (mask, plugs) => {
+    const key = 's' + mask + ':' + plugs.join(';');
+    let out = cache.get(key);
+    if (!out) {
+      out = [];
+      const z0 = mask & 1 ? T : 0, z1 = mask & 4 ? 16 - T : 16;
+      if (mask & 1) out.push(box([0, 0, 0, 16, H, T]));
+      if (mask & 4) out.push(box([0, 0, 16 - T, 16, H, 16]));
+      if (mask & 2) out.push(box([16 - T, 0, z0, 16, H, z1]));
+      if (mask & 8) out.push(box([0, 0, z0, T, H, z1]));
+      for (const [e, f] of plugs) {
+        const x0 = e === 1 ? 16 : -T, zz = f === 0 ? 0 : 16 - T;
+        out.push(box([x0, 0, zz, x0 + T, H, zz + T], [e === 1 ? 16 : -16, 0, 0]));
+      }
+      cache.set(key, out);
+    }
+    return out;
+  };
+  const centerBoxes = (arms) => {
+    let out = cache.get('c' + arms);
+    if (!out) {
+      out = [];
+      if (arms & 10) {   // a lo largo de x, entero; los tramos de z, hasta él
+        out.push(box([arms & 8 ? 0 : A, 0, A, arms & 2 ? 16 : Z, H, Z]));
+        if (arms & 1) out.push(box([A, 0, 0, Z, H, A]));
+        if (arms & 4) out.push(box([A, 0, Z, Z, H, 16]));
+      } else out.push(box([A, 0, arms & 1 ? 0 : A, Z, H, arms & 4 ? 16 : Z]));
+      cache.set('c' + arms, out);
+    }
+    return out;
+  };
+  // Por el centro: se une con los de al lado que van hacia él (dos filas paralelas, no). Solo o en una punta, recto.
+  const armsAt = (get, x, y, z, f) => {
+    const along = (g, d) => (g & 1) !== (d & 1);   // (el que viene del lado g corre a lo largo del otro eje)
+    let arms = 0, n = 0;
+    for (let d = 0; d < 4; d++) {
+      const c = curbAt(get, x + DIR_XZ[d][0], y, z + DIR_XZ[d][1]);
+      if (!c) continue;
+      const joins = c.mask ? !!(c.mask & (1 << opp(d))) || (along(f, d) && !!(c.mask & ~(1 << d))) : along(f, d) || along(c.center, d);
+      if (joins) { arms |= 1 << d; n++; }
+    }
+    if (n >= 2) return arms;
+    return n ? arms | (arms << 2 & 15) | (arms >> 2) : f & 1 ? 5 : 10;
+  };
+  const shapeFn = (get, x, y, z, id) => {
+    const c = BLOCKS[id].lowCurb;
+    if (!c.mask) return centerBoxes(armsAt(get, x, y, z, c.center));
+    const mask = sidesAt(get, x, y, z, c), plugs = [];
+    // Esquina hacia dentro: el de la diagonal va por el lado que da a este tramo. El taco va en el bloque del rincón, que
+    // está al lado; lo pone el tramo que va a lo largo de x. Si en ese bloque hay otro bordillo o algo macizo, nada.
+    for (const s of [0, 2]) if (mask & (1 << s)) for (const e of [1, 3]) {
+      if (mask & (1 << e)) continue;
+      const nx = x + DIR_XZ[e][0], nz = z + DIR_XZ[s][1], side = BLOCKS[get(nx, y, z)];
+      if (side.lowCurb || side.opaque) continue;
+      if (sidesAt(get, nx, y, nz) & (1 << opp(e))) plugs.push([e, s]);
+    }
+    return sideBoxes(mask, plugs);
+  };
+  // Al ponerlo junto a uno que va por el centro, también por el centro (para no tener que cambiarlos uno a uno).
+  CURB12.follow = (get, x, y, z, id) => {
+    const d = BLOCKS[id];
+    if (!d.lowCurb.mask) return id;
+    let near = false;
+    for (const [dx, dz] of DIR_XZ) { const c = curbAt(get, x + dx, y, z + dz); if (c) { if (c.mask) return id; near = true; } }
+    return near ? CURB12.centerOf(d.item, [1, 2, 4, 8].indexOf(d.lowCurb.mask)) : id;
+  };
+  const turn = (m) => ((m << 1) & 15) | (m >> 3);
+  for (const [mat, name] of [['Piedra', 'de piedra'], ['Piedra lisa', 'de piedra lisa'], ['Roca', 'de roca'], ['Roca musgosa', 'de roca musgosa'], ['Ladrillos de piedra', 'de ladrillo de piedra'],
+    ['Piedra de catedral', 'de piedra de catedral'], ['Sillería', 'de sillería'], ['Mármol blanco', 'de mármol'], ['Arenisca', 'de arenisca'], ['Granito pulido', 'de granito pulido'],
+    ['Andesita pulida', 'de andesita pulida'], ['Cuarzo liso', 'de cuarzo'], ['Ladrillos', 'de ladrillo'], ['Ladrillo viejo', 'de ladrillo viejo'], ['Ladrillos de toba', 'de ladrillo de toba'], ['Terracota', 'de terracota']]) {
+    const m = BLOCKS.findIndex((d) => d && d.name === mat);
+    if (m < 0) continue;
+    const base = newIds(19);
+    for (let st = 0; st < 19; st++) {
+      const mask = st < 15 ? st + 1 : 0, f = mask ? [0, 1, 2, 3].find((d) => mask & (1 << d)) : st - 15;
+      defBlock(base + st, 'Bordillo bajo ' + name, { top: BLOCKS[m].tex[2], bottom: BLOCKS[m].tex[3], side: BLOCKS[m].tex[0] }, {
+        shape: 'boxes', boxes: mask ? sideBoxes(mask, []) : centerBoxes(f & 1 ? 5 : 10), opaque: false, blocksLight: false, cullSelf: false, sound: BLOCKS[m].sound || 'stone',
+        item: base, lowCurb: mask ? { mask } : { mask: 0, center: f }, shapeFn, domeAt: true, paintGroup: 'curb' + base,
+        interact: 'curb', curbNext: mask ? CURB12.centerOf(base, f) : CURB12.idOf(base, 1 << opp(f)),
+        place: (c) => CURB12.idOf(base, 1 << dirFromLook(c.look.x, c.look.z)),
+        rotate: (id) => { const k = id - base; return k < 15 ? CURB12.idOf(base, turn(k + 1)) : CURB12.centerOf(base, (k - 14) % 4); },
+      });
+      ST12.settle(base + st);
+    }
+    BLOCKS[base].itemBoxes = centerBoxes(10);
+    CURB12.items.push(base);
+  }
+  ST12.add('Formas', 'Bordillos bajos', CURB12.items, 'Verjas y púas');
 }

@@ -470,7 +470,8 @@ cae. Los rayos no queman nada.
 sitios); cuando para, se secan despacio.
 
 Con lluvia el cielo se nubla y oscurece y se oye la lluvia (más flojo bajo techo). En la tundra y en
-las cumbres **nieva**; en el desierto no cae nada. La lluvia y la nieve no atraviesan techos.
+las cumbres **nieva**; en el desierto no cae nada. La lluvia y la nieve no atraviesan techos,
+tampoco los de cristal (invernaderos, cúpulas, lucernarios).
 
 ### Sonido
 
@@ -1819,6 +1820,12 @@ Se llevan en la mano y se usan con el **clic izquierdo** (mantenerlo pulsado rep
   como desde un avión), silbando cada vez más grave hasta que llegan al suelo. La bomba abre un buen cráter; las de
   racimo son seis más pequeñas que se abren en corro. Con los pies en el suelo, se deja caer un paso por delante
   (¡apártate!). En red requieren el permiso de TNT.
+  **Volando, con cualquier bomba de estas en la mano, se ve por dónde caerá** si la sueltas en ese momento, según la
+  velocidad que llevas: la trayectoria con puntos, como la de las armas de asedio, el bloque donde da y un círculo hasta
+  donde llega la explosión (en el agua, sin círculo: se hunde sin estallar).
+- **Sonido de las explosiones:** según su tamaño. Una granada da un estampido seco y corto; la TNT, el de siempre; una
+  bomba grande suena más fuerte, grave y larga, con un retumbo detrás, y se oye desde mucho más lejos (llega más tarde y
+  más apagada).
 - **Bombas potentes** (también de caída libre): estallan como la TNT y los explosivos, con cascotes, humo y temblor.
 
   | Bomba | Radio de la explosión |
@@ -2290,7 +2297,7 @@ lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la 
 | **Primavera** | La hierba y las hojas, de un verde más vivo; florecillas de colores salpicadas por la hierba y alguna flor blanca o rosa en los árboles |
 | **Verano** | Como siempre |
 | **Otoño** | Las hojas de los árboles de hoja caduca, amarillas, naranjas o rojas (cada bloque la suya); la hierba, más parda |
-| **Invierno** | Los árboles de hoja caduca, casi pelados (los abetos y pinos siguen verdes); nieve encima de todo lo que da al cielo: suelo, tejados, copas, murallas... Bajo techo no hay, y junto a antorchas, faroles, hogueras y lava se derrite. Nieva en vez de llover. De lejos, el paisaje también se ve nevado |
+| **Invierno** | Los árboles de hoja caduca, casi pelados (los abetos, los pinos y todos los setos siguen verdes); nieve encima de todo lo que da al cielo: suelo, tejados, copas, murallas... Bajo techo no hay (tampoco bajo uno de cristal: invernaderos, cúpulas), y junto a antorchas, faroles, hogueras y lava se derrite. Nieva en vez de llover. De lejos, el paisaje también se ve nevado |
 
 Con **Automática**, pasan solas: cada estación dura los días de juego que diga *Opciones → Día y noche → Días que dura
 cada estación* (3 al principio), y se funde poco a poco con la siguiente. Los mundos de antes empiezan en primavera.
@@ -2437,6 +2444,10 @@ hierro...). Encendida, la flecha se pone roja. Tarda una décima de segundo en c
   rebotan contra el suelo y las paredes y se deshacen al cabo de unos segundos (o se hacen pedazos al chocar muy fuerte).
 - Al empezar a caer un trozo de edificio (derrumbes realistas) se desprenden pedazos de sus bordes, y el escombro levanta
   **nubes de polvo** al llegar al suelo. Un derrumbe grande cerca hace **temblar la vista**, y la TNT también.
+- **Suenan según lo que son:** la piedra da un golpe sordo y suelta piedrecitas, la madera suena hueca, el cristal estalla y
+  tintinea, el hierro resuena, la tierra y la arena caen blandas, y en el agua chapotean. Los trozos grandes suenan graves y
+  fuertes; los pedazos, agudos y flojos; de lejos, apagados y más tarde, y cada uno por el lado por el que cae. Antes de
+  caer, el trozo cruje, y mientras cae un derrumbe grande hay un rumor de fondo. Parámetros: `HITS`, en `js/audio.js`.
 - Los cascotes solo se ven: no cambian el mundo ni hacen daño. Con las partículas desactivadas (Opciones > Gráficos) no
   salen. Parámetros: `DEBRIS`, al principio de `js/debris.js`.
 
@@ -2920,6 +2931,21 @@ donde acaba.
 
 Seguidas (de escalera una tras otra, o rectas en el mismo borde) hacen un pasamanos continuo, sin pilares entre medias.
 Donde una de escalera se une a una recta del rellano de arriba o de abajo queda **un pilar entre las dos**.
+
+### Bordillos bajos
+
+En *Formas → Bordillos bajos*, en 16 materiales (piedra, roca, ladrillo, mármol, arenisca, granito, sillería...): una
+barandilla muy baja y maciza, de la mitad de alto que una losa, para bordear estanques, parterres y caminos.
+
+- Va por el **lado** del bloque hacia el que miras al ponerla. **Clic derecho** la pasa al **centro**, otro clic al lado
+  de enfrente, y otro, otra vez al centro.
+- Los que pongas junto a uno que va por el centro van también por el centro, y se unen solos en esquinas, en T y en cruz.
+- Por el lado, las **esquinas se cierran solas**, hacia fuera y hacia dentro. Para poner dos o más lados en un mismo
+  bloque: con un bordillo igual en la mano, clic en el que ya está, mirando hacia el lado que falta.
+- Sobre una losa baja hasta apoyarse en ella. Para poner un bloque pegado a un bordillo, agáchate con Mayús.
+- **Se pinta:** un clic pinta la pieza entera; agachado (o Ctrl), todo el bordillo seguido.
+
+### Escaleras con giro
 
 **Escaleras con giro** (en L o en U): pon la barandilla de escalera en el lado de fuera de cada tramo y, en el rellano,
 barandilla recta en esquina (con clic, mirando al otro borde; en una U, una esquina en cada bloque del rellano). Rodea

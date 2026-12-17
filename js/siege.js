@@ -67,6 +67,14 @@ class Siege {
     fill.renderOrder = 6;
     this.mark.add(fill);
     game.scene.add(this.mark);
+    // Bombas de caída libre (bombAim): los puntos, siempre del mismo tamaño en pantalla (caen desde muy alto y de lejos no se
+    // verían), y un círculo en el suelo hasta donde llega la explosión.
+    this.lineMat = this.line.material;
+    this.bombMat = new THREE.PointsMaterial({ color: 0xffe060, size: 5, sizeAttenuation: false, fog: false });
+    this.ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * Math.PI * 2), 0, Math.sin(i / 64 * Math.PI * 2)))),
+      new THREE.LineBasicMaterial({ color: 0xff5030, transparent: true, opacity: 0.85, depthTest: false, fog: false }));
+    this.ring.visible = false; this.ring.renderOrder = 6;
+    game.scene.add(this.ring);
     this.hud = $('siegeHud');
     // Una capa de grietas por cada bloque dañado: comparten forma y hay un material por cada etapa.
     this.crackMats = game.crackTex.map((map) => { const m = game.crack.material.clone(); m.map = map; return m; });
@@ -78,6 +86,7 @@ class Siege {
   // Cuando se cambia de mundo no queda nada de lo anterior.
   reset() {
     this.leave();
+    this.hideBomb();
     for (const s of this.shots) this.dropMesh(s);
     for (const a of this.arms) this.dropArm(a);
     this.shots = []; this.arms = []; this.reload.clear(); this.hp.clear(); this.chips.clear();
@@ -92,6 +101,7 @@ class Siege {
     const g = this.g, id = g.world.get(x, y, z), spec = BLOCKS[id].siege;
     if (!spec) return;
     if (g.guestBlocked('danger')) return;
+    this.hideBomb();
     this.on = { x, y, z, power: this.lastPower || 0.75, ammo: 0, since: performance.now() };
     this.hud.classList.remove('hidden');
     this.line.visible = true;
@@ -175,6 +185,63 @@ class Siege {
     if (hit) this.mark.position.set(hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5);
   }
 
+  // ---------- Trayectoria de las bombas de caída libre ----------
+  // Volando con una en la mano: por dónde caerá si se suelta ahora (con la velocidad que llevas), dónde da y hasta dónde
+  // llega. Los mismos pasos que el proyectil de verdad (stepShot): para en el agua y, si es la regulable en el aire, donde
+  // estalla. w: el arma; null o sin volar, nada.
+  bombAim(w) {
+    const g = this.g, a = w && w.drop && g.playing && !g.photoMode && !(g.player.onGround && !g.player.flying) ? this.dropStart(w) : null;
+    if (!a) { this.hideBomb(); return; }
+    const W = g.world, p = this.linePos, n = p.length / 3, h = 0.005;
+    let { x, y, z, vy } = a, i = 0, t = 0, hit = null;
+    for (let k = 0; k < 4000 && !hit; k++) {
+      if (k % 20 === 0 && i < n) { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; i++; }
+      vy -= a.gravity * h; x += a.vx * h; y += vy * h; z += a.vz * h; t += h;
+      if (y < -2 || x < -40 || z < -40 || x > W.sx + 40 || z > W.sz + 40) break;
+      const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z), id = W.get(cx, cy, cz);
+      if (BLOCKS[id].liquid || this.stops(x, y, z, null)) hit = [cx, cy, cz];
+      else if (a.air && vy < 0 && id === B.AIR) {
+        let q = 1; while (q <= a.air && W.get(cx, cy - q, cz) === B.AIR) q++;
+        if (q <= a.air && cy - q >= 0) hit = [cx, cy, cz];
+      }
+    }
+    this.bombOn = true;
+    this.line.material = this.bombMat;
+    this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.geometry.setDrawRange(0, i);
+    this.line.visible = true;
+    this.mark.visible = this.ring.visible = !!hit;
+    this.markCell = hit;
+    if (!hit) return;
+    // (La marca, más grande cuanto más lejos, para que se vea desde arriba.)
+    this.mark.position.set(hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5);
+    this.mark.scale.setScalar(Math.max(1, this.mark.position.distanceTo(g.camera.position) / 60));
+    // En el agua, el proyectil se hunde sin estallar: sin círculo. Las de racimo, hasta donde se abren.
+    this.ring.visible = !BLOCKS[W.get(...hit)].liquid;
+    const r = a.r || w.blast * SIEGE_AMMO[w.ammo].blast;
+    this.ring.position.set(x, hit[1] + (a.air ? 0.5 : 1.05), z);
+    this.ring.scale.setScalar(Math.max(0.5, r + (w.count > 1 ? w.spread * 30 * t : 0)));
+  }
+  hideBomb() {
+    if (!this.bombOn) return;
+    this.bombOn = false;
+    this.line.material = this.lineMat;
+    this.line.visible = this.mark.visible = this.ring.visible = false;
+    this.mark.scale.setScalar(1);
+    this.markCell = null;
+  }
+  // De dónde sale una bomba y con qué velocidad si se suelta ahora. Bajo los pies, con la velocidad que llevas (volando, cae
+  // por delante si vas deprisa). En el suelo, se deja caer delante, a un paso.
+  dropStart(w) {
+    const p = this.g.player, dir = this.g.lastDir, v = p.vel || { x: 0, y: 0, z: 0 }, on = p.onGround && !p.flying;
+    if (!dir) return null;
+    const a = on ? { x: p.pos.x + dir.x * 1.2, y: p.pos.y + 0.5, z: p.pos.z + dir.z * 1.2, vx: dir.x * 2, vy: 1, vz: dir.z * 2, gravity: w.gravity }
+      : { x: p.pos.x, y: p.pos.y - 0.6, z: p.pos.z, vx: v.x, vy: Math.min(0, v.y) - 1, vz: v.z, gravity: w.gravity };
+    a.r = w.radii ? this.bombR(w) : w.bigR || 0;
+    if (w.radii && this.airBurst) a.air = this.airBurstH(a.r);
+    return a;
+  }
+
   // Zoom manejando una máquina: la vista se va al punto de caída. Solo cambia la cámara: el tiro lo sigue
   // marcando hacia dónde mira el jugador, así que el ratón mueve el punto de caída dentro de la imagen ampliada.
   aimCamera(dt) {
@@ -245,13 +312,13 @@ class Siege {
         return;
       }
       if (!s.gun) { Sound.click(); return; }
-      Sound.explosion(dist + 26);
+      Sound.explosion(dist, 0.7);
       if (CONFIG.graphics.particles) {
         const smoke = Particles.wholeTile(T_SMOKE), k = 1 / Math.max(1, Math.hypot(a.vx, a.vy, a.vz));
         for (let i = 0; i < 6; i++) P.spawn({ x: a.x + a.vx * k, y: a.y + a.vy * k - 0.1, z: a.z + a.vz * k, vx: a.vx * k * 2, vy: 0.4, vz: a.vz * k * 2, life: 0.9, size: 0.22, grow: 0.3, uv: smoke, r: 0.7, g: 0.7, b: 0.7, kind: 1 });
       }
     } else if (s.gun) {
-      Sound.explosion(dist + 8);
+      Sound.explosion(dist, 3);
       if (CONFIG.graphics.particles) {
         const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), k = 1 / Math.max(1, Math.hypot(a.vx, a.vy, a.vz));
         for (let i = 0; i < 16; i++) P.spawn({ x: a.x, y: a.y, z: a.z, vx: a.vx * k * 5 + (Math.random() - 0.5) * 2, vy: a.vy * k * 5 + Math.random(), vz: a.vz * k * 5 + (Math.random() - 0.5) * 2, life: 1.6, size: 0.6 + Math.random() * 0.5, grow: 0.5, uv: smoke, r: 0.6, g: 0.6, b: 0.6, kind: 1 });
@@ -309,7 +376,7 @@ class Siege {
       const o = this.on, p = g.player.pos;
       if (!BLOCKS[g.world.get(o.x, o.y, o.z)].siege || Math.hypot(p.x - o.x, p.z - o.z) > 8) this.leave();
       else { const a = this.aim(); if (a) this.preview(a); this.updateHud(); }
-    }
+    } else this.bombAim(this.heldWeapon());
     for (const [k, r] of this.reload) {
       r.t -= dt;
       if (r.t > 0) continue;
@@ -421,13 +488,7 @@ class Siege {
     const dir = g.lastDir, eye = g.lastEye;
     if (!dir || !eye) return;
     if (w.ammo && w.drop) {
-      // Se suelta bajo los pies, con la velocidad que llevas (volando, cae por delante si vas deprisa). En el suelo, se
-      // deja caer delante, a un paso.
-      const p = g.player, v = p.vel || { x: 0, y: 0, z: 0 }, on = p.onGround && !p.flying;
-      const a = on ? { x: p.pos.x + dir.x * 1.2, y: p.pos.y + 0.5, z: p.pos.z + dir.z * 1.2, vx: dir.x * 2, vy: 1, vz: dir.z * 2, gravity: w.gravity }
-        : { x: p.pos.x, y: p.pos.y - 0.6, z: p.pos.z, vx: v.x, vy: Math.min(0, v.y) - 1, vz: v.z, gravity: w.gravity };
-      a.r = w.radii ? this.bombR(w) : w.bigR || 0;
-      if (w.radii && this.airBurst) a.air = this.airBurstH(a.r);
+      const a = this.dropStart(w);
       this.launch(a, w.ammo, w, null, true);
       g.net.queue({ t: 'sg', x: a.x, y: a.y, z: a.z, vx: a.vx, vy: a.vy, vz: a.vz, g: a.gravity, a: w.ammo, w: w.key, c: null, r: a.r });
       return;
@@ -547,6 +608,7 @@ class Siege {
     }
     const w = g.playing ? this.heldWeapon() : null;
     if (!w || !g.lastDir || !g.lastEye) { this.showTarget(null); return; }
+    if (this.bombOn) { this.showTarget(this.markCell ? this.targetInfo(...this.markCell, this.directHit(w, SIEGE_AMMO[w.ammo])) : null); return; }   // (donde caerá la bomba)
     const h = raycast(g.world, g.lastEye, g.lastDir, w.ammo ? 80 : w.reach);
     this.showTarget(h ? this.targetInfo(h.x, h.y, h.z, this.directHit(w, w.ammo ? SIEGE_AMMO[w.ammo] : null)) : null);
   }
@@ -730,7 +792,7 @@ class Siege {
   // Polvo, humo y golpe: también lo ven los demás jugadores.
   blastFx(x, y, z, am, r) {
     const g = this.g, p = g.player, dist = Math.hypot(p.pos.x - x, p.pos.y - y, p.pos.z - z);
-    if (am.explosive) Sound.explosion(dist); else { Sound.block('break', 'stone'); Sound.explosion(dist + 16); }
+    if (am.explosive) Sound.explosion(dist, r); else { Sound.block('break', 'stone'); Sound.explosion(dist, Math.min(1.5, Math.max(0.7, r))); }
     if (CONFIG.graphics.particles) {
       const smoke = Particles.wholeTile(T_SMOKE), flame = Particles.wholeTile(T_FLAME), n = am.explosive ? 34 : 14, l = g.brightnessAt(Math.floor(x), Math.max(0, Math.floor(y)), Math.floor(z)) * 0.75;
       for (let i = 0; i < n; i++) {

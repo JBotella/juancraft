@@ -122,7 +122,7 @@ class Weather {
       if (this.kind[i] === 2 || this.p[k + 1] < this.floor[i]) {
         const x = cam.x + (Math.random() * 2 - 1) * R, z = cam.z + (Math.random() * 2 - 1) * R;
         const gx = Math.floor(x), gz = Math.floor(z);
-        const ground = (gx >= 0 && gz >= 0 && gx < world.sx && gz < world.sz) ? world.heightMap[gz * world.sx + gx] + 1 : world.waterLevel;
+        const ground = (gx >= 0 && gz >= 0 && gx < world.sx && gz < world.sz) ? world.rainTop(gx, gz) + 1 : world.waterLevel;   // (rainTop: también para en los techos de cristal)
         const kind = this.precipitationAt(world, gx, gz, ground);
         if (ground > top || kind === 2) { this.kind[i] = 2; continue; }
         this.kind[i] = kind;
@@ -131,16 +131,21 @@ class Weather {
         this.floor[i] = ground;
         this.drift[i] = Math.random() * Math.PI * 2;
       }
+      if (this.kind[i] === 0) { this.p[k + 1] -= (20 + 10 * this.stormLevel) * dt; this.p[k] += 6 * this.stormLevel * dt; }
+      else { this.drift[i] += dt; this.p[k + 1] -= 2.2 * dt; this.p[k] += Math.sin(this.drift[i]) * 0.4 * dt; }
+      // El viento las lleva a la columna de al lado: si allí hay techo por encima (una casa, un invernadero), no entran.
+      {
+        const gx = Math.floor(this.p[k]), gz = Math.floor(this.p[k + 2]);
+        if (gx >= 0 && gz >= 0 && gx < world.sx && gz < world.sz) {
+          this.floor[i] = world.rainTop(gx, gz) + 1;
+          if (this.p[k + 1] < this.floor[i]) { this.kind[i] = 2; continue; }
+        }
+      }
       if (this.kind[i] === 0) {
         const sl = this.stormLevel;
-        this.p[k + 1] -= (20 + 10 * sl) * dt;
-        this.p[k] += 6 * sl * dt;
         rainPos.set([this.p[k], this.p[k + 1], this.p[k + 2], this.p[k] - 0.3 * sl, this.p[k + 1] + 0.7 + 0.3 * sl, this.p[k + 2]], nr * 6);
         nr++;
       } else {
-        this.drift[i] += dt;
-        this.p[k + 1] -= 2.2 * dt;
-        this.p[k] += Math.sin(this.drift[i]) * 0.4 * dt;
         const x = this.p[k], y = this.p[k + 1], z = this.p[k + 2];
         snowPos.set([x - 0.04, y, z, x + 0.04, y + 0.06, z], ns * 6);
         ns++;
@@ -187,7 +192,7 @@ class Weather {
 
   // Charcos en el suelo al aire libre (no en desiertos ni donde nieva); se secan poco a poco.
   updatePuddles(dt, world, cam, daylight) {
-    const wetting = this.raining && this.intensity > 0.5;
+    const wetting = this.raining && this.intensity > 0.5 && !this.winter;   // (en invierno nieva: no hay charcos nuevos)
     this.wetness = Math.min(1, Math.max(0, this.wetness + (wetting ? dt / 40 : -dt / 150)));
     this.puddleMat.opacity = 0.45 * Math.min(1, this.wetness * 2);
     this.puddleMat.color.setHex(0x35507e).multiplyScalar(0.25 + 0.75 * daylight);
@@ -203,7 +208,7 @@ class Weather {
       if (x < 0 || z < 0 || x >= world.sx || z >= world.sz || cellHash(x, z, 1) > 0.1) continue;
       const top = world.heightMap[z * world.sx + x];
       const d = BLOCKS[world.get(x, top, z)];
-      if (top < 0 || !d.opaque || d.shape !== 'cube' || world.get(x, top + 1, z) !== B.AIR) continue;
+      if (top < 0 || world.rainTop(x, z) > top || !d.opaque || d.shape !== 'cube' || world.get(x, top + 1, z) !== B.AIR) continue;
       const b = world.biomeAt(x, z);
       if (b === BIOME.DESERT || COLD_BIOMES.has(b)) continue;
       const r = (0.25 + 0.2 * cellHash(x, z, 2)) * grow, ox = x + 0.5 + (cellHash(x, z, 3) - 0.5) * 0.3, oz = z + 0.5 + (cellHash(x, z, 4) - 0.5) * 0.3, y = top + 1.005;

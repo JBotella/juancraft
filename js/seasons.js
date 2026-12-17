@@ -8,7 +8,7 @@
 //   - Otoño: las hojas de los árboles de hoja caduca, amarillas, naranjas o rojas (cada bloque la suya), y la hierba,
 //     más parda.
 //   - Invierno: los árboles de hoja caduca, casi sin hojas; y nieve encima de todo lo que da al cielo (tejados, suelo,
-//     copas...), menos junto a las antorchas, faroles y lava, donde se derrite. Nieva en vez de llover.
+//     copas...; no bajo un techo, tampoco de cristal), menos junto a las antorchas, faroles y lava, donde se derrite. Nieva en vez de llover.
 //  Con «Automática», las estaciones pasan solas: CONFIG.time.seasonDays días de juego cada una (y se funden una con la
 //  siguiente en su último cuarto). Se guarda con el mundo (time.day, time.season).
 // =====================================================================
@@ -20,7 +20,8 @@ const SEASON_ORDER = ['primavera', 'verano', 'otono', 'invierno'];
 const SEASON_CLS = { LEAVES: 1, EVERGREEN: 2, GRASS_TOP: 3, PLANT: 4, GRASS_SIDE: 5 };
 
 const Seasons = {
-  uniforms: { uSeason: { value: new THREE.Vector4(0, 1, 0, 0) }, uSeasonCls: { value: null } },
+  uniforms: { uSeason: { value: new THREE.Vector4(0, 1, 0, 0) }, uSeasonCls: { value: null },
+    uSeaRain: { value: null }, uSeaRainSize: { value: new THREE.Vector2(0, 0) } },
 
   // Casillas de textura de cada clase, deducidas de los bloques (nombre y forma).
   classTexture() {
@@ -36,7 +37,9 @@ const Seasons = {
       if (!d || !d.tex || d.liquid) continue;
       const n = d.name || '';
       if (id === B.GRASS) { mark(d.tex[2], SEASON_CLS.GRASS_TOP); for (const f of [0, 1, 4, 5]) mark(d.tex[f], SEASON_CLS.GRASS_SIDE); continue; }
-      if (/^Hojas\b|^Seto\b/.test(n)) { const cls = /abeto|pino|ciprés|tejo|conífer/i.test(n) ? SEASON_CLS.EVERGREEN : SEASON_CLS.LEAVES; for (const t of d.tex) mark(t, cls); continue; }
+      // (Los setos, siempre verdes todos: boj, tejo, laurel, aligustre, arrayán... Son bloques macizos: si se les quitaran hojas,
+      // se vería a través el mundo por dentro. Sus arcos, conos, bolas y remates llevan la misma casilla.)
+      if (/^Hojas\b|^Seto\b/.test(n)) { const cls = /^Seto\b|abeto|pino|ciprés|tejo|conífer/i.test(n) ? SEASON_CLS.EVERGREEN : SEASON_CLS.LEAVES; for (const t of d.tex) mark(t, cls); continue; }
       if (d.shape === 'cross' && /^(Hierba|Helecho|Hierba alta)/.test(n)) for (const t of d.tex) mark(t, SEASON_CLS.PLANT);
     }
     const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
@@ -60,11 +63,36 @@ const Seasons = {
 
   update(time) { const w = this.weights(time); this.uniforms.uSeason.value.set(w[0], w[1], w[2], w[3]); return w; },
 
+  // Hasta dónde baja la nieve en cada columna del mundo (World.rainTop), en una textura para el sombreador: lo que queda
+  // debajo de un techo de cristal (invernaderos, cúpulas, lucernarios) tiene luz de cielo abierto, pero no nieve. Cada
+  // punto, la altura + 1 en dos bytes. Se rehace solo en invierno y solo si ha cambiado algo. Sin mundo (null): nada tapa.
+  updateRain(world) {
+    const U = this.uniforms;
+    if (!world) { this.rainWorld = null; U.uSeaRainSize.value.set(0, 0); return; }
+    world.flushRain();
+    if (this.rainWorld === world && this.rainVer === world.rainVer) return;
+    const { sx, sz, rainMap } = world;
+    let tex = U.uSeaRain.value;
+    if (!tex || tex.image.width !== sx || tex.image.height !== sz) {
+      if (tex) tex.dispose();
+      tex = U.uSeaRain.value = new THREE.DataTexture(new Uint8Array(sx * sz * 4), sx, sz, THREE.RGBAFormat);
+      tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    }
+    const d = tex.image.data;
+    for (let i = 0; i < rainMap.length; i++) { const h = rainMap[i] + 1; d[i * 4] = h & 255; d[i * 4 + 1] = h >> 8; }
+    tex.needsUpdate = true;
+    U.uSeaRainSize.value.set(sx, sz);
+    this.rainWorld = world; this.rainVer = world.rainVer;
+  },
+
   // El trozo de sombreador: se aplica al color de la textura, antes de la luz. vSeaPos: la posición en el mundo.
   vertex: 'varying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n',
   vertexMain: '\n  vSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vSeaEye = transpose(mat3(viewMatrix)) * (-mvPosition.xyz);',
-  fragmentHead: 'uniform vec4 uSeason;\nuniform sampler2D uSeasonCls;\nvarying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n' +
-    'float seaHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n',
+  fragmentHead: 'uniform vec4 uSeason;\nuniform sampler2D uSeasonCls;\nuniform sampler2D uSeaRain;\nuniform vec2 uSeaRainSize;\nvarying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n' +
+    'float seaHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
+    // ¿Le cae la nieve a la celda de altura y, en la columna de p (x, z)? 1 sí, 0 si tiene un techo encima (updateRain).
+    'float seaOpen(vec2 p, float y) {\n  vec2 c = floor(p);\n  if (c.x < 0.0 || c.y < 0.0 || c.x >= uSeaRainSize.x || c.y >= uSeaRainSize.y) return 1.0;\n' +
+    '  vec4 t = texture2D(uSeaRain, (c + 0.5) / uSeaRainSize);\n  return y + 0.5 > floor(t.r * 255.0 + 0.5) + floor(t.g * 255.0 + 0.5) * 256.0 - 1.0 ? 1.0 : 0.0;\n}\n',
   fragment() {
     const N = ATLAS_COLS.toFixed(1);
     return `
@@ -104,12 +132,13 @@ const Seasons = {
         diffuseColor.rgb = hf < 0.3 ? vec3(1.0, 0.95, 0.35) : (hf < 0.55 ? vec3(1.0, 1.0, 1.0) : (hf < 0.8 ? vec3(0.95, 0.45, 0.7) : vec3(0.55, 0.6, 1.0)));
       }
       // Lado del bloque de hierba: con nieve, la franja de arriba, blanca.
-      if (cls > 4.5 && seaL.y > 0.8 && uSeason.w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.98), uSeason.w * smoothstep(0.45, 0.7, vColor.r) * (1.0 - smoothstep(0.35, 0.65, vColor.g)));
+      if (cls > 4.5 && seaL.y > 0.8 && uSeason.w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.98), uSeason.w * smoothstep(0.45, 0.7, vColor.r) * (1.0 - smoothstep(0.35, 0.65, vColor.g)) * seaOpen(vSeaPos.xz + seaN.xz * 0.5, seaCell.y));
     }
     // Nieve: en las caras de arriba que dan al cielo (bajo techo, la luz del cielo se queda en 0,6: SHADOW), menos donde calienta
-    // una luz (antorchas, faroles, lava).
+    // una luz (antorchas, faroles, lava) y lo que tiene encima un techo de cristal (seaOpen: el cristal no da sombra).
     if (uSeason.w > 0.0 && seaTop) {
       float cov = uSeason.w * smoothstep(0.58, 0.68, vColor.r) * (1.0 - smoothstep(0.35, 0.65, vColor.g));
+      if (cov > 0.0) cov *= seaOpen(vSeaPos.xz, seaCell.y);
       if (cov > 0.0) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.99) * (0.93 + 0.07 * ht), cov);
         if (cls > 0.5 && cls < 1.5 && cov > 0.5) diffuseColor.a = 1.0;

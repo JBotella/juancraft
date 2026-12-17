@@ -5,7 +5,7 @@ const { abrirJuego } = require('./navegador.js');
 const { nuevoContexto } = require('./contexto.js');
 const { ejec } = nuevoContexto();
 const BLOCKS = ejec('BLOCKS'), id = (n) => BLOCKS.findIndex((b) => b && b.name === n);
-const PIEDRA = id('Piedra'), AGUA = id('Agua'), J = ejec('JET11'), R0 = ejec('SPEAR10.railings[0]');
+const PIEDRA = id('Piedra'), AGUA = id('Agua'), B_OBS = id('Obsidiana'), J = ejec('JET11'), R0 = ejec('SPEAR10.railings[0]');
 
 let fallos = 0;
 const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto + (extra !== undefined ? ': ' + extra : '')); if (!ok) fallos++; };
@@ -1640,6 +1640,97 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         return out; })()`);
       comp('estaciones: primavera, verano, otoño e invierno pasan con los días (fundiéndose), en invierno nieva y el botón las cambia',
         r.dias === 'primavera,verano,otono,invierno' && r.fundido && r.nieva && r.cls && r.boton && r.verano && !juego.errores.some((e) => /shader|Shader|GLSL/.test(e)), JSON.stringify(r));
+    }
+
+    // ---------- Invierno: los setos no pierden hojas y la nieve no entra bajo un techo de cristal ----------
+    {
+      const LAUREL = id('Seto de laurel'), PLANO = id('Techo plano de cristalera de hierro verde'), PANEL = id('Panel de cristal'), CRISTAL = id('Cristal'), INCL = id('Tejado de cristalera de hierro verde');
+      const c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = PIEDRA;
+      for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) c[x + ',4,' + z] = PLANO;
+      c['-8,1,0'] = LAUREL; c['8,3,0'] = CRISTAL; c['8,3,4'] = PANEL; c['8,3,-4'] = INCL;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], top = (x, z) => w.rainTop(O[0] + x, O[2] + z) - O[1], out = {};
+        const t = BLOCKS[${LAUREL}].tex[0], N = ATLAS_COLS; out.seto = Seasons.classTexture().image.data[((N - 1 - Math.floor(t / N)) * N + t % N) * 4];
+        out.techo = top(0, 0); out.fuera = top(6, 0); out.cubo = top(8, 0); out.panel = top(8, 4); out.incl = top(8, -4); out.sol = w.isLit(O[0], O[1] + 1, O[2]);
+        g.time.season = 'invierno'; g.weather.mode = 'lluvia'; g.weather.reset(); g.captureView([O[0] + 0.5, O[1] + 2.6, O[2] + 0.5], [O[0] + 5, O[1] + 2, O[2] + 0.5]);
+        let dentro = 0, copos = 0; g.weather.precipitationAt = () => 1;   // (nieva en cualquier bioma)
+       
+        for (let k = 0; k < 400; k++) { g.weather.update(0.05, w, g.camera.position, 1); for (let i = 0; i < g.weather.N; i++) { if (g.weather.kind[i] === 2) continue; copos++; const [x, y, z] = g.weather.p.subarray(i * 3, i * 3 + 3); if (y < O[1] + 4 && x > O[0] - 4 && x < O[0] + 5 && z > O[2] - 4 && z < O[2] + 5) dentro++; } }
+        delete g.weather.precipitationAt; out.copos = copos > 1000; out.dentro = dentro;
+        g.setBlock(O[0], O[1] + 4, O[2], 0); out.roto = top(0, 0);
+        g.time.season = 'verano'; g.weather.mode = 'despejado'; g.weather.reset();
+        return out; })()`);
+      comp('invierno: los setos conservan sus hojas; bajo un techo de cristal hay sol, pero ni copos ni nieve; al romperlo, entra',
+        r.seto === 2 && r.techo === 4 && r.fuera === 0 && r.cubo === 3 && r.panel === 0 && r.incl === 3 && r.sol && r.copos && r.dentro === 0 && r.roto === 0, JSON.stringify(r));
+    }
+
+    // ---------- Bordillo bajo: lado, centro, esquinas y pintura ----------
+    {
+      const C = ejec('CURB12'), BORD = C.items[0], c = {};
+      for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) c[x + ',0,' + z] = PIEDRA;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {}, I = ${BORD};
+        const clic = (mano, x, y, z, dir, agach) => { g.hotbar[g.slot] = mano; g.lastDir = new THREE.Vector3(...dir).normalize(); g.lastEye = new THREE.Vector3(O[0] - 3, O[1] + 9, O[2] - 3); g.player.sneaking = !!agach;
+          g.target = { x: O[0] + x, y: O[1] + y, z: O[2] + z, id: w.get(O[0] + x, O[1] + y, O[2] + z), n: [0, 1, 0], t: 1 }; g.placeBlock(); g.player.sneaking = false; return BLOCKS[w.get(O[0] + x, O[1] + 1, O[2] + z)].lowCurb; };
+        out.lado = clic(I, 0, 0, 0, [0, -1, -2]).mask;                 // mirando a -z: por ese lado
+        out.alto = Math.max(...w.shapeBoxes(O[0], O[1] + 1, O[2], w.get(O[0], O[1] + 1, O[2])).map((b) => b.b[4]));
+        out.vuelta = []; for (let k = 0; k < 4; k++) { const q = clic(0, 0, 1, 0, [0, -1, -2]); out.vuelta.push(q.mask || 'c' + q.center); }
+        out.dos = clic(I, 0, 1, 0, [2, -1, 0]).mask;                   // con otro, mirando a +x: los dos lados
+        clic(I, 3, 0, 0, [0, -1, -2]); clic(0, 3, 1, 0, [0, -1, -2]); out.sigue = clic(I, 4, 0, 0, [0, -1, -2]).mask;   // junto a uno por el centro: 0
+        const P = V11.paints.wall[0]; clic(P, 4, 1, 0, [0, -1, -2], true);
+        const cara = (x) => w.paintAt(O[0] + x, O[1] + 1, O[2], 2) % 65536 === P; out.pinta = cara(3) && cara(4) && !cara(0);
+        return out; })()`);
+      comp('bordillo bajo: 4/16 de alto; clic derecho: lado, centro, lado de enfrente; con otro, dos lados; sigue por el centro y se pinta',
+        r.lado === 1 && r.alto === 0.25 && r.vuelta.join() === 'c0,4,c2,1' && r.dos === 3 && r.sigue === 0 && r.pinta, JSON.stringify(r));
+    }
+
+    // ---------- Bombas: la trayectoria que se ve es la que siguen; el sonido, según el tamaño ----------
+    {
+      const c = {}; for (let x = -28; x < 28; x++) for (let z = -28; z < 28; z++) c[x + ',0,' + z] = B_OBS;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      const r = await ev(`(async () => { const g = __mcrf, p = g.player, S = g.siege, O = [${o.ox}, ${o.oy}, ${o.oz}], out = { mal: [] };
+        g.hotbar[g.slot] = BLOCKS.findIndex((d) => d && d.name === 'Bomba pesada'); const w = S.heldWeapon();
+        g.playing = true; g.photoMode = false; g.lastDir = new THREE.Vector3(0, 0, -1); g.lastEye = p.pos.clone();
+        const impact = S.impact, mundo = S.shots; let cae = null; S.impact = (s, x, y, z) => { cae = [x, y, z]; return true; };
+        for (const v of [0, 4, 11, 22]) {
+          p.flying = true; p.onGround = false; p.pos.set(O[0] - 20, O[1] + 30, O[2]); p.vel.set(v, 0, v / 4);
+          S.bombAim(w); const ve = S.markCell; if (!ve || !S.line.visible || !S.ring.visible) { out.mal.push('sin marca ' + v); continue; }
+          S.launch(S.dropStart(w), w.ammo, w, null, true); const s = S.shots.pop(); cae = null;
+          for (let k = 0; k < 2000 && !S.stepShot(s, 1 / 60); k++); S.dropMesh(s);
+          if (!cae || Math.hypot(cae[0] - ve[0], cae[2] - ve[2]) > 1.01 || cae[1] !== ve[1]) out.mal.push([v, ve, cae]);
+          out['v' + v] = ve[0] - O[0] + 20;
+        }
+        delete S.impact; out.radio = S.ring.scale.x;
+        p.flying = false; p.onGround = true; S.bombAim(w); out.suelo = S.line.visible; p.flying = true; p.onGround = false; S.bombAim(null); out.otra = S.ring.visible;
+        g.playing = false; g.photoMode = true;
+        const E = [1, 4, 16, 64].map((q) => Sound.explosionShape(10, q)), crece = (f) => E.every((e, i) => !i || f(e) > f(E[i - 1]));
+        out.sonido = crece((e) => e.gain) && crece((e) => e.dur) && crece((e) => -e.low) && Sound.explosionShape(150, 64).gain > Sound.explosionShape(150, 4).gain;
+        return out; })()`);
+      comp('bombas: volando a cualquier velocidad, caen donde marca la trayectoria (y solo se ve volando, con la bomba); cuanto mayor la explosión, más fuerte, grave y larga suena',
+        !r.mal.length && r.v22 > r.v11 && r.v11 > r.v4 && r.radio === 10 && !r.suelo && !r.otra && r.sonido, JSON.stringify(r));
+    }
+
+    // ---------- El sonido de cascotes y escombros al caer ----------
+    {
+      const TAB = id('Tablones de roble') > 0 ? id('Tablones de roble') : ejec('B.PLANKS'), c = {};
+      for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) c[x + ',0,' + z] = B_OBS;
+      for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) c[x + ',9,' + z] = x < 0 ? PIEDRA : TAB;
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: c }) + ')');
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, O = [${o.ox}, ${o.oy}, ${o.oz}], out = {}, col = g.collapse, golpes = [], cruje = [], rumor = [];
+        const { hit, giveWay, rumble } = Sound; Sound.hit = (...a) => golpes.push(a); Sound.giveWay = (...a) => cruje.push(a); Sound.rumble = (v) => rumor.push(v);
+        g.player.pos.set(O[0] - 9, O[1] + 1, O[2]); g.lastDir = new THREE.Vector3(0, 0, -1);
+        const cells = []; for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) cells.push([O[0] + x, O[1] + 9, O[2] + z, w.get(O[0] + x, O[1] + 9, O[2] + z)]);
+        col.drop(cells); for (let k = 0; k < 400 && col.falling.size; k++) { col.stepFalling(1 / 60); col.rumble(); }
+        const bl = golpes.filter((q) => q[1] === 1); out.bloques = bl.length; out.mats = [...new Set(bl.map((q) => q[0]))].sort().join(); out.vel = Math.min(...bl.map((q) => q[2])) > 10; out.dcha = bl.every((q) => q[4] > 0 && q[3] < 16);
+        out.cruje = cruje.length === 1 && cruje[0][1] === 36; out.rumor = Math.max(...rumor) > 0.2;
+        golpes.length = 0; g.debris.reset(); g.debris.spawn(O[0] + 6.5, O[1] + 3.5, O[2] + 0.5, ${PIEDRA}, 0, 0, 0, 0.3); for (let k = 0; k < 200; k++) g.debris.update(1 / 60); out.cascote = golpes.length > 1 && golpes[0][1] === 0.3 && golpes[0][2] > golpes[1][2]; g.debris.reset();
+        Object.assign(Sound, { hit, giveWay, rumble }); col.pending.clear();
+        const S = Sound.hitShape, A = S(1, 1, 5), M = S(60, 1, 5), P = S(0.05, 0.25, 5), L = S(1, 1, 50);
+        out.forma = M.gain > A.gain && A.gain > P.gain && M.rate < A.rate && A.rate < P.rate && M.dur > A.dur && L.gain < A.gain / 3 && L.cut < A.cut / 3;
+        return out; })()`);
+      comp('escombros: cada bloque que cae suena según su material, por su lado; el trozo cruje antes; los cascotes, al rebotar; lo grande, más fuerte y grave',
+        r.bloques >= 36 && r.mats === 'stone,wood' && r.vel && r.dcha && r.cruje && r.rumor && r.cascote && r.forma, JSON.stringify(r));
     }
 
     // ---------- Árboles que caen al talarlos (treefall.js); las construcciones con troncos, no ----------

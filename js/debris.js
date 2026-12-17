@@ -15,7 +15,21 @@ const DEBRIS = {
 };
 
 class Debris {
-  constructor(game) { this.g = game; this.list = []; this.geos = new Map(); }
+  constructor(game) { this.g = game; this.list = []; this.geos = new Map(); this.mats = new Map(); }
+
+  // ---------- Sonido (audio.js: hit, giveWay, rumble) ----------
+  // Distancia al jugador y de qué lado le queda (-1 izquierda, 1 derecha).
+  ear(x, y, z) {
+    const P = this.g.player.pos, D = this.g.lastDir, dx = x - P.x, dz = z - P.z, dist = Math.hypot(dx, y - P.y, dz), l = D ? Math.hypot(D.x, D.z) : 0;
+    return [dist, l > 0.01 ? (dz * D.x - dx * D.z) / l / Math.max(4, dist) : 0];
+  }
+  soundOf(id) {
+    let m = this.mats.get(id);
+    if (!m) this.mats.set(id, (m = soundMaterial(BLOCKS[id])));
+    return m;
+  }
+  // Un trozo del bloque id, de ese tamaño, choca a esa velocidad (en el agua, chapotea).
+  knock(x, y, z, id, size, speed, water) { const [d, pan] = this.ear(x, y, z); Sound.hit(water ? 'water' : this.soundOf(id), size, speed, d, pan); }
 
   get on() { return !!(CONFIG.graphics.particles && this.g.scene); }
 
@@ -112,6 +126,7 @@ class Debris {
       if (solid(nx + Math.sign(d.vx) * h, p.y, p.z)) { this.hit(d, Math.abs(d.vx), i); if (!this.list.includes(d)) continue; d.vx *= -0.4; } else p.x = nx;
       if (solid(p.x, p.y, nz + Math.sign(d.vz) * h)) { this.hit(d, Math.abs(d.vz), i); if (!this.list.includes(d)) continue; d.vz *= -0.4; } else p.z = nz;
       const ny = p.y + d.vy * dt;
+      if (!d.wet && BLOCKS[w.get(Math.floor(p.x), Math.floor(ny), Math.floor(p.z))].liquid) { d.wet = true; this.knock(p.x, ny, p.z, d.id, d.size, Math.abs(d.vy), true); }
       if (d.vy < 0 && solid(p.x, ny - h, p.z)) {
         const imp = -d.vy;
         this.hit(d, imp, i);
@@ -127,12 +142,12 @@ class Debris {
     }
   }
 
-  // Un golpe a esa velocidad: si es fuerte, se hace pedazos (con su sonido, si está cerca).
+  // Un golpe a esa velocidad: suena y, si es fuerte, se hace pedazos.
   hit(d, speed, i) {
-    if (speed < DEBRIS.shatter) return;
     const g = this.g, p = d.mesh.position;
+    this.knock(p.x, p.y, p.z, d.id, d.size, speed);
+    if (speed < DEBRIS.shatter) return;
     if (g.particles) g.breakParticles(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), d.id, 3 + Math.round(d.size * 6));
-    if (Math.hypot(p.x - g.player.pos.x, p.y - g.player.pos.y, p.z - g.player.pos.z) < 24 && Math.random() < 0.3) Sound.block('break', soundMaterial(BLOCKS[d.id]));
     g.scene.remove(d.mesh);
     this.list.splice(this.list.indexOf(d), 1);
   }

@@ -222,11 +222,164 @@ const Sound = (() => {
     o.connect(g); g.connect(sfx); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
   }
 
-  function explosion(dist) {
-    const g = Math.max(0.15, 1 - dist / 40);
-    burst({ type: 'lowpass', f: 500, q: 0.7 }, 1.0 * g, 1.6, 0.6);
-    tone(48, 0.9, 0.6 * g, 'sine');
-    burst({ type: 'bandpass', f: 1500, q: 0.5 }, 0.4 * g, 0.6, 1, sfx, 0.05);
+  // Cómo suena una explosión según su radio r (en bloques; 4, la TNT de siempre) y lo lejos que está: cuanto más grande, más
+  // fuerte, más grave, más larga y desde más lejos se oye. De lejos llega más tarde y más apagada (sin agudos).
+  function explosionShape(dist, r) {
+    const k = Math.max(0.15, Math.min(16, r / 4));
+    const reach = 40 * Math.pow(k, 0.8), far = Math.min(1, dist / reach), vol = Math.min(1.25, Math.pow(k, 0.55));
+    return {
+      gain: vol * Math.max(0.15 * Math.min(1, k), 1 - dist / reach),
+      dur: 1.6 * Math.pow(k, 0.45),                                // el estampido: 0,9 s (radio 1) a 5,6 s (radio 64)
+      low: (500 * Math.pow(k, -0.4)) / (1 + far),                  // hasta qué agudos llega (Hz)
+      tone: Math.max(30, 48 * Math.pow(k, -0.2)),                  // el golpe grave del principio
+      crack: 0.4 * (1 - far),                                      // el chasquido: solo de cerca
+      rumble: k > 1.4 ? Math.min(1, Math.log2(k) / 3) : 0,         // el retumbo de después: solo las grandes
+      delay: dist > 20 ? Math.min(2, (dist - 20) / 170) : 0,
+    };
+  }
+  // Ruido grave en bucle (el de burst se acaba a los 2 segundos) que se va apagando y perdiendo los agudos.
+  function boomNoise(f0, f1, gain, attack, dur, when, rate) {
+    const t = ctx.currentTime + when, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = rate;
+    f.type = 'lowpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(boomBus);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+  }
+  let boomBus = null;
+  function limiter() {   // (un limitador: las grandes, o muchas en cadena, no distorsionan)
+    if (boomBus) return boomBus;
+    boomBus = ctx.createDynamicsCompressor();
+    boomBus.threshold.value = -6; boomBus.ratio.value = 12; boomBus.attack.value = 0.002; boomBus.release.value = 0.2;
+    boomBus.connect(sfx);
+    return boomBus;
+  }
+  function explosion(dist, r = 4) {
+    if (!ctx || mode === 'silencio') return;
+    limiter();
+    const S = explosionShape(dist, r), g = S.gain;
+    boomNoise(S.low, Math.max(45, S.low * 0.3), g, 0.005, S.dur, S.delay, 0.6);
+    // El golpe: un tono grave que cae (en las pequeñas, seco; en las grandes, largo).
+    const t = ctx.currentTime + S.delay, d = S.dur * 0.6, o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(S.tone * 2.2, t); o.frequency.exponentialRampToValueAtTime(S.tone, t + Math.min(0.25, d * 0.4));
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.6 * g, t + 0.005); og.gain.exponentialRampToValueAtTime(0.0005, t + d);
+    o.connect(og); og.connect(boomBus); o.start(t); o.stop(t + d + 0.05);
+    if (S.crack > 0.02) burst({ type: 'bandpass', f: 1500, q: 0.5 }, S.crack * g, 0.25 + S.dur * 0.2, 1, boomBus, S.delay + 0.03);
+    // Las grandes retumban: oleadas graves que se van alejando, más y más largas cuanto mayor es.
+    const waves = Math.round(S.rumble * 5);
+    for (let i = 0; i < waves; i++) boomNoise(170 - 15 * i, 50, g * S.rumble * 0.7 * Math.pow(0.75, i), 0.15 + 0.1 * i, S.dur * 0.7, S.delay + 0.25 + i * (0.35 + Math.random() * 0.25), 0.4);
+  }
+
+  // ---------- Cascotes y escombros que caen ----------
+  // Los golpes (hit) no suenan uno a uno: un derrumbe da cientos por segundo. Se juntan los de unas centésimas, por
+  // materiales, y flushHits (en cada fotograma) toca los que más suenan: cuantos más y mayores, más fuerte, grave y largo.
+  const HITS = { gap: 0.07, voices: 3, reach: 90 };
+  const hits = new Map();
+  let nextHits = 0;
+  // size: lado del trozo (1, un bloque); speed: a qué velocidad cae; pan: de qué lado viene (-1 izquierda, 1 derecha).
+  function hit(material, size, speed, dist, pan = 0) {
+    if (!ctx || mode === 'silencio' || dist > HITS.reach || !(speed > 1)) return;
+    const e = size * size * Math.min(3, speed / 10), h = hits.get(material) || { e: 0, size: 0, dist: 0, pan: 0, w: 0 }, w = e / (1 + dist);
+    h.e += e; h.size = Math.max(h.size, size); h.dist += dist * w; h.pan += pan * w; h.w += w;   // (distancia y lado: manda lo cercano)
+    hits.set(material, h);
+  }
+  // Cómo suena un montón de golpes de energía e, con trozos de hasta ese tamaño, a esa distancia.
+  function hitShape(e, size, dist) {
+    return {
+      gain: Math.min(1.8, 0.75 * Math.pow(e, 0.4)) / (1 + Math.pow(dist / 14, 1.5)),
+      rate: Math.min(2.2, Math.pow(size, -0.45)) * Math.pow(Math.max(1, e), -0.09),   // los pedazos pequeños, agudos; lo grande, grave
+      dur: Math.min(2.2, 0.75 + 0.3 * Math.pow(e, 0.35)),
+      cut: 500 + 13000 * Math.exp(-dist / 22),                                        // de lejos, sin agudos
+      delay: dist > 20 ? Math.min(0.5, (dist - 20) / 170) : 0,
+    };
+  }
+  function flushHits() {
+    if (!hits.size || !ctx || ctx.currentTime < nextHits) return;
+    nextHits = ctx.currentTime + HITS.gap;
+    const list = [];
+    for (const [m, h] of hits) { const S = hitShape(h.e, h.size, h.dist / h.w); if (S.gain > 0.004) list.push([m, S, h.pan / h.w, h.e]); }
+    hits.clear();
+    list.sort((a, b) => b[1].gain - a[1].gain);
+    for (const [m, S, pan, e] of list.slice(0, HITS.voices)) hitVoice(m, S, pan, e);
+  }
+  // La salida de un golpe: apagada según la distancia y hacia el lado de donde viene.
+  function placed(S, pan) {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = S.cut; f.Q.value = 0.3;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)) * 0.7; f.connect(p); p.connect(limiter()); } else f.connect(limiter());
+    return f;
+  }
+  // Tono que baja de f0 a f1 en dur segundos (golpes sordos).
+  function drop(f0, f1, dur, gain, out, when) {
+    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.6);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function hitVoice(m, S, pan, e) {
+    const out = placed(S, pan), r = () => Math.random(), g = S.gain, k = S.rate * (0.85 + 0.3 * r()), d = S.dur, at = S.delay + 0.03 * r();
+    const noise = (type, f, q, gain, dur, when = 0) => burst({ type, f: f * k, q }, gain * g, dur, 1, out, at + when);
+    const thud = (f, gain, dur) => drop(f * 2 * k, f * k, dur * d, gain * g, out, at);
+    if (m === 'wood') {
+      // Tablas: dos o tres golpes huecos, con la nota de la madera.
+      const f = 190 + 90 * r();
+      for (let i = 0; i < 2 + (e > 1); i++) { const w = i * (0.05 + 0.07 * r()), v = i ? 0.5 : 1; tone(f * k * (1 + 0.25 * i), 0.14 * d, 0.5 * g * v, 'triangle', out, at + w); tone(f * 2.7 * k, 0.06, 0.22 * g * v, 'sine', out, at + w); noise('bandpass', 900, 1.2, 0.6 * v, 0.07, w); }
+      if (e > 2) thud(60, 0.6, 0.3);
+    } else if (m === 'glass') {
+      // Cristal: el estallido y los trocitos que tintinean después.
+      noise('highpass', 3200, 0.6, 0.55, 0.16 * d);
+      for (let i = 0; i < Math.min(14, 4 + e * 2); i++) tone((2200 + 4200 * r()) * Math.min(1.3, k), 0.06 + 0.16 * r(), (0.07 + 0.09 * r()) * g, 'sine', out, at + 0.45 * d * r() * r());
+    } else if (m === 'metal') {
+      // Hierro: una campanada ronca (notas que no casan entre sí) que tarda en apagarse.
+      const f = 240 + 160 * r();
+      [1, 2.76, 5.4, 8.93].forEach((h, i) => tone(f * h * k, (0.7 - 0.13 * i) * d, 0.28 * g / (1 + i * 0.8), i ? 'sine' : 'triangle', out, at));
+      noise('bandpass', 2600, 1.5, 0.5, 0.05);
+      if (e > 2) thud(55, 0.5, 0.3);
+    } else if (m === 'water') {
+      noise('bandpass', 900, 0.6, 0.8, 0.35 * d); noise('lowpass', 500, 0.4, 0.5, 0.6 * d, 0.04);
+      for (let i = 0; i < Math.min(9, 3 + e); i++) tone(500 + 1300 * r(), 0.05, 0.1 * g, 'sine', out, at + 0.1 + 0.5 * r());
+    } else if (m === 'stone') {
+      // Piedra: el golpe sordo, el crujido y las piedrecitas que ruedan al final.
+      thud(62, 0.95, 0.28);
+      noise('lowpass', 420, 0.6, 1.1, 0.3 * d);
+      noise('bandpass', 1500, 0.8, 0.75, 0.09 * d);
+      for (let i = 0; i < Math.min(8, 1 + e); i++) noise('bandpass', 1800 + 2200 * r(), 2.5, 0.12 + 0.2 * r(), 0.03 + 0.03 * r(), 0.08 + 0.6 * d * r());
+    } else {
+      // Tierra, arena, grava, nieve, tela: un golpe blando y lo que se desparrama.
+      const p = MAT[m] || MAT.grass, soft = m === 'cloth' || m === 'snow' ? 0.5 : 1;
+      thud(58, 0.75 * soft, 0.2);
+      noise('lowpass', 520, 0.4, 0.8 * soft, 0.2 * d);
+      if (m !== 'cloth') noise(p.type, p.f, p.q, 0.35 * soft, 0.4 * d, 0.03);
+    }
+  }
+  // Un trozo de n bloques que se desprende: cruje antes de caer (la madera, a chasquidos cada vez más seguidos; la piedra, se
+  // raja y rechina), más rato cuanto mayor es.
+  function giveWay(material, n, dist, pan = 0) {
+    if (!ctx || mode === 'silencio' || dist > HITS.reach || ctx.currentTime < nextCrack) return;
+    nextCrack = ctx.currentTime + 0.15;
+    const S = hitShape(Math.min(12, 0.5 + n / 12), 1, dist), out = placed(S, pan), r = () => Math.random(), dur = Math.min(1.8, 0.25 + 0.2 * Math.log2(1 + n)), g = S.gain;
+    if (material === 'glass' || material === 'metal') { hitVoice(material, S, pan, 2); return; }
+    const wood = material === 'wood', cracks = Math.round(3 + dur * (wood ? 9 : 5));
+    for (let i = 0; i < cracks; i++) {
+      const t = S.delay + dur * Math.sqrt(i / cracks), v = (0.35 + 0.65 * r()) * g;
+      if (wood) { burst({ type: 'bandpass', f: 700 + 900 * r(), q: 3 }, 1.1 * v, 0.04 + 0.05 * r(), 1, out, t); tone(260 + 240 * r(), 0.05, 0.25 * v, 'triangle', out, t); } else burst({ type: 'bandpass', f: 500 + 1300 * r(), q: 1.2 }, 0.9 * v, 0.05 + 0.08 * r(), 1, out, t);
+    }
+    if (n > 6) burst({ type: 'lowpass', f: 260, q: 0.8 }, 1.2 * g, dur, 0.5, out, S.delay);
+  }
+  let nextCrack = 0;
+  // El rumor de fondo mientras cae un derrumbe grande (level, 0-1). Si se deja de llamar (pausa, otro mundo), se apaga solo.
+  let rubble = null;
+  function rumble(level) {
+    if (!ctx || (!rubble && level <= 0)) return;
+    if (!rubble) {
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(); rubble = ctx.createGain();
+      src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = 0.5; f.type = 'lowpass'; f.frequency.value = 190; rubble.gain.value = 0;
+      src.connect(f); f.connect(rubble); rubble.connect(limiter()); src.start();
+    }
+    const t = ctx.currentTime;
+    rubble.gain.cancelScheduledValues(t);
+    rubble.gain.setTargetAtTime(Math.min(1, level) * 0.9, t, 0.12);
+    rubble.gain.setTargetAtTime(0, t + 0.35, 0.3);
   }
 
   // Sonidos continuos (fuego, lluvia, agua): un ruido en bucle con el volumen que indique el juego. El del fuego, casi al
@@ -404,7 +557,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

@@ -29,7 +29,7 @@ const COLLAPSE = {
   speedMax: 20,          // velocidad máxima de caída
   maxMovesPerFrame: 600, // bloques movidos como mucho en un fotograma
   slideChance: 0.55,     // al chocar, probabilidad de rodar a un lado (forma montón de escombro)
-  soundGap: 0.12,        // segundos como poco entre golpes de escombro
+  soundGap: 0.12,        // segundos como poco entre nubes de polvo del escombro
 };
 
 // Orden de recorrido: abajo el último, porque se saca el último que entra
@@ -302,8 +302,11 @@ class Collapse {
       }
     }
     if (this.pending.size) this.timer = COLLAPSE.checkDelay;
-    const sample = cells[Math.floor(Math.random() * cells.length)][3];
-    Sound.block('break', soundMaterial(BLOCKS[sample]));
+    // Cruje al desprenderse, según su material y lo grande que es.
+    if (g.debris) {
+      const s = cells[Math.floor(Math.random() * cells.length)], [far, pan] = g.debris.ear(s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
+      Sound.giveWay(g.debris.soundOf(s[3]), cells.length, far, pan);
+    }
     if (cells.length > 40 && this.toastT <= 0) { this.toastT = 4; g.toast('¡Se derrumba!'); }
   }
 
@@ -370,6 +373,7 @@ class Collapse {
   move(f, nx, ny, nz) {
     const g = this.g;
     const hit = g.world.get(nx, ny, nz);
+    if (!f.wet && g.debris && BLOCKS[hit].liquid) { f.wet = true; g.debris.knock(nx + 0.5, ny, nz + 0.5, f.id, 1, f.v, true); }
     this.falling.delete(g.cellKey(f.x, f.y, f.z));
     g.setBlock(f.x, f.y, f.z, B.AIR);
     // Si había algo que no es estructura, el escombro lo rompe al pasar (el agua se queda).
@@ -379,15 +383,25 @@ class Collapse {
     this.falling.set(g.cellKey(nx, ny, nz), f);
   }
 
+  // El rumor de fondo mientras cae algo grande: más fuerte cuantos más bloques y más cerca.
+  rumble() {
+    const n = this.falling.size;
+    if (n < 12) return;
+    const P = this.g.player.pos;
+    let near = Infinity, i = 0;
+    for (const f of this.falling.values()) { if (i++ % 8 === 0) near = Math.min(near, Math.hypot(f.x - P.x, f.y - P.y, f.z - P.z)); if (i > 800) break; }
+    Sound.rumble(Math.min(1, Math.log2(n / 6) / 7) * Math.max(0, 1 - near / 80));
+  }
+
   forget(f) { this.falling.delete(this.g.cellKey(f.x, f.y, f.z)); }
 
   land(f) {
     const g = this.g;
     this.forget(f);
     g.breakParticles(f.x, f.y, f.z, f.id, 4);
+    if (g.debris) g.debris.knock(f.x + 0.5, f.y, f.z + 0.5, f.id, 1, f.v);   // (todos los golpes: Sound los junta)
     if (this.soundT <= 0) {
       this.soundT = COLLAPSE.soundGap;
-      Sound.block('break', soundMaterial(BLOCKS[f.id]));
       if (g.debris) g.debris.dust(f.x, f.y, f.z, f.id);   // (una nube de polvo de vez en cuando: debris.js)
     }
     g.notify(f.x, f.y, f.z);

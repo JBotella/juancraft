@@ -87,6 +87,7 @@ class ElementEditor {
     this.g.editor = this;
     this.savedSky = this.g.lightUniforms.uSkyLight.value.clone();
     this.g.lightUniforms.uSkyLight.value.setRGB(1, 1, 1);
+    Seasons.updateRain(null);   // (los techos del mundo no cuentan en el taller)
   }
 
   buildScene() {

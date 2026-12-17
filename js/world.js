@@ -11,6 +11,29 @@ for (let i = 0; i < MAX_BLOCK_IDS; i++) { const d = BLOCKS[i]; WETTABLE[i] = d &
 const BLOCKS_LIGHT_ID = new Uint8Array(MAX_BLOCK_IDS);
 for (let i = 0; i < MAX_BLOCK_IDS; i++) BLOCKS_LIGHT_ID[i] = BLOCKS[i] && BLOCKS[i].blocksLight ? 1 : 0;
 
+// Lo que para la lluvia y la nieve (World.rainMap). No es lo mismo que lo que da sombra (heightMap): un techo de cristal deja
+// pasar el sol, pero no la nieve. 2 = tapa la celda entera (lo que da sombra y los cubos, también de cristal); 1 = según sus
+// cajas (tejados y cúpulas de invernadero, techos planos...: rainMask); 0 = nada (aire, agua, plantas).
+const RAIN_STOP = new Uint8Array(MAX_BLOCK_IDS);
+for (let i = 1; i < MAX_BLOCK_IDS; i++) {
+  const d = BLOCKS[i];
+  if (d) RAIN_STOP[i] = d.blocksLight ? 2 : d.liquid || d.ghost ? 0 : d.shape === 'cube' ? 2 : d.shape === 'boxes' ? 1 : 0;
+}
+// Cuánto del suelo de la celda hay que tapar para que sea un techo: 9 de los 16 puntos en que se mira. Una pared fina de
+// cristal, una verja o un poste no lo son. Lo que tapan varias piezas una encima de otra se suma (el borde de una cúpula).
+const RAIN_ROOF = 9;
+const bits16 = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+const rainMaskOf = (boxes) => {
+  let m = 0;
+  for (const { b } of boxes || []) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const px = (i + 0.5) / 4, pz = (j + 0.5) / 4;
+    // (Con <= por un lado: los tejados son tiras finas y el punto cae justo en el canto entre dos.)
+    if (b[0] <= px && px < b[3] && b[2] <= pz && pz < b[5]) m |= 1 << (j * 4 + i);
+  }
+  return m;
+};
+const rainMaskCache = new WeakMap();
+
 class World {
   constructor(sx, sy, sz, seed, waterLevel) {
     this.sx = sx; this.sy = sy; this.sz = sz;
@@ -19,6 +42,11 @@ class World {
     this.data = new Uint16Array(sx * sy * sz); // 2 bytes por bloque: hasta 65.536 tipos
     // Altura del bloque más alto que bloquea la luz en cada columna (-1 si ninguno).
     this.heightMap = new Int16Array(sx * sz);
+    // Altura de lo más alto que para la lluvia y la nieve en cada columna (RAIN_STOP): nunca por debajo de heightMap. Se mira
+    // con rainTop: las columnas que cambian se apuntan en rainDirty y se rehacen al mirarlas. rainVer: cuántas veces ha cambiado.
+    this.rainMap = new Int16Array(sx * sz).fill(-1);
+    this.rainDirty = new Set();
+    this.rainVer = 0;
     // Luz de bloques (antorchas, lava...): nivel 0-15 por celda. No se guarda; se recalcula al cargar.
     this.light = new Uint8Array(sx * sy * sz);
     // Color de esa luz (índice en LIGHT_TINTS): el de la fuente que más ilumina la celda. Tampoco se guarda.
@@ -298,6 +326,70 @@ class World {
     return y > this.heightMap[z * this.sx + x];
   }
 
+  // ---------- Lluvia y nieve ----------
+
+  // Lo más alto que para la lluvia en la columna (-1 si nada). openSky: ¿le cae la lluvia a la celda?
+  rainTop(x, z) {
+    if (this.rainDirty.size) this.flushRain();
+    return this.rainMap[z * this.sx + x];
+  }
+  openSky(x, y, z) {
+    if (x < 0 || z < 0 || x >= this.sx || z >= this.sz) return true;
+    return y > this.rainTop(x, z);
+  }
+
+  flushRain() {
+    if (!this.rainDirty.size) return;
+    let changed = false;
+    for (const col of this.rainDirty) {
+      const x = col % this.sx, h = this.columnRain(x, (col - x) / this.sx);
+      if (h !== this.rainMap[col]) { this.rainMap[col] = h; changed = true; }
+    }
+    this.rainDirty.clear();
+    if (changed) this.rainVer++;
+  }
+
+  // Qué puntos del suelo de la celda tapa una pieza con cajas (16 bits).
+  rainMask(x, y, z, id) {
+    const boxes = this.shapeBoxes(x, y, z, id);
+    if (!boxes) return 0;
+    let m = rainMaskCache.get(boxes);
+    if (m === undefined) rainMaskCache.set(boxes, (m = rainMaskOf(boxes)));
+    return m;
+  }
+
+  columnRain(x, z) {
+    const data = this.data, layer = this.sx * this.sz;
+    let m = 0;
+    for (let y = this.sy - 1, i = (y * this.sz + z) * this.sx + x; y >= 0; y--, i -= layer) {
+      const r = RAIN_STOP[data[i]];
+      if (!r) continue;
+      if (r === 2) return y;
+      m |= this.rainMask(x, y, z, data[i]);
+      if (bits16(m) >= RAIN_ROOF) return y;
+    }
+    return -1;
+  }
+
+  // Todo el mundo, por capas de arriba abajo (seguido en memoria: mucho más rápido que columna a columna).
+  computeRainMap() {
+    const { sx, sy, sz, data, rainMap } = this, layer = sx * sz, masks = new Uint16Array(layer);
+    rainMap.fill(-1);
+    let left = layer;
+    for (let y = sy - 1; y >= 0 && left; y--) for (let c = 0, i = y * layer; c < layer; c++, i++) {
+      const r = RAIN_STOP[data[i]];
+      if (!r || rainMap[c] >= 0) continue;
+      if (r === 1) {
+        const x = c % sx;
+        masks[c] |= this.rainMask(x, y, (c - x) / sx, data[i]);
+        if (bits16(masks[c]) < RAIN_ROOF) continue;
+      }
+      rainMap[c] = y; left--;
+    }
+    this.rainDirty.clear();
+    this.rainVer++;
+  }
+
   // Cambia un bloque y mantiene el mapa de alturas. Devuelve false si no hubo cambio.
   set(x, y, z, id) {
     if (!this.inBounds(x, y, z)) return false;
@@ -311,6 +403,7 @@ class World {
     // y la forma, lo que no es una pieza (los automatismos de energía, al encenderse o apagarse, guardan su ajuste)
     if (this.shape.size && !BLOCKS[id].shapeCarrier && !(BLOCKS[id].auto && BLOCKS[prev].auto && BLOCKS[id].auto.base === BLOCKS[prev].auto.base)) this.shape.delete(i);
     const col = z * this.sx + x;
+    if ((RAIN_STOP[id] || RAIN_STOP[prev]) && y >= this.rainMap[col]) this.rainDirty.add(col);
     const h = this.heightMap[col];
     if (BLOCKS[id].blocksLight) {
       if (y > h) this.heightMap[col] = y;
@@ -330,6 +423,7 @@ class World {
     for (let z = 0; z < this.sz; z++)
       for (let x = 0; x < this.sx; x++)
         this.heightMap[z * this.sx + x] = this.columnHeight(x, z, this.sy - 1);
+    this.computeRainMap();
   }
 
   // Árbol clásico. set/get permiten usarlo en la generación o en juego (brotes).
