@@ -1,0 +1,6 @@
+# Generado por crear-exe.bat, crear-app-mac.bat y crear-linux.bat: se rehace cuando hace falta.
+# (Incluye dist/.herramientas, con las descargas de Node.js, que pasan de 40 MB cada una.)
+dist/
+
+# Partidas, capturas y copias de seguridad. Quita el "#" de la línea de abajo si no quieres subirlas.
+# saves/
