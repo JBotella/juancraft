@@ -28,7 +28,7 @@ const TERRAIN12 = new Set([B.STONE, B.GRASS, B.DIRT, B.SAND, B.GRAVEL, B.SANDSTO
 class BuildTools {
   constructor(game) {
     this.g = game;
-    this.mode = null;        // null | 'brush' | 'guide' | 'ruler'
+    this.mode = null;        // null | 'brush' | 'guide' | 'ruler' | 'pin' | 'adjust' (los dos últimos, en copytools.js)
     this.brush = { op: 'raise', r: 4 };
     this.ruler = { a: null, b: null };
     this.guide = null;
@@ -400,8 +400,9 @@ class BuildTools {
     // Todo junto en un solo deshacer.
     const parts = g.undoStack.splice(ops[0]);
     if (parts.length) {
-      const cat = (k) => { const l = parts.filter((p) => p[k]).flatMap((p) => p[k]); return l.length ? l : null; };
-      g.undoStack.push({ idx: Int32Array.from(parts.flatMap((p) => [...p.idx])), old: Uint16Array.from(parts.flatMap((p) => [...p.old])), paint: cat('paint'), shape: cat('shape') });
+      // (Lo de los primeros, lo último: si una celda cambió dos veces, queda como estaba al empezar.)
+      const cat = (k) => { const l = parts.slice().reverse().filter((p) => p[k]).flatMap((p) => p[k]); return l.length ? l : null; };
+      g.pushUndo({ idx: Int32Array.from(parts.flatMap((p) => [...p.idx])), old: Uint16Array.from(parts.flatMap((p) => [...p.old])), paint: cat('paint'), shape: cat('shape'), signs: cat('signs'), wet: cat('wet'), full: parts.every((p) => p.full) });
     }
     this.lastHouse = { stair, ladder, levels, y0 };   // (para las pruebas: por dónde se sube)
     g.sel.a = g.sel.b = null; g.updateBuildPanel();
@@ -507,10 +508,7 @@ class BuildTools {
     this.stroke = null;
     if (!m || !m.size) return;
     const g = this.g;
-    if (CONFIG.building.undoSteps > 0) {
-      g.undoStack.push({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()), paint: null, shape: null });
-      while (g.undoStack.length > CONFIG.building.undoSteps) g.undoStack.shift();
-    }
+    g.pushUndo({ idx: Int32Array.from(m.keys()), old: Uint16Array.from(m.values()), paint: null, shape: null });
   }
 
   // ---------- Plataforma y terrazas (muros de contención) ----------
@@ -545,10 +543,7 @@ class BuildTools {
         walls++;
       }
     } finally { g.handOp = prev; }
-    if (op.size && CONFIG.building.undoSteps > 0) {
-      g.undoStack.push({ idx: Int32Array.from(op.keys()), old: Uint16Array.from(op.values()), paint: null, shape: null });
-      while (g.undoStack.length > CONFIG.building.undoSteps) g.undoStack.shift();
-    }
+    if (op.size) g.pushUndo({ idx: Int32Array.from(op.keys()), old: Uint16Array.from(op.values()), paint: null, shape: null });
     g.updateBuildPanel();
     return { cols: cols.size, walls, mat };
   }
@@ -593,15 +588,17 @@ class BuildTools {
     if (this.mode === 'guide') this.dropGuide();
     if (this.mode === 'ruler') this.ruler = { a: null, b: null };
     this.endStroke();
+    const was = this.mode;
     this.mode = m;
+    if (was === 'pin' || was === 'adjust') this.g.copy.leave(was);
     if (m) this.g.stamp = null;
     this.drawInfo(true);
   }
 
   exit() {
     if (!this.mode) return false;
-    const names = { brush: 'Pincel de terreno', guide: 'Modo guía', ruler: 'Regla' };
-    this.g.toast(names[this.mode] + ' desactivado');
+    const names = { brush: 'Pincel de terreno desactivado', guide: 'Modo guía desactivado', ruler: 'Regla desactivada', pin: 'Copia suelta', adjust: 'Selección ajustada' };
+    this.g.toast(names[this.mode]);
     this.setMode(null);
     return true;
   }
@@ -610,6 +607,7 @@ class BuildTools {
   rightClick(dt) {
     if (this.mode === 'brush') { if (!this.g.guestBlocked('tools')) this.brushStep(dt); return true; }
     if (this.mode === 'ruler') { this.rulerClick(); return true; }
+    if (this.mode === 'pin') { this.g.pasteAll(); return true; }
     if (this.mode === 'guide' && !this.guide.at) { this.anchorGuide(); return true; }
     return false;
   }
@@ -802,10 +800,7 @@ class BuildTools {
     if (this.mode === 'guide' && this.guide) {
       const G = this.guide;
       if (!G.at) {
-        // Aún sin poner: el recuadro de la copia, donde quedaría.
-        const o = this.guideOrigin(), cb = g.clipboard;
-        g.pasteBox.visible = !!o;
-        if (o) { g.pasteBox.position.set(o[0] + cb.sx / 2, o[1] + cb.sy / 2, o[2] + cb.sz / 2); g.pasteBox.scale.set(cb.sx + 0.02, cb.sy + 0.02, cb.sz + 0.02); }
+        // (Aún sin poner: la copia, donde quedaría: Game.updateBuildVisuals.)
       } else {
         G.t -= dt;
         if (G.dirty && G.t <= 0) { G.t = 0.25; this.guideDraw(); }
@@ -876,7 +871,8 @@ class BuildTools {
         text = `Regla: ${m.n[0]} × ${m.n[1]} × ${m.n[2]} bloques (de bloque a bloque) · distancia ${f(m.dist)} · en horizontal ${f(m.hz)}` +
           (m.slope !== null && m.dy ? ` · pendiente ${m.slope} %` : '') + (R.b ? '   (clic derecho: medir otra)' : '   (clic derecho en el segundo)');
       }
-    } else if (this.mode === 'guide' && this.guide) {
+    } else if (this.mode === 'pin' || this.mode === 'adjust') text = this.g.copy.info();
+    else if (this.mode === 'guide' && this.guide) {
       const G = this.guide;
       if (!G.at) text = `Guía "${G.name}": clic derecho para ponerla · O girar · Retroceso salir`;
       else {

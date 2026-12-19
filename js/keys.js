@@ -53,10 +53,15 @@ const KEY_ACTIONS = [
   { id: 'copy', label: 'Copiar', code: 'KeyC', build: true },
   { id: 'paste', label: 'Pegar', code: 'KeyP', build: true },
   { id: 'turn', label: 'Girar la copia', code: 'KeyO', build: true },
+  { id: 'flip', label: 'Voltear la copia en espejo (izquierda por derecha)', code: 'KeyM', build: true },
+  { id: 'pin', label: 'Fijar la copia y moverla con las flechas', code: 'KeyF', build: true },
+  { id: 'repeat', label: 'Repetir la copia en fila', code: 'KeyR', build: true },
+  { id: 'adjust', label: 'Ajustar la selección con las flechas y la rueda', code: 'KeyJ', build: true },
   { id: 'undo', label: 'Deshacer (también Ctrl + Z, siempre)', code: 'KeyU', build: true },
+  { id: 'redo', label: 'Rehacer (también Ctrl + Y, siempre)', code: 'KeyY', build: true },
   { id: 'builds', label: 'Construcciones guardadas', code: 'KeyI', build: true },
   { id: 'tools', label: 'Más herramientas: muros, tejados, casas, terreno...', code: 'Tab', build: true },
-  { id: 'exitTool', label: 'Salir de la plantilla, el pincel, la guía o la regla', code: 'Backspace' },
+  { id: 'exitTool', label: 'Salir de la plantilla, el pincel, la guía o la regla; soltar la copia', code: 'Backspace' },
 ];
 
 // Lo que no se cambia (se enseña al final de la ventana).
@@ -67,6 +72,7 @@ const FIXED_CONTROLS = [
   ['Rueda, 1 a 9', 'elegir bloque de la barra'],
   ['Alt + rueda', 'distancia de la cámara, en tercera persona'],
   ['1 a 4 · [ ]', 'con el pincel de terreno: qué hace y su tamaño'],
+  ['Flechas, Re Pág, Av Pág, rueda', 'con la copia fijada o ajustando la selección: moverla, agrandarla'],
   ['Esc', 'pausa, o cerrar una ventana'],
 ];
 
@@ -85,7 +91,10 @@ const Keys = {
     }
     this.tables = { build: new Map(), play: new Map() };
     const put = (a, code) => { const t = this.tables[a.build ? 'build' : 'play']; if (!t.has(code)) t.set(code, a); };
-    for (const a of this.list) put(a, this.bound.get(a.id));
+    // (Primero las que has cambiado tú. Y una de construcción sin cambiar no pisa una de moverse que hayas puesto ahí.)
+    const mine = (a) => this.bound.get(a.id) !== a.code;
+    for (const a of this.list) if (mine(a)) put(a, this.bound.get(a.id));
+    for (const a of this.list) if (!mine(a) && !(a.build && this.list.some((q) => q.move && this.bound.get(q.id) === a.code))) put(a, a.code);
     for (const a of this.list) for (const c of a.alt || []) put(a, c);   // (las de más, si nadie las ha cogido)
     this.changed = this.list.some((a) => this.bound.get(a.id) !== a.code);
     this.refresh();

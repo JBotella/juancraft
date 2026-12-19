@@ -234,7 +234,7 @@ const SEWER10 = { covers: [], floor: [], wall: [], tunnel: [], all: [] };
         opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', item: base, support: true,
         // Al colocarlo el tubo sigue la cara en la que se pincha: en el suelo o el techo queda vertical.
         place: (c) => base + (c.n[1] !== 0 ? 1 : c.n[0] !== 0 ? 0 : 2),
-        rotate: (id) => base + ((id - base + 1) % 3),
+        rotate: (id) => base + 2 - (id - base),   // (el de pie se queda de pie)
       });
     }
     reg(SEWER10.tunnel, base);

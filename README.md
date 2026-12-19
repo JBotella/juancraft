@@ -72,7 +72,7 @@ a `saves/` (o renombra un `.bak` a `.mcrf`).
 - Bloques con forma como en el Minecraft moderno: escaleras con esquinas automáticas, losas, vallas, muros, paneles de cristal, barrotes, puertas y trampillas.
 - Luz de antorchas que se propaga y ciclo de día y noche con sol, luna y estrellas (o siempre de día / de noche).
 - Agua y lava con alcance limitado (modernas), sin límite (clásicas) o quietas; arena y grava que caen, esponja, hierba que crece y brotes que se convierten en árboles.
-- Agacharse sin caerse por los bordes y herramientas de construcción: rellenar, vaciar, drenar, copiar, pegar, girar y deshacer.
+- Agacharse sin caerse por los bordes y herramientas de construcción: rellenar, vaciar, drenar, copiar, pegar (con vista previa), girar, voltear, repetir en fila, deshacer y rehacer.
 - Vacas, cerdos, ovejas y gallinas que pasean; mapa del mundo (T) y minimapa; ventana de Opciones.
 - Construcciones guardadas para pegarlas en otros mundos o compartirlas como archivo.
 - Multijugador en la red de casa: el anfitrión abre su mundo y los demás entran desde el navegador; permisos por partida, copia de seguridad y expulsar.

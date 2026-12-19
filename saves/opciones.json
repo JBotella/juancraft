@@ -1,6 +1,5 @@
 {
   "renderDistance": "Lejana",
-  "compass": false,
   "flySprintSpeed": 25,
   "instantBreak": true,
   "tntPower": 5,

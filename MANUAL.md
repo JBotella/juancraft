@@ -1204,12 +1204,32 @@ Son como un WorldEdit sencillo:
 | **K** | **Vacía** la selección (la llena de aire) |
 | **H** | **Drena:** quita el agua y la lava de la selección |
 | **C** | **Copia** la selección |
-| **P** | **Pega** la copia donde apuntas (como si colocaras un bloque). Un recuadro cian muestra dónde quedará. El aire de la copia no borra lo que hay |
+| **P** | **Pega** la copia donde apuntas (como si colocaras un bloque). Antes se ve medio transparente, tal como quedará, dentro de un recuadro cian. El aire de la copia no borra lo que hay |
 | **O** | **Gira** la copia 90° (las escaleras, antorchas, puertas… giran con ella) |
-| **U** o **Ctrl+Z** | **Deshace** la última operación: de las herramientas o un bloque puesto o quitado a mano (hasta 30 seguidas). Ctrl+Z funciona también fuera del modo construcción |
+| **M** | **Voltea** la copia en espejo: izquierda por derecha, según miras |
+| **F** | **Fija** la copia donde está, para moverla bloque a bloque antes de pegarla. Otra vez F la suelta |
+| **R** | **Repite** la copia en fila: cuántas, hacia dónde y con cuántos bloques libres entre una y otra |
+| **J** | **Ajusta** la selección con las flechas y la rueda, sin volver a marcarla. Otra vez J acaba |
+| **U** o **Ctrl+Z** | **Deshace** la última operación: de las herramientas o un bloque puesto o quitado a mano (hasta 30 seguidas). Vuelven también la pintura, el texto de los carteles y el agua de las losas y escaleras. Ctrl+Z funciona también fuera del modo construcción |
+| **Y** o **Ctrl+Y** | **Rehace** lo último deshecho (también Ctrl+Mayús+Z). Al hacer algo nuevo, lo deshecho ya no se puede rehacer |
 | **I** | **Construcciones guardadas:** guardar la copia con un nombre, cargar, exportar, importar y borrar |
 | **Tab** | **Más herramientas** (ventana): reemplazar, muros, caja hueca, cilindro, anillo, esfera, cúpula, simetría, tejado, casa completa, pincel de terreno, plataforma y terrazas, regla, rejilla y modo guía |
-| **Retroceso** | Deja el modo plantilla, el pincel de terreno, la guía o la regla |
+| **Retroceso** | Deja el modo plantilla, el pincel de terreno, la guía o la regla; suelta la copia fijada o acaba de ajustar la selección. Si no hay nada de eso, quita la vista previa de la copia (que sigue copiada: vuelve al girarla, voltearla, fijarla o copiar otra cosa) |
+
+**Copia fijada (F) y ajustar la selección (J):**
+- Las **flechas** mueven un bloque hacia delante, atrás o a los lados, según hacia dónde mires; **Re Pág** y **Av Pág**,
+  arriba y abajo. Mantenidas, siguen moviendo.
+- Con la copia fijada, la **rueda** la aleja o la acerca, y **P** o el **clic derecho** la pegan. Sigue fijada, para poder
+  moverla y pegarla otra vez. Puedes andar alrededor y mirarla por todos los lados; **O** y **M** la giran y voltean en su sitio.
+- Ajustando la selección, la **rueda** saca o mete el lado hacia el que miras (mirando muy arriba o muy abajo, el techo o
+  el suelo).
+
+**Repetir en fila (R):** la fila se ve entera antes de pegarla y se deshace de una vez. Se mantiene al girar o voltear la
+copia, y se quita al copiar otra cosa o con *Quitar* en la misma ventana. *Hacia arriba* sirve para las plantas de una torre.
+
+**Voltear (M):** puertas, escaleras, muebles, carteles (el texto sigue derecho), pintura y piezas de cúpula quedan en
+espejo. Las pocas piezas que no tienen un reflejo exacto se quedan con lo más parecido, y el aviso dice cuáles son. Las
+esculturas no se voltean: se ponen mirando al lado contrario.
 
 **Más herramientas (Tab):** todas usan la selección y el bloque de la mano.
 La ventana tiene a la izquierda la lista de herramientas, por grupos (*Construir*, *Pintar*, *Terreno*, *Medir y
@@ -1233,7 +1253,7 @@ guiar*), y a la derecha la elegida; recuerda la última que usaste. Arriba de la
 
 En la ventana de construcciones (**I**), el botón **Plantilla** de cada una la deja lista para ponerla con
 el **clic derecho**, centrada en el bloque al que apuntas, tantas veces como quieras (farolas, bancos,
-casas...), sin entrar en el modo construcción. Un recuadro cian enseña dónde quedará. **O** la gira y
+casas...), sin entrar en el modo construcción. Se ve medio transparente donde quedará. **O** la gira, **M** la voltea y
 **Retroceso** sale del modo plantilla. Cada una se deshace con **Ctrl+Z**.
 
 #### Guardar y compartir construcciones (tecla I)
@@ -1241,7 +1261,7 @@ casas...), sin entrar en el modo construcción. Un recuadro cian enseña dónde 
 1. Marca la construcción con **Z** y **X** y cópiala con **C**.
 2. Pulsa **I**, escribe un nombre (por ejemplo *Mi casa*) y dale a *Guardar*.
 3. En cualquier otro mundo: **I** → *Cargar* en la que quieras. Queda lista en la copia:
-   apunta, gírala con **O** si hace falta y pégala con **P**.
+   apunta, gírala con **O** o voltéala con **M** si hace falta y pégala con **P**.
 
 - Se guardan como archivos `.mcrb` en `saves\construcciones\` (se copian con el resto del backup).
 - *Exportar* descarga el archivo para pasarlo a otra persona u otro ordenador; *Importar archivo…*
@@ -2298,6 +2318,16 @@ Si el juego va a tirones, mira qué número se dispara: si es **espera** (con di
 ## Novedades de la versión 12
 
 La versión 12 parte de la 11: las partidas, las construcciones guardadas y los bloques del editor de la 11 se abren igual.
+
+### Construir con copias (modo construcción, G)
+
+- **Rehacer** con Y o Ctrl+Y; y deshacer devuelve también el texto de los carteles y el agua de las losas y escaleras.
+- **Vista previa:** la copia y las plantillas se ven enteras, medio transparentes, donde quedarán.
+- **Voltear** en espejo (M), **fijar** la copia y moverla bloque a bloque (F), **repetirla en fila** (R) y **ajustar la
+  selección** sin volver a marcarla (J).
+
+Todo, en *Modo construcción* (la tabla de teclas). Mientras está abierto, M, F, R, J e Y hacen esto y no lo de siempre
+(sonido, distancia de visión, volver al punto de aparición, agua y lava, clima). Se pueden cambiar en el menú de pausa → *Controles...*
 
 ### Automatismos de energía (pestaña *Energía* → *Automatismos*)
 

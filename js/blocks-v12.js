@@ -3750,6 +3750,7 @@ const PISTON12 = { PUSH_MAX: 12, DIRS: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1
   const facing = (l) => (l.y < -0.75 ? 2 : l.y > 0.75 ? 3 : Math.abs(l.x) > Math.abs(l.z) ? (l.x > 0 ? 1 : 0) : (l.z > 0 ? 5 : 4));
   PISTON12.facing = facing;
   PISTON12.kinds = [];
+  const TURN = [4, 5, 2, 3, 1, 0];   // al girar una copia 90°: +x -> +z -> -x -> -z; hacia arriba y hacia abajo, igual
   for (const [k, name] of [[0, 'Pistón'], [1, 'Pistón pegajoso']]) {
     const ret = newIds(6), ext = newIds(6), head = newIds(6), fc = faces[k];
     PISTON12.kinds.push({ ret, ext, head });
@@ -3759,16 +3760,16 @@ const PISTON12 = { PUSH_MAX: 12, DIRS: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1
       defBlock(ret + f, name, stone, Object.assign({}, common, {
         boxes: [bx([0, 0, 0, 16, 12, 16], f, stone), bx([0, 12, 0, 16, 16, 16], f, fc)],
         piston: Object.assign({ ext: false }, info), interact: undefined,
-        place: (c) => ret + facing(c.look), rotate: (id) => ret + ((id - ret + 1) % 6),
+        place: (c) => ret + facing(c.look), rotate: () => ret + TURN[f],
       }));
       defBlock(ext + f, name + ' (abierto)', stone, Object.assign({}, common, {
         boxes: [bx([0, 0, 0, 16, 12, 16], f, stone), bx([6, 12, 6, 10, 16, 10], f, rod)],
-        piston: Object.assign({ ext: true }, info),
+        piston: Object.assign({ ext: true }, info), rotate: () => ext + TURN[f],
         canStay: (get, x, y, z) => get(x + dx, y + dy, z + dz) === head + f,
       }));
       defBlock(head + f, 'Cabeza de ' + name.toLowerCase(), fc, Object.assign({}, common, {
         boxes: [bx([0, 12, 0, 16, 16, 16], f, fc), bx([6, 0, 6, 10, 12, 10], f, rod)],
-        pistonHead: info,
+        pistonHead: info, rotate: () => head + TURN[f],
         canStay: (get, x, y, z) => get(x - dx, y - dy, z - dz) === ext + f,
       }));
     }
