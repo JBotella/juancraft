@@ -1450,6 +1450,56 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
       comp('tarjeta gráfica perdida: el juego espera sin dibujar y, al volver, rehace todo el mundo', antes > 0 && parado && vuelto && despues === antes, JSON.stringify({ antes, parado, vuelto, despues }));
     }
 
+    // ---------- La copia (copytools.js, mirror.js): rehacer, vista previa, espejo, fijarla, ajustar la selección y repetirla ----------
+    {
+      const o = await ev(`(async () => { const c = {}; for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) c[x + ',0,' + z] = B.STONE; return await __mcrf.captureScene({ cells: c }); })()`);
+      const r = await ev(`(async () => { const g = __mcrf, w = g.world, out = {}, [X, Y, Z] = [${o.ox - 15}, ${o.oy + 1}, ${o.oz - 15}], K = (c) => g.buildKey('Key' + c);
+        g.playing = true; g.undoStack.length = 0; if (!g.buildMode) g.toggleBuildMode();
+        const esc = BLOCKS.findIndex((b) => b && b.stair), cartel = BLOCKS.findIndex((b) => b && b.sign && !signStyle(b).merge), losa = BLOCKS.findIndex((b, i) => b && /^Losa/.test(b.name) && WETTABLE[i]);
+        out.ids = [esc, cartel, losa];
+        const foto = () => JSON.stringify([[...w.data], [...w.signs].sort((a, b) => a[0] - b[0]), [...w.wet].sort((a, b) => a[0] - b[0]), [...w.paint].sort((a, b) => a[0] - b[0]), [...w.shape].sort((a, b) => a[0] - b[0])]);
+        // Una cosa con todo: escalera hacia el oeste, cartel con texto, losa con agua y un bloque pintado por el este.
+        const st = [0, 1, 2, 3].map((k) => esc + k), pv = BLOCKS.findIndex((b) => b && b.paint);
+        w.data[g.cellKey(X, Y, Z)] = st[1]; g.setBlock(X + 1, Y, Z, B.PLANKS); g.setBlock(X + 2, Y, Z, cartel); g.setBlock(X, Y, Z + 1, losa);
+        w.signs.set(g.cellKey(X + 2, Y, Z), ['HOLA', '', '', '']); g.setWet(X, Y, Z + 1, 0); g.applyPaintKeys([g.cellKey(X + 1, Y, Z) * 6 + 0, pv]);
+        out.puesto = [w.signs.size, w.wet.size, w.paint.size];
+        // Vaciar, deshacer, rehacer y volver a deshacer.
+        const f0 = foto(); g.sel.a = [X, Y, Z]; g.sel.b = [X + 2, Y, Z + 1]; K('C'); K('K'); const f1 = foto();
+        out.vacio = [w.signs.size, w.wet.size, w.paint.size]; g.undo(); out.deshace = foto() === f0; K('Y'); out.rehace = foto() === f1; g.undo(); out.otra = foto() === f0;
+        // Lo mismo con un bloque quitado a mano (el cartel), y algo nuevo vacía lo que se podía rehacer.
+        g.handAction(() => g.setBlock(X + 2, Y, Z, 0)); const f2 = foto(); g.undo(); out.mano = foto() === f0; g.redo(); out.manoR = foto() === f2; g.undo();
+        out.hay = g.redoStack.length; g.handAction(() => g.setBlock(X + 8, Y, Z, B.STONE)); out.queda = g.redoStack.length; g.undo(); g.redoStack.length = 0;
+        // Voltear: la escalera mira al otro lado y está en el otro extremo, la pintura pasa a la otra cara; dos veces, como estaba.
+        const cb = g.clipboard, v = flipClip(cb, 'x');
+        out.espejo = cb.data[0] === st[1] && v.data[2] === st[3] && v.paint[0][1] === 1 && v.signs[0][0] === 0;
+        const j = (c) => JSON.stringify([c.sx, c.sz, [...c.data], c.signs, c.wet, c.paint, c.shape]);
+        out.doble = j(flipClip(v, 'x')) === j(cb) && j(flipClip(flipClip(cb, 'z'), 'z')) === j(cb) && j(rotateClip(rotateClip(rotateClip(rotateClip(cb))))) === j(cb);
+        // Fila de 4 hacia el este con 1 libre: todas en un solo deshacer.
+        g.copy.setRepeat(4, 1, [1, 0, 0]); const pila = g.undoStack.length; g.target = { x: X, y: Y - 1, z: Z + 5, n: [0, 1, 0], id: B.STONE, t: 3 };
+        g.pasteAll(); out.fila = [0, 1, 2, 3].every((k) => w.get(X + 4 * k, Y, Z + 5) === st[1] && w.signs.has(g.cellKey(X + 4 * k + 2, Y, Z + 5)) && w.wetAt(X + 4 * k, Y, Z + 6));
+        out.unDeshacer = g.undoStack.length - pila; const f3 = foto(); g.undo(); out.filaFuera = foto() === f0; g.redo(); out.filaVuelve = foto() === f3; g.undo();
+        // Vista previa, con las cuatro copias; Retroceso la quita y girar la devuelve.
+        g.updateBuildVisuals(); const G = g.copy.ghost;
+        out.previa = [G.copies.length, G.parts.length > 0, G.group.visible, g.pasteBox.scale.x.toFixed(2)]; out.sitio = G.copies[1].position.x - G.copies[0].position.x;
+        g.copy.hide(); g.updateBuildVisuals(); out.quitada = !G.group.visible; K('O'); g.updateBuildVisuals(); out.vuelve = g.copy.ghost.group.visible && g.copy.ghost !== G; g.copy.setRepeat(1, 0, [1, 0, 0]);
+        // Fijada: las flechas la mueven según la mirada (yaw 0: hacia z-), y se pega donde está aunque se apunte a otro sitio.
+        g.player.yaw = 0; g.player.pitch = 0; K('F'); const p0 = g.copy.pin.slice(); g.copy.key('ArrowUp'); g.copy.key('ArrowRight'); g.copy.key('PageUp'); g.copy.wheel(true);
+        out.fija = g.copy.pin.map((q, i) => q - p0[i]).join(); g.target = null; const [a, b, c] = g.copy.pin; g.pasteAll(); out.enSuSitio = g.clipboard.data.every((d, i) => !d || w.get(a + i % g.clipboard.sx, b, c + Math.floor(i / g.clipboard.sx)) === d); g.undo();
+        g.tools.exit(); out.suelta = g.copy.pin === null && g.tools.mode === null;
+        // Ajustar la selección: moverla y sacar o meter el lado al que se mira.
+        g.sel.a = [X, Y, Z + 5]; g.sel.b = [X + 2, Y, Z + 7]; K('J'); g.copy.key('ArrowLeft'); g.copy.wheel(true); g.copy.wheel(true); g.copy.wheel(false); const s = g.selBounds();
+        out.sel = [s.x0 - X, s.x1 - X, s.z0 - Z, s.z1 - Z].join(); g.toggleBuildMode(); out.fin = g.tools.mode;
+        g.updateBuildVisuals(); out.sinPrevia = !g.copy.ghost.group.visible; g.clipboard = null; g.sel.a = g.sel.b = null; g.playing = false;
+        return out; })()`);
+      comp('deshacer y rehacer: bloques, textos de carteles, agua de las losas y pintura, también a mano; algo nuevo vacía lo que se podía rehacer',
+        r.puesto.join() === '1,1,1' && r.vacio.join() === '0,0,0' && r.deshace && r.rehace && r.otra && r.mano && r.manoR && r.hay === 1 && r.queda === 0, JSON.stringify(r));
+      comp('voltear la copia: la escalera, el cartel y la pintura, al otro lado; dos veces (o girada cuatro), como estaba', r.espejo && r.doble);
+      comp('repetir en fila: cuatro copias con sus textos y su agua, en un solo deshacer', r.fila && r.unDeshacer === 1 && r.filaFuera && r.filaVuelve);
+      comp('vista previa de la copia: las cuatro de la fila; se quita y vuelve al girar', r.previa.join() === '4,true,true,15.02' && r.sitio === 4 && r.quitada && r.vuelve && r.sinPrevia);
+      comp('copia fijada: se mueve con las flechas y la rueda, y se pega donde está', r.fija === '1,1,-2' && r.enSuSitio && r.suelta);
+      comp('ajustar la selección: moverla con las flechas y agrandarla con la rueda', r.sel === '-1,1,4,7' && r.fin === null, r.sel);
+    }
+
     // ---------- Herramientas de construcción (buildtools.js): tejado en L, pincel de terreno, terrazas, guía, regla y rejilla ----------
     {
       const o = await ev(`(async () => { const c = {}; for (let x = -30; x < 30; x++) for (let z = -20; z < 20; z++) { const h = x >= 0 ? Math.floor(x / 5) : 0; for (let y = 0; y <= h; y++) c[x + ',' + y + ',' + z] = y === h ? B.GRASS : B.DIRT; }

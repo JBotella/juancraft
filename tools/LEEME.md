@@ -308,6 +308,12 @@ que el otro lo ve todo. También que el invitado pone y arranca una locomotora, 
 ve el proyectil) y manda un ascensor de plataforma al piso siguiente, y que el invitado ve en la mano del anfitrión lo que lleva y
 sus golpes. Tarda unos 30 segundos.
 
+## `node tools\probar-espejo.js`
+
+El espejo de las copias (`js/mirror.js`, tecla M del modo construcción) con todos los bloques, sin abrir el juego: reflejar
+dos veces deja el bloque como estaba, y girar y reflejar casan entre sí. Tarda alrededor de un minuto. Pásalo al añadir
+piezas con izquierda y derecha, o con un `rotate` especial. Al final dice cuáles no tienen un reflejo parecido.
+
 ## `node tools\probar-juego.js`
 
 Comprobaciones en el **juego de verdad** (Chrome o Edge sin ventana, como `capturar.js`): lo que necesita el juego
@@ -315,7 +321,7 @@ entero y no se puede probar solo con los bloques. Que un surtidor o una barandil
 lejos (en otro trozo del mundo) del que depende su forma; sentarse en bancos, taburetes y tronos (altura, hacia dónde
 se mira, el muñeco sentado, levantarse, que agachado no sienta); que el sonido del agua y del fuego suena sin errores; y
 las vagonetas, las puertas lógicas (sus tablas de verdad), la locomotora (estación), la vagoneta cañón, el ascensor de
-plataforma, los cascotes de las explosiones y las herramientas de construcción de la versión 12 (tejado sobre una casa en
+plataforma, los cascotes de las explosiones y las herramientas de construcción de la versión 12 (rehacer, vista previa, espejo, copia fijada y en fila; tejado sobre una casa en
 L, pincel de terreno con su deshacer, terrazas, regla, rejilla, modo guía y casa completa), que la luz recalculada solo en
 la zona tocada sale igual que recalculándola entera, y el muñeco de tercera persona (lo que lleva en la mano, el golpe,
 la cabeza y el cuerpo).
