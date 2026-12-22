@@ -39,6 +39,7 @@ const SETTINGS_DEF = [
   { key: 'repeatDelay', path: ['building', 'repeatDelay'], label: 'Pausa entre golpes (clic mantenido)', type: 'range', min: 0.02, max: 1, step: 0.01, unit: ' s' },
   { key: 'paintSameMaterial', path: ['building', 'paintSameMaterial'], label: 'Pintar toda la superficie (Mayús o Ctrl): solo el mismo material', type: 'select',
     options: [['chapados', 'Solo con los chapados'], ['siempre', 'Siempre (también suelos, techos y pinturas)'], ['nunca', 'Nunca (pasa de un material a otro)']] },
+  { key: 'paintPreview', path: ['building', 'paintPreview'], label: 'Con Mayús o Ctrl, resaltar lo que se va a pintar', type: 'check' },
   { group: 'Día y noche' },
   { key: 'dayLength', path: ['time', 'dayLengthMinutes'], label: 'Duración del día', type: 'range', min: 1, max: 120, step: 1, unit: ' min' },
   { key: 'night', path: ['time', 'nightBrightness'], label: 'Luz por la noche', type: 'range', min: 0, max: 1, step: 0.02, pct: true },

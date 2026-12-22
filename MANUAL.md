@@ -1124,7 +1124,13 @@ poner cualquier cosa, igual que si no estuviera. Vale para paredes, techos y sue
   pinta 4.096 caras de una vez.
   En *Opciones → Construir → Pintar toda la superficie* se elige si se queda en el **mismo material** que el bloque
   apuntado: *Solo con los chapados* (de entrada), *Siempre* (también suelos, techos y pinturas) o *Nunca*. La rasqueta, la
-  palanqueta y el cepillo quitan siempre toda la superficie seguida, sea del material que sea.
+  palanqueta y el cepillo quitan siempre toda la superficie seguida, sea del material que sea. Las losas, muros, rampas y
+  demás piezas con la misma textura cuentan como el mismo material que su bloque (una losa de piedra y la piedra). De un
+  suelo no se pasa a las escaleras, ni al revés: esas se pintan aparte. La opción vale también para **L** (pintar la
+  selección): el material es el del bloque apuntado, si está dentro de ella.
+- **Ver antes lo que se va a pintar:** con **Mayús** o **Ctrl** pulsado y una pintura (o una herramienta de quitar) en la
+  mano, se resalta todo lo que cambiaría el clic y sale cuántas caras son. Si se llega al máximo de una vez, lo dice. Se
+  quita en *Opciones → Construir*.
 - **Quitar:** la **rasqueta** quita pinturas, papeles, revestimientos y techos; la **palanqueta para suelos** quita
   tarimas, mármoles, baldosas y moquetas. Cada una quita solo lo suyo (no te llevarás el zócalo al quitar el suelo).
   Agachado, quitan toda la superficie seguida.
@@ -1480,7 +1486,8 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `bedrockBreakable` | false | — | `true` permite romper el lecho de roca. Debajo de la capa 0 hay un suelo invisible, así que no te puedes caer del mundo. |
 | `toolMaxBlocks` | 2000000 | 1 – 50 millones | Máximo de bloques por operación de las herramientas (rellenar, vaciar, pegar…). |
 | `paintSameMaterial` | `'chapados'` | `'chapados'`, `'siempre'` o `'nunca'` | Al pintar toda la superficie (agachado o Ctrl), si se queda en el mismo material. También en *Opciones → Construir*. |
-| `undoSteps` | 10 | 0 – 100 | Operaciones de herramientas que se pueden deshacer con U. 0 = sin deshacer (ahorra memoria). |
+| `paintPreview` | true | — | Con Mayús o Ctrl y una pintura en la mano, resalta lo que se va a pintar. También en *Opciones → Construir*. |
+| `undoSteps` | 30 | 0 – 100 | Operaciones de herramientas que se pueden deshacer con U. 0 = sin deshacer (ahorra memoria). |
 
 ### 5.5 Comportamiento de los bloques — `physics`
 
@@ -1502,7 +1509,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `fireSpreads` | true | El fuego se propaga y se apaga solo. Con `false` es decorativo: ni se extiende ni se apaga. |
 | `fireBurnsBlocks` | true | El fuego destruye lo que quema. Con `false` se propaga sin romper nada. |
 | `tntExplodes` | true | La TNT se puede encender y explota. |
-| `tntPower` | 4 | Radio de la explosión en bloques (1 a 10). |
+| `tntPower` | 4 | Radio de la explosión en bloques (1 a 50). |
 | `collapseMode` | `'no'` | **Derrumbes realistas:** lo que se queda colgando en el aire al destruir algo se cae. `'no'`, `'asedio'` (solo armas, explosiones y fuego) o `'todo'` (también a mano). En el juego se cambia con K o desde Opciones. |
 
 ### 5.6 Día y noche — `time`

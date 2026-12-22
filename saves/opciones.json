@@ -2,6 +2,7 @@
   "renderDistance": "Lejana",
   "flySprintSpeed": 25,
   "instantBreak": true,
+  "paintSameMaterial": "siempre",
   "tntPower": 5,
   "weaponReload": false,
   "collapse": "asedio",

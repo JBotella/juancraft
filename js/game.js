@@ -403,6 +403,11 @@ class Game {
       new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
     this.selection.visible = false;
     this.scene.add(this.selection);
+    // Vista previa de pintar agachado (updatePaintPreview): las caras que cambiarían.
+    this.paintPrev = { key: '', at: 0, text: '', mesh: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      color: 0xffd000, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, fog: false })) };
+    this.paintPrev.mesh.visible = false; this.paintPrev.mesh.frustumCulled = false; this.paintPrev.mesh.renderOrder = 9;
+    this.scene.add(this.paintPrev.mesh);
 
     // Bloque en la mano (escena aparte dibujada encima).
     this.handScene = new THREE.Scene();
@@ -2869,18 +2874,78 @@ class Game {
     // Motivo grande con un clic: el motivo entero, centrado en la cara apuntada (agachado, rellena toda la superficie).
     if (def.paint && def.paint.big && !this.player.sneaking) { this.paintBigAt(h, id, def, f); return; }
     if (this.paintNew(cur, id, def, true) === null) return;
-    const part = this.paintPart(def);
-    // (Agachado, según la opción paintSameMaterial, no pasa a otro material. Las herramientas de quitar, siempre pasan.)
-    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur), paintSameMaterial(def) ? itemOf(h.id) : -1) : [[h.x, h.y, h.z]];
-    const list = [];
-    for (const [x, y, z] of cells) { const v = this.paintNew(w.paintAt(x, y, z, f), id, def, true); if (v !== null) list.push([x, y, z, f, v]); }
-    if (cells.length > 1) this.centerBig(list, def);
+    const { cells, list } = this.facePlan(h, id, def, f, this.player.sneaking);
     const n = this.applyPaint(list);
     if (!n) return;
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
     const turned = !def.scraper && !decal && PV.id(cur) === id;
-    if (turned) this.toast('Girado 90°' + (n > 1 ? ' (' + n + ' caras)' : ''));
-    else if (n > 1) this.toast((def.scraper ? 'Quitado de ' : decal ? 'Puesto en ' : 'Pintadas ') + n + ' caras');
+    if (turned) this.toast('Girado 90°' + (n > 1 ? ' (' + n + ' caras)' : '') + this.fullNote(cells));
+    else if (n > 1) this.toast((def.scraper ? 'Quitado de ' : decal ? 'Puesto en ' : 'Pintadas ') + n + ' caras' + this.fullNote(cells));
+  }
+
+  // Lo que cambiaría un clic (sin cambiar nada: también es para la vista previa): cells, las celdas; list, lo de applyPaint.
+  // Agachado (sneak), según la opción paintSameMaterial, no pasa a otro material. Las herramientas de quitar, siempre pasan.
+  facePlan(h, id, def, f, sneak) {
+    const w = this.world, part = this.paintPart(def), list = [];
+    const cells = sneak ? this.paintRegion(h.x, h.y, h.z, f, part, part(w.paintAt(h.x, h.y, h.z, f)), paintSameMaterial(def) ? h.id : -1) : [[h.x, h.y, h.z]];
+    for (const [x, y, z] of cells) { const v = this.paintNew(w.paintAt(x, y, z, f), id, def, true); if (v !== null) list.push([x, y, z, f, v]); }
+    if (cells.length > 1) this.centerBig(list, def);
+    return { cells, list };
+  }
+
+  // Lo que se añade al aviso si se ha llegado al máximo de una vez (cells.full).
+  fullNote(cells) { return cells.full ? ' (el máximo de una vez: haz clic donde falte para seguir)' : ''; }
+
+  // Vista previa (con Mayús o Ctrl y algo de pintar o de quitar en la mano): resalta lo que cambiaría el clic y dice cuántas
+  // caras son. Se rehace al apuntar a otra cara y, por si cambia el mundo, cada medio segundo.
+  updatePaintPreview() {
+    const P = this.paintPrev, h = this.target, id = this.hotbar[this.slot], def = BLOCKS[id];
+    const sneak = this.player.sneaking || !!(this.keys.ControlLeft || this.keys.ControlRight);
+    const on = !!(sneak && CONFIG.building.paintPreview && this.playing && !this.captureMode && !this.viewMode && !this.siege.on && !this.tools.mode && !this.stamp
+      && h && h.n && def && (def.paint || def.scraper) && canPaint(h.id));
+    const now = performance.now();
+    if (on) {
+      const f = this.faceOfNormal(h.n), b = BLOCKS[h.id];
+      // (En lo que se pinta por partes, además, la parte apuntada.)
+      const p = b.partPaint ? this.partUnderCursor(h) : -1, bx = p >= 0 ? this.boxUnderCursor(h) : null;
+      const key = [h.x, h.y, h.z, h.id, f, id, p, bx && bx.inner ? (bx.inner >> this.boxFace) & 1 : 0, CONFIG.building.paintSameMaterial].join();
+      if ((key !== P.key && now - P.at > 60) || now - P.at > 500) { P.key = key; P.at = now; this.buildPaintPreview(h, id, def, f, p); }
+    } else P.key = '';
+    const show = on && P.key !== '' && P.text !== '';
+    P.mesh.visible = show;
+    $('paintInfo').classList.toggle('hidden', !show);
+    if (show && $('paintInfo').textContent !== P.text) $('paintInfo').textContent = P.text;
+  }
+
+  buildPaintPreview(h, id, def, f, p) {
+    const P = this.paintPrev, w = this.world, b = BLOCKS[h.id];
+    let plan = null;
+    if (p >= 0) plan = this.paintIsDecal(def) || (p >= 4 && !def.scraper && !b.sculptParts) ? null : this.partsPlan(h, id, def, p, true);
+    else if (b.domeAt) plan = this.domePlan(h, id, def, f, true);
+    else if (b.chamferSides && b.chamferSides.some((g) => g.includes(f))) plan = this.chamferPlan(h, id, def, f, true);
+    else if (this.paintNew(w.paintAt(h.x, h.y, h.z, f), id, def, true) !== null) plan = this.facePlan(h, id, def, f, true);
+    P.mesh.geometry.dispose();
+    P.mesh.geometry = new THREE.BufferGeometry();
+    P.text = '';
+    if (!plan || !plan.list.length) return;
+    // Cada cara, en las cajas de su pieza (la losa, a media altura...), un pelo por fuera. (Tope: por si son piezas muy finas.)
+    const v = [], MAX = 60000 * 18, E = 0.006;
+    for (const [x, y, z, g] of plan.list) {
+      if (v.length >= MAX) break;
+      for (const box of w.shapeBoxes(x, y, z, w.get(x, y, z)) || [{ b: [0, 0, 0, 1, 1, 1] }]) {
+        if (p >= 0 && (PART_TILE.get(box.t) || 0) !== p) continue;
+        for (let k = 0; k < 6; k++) {
+          if (p >= 0 ? p < 4 && !!((box.inner || 0) >> k & 1) !== plan.inner : k !== g) continue;
+          const F = FACES[k], c = F.corners.map((q) => [0, 1, 2].map((a) => [x - h.x, y - h.y, z - h.z][a] + box.b[a + 3 * q[a]] + F.dir[a] * E));
+          for (const j of [0, 1, 2, 0, 2, 3]) v.push(c[j][0], c[j][1], c[j][2]);
+        }
+      }
+    }
+    P.mesh.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    P.mesh.position.set(h.x, h.y, h.z);
+    P.mesh.material.color.setHex(def.scraper ? 0xff5040 : 0xffd000);
+    const n = plan.list.length, what = p >= 0 ? 'pieza' : 'cara';
+    P.text = n + ' ' + what + (n > 1 ? 's' : '') + (plan.cells.full ? ' (el máximo de una vez)' : '');
   }
 
   // Cúpulas (blocks-v11.js): su superficie son escalones finos que miran a muchos lados, así que se pinta (o se quita) la
@@ -2914,9 +2979,10 @@ class Game {
   // Las celdas del balcón o mirador de (h.x, h.y, h.z): la suya o (all) todas las de su grupo que se tocan.
   partCells(h, all) {
     const w = this.world, grp = BLOCKS[h.id].paintGroup, cells = [], seen = new Set(), q = [[h.x, h.y, h.z]], max = all ? Math.floor(PAINT_FILL_MAX / 6) : 1;
-    while (q.length && cells.length < max) {
-      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+    for (let i = 0; i < q.length; i++) {
+      const [x, y, z] = q[i], k = this.cellKey(x, y, z);
       if (seen.has(k) || !w.inBounds(x, y, z) || BLOCKS[w.get(x, y, z)].paintGroup !== grp) continue;
+      if (cells.length >= max) { cells.full = all; break; }
       seen.add(k); cells.push([x, y, z]);
       for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([x + dx, y + dy, z + dz]);
     }
@@ -2927,42 +2993,48 @@ class Game {
   // Por dentro y por fuera, aparte: según la cara apuntada (box.inner, blocks-v12.js), la pintura de dentro (en el sitio de
   // la capa) o la de fuera. (Capas de desgaste, aquí no.)
   paintByParts(h, id, def) {
-    const w = this.world, p = this.partUnderCursor(h), sculpt = BLOCKS[h.id].sculptParts;
+    const p = this.partUnderCursor(h), sculpt = BLOCKS[h.id].sculptParts;
     if (p >= 4 && !def.scraper && !sculpt) { this.toast('El cristal se tiñe con un cristal de color en la mano (clic derecho); con cristal sin color, transparente'); return; }
     if (this.paintIsDecal(def)) { this.toast('En balcones y miradores no se ponen capas de desgaste'); return; }
-    const bx = this.boxUnderCursor(h), inner = p < 4 && !!(bx && bx.inner && (bx.inner >> this.boxFace) & 1);
-    const innerNew = (cur) => {
-      const di = PV.decal(cur), P = di && di !== INNER_NONE ? PV.p(di) : null;
-      if (def.scraper) { const has = P || (!di && PV.p(cur)); return has && (P || PV.p(cur)).kind === def.scraper ? PV.make(PV.id(cur), PV.rot(cur), INNER_NONE, PV.sub(cur)) : null; }
-      return di === id ? null : PV.make(PV.id(cur), PV.rot(cur), id, PV.sub(cur));
-    };
-    const list = [];
-    for (const [x, y, z] of this.partCells(h, this.player.sneaking)) { const cur = w.paintAt(x, y, z, p);
-      let v = inner ? innerNew(cur) : this.paintNew(cur, id, def, false);
-      // Lo de fuera no cambia lo de dentro: si dentro iba como fuera, se queda con lo que tenía (o sin pintar).
-      if (v !== null && !inner && p < 4 && !PV.decal(v)) v = PV.make(PV.id(v), PV.rot(v), PV.id(cur) && PV.p(cur) ? PV.id(cur) : INNER_NONE, PV.sub(v));
-      if (v !== null) list.push([x, y, z, p, v]);
-    }
+    const { list, inner, cells } = this.partsPlan(h, id, def, p, this.player.sneaking);
     const n = this.applyPaint(list);
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
     const names = ['la carpintería', 'las molduras, remates y jambas', 'la piedra', 'el tejado', 'el cristal', 'la vidriera'];
     // (Esculturas, blocks-v12.js: el nombre de cada parte, el suyo.)
-    if (sculpt) { this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + (sculpt[p] || 'esta parte') + (this.player.sneaking ? ' de toda la escultura' : ' de esta pieza (agachado, de toda la escultura)')); return; }
-    this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (p < 4 ? (inner ? ' por dentro' : ' por fuera') : '') + (this.player.sneaking ? ' de todo el balcón' : ' de esta pieza (agachado, de todo el balcón)'));
+    if (sculpt) { this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + (sculpt[p] || 'esta parte') + (this.player.sneaking ? ' de toda la escultura' + this.fullNote(cells) : ' de esta pieza (agachado, de toda la escultura)')); return; }
+    this.toast((def.scraper ? 'Quitado: ' : 'Pintado: ') + names[p] + (p < 4 ? (inner ? ' por dentro' : ' por fuera') : '') + (this.player.sneaking ? ' de todo el balcón' + this.fullNote(cells) : ' de esta pieza (agachado, de todo el balcón)'));
+  }
+  // Lo que cambiaría (como facePlan) en la parte p; inner: por dentro.
+  partsPlan(h, id, def, p, sneak) {
+    const w = this.world, bx = this.boxUnderCursor(h), inner = p < 4 && !!(bx && bx.inner && (bx.inner >> this.boxFace) & 1);
+    const innerNew = (cur) => {
+      const di = PV.decal(cur), P = di && di !== INNER_NONE ? PV.p(di) : null;
+      if (def.scraper) { const has = P || (!di && PV.p(cur)); return has && (P || PV.p(cur)).kind === def.scraper ? PV.make(PV.id(cur), PV.rot(cur), INNER_NONE, PV.sub(cur)) : null; }
+      return di === id ? null : PV.make(PV.id(cur), PV.rot(cur), id, PV.sub(cur));
+    };
+    const list = [], cells = this.partCells(h, sneak);
+    for (const [x, y, z] of cells) { const cur = w.paintAt(x, y, z, p);
+      let v = inner ? innerNew(cur) : this.paintNew(cur, id, def, false);
+      // Lo de fuera no cambia lo de dentro: si dentro iba como fuera, se queda con lo que tenía (o sin pintar).
+      if (v !== null && !inner && p < 4 && !PV.decal(v)) v = PV.make(PV.id(v), PV.rot(v), PV.id(cur) && PV.p(cur) ? PV.id(cur) : INNER_NONE, PV.sub(v));
+      if (v !== null) list.push([x, y, z, p, v]);
+    }
+    return { cells, list, inner };
   }
 
-  paintDome(h, id, def, f) {
+  domePlan(h, id, def, f, sneak) {
     const w = this.world, side = domeSide(h.id, f, w.shape.get(this.cellKey(h.x, h.y, h.z))), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
-    const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 3) : 1;
+    const max = sneak ? Math.floor(PAINT_FILL_MAX / 3) : 1;
     // Agachado: en las cúpulas (y demás piezas con forma aparte), todas las piezas que se tocan; en lo demás que se pinta
     // así (columnas, linternas: blocks-v12.js), solo los bloques iguales (la columna apilada, no la cúpula de al lado).
     // (paintGroup: piezas distintas que van juntas, como el cuerpo y la parte alta del balcón cerrado: blocks-v12.js)
     const carrier = !!BLOCKS[h.id].shapeCarrier, grp = BLOCKS[h.id].paintGroup;
     const same = (id) => (carrier ? BLOCKS[id].shapeCarrier && BLOCKS[id].domeAt : id === h.id || (!!grp && BLOCKS[id].paintGroup === grp));
-    while (q.length && cells.length < max) {
-      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+    for (let i = 0; i < q.length; i++) {
+      const [x, y, z] = q[i], k = this.cellKey(x, y, z);
       if (seen.has(k) || !w.inBounds(x, y, z) || !same(w.get(x, y, z))) continue;
+      if (cells.length >= max) { cells.full = sneak; break; }
       seen.add(k);
       cells.push([x, y, z]);
       for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push([x + dx, y + dy, z + dz]);
@@ -2976,34 +3048,43 @@ class Game {
         if (v !== null) list.push([x, y, z, g, v]);
       }
     }
+    return { cells, list, side };
+  }
+  paintDome(h, id, def, f) {
+    const { cells, list, side } = this.domePlan(h, id, def, f, this.player.sneaking);
     const n = this.applyPaint(list);
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
     const where = side === 'out' ? 'por fuera' : 'por dentro';
-    this.toast((def.scraper ? 'Quitado ' : 'Pintado ') + where + (cells.length > 1 ? ': la cúpula entera (' + cells.length + ' piezas)' : ': esta pieza (agachado, la cúpula entera)'));
+    this.toast((def.scraper ? 'Quitado ' : 'Pintado ') + where + (cells.length > 1 ? (cells.full ? ': ' + cells.length + ' piezas' + this.fullNote(cells) : ': la cúpula entera (' + cells.length + ' piezas)') : ': esta pieza (agachado, la cúpula entera)'));
   }
 
   // Piezas en chaflán (blocks-v11.js): la cara en diagonal son escalones finos que miran a dos lados; se pintan los dos.
   // Agachado, toda la diagonal seguida (las piezas en chaflán que se tocan con una cara en diagonal hacia el mismo lado).
-  paintChamfer(h, id, def, f) {
+  chamferPlan(h, id, def, f, sneak) {
     const w = this.world, grp = (bid) => (BLOCKS[bid].chamferSides || []).find((g) => g.includes(f));
     const g0 = grp(h.id), cells = [], seen = new Set(), q = [[h.x, h.y, h.z]];
-    const max = this.player.sneaking ? Math.floor(PAINT_FILL_MAX / 2) : 1;
-    while (q.length && cells.length < max) {
-      const [x, y, z] = q.pop(), k = this.cellKey(x, y, z);
+    const max = sneak ? Math.floor(PAINT_FILL_MAX / 2) : 1;
+    for (let i = 0; i < q.length; i++) {
+      const [x, y, z] = q[i], k = this.cellKey(x, y, z);
       if (seen.has(k) || !w.inBounds(x, y, z)) continue;
       seen.add(k);
       const g = grp(w.get(x, y, z));
       if (!g || g.join() !== g0.join()) continue;
+      if (cells.length >= max) { cells.full = sneak; break; }
       cells.push([x, y, z]);
       for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) q.push([x + dx, y + dy, z + dz]);
     }
     const list = [];
     for (const [x, y, z] of cells) for (const g of g0) { const v = this.paintNew(w.paintAt(x, y, z, g), id, def, false); if (v !== null) list.push([x, y, z, g, v]); }
+    return { cells, list };
+  }
+  paintChamfer(h, id, def, f) {
+    const { cells, list } = this.chamferPlan(h, id, def, f, this.player.sneaking);
     const n = this.applyPaint(list);
     if (!n) { if (def.scraper) this.toast('Aquí no hay nada que quitar'); return; }
     Sound.block('place', def.scraper ? 'metal' : 'cloth');
-    if (cells.length > 1) this.toast((def.scraper ? 'Quitado de ' : 'Pintadas ') + cells.length + ' piezas en chaflán');
+    if (cells.length > 1) this.toast((def.scraper ? 'Quitado de ' : 'Pintadas ') + cells.length + ' piezas en chaflán' + this.fullNote(cells));
   }
 
   // Motivo grande pintado de una vez en varias caras (agachado o con L): cada una guarda su trozo, con el dibujo centrado
@@ -3022,8 +3103,10 @@ class Game {
     const n = [0, 0, 0];
     n[a] = v[a] > 0 ? -1 : 1;
     const f = this.faceOfNormal(n), list = [];
+    // Solo el mismo material (la misma opción que agachado): el del bloque apuntado, si está en la selección.
+    const t = this.target, only = paintSameMaterial(def), at = only && t && t.x >= s.x0 && t.x <= s.x1 && t.y >= s.y0 && t.y <= s.y1 && t.z >= s.z0 && t.z <= s.z1 ? t.id : -1;
     for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) {
-      if (!canPaint(w.get(x, y, z))) continue;
+      if (!canPaint(w.get(x, y, z)) || (at >= 0 && !sameMaterial(w.get(x, y, z), at))) continue;
       const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
       if (front.opaque && front.shape === 'cube') continue;
       const nv = this.paintNew(w.paintAt(x, y, z, f), id, def, false);
@@ -3032,29 +3115,31 @@ class Game {
     this.centerBig(list, def);
     const c = this.applyPaint(list);
     if (c) Sound.block('place', def.scraper ? 'metal' : 'cloth');
-    this.toast(c ? (def.scraper ? 'Quitado de ' : 'Pintadas ') + c + ' caras (las que miran hacia ti)' : 'En la selección no hay caras que miren hacia ti para eso');
+    this.toast(c ? (def.scraper ? 'Quitado de ' : 'Pintadas ') + c + ' caras (las que miran hacia ti' + (at >= 0 ? ', de ' + BLOCKS[at].name.toLowerCase() : only ? ', de cualquier material: apunta a uno de la selección para pintar solo ese' : '') + ')' : 'En la selección no hay caras que miren hacia ti para eso');
   }
 
   // Caras seguidas, en el plano de la cara f, que se ven (delante no hay un bloque entero) y en las que part(lo pintado)
   // vale match (la pintura con su giro, o la capa; 0: sin nada). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
   // En las escaleras sigue los peldaños: de una escalera pasa también a otra que esté un bloque más adelante o más atrás
   // (en la dirección de la cara), así se pintan todas las huellas, o todas las tabicas, de un tramo.
-  // only: solo los bloques de esa pieza (itemOf: vale girada o en otra postura); -1, cualquiera.
-  paintRegion(x0, y0, z0, f, part, match, only = -1) {
+  // only: solo los bloques del mismo material que ese (sameMaterial, blocks-v11.js); -1, cualquiera. Se extiende por igual
+  // hacia todos los lados desde la cara apuntada; si no cabe todo, sale con full = true.
+  paintRegion(x0, y0, z0, f, part, match, only = -1, max = PAINT_FILL_MAX) {
     const w = this.world, n = FACES[f].dir, axes = [0, 1, 2].filter((a) => !n[a]);
     // Empezando en una escalera solo se pasa a escaleras, y empezando en otra cosa, no se entra en ellas (si no, se
     // pintaría también la cara de arriba de la piedra que hay bajo cada peldaño, que no se ve).
     const onStairs = isStairLike(w.get(x0, y0, z0));
     const out = [], seen = new Set(), q = [[x0, y0, z0, false]];
-    while (q.length && out.length < PAINT_FILL_MAX) {
-      const [x, y, z, step] = q.pop();
+    for (let i = 0; i < q.length; i++) {
+      const [x, y, z, step] = q[i];
       if (!w.inBounds(x, y, z)) continue;
       const k = (y * w.sz + z) * w.sx + x;
       if (seen.has(k) || isStairLike(w.data[k]) !== onStairs || (step && !onStairs)) continue;
       seen.add(k);
-      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match || (only >= 0 && itemOf(w.data[k]) !== only)) continue;
+      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match || (only >= 0 && !sameMaterial(w.data[k], only))) continue;
       const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
       if (front.opaque && front.shape === 'cube') continue;
+      if (out.length >= max) { out.full = true; break; }
       out.push([x, y, z]);
       const stair = isStairLike(w.data[k]);
       for (const a of axes) for (const s of [-1, 1]) for (const m of stair ? [0, -1, 1] : [0]) {
@@ -3070,6 +3155,7 @@ class Game {
   // Cambia la pintura de varias caras: list = [[x, y, z, cara, bloque de la pintura o 0], ...]. Se puede deshacer y se
   // manda a los demás jugadores. Devuelve cuántas caras cambian.
   applyPaint(list, undo = true) {
+    this.paintPrev.key = '';   // (la vista previa se rehace)
     const w = this.world, old = [], sent = [];
     for (const [x, y, z, f, p] of list) {
       const before = w.paintAt(x, y, z, f);
@@ -5195,6 +5281,7 @@ class Game {
     } else this.selection.visible = false;
 
     this.updateBuildVisuals();
+    this.updatePaintPreview();
     this.updateEffects(dt);
     this.siege.update(dt);
     this.ambient.update(dt);
@@ -5830,7 +5917,7 @@ class Game {
     this.chunks.showAllForMirror(true);
     // Los propios espejos, la selección y las gotas no salen en el reflejo.
     for (const c of visible) c.mirror.visible = false;
-    const hidden = [this.selection, this.selBox, this.pasteBox, ...(this.copy.ghost ? [this.copy.ghost.group] : []), this.weather.rainMesh, this.weather.snowMesh].filter((o) => o.visible);
+    const hidden = [this.selection, this.paintPrev.mesh, this.selBox, this.pasteBox, ...(this.copy.ghost ? [this.copy.ghost.group] : []), this.weather.rainMesh, this.weather.snowMesh].filter((o) => o.visible);
     hidden.forEach((o) => { o.visible = false; });
     this.mirrorCam.position.copy(eye);
     this.mirrorCam.updateMatrixWorld(); // no está en la escena: hay que actualizarla a mano

@@ -767,6 +767,47 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         JSON.stringify(m) === JSON.stringify({ chapados: [10, 20, false], siempre: [10, 10, true], nunca: [20, 20, false], quitar: 0 }), JSON.stringify(m));
     }
 
+    // ---------- Pintar agachado: losas del mismo material, vista previa, máximo de una vez y L ----------
+    {
+      const o = await ev('__mcrf.captureScene(' + JSON.stringify({ cells: { '0,0,0': PIEDRA } }) + ')');
+      await juego.fotogramas(10);
+      const r = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy} + 6, Z = ${o.oz}, out = {};
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n), P = id('Piedra'), T = id('Tierra'), su = V11.paints.floor[0];
+        const losa = BLOCKS.findIndex((d) => d && d.name === 'Losa de piedra' && d.tex[0] === BLOCKS[P].tex[0]);
+        const d = SETTINGS_DEF.find((s) => s.key === 'paintSameMaterial'), antes = Settings.get(d.path);
+        g.changeSetting(d, 'siempre');
+        // Fila: piedra, losa, piedra, tierra, piedra.
+        g.bulk((p) => [P, losa, P, T, P].forEach((b, i) => p(X + i, Y, Z, b)));
+        const h = { x: X, y: Y, z: Z, id: P, n: [0, 1, 0] }, pintadas = () => [0, 1, 2, 3, 4].map((i) => (w.paintAt(X + i, Y, Z, 2) ? 1 : 0)).join('');
+        g.buildPaintPreview(h, su, BLOCKS[su], 2, -1);
+        out.previa = g.paintPrev.text; out.vertices = g.paintPrev.mesh.geometry.attributes.position.count; out.intacto = pintadas();
+        g.player.sneaking = true; g.paintFace(h, su, BLOCKS[su]); g.player.sneaking = false; out.clic = pintadas();
+        const limpia = () => { for (let i = 0; i < 5; i++) w.setPaint(X + i, Y, Z, 2, 0); };
+        const s = { x0: X, x1: X + 4, y0: Y, y1: Y, z0: Z, z1: Z }, dir = g.lastDir, tg = g.target;
+        g.lastDir = { x: 0, y: -1, z: 0 };
+        limpia(); g.target = h; g.paintSelection(s, su, BLOCKS[su]); out.ele = pintadas();
+        limpia(); g.target = null; g.paintSelection(s, su, BLOCKS[su]); out.eleSin = pintadas();
+        g.lastDir = dir; g.target = tg;
+        // Una pared de 20 x 20 = 400 con un máximo de 399 (se queda corta: full) y de 400 (justo: no). (El mundo de prueba es pequeño: no caben 4096.)
+        g.bulk((p) => { for (let x = 0; x < 20; x++) for (let y = 0; y < 20; y++) p(20 + x, Y + 5 + y, 50, P); });
+        const pared = (max) => { const c = g.paintRegion(30, Y + 15, 50, 4, (v) => v % 262144, 0, -1, max); return [c.length, !!c.full, g.fullNote(c) !== '']; };
+        out.lleno = pared(399); out.justo = pared(400);
+        g.changeSetting(d, antes); return out; })()`);
+      comp('pintar agachado: la losa cuenta como su piedra y la tierra no; la vista previa no cambia nada; L, solo lo apuntado; avisa del máximo',
+        JSON.stringify(r) === JSON.stringify({ previa: '3 caras', vertices: 18, intacto: '00000', clic: '11100', ele: '11101', eleSin: '11111', lleno: [399, true, true], justo: [400, false, false] }), JSON.stringify(r));
+      // De verdad: Ctrl pulsado con el suelo en la mano, apuntando; al soltarlo se quita.
+      const q = await ev(`(async () => { const g = __mcrf, w = g.world, su = V11.paints.floor[0], era = { p: g.playing, c: g.captureMode };
+        const f = (n) => new Promise((ok) => { const k = () => (n-- > 0 ? requestAnimationFrame(k) : ok()); k(); });
+        g.hotbar[g.slot] = su; g.playing = true; g.captureMode = false; g.keys.ControlLeft = true;
+        const y = ${o.oy} + 21, h = { x: 30, y, z: 50, id: w.get(30, y, 50), n: [0, 0, 1] };
+        const ver = () => { g.target = h; g.updatePaintPreview(); return [g.paintPrev.mesh.visible, $('paintInfo').textContent, !$('paintInfo').classList.contains('hidden')]; };
+        await new Promise((ok) => setTimeout(ok, 100));
+        const t0 = performance.now(), con = ver(), ms = Math.round(performance.now() - t0);
+        g.keys.ControlLeft = false; const sin = ver();
+        g.playing = era.p; g.captureMode = era.c; await f(2); return { con, sin: [sin[0], sin[2]], ms }; })()`);
+      comp('vista previa de pintar: sale con Ctrl (400 caras) y se quita al soltarlo', JSON.stringify([q.con, q.sin]) === JSON.stringify([[true, '400 caras', true], [false, false]]), JSON.stringify(q));
+    }
+
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------
     {
       const fs = require('fs'), path = require('path');

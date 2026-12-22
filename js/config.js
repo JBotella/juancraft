@@ -66,6 +66,7 @@ const CONFIG = {
     toolMaxBlocks: 2000000,  // Máximo de bloques por operación de las herramientas (rellenar, pegar...).
     paintSameMaterial: 'chapados', // Pintar toda la superficie (agachado o Ctrl): 'chapados' = solo los chapados se quedan en el
                              // mismo material; 'siempre' = también pinturas, suelos y techos; 'nunca' = pasa de un material a otro.
+    paintPreview: true,      // Con Mayús o Ctrl y una pintura en la mano, resaltar lo que se va a pintar y cuántas caras son.
     undoSteps: 30,           // Operaciones que se pueden deshacer (herramientas y bloques puestos o quitados a mano).
   },
 
@@ -102,7 +103,7 @@ const CONFIG = {
     fireBurnsBlocks: true, // El fuego destruye la madera, la lana, las hojas... que quema.
     treesFall: true,       // Al talar un árbol (romper un tronco), lo de encima cae entero (treefall.js).
     tntExplodes: true,     // La TNT se puede encender (clic derecho o fuego) y explota.
-    tntPower: 4,           // Radio de la explosión de la TNT en bloques (1 a 10).
+    tntPower: 4,           // Radio de la explosión de la TNT en bloques (1 a 50).
     collapseMode: 'no',    // Derrumbes realistas: lo que se queda colgando en el aire al destruir algo se cae.
                            //  'no' = nada se derrumba (como siempre),
                            //  'asedio' = solo con explosiones, armas y fuego,
@@ -216,7 +217,7 @@ const CONFIG = {
   fix(c.physics, 'waterDelay', 0.02, 60);
   fix(c.physics, 'waterSpread', 1, 7, true);
   fix(c.physics, 'lavaSpread', 1, 3, true);
-  fix(c.physics, 'tntPower', 1, 10);
+  fix(c.physics, 'tntPower', 1, 50);
   if (c.physics.liquidsFlow === false) c.physics.liquidMode = 'quieto'; // compatibilidad con la opción antigua
   if (!['moderno', 'clasico', 'quieto'].includes(c.physics.liquidMode)) c.physics.liquidMode = 'moderno';
   fix(c.physics, 'lavaDelay', 0.02, 60);

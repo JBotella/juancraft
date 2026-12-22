@@ -792,6 +792,14 @@ function canPaint(id) {
   return ok;
 }
 
+// ¿Son del mismo material? La misma pieza (girada o no) o, si alguna es una pieza con forma (losa, escalera, muro, rampa...),
+// las dos con la misma textura: la losa de piedra y la piedra. Dos bloques enteros distintos, nunca.
+function sameMaterial(a, b) {
+  if (itemOf(a) === itemOf(b)) return true;
+  const A = BLOCKS[a], C = BLOCKS[b];
+  return !!(A.tex && C.tex) && (A.shape !== 'cube' || C.shape !== 'cube') && A.tex[0] === C.tex[0];
+}
+
 // Lo que se guarda por cara (world.paint): un número con la pintura (su bloque), su giro (0-3, de 90° en 90°), el trozo
 // de un motivo grande que le toca (0 = el que diga su posición en el mundo; 1-9 = ese trozo, contando desde 1) y la capa
 // de encima (musgo, manchas...: otro bloque de pintura, de tipo 'decal'). 0 = nada. Las partidas de antes del giro, los
