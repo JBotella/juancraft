@@ -87,6 +87,7 @@ class Carts {
       spec = TRACK12.moveSpec(TRACK12.DYN[sk], x, y, z);
     } else return null;
     const p = this.build(spec, key);
+    if (d.turnout) p.turn = { x, y, z, id };   // (desvío amplio: carts.otherWay)
     p.boost = d.boostRail ? (d.boostRail.on ? 1 : -1) : 0;   // vía impulsora: 1 encendida, -1 apagada
     if (this.cache.size > 4000) this.cache.clear();
     this.cache.set(key, p);
@@ -106,7 +107,7 @@ class Carts {
       const p = TRACK12.at(spec, u), f = TRACK12.frame(spec, u), h = Math.hypot(f.t[0], f.t[2]) || 1;
       return { x: p[0], y: p[1], z: p[2], hx: sign * f.t[0] / h, hz: sign * f.t[2] / h };
     };
-    return { key, n, P, U, T: Tg, S, len: S[n - 1], ends: [end(0, -1), end(1, 1)], rho: spec.kind === 'arc' ? spec.r : Infinity, spec };
+    return { key, n, P, U, T: Tg, S, len: S[n - 1], ends: [end(0, -1), end(1, 1)], rho: spec.kind === 'arc' ? spec.r : spec.rho || Infinity, spec };
   }
 
   // Lo de la pieza en s (de 0 a su largo): { p, up, t, beta } (beta: el peralte ahí).
@@ -129,16 +130,36 @@ class Carts {
     return { s: pc.S[best], d: bd };
   }
 
+  // Un desvío amplio: la pieza por donde ahora no manda (el ramal, si está recto; lo recto, si está cambiado), o null.
+  otherWay(pc) {
+    if (!pc || !pc.turn) return null;
+    if (pc.other) return pc.other;
+    const { x, y, z, id } = pc.turn, kd = Object.assign({}, BLOCKS[id].trackKit);
+    kd.k = TRACK12.KITS[kd.k].other;
+    const p = this.build(TRACK12.kitSpecAt(kd, x, y, z), 'k' + kd.k + ':' + kd.q + ':' + (x - kd.dx) + ',' + y + ',' + (z - kd.dz));
+    p.turn = { x, y, z, id: BLOCKS[id].turnout.alt }; p.boost = 0; p.other = pc; pc.other = p;
+    return p;
+  }
+
+  // Las piezas que siguen a pc por su extremo e, en los desvíos amplios también por donde no manda: [{ piece, end }...].
+  nextAll(pc, e) {
+    const a = this.next(pc, e), out = a ? [a] : [], o = a && !a.trail && this.otherWay(a.piece);
+    if (o) { const E = pc.ends[e]; for (let j = 0; j < 2; j++) { const F = o.ends[j]; if (Math.hypot(F.x - E.x, F.y - E.y, F.z - E.z) < 0.02) out.push({ piece: o, end: j }); } }
+    return out;
+  }
+
   // La pieza que sigue a la pieza pc por su extremo e (0 o 1): { piece, end } (end: por cuál de sus extremos se entra).
   next(pc, e) {
     const E = pc.ends[e], cx = Math.floor(E.x + E.hx * 0.02), cz = Math.floor(E.z + E.hz * 0.02), y0 = Math.round(E.y);
     for (const y of [y0, y0 - 1]) {
       const q = this.pieceAt(cx, y, cz);
       if (!q || q.key === pc.key) continue;
-      for (let j = 0; j < 2; j++) {
-        const F = q.ends[j];
-        if (Math.abs(F.x - E.x) < 0.02 && Math.abs(F.z - E.z) < 0.02 && Math.abs(F.y - E.y) < 0.02) return { piece: q, end: j };
-      }
+      const fits = (w) => { for (let j = 0; j < 2; j++) { const F = w.ends[j]; if (Math.abs(F.x - E.x) < 0.02 && Math.abs(F.z - E.z) < 0.02 && Math.abs(F.y - E.y) < 0.02) return j; } return -1; };
+      let j = fits(q);
+      if (j >= 0) return { piece: q, end: j };
+      // Un desvío amplio, llegando por donde no manda (de talón): pasa igual, y los trenes lo cambian (trail).
+      const o = this.otherWay(q);
+      if (o && o.key !== pc.key && (j = fits(o)) >= 0) return { piece: o, end: j, trail: o.turn };
     }
     return null;
   }
@@ -150,8 +171,10 @@ class Carts {
     for (let dy = -2; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const pc = this.pieceAt(X + dx, Y + dy, Z + dz);
       if (!pc) continue;
-      const r = this.nearest(pc, x, y, z);
-      if (r.d <= maxD && (!best || r.d < best.d)) best = { piece: pc, s: r.s, d: r.d };
+      for (const q of pc.turn ? [pc, this.otherWay(pc)] : [pc]) {
+        const r = this.nearest(q, x, y, z), d = r.d + (q === pc ? 0 : 0.02);   // (en lo que comparten los dos ramales, el que manda)
+        if (d <= maxD && (!best || d < best.d)) best = { piece: q, s: r.s, d };
+      }
     }
     return best;
   }
@@ -170,8 +193,8 @@ class Carts {
   // kind: '' (la normal), 'big' (de carga), 'loco' (locomotora) o 'cannon' (con cañón).
   add(piece, s, cargo = 0, at, kind = '') {
     if (kind === true) kind = 'big';
-    if (!CART_KINDS.includes(kind)) kind = '';
-    const c = { kind, big: kind === 'big', loco: kind === 'loco' ? { thr: 0, gear: 1 } : null, cannon: kind === 'cannon' ? { reload: 0, ammo: 0 } : null, front: 1, load: [], id: ++this.seq, links: [], cargo: 0, fuse: 0, piece, s, v: 0, dirSign: 0, x: 0, y: 0, z: 0, up: [0, 1, 0], t: [0, 0, 1], beta: 0, mesh: null, cell: '', lightT: 0, squealT: 0 };
+    if (!CART_KINDS.includes(kind) && !TRAIN[kind]) kind = '';
+    const c = { kind, big: kind === 'big', loco: kind === 'loco' ? { thr: 0, gear: 1 } : null, cannon: kind === 'cannon' ? { reload: 0, ammo: 0 } : null, front: 1, load: [], id: ++this.seq, ...this.railPart(kind), links: [], cargo: 0, fuse: 0, piece, s, v: 0, dirSign: 0, x: 0, y: 0, z: 0, up: [0, 1, 0], t: [0, 0, 1], beta: 0, mesh: null, cell: '', lightT: 0, squealT: 0 };
     if (at) [c.x, c.y, c.z] = at;
     this.list.push(c);
     this.place(c);
@@ -179,17 +202,25 @@ class Carts {
     return c;
   }
 
-  // Con la vagoneta en la mano, clic derecho en una vía.
-  placeOn(h, kind) {
+  // Lo que lleva de más un tren (trains.js); nada, si es una vagoneta.
+  railPart(kind) {
+    const S = TRAIN[kind];
+    return S ? { rail: S, hook: new Map(), roll: 0, big: !!S.load, loco: S.force ? { thr: 0, gear: 1, stop: false } : null } : null;
+  }
+
+  // Con la vagoneta en la mano, clic derecho en una vía. (look: hacia dónde mira quien la pone)
+  placeOn(h, kind, look) {
     const g = this.g;
     if (kind === undefined) { const it = BLOCKS[g.hotbar[g.slot]]; kind = it && it.cartItem; }
     if (kind === true || !kind) kind = '';   // (la vagoneta normal: cartItem true. Ojo: en add, true es la de carga)
-    if (this.remote) { if (h) this.ask('place', { x: h.x, y: h.y, z: h.z, k: kind === 'tnt' || CART_KINDS.includes(kind) ? kind : '' }); g.swingT = 1; return; }
-    const pc = h && this.pieceAt(h.x, h.y, h.z);
+    if (this.remote) { if (h) this.ask('place', { x: h.x, y: h.y, z: h.z, k: kind === 'tnt' || TRAIN[kind] || CART_KINDS.includes(kind) ? kind : '', dx: g.lastDir ? +g.lastDir.x.toFixed(2) : 0, dz: g.lastDir ? +g.lastDir.z.toFixed(2) : -1 }); g.swingT = 1; return; }
+    if (TRAIN[kind]) { this.putTrain(h, kind, look || g.lastDir || { x: 0, z: -1 }); return; }
+    let pc = h && this.pieceAt(h.x, h.y, h.z);
     if (!pc) { this.say('La vagoneta va encima de una vía'); return; }
+    if (pc.turn) { const o = this.otherWay(pc), d = (q) => this.nearest(q, h.x + 0.5, h.y + 0.1, h.z + 0.5).d; if (d(o) < d(pc) - 0.1) pc = o; }   // (en el ramal que se ha tocado)
     const r = this.nearest(pc, h.x + 0.5, h.y + 0.1, h.z + 0.5);
     const at = this.sample(pc, r.s).p;
-    if (this.list.some((c) => Math.hypot(c.x - at[0], c.y - at[1], c.z - at[2]) < 1.1)) { this.say('Ahí ya hay una vagoneta'); return; }
+    if (this.list.some((c) => (c.rail ? this.overTrain(c, at, 0.5) : Math.hypot(c.x - at[0], c.y - at[1], c.z - at[2]) < 1.1))) { this.say('Ahí ya hay una vagoneta'); return; }
     const c = this.add(pc, r.s, kind === 'tnt' ? B.TNT : 0, null, kind === 'tnt' ? '' : kind);
     if (c.loco) { const d = g.lastDir || { x: 0, z: -1 }; c.front = d.x * c.t[0] + d.z * c.t[2] < 0 ? -1 : 1; this.place(c); }   // (el morro, hacia donde miras)
     Sound.block('place', 'metal');
@@ -205,8 +236,8 @@ class Carts {
 
   remove(c) {
     if (this.riding === c) this.dismount();
-    for (const o of c.links) o.links.splice(o.links.indexOf(c), 1);
-    c.links = [];
+    for (const o of c.links) { o.links.splice(o.links.indexOf(c), 1); if (o.hook) o.hook.delete(c); }
+    c.links = []; if (c.hook) c.hook.clear();
     if (this.sel === c) this.sel = null;
     this.dropMesh(c);
     this.list.splice(this.list.indexOf(c), 1);
@@ -242,6 +273,7 @@ class Carts {
 
   // Pone la vagoneta (y su dibujo) donde le toca en su pieza.
   place(c) {
+    if (c.rail) { this.placeTrain(c); return; }
     let f;
     if (c.piece) { f = this.sample(c.piece, c.s); [c.x, c.y, c.z] = f.p; c.up = f.up; c.t = f.t; c.beta = f.beta; }
     else {
@@ -255,6 +287,7 @@ class Carts {
 
   // El dibujo, en (c.x, c.y, c.z) con esos ejes (lo hace si aún no lo tiene).
   orient(c, up, t) {
+    if (c.rail) { this.orientTrain(c); return; }
     if (!c.mesh) {
       c.mesh = new THREE.Mesh(this.geometryFor(c.kind), this.g.movers.mat.clone());
       if (c.cannon) {
@@ -291,6 +324,7 @@ class Carts {
     let best = null;
     for (const c of this.list) {
       if (c === this.riding) continue;
+      if (c.rail) { const t = this.rayTrain(c, o, dir); if (t !== null && t <= maxDist && (!best || t < best.t)) best = { cart: c, t }; continue; }
       const hit = rayBox(o, dir, [c.x - 0.55, c.y - 0.05, c.z - 0.55, c.x + 0.55, c.y + 0.75, c.z + 0.55]);
       if (hit && hit.t <= maxDist && (!best || hit.t < best.t)) best = { cart: c, t: hit.t };
     }
@@ -302,19 +336,21 @@ class Carts {
     if (this.remote) { this.ask('shove', { i: c.id, dx: +dir.x.toFixed(3), dy: +dir.y.toFixed(3), dz: +dir.z.toFixed(3) }); Sound.block('step', 'metal'); return; }
     if (!c.piece) { c.vx = (c.vx || 0) + dir.x * 3; c.vz = (c.vz || 0) + dir.z * 3; c.vy = Math.max(c.vy || 0, 2); Sound.block('step', 'metal'); return; }   // (suelta: la mueves un poco)
     const k = dir.x * c.t[0] + dir.y * c.t[1] + dir.z * c.t[2];
-    c.v += (k >= 0 ? 1 : -1) * 4;
+    c.v += (k >= 0 ? 1 : -1) * (c.rail ? 6 / this.mass(c) : 4);
     Sound.block('step', 'metal');
   }
 
   mount(c) {
     const g = this.g;
     if (this.riding) return;
+    if (c.rail && !c.rail.eye) { g.toast(c.rail.name + ': aquí no se puede subir' + (c.rail.load ? '. Ctrl + clic derecho con un bloque: cargarlo' : '')); return; }
     if (c.cargo || c.load.length) { g.toast('Va cargada: Ctrl + clic derecho para descargarla'); return; }
     if (c.rider && c.rider !== g.net.id) { g.toast('Ya va alguien en esa vagoneta'); return; }
     if (this.remote) { this.ask('mount', { i: c.id }); c.rider = g.net.id; this.sendT = 0; }
     this.riding = c; c.mountT = 0; c.viewYaw = undefined;
     g.player.flying = false;
-    g.toast(c.loco ? 'En la locomotora: W sube el regulador (arranca hacia donde miras), S lo baja y, a cero, frena. Mayús para bajarte'
+    g.toast(c.rail ? c.rail.name + (c.loco ? ': W sube el regulador (hacia donde miras), S lo baja y, a cero, frena. Clic izquierdo: ' + (c.rail.horn === 'bell' ? 'campana' : 'bocina') : ': buen viaje') + '. Mayús para bajarte'
+      : c.loco ? 'En la locomotora: W sube el regulador (arranca hacia donde miras), S lo baja y, a cero, frena. Mayús para bajarte'
       : c.cannon ? 'En la vagoneta cañón: apunta mirando, clic izquierdo dispara, 1-3 cambia la munición. W / S, como en la vagoneta. Mayús para bajarte'
       : 'En la vagoneta: W empuja hacia donde miras, S frena, Mayús para bajarte');
     this.shownExtra = null;
@@ -328,6 +364,7 @@ class Carts {
     c.aim = null;
     this.showSpeed(false);
     if (this.remote) { this.ask('dismount', { i: c.id }); c.rider = 0; }
+    if (c.rail) { this.leaveTrain(c); return; }
     // De pie al lado de la vía, si hay sitio; si no, encima de la vagoneta.
     const r = TRACK12.v.cross(c.up, c.t), fy = Math.floor(c.y + 0.3);
     const free = (x, y, z) => !BLOCKS[w.get(x, y, z)].solid && !BLOCKS[w.get(x, y + 1, z)].solid;
@@ -348,7 +385,8 @@ class Carts {
       const d = g.lastDir || { x: 0, z: -1 }, key = (ctl.forward ? 1 : 0) + (ctl.back ? 2 : 0);
       this.sendT = (this.sendT || 0) - dt;
       if (this.sendT <= 0 || key !== this.sentKey) { this.sendT = 0.1; this.sentKey = key; this.ask('drive', { i: c.id, k: key, dx: +d.x.toFixed(2), dz: +d.z.toFixed(2) }); }
-    } else this.step(c, dt, ctl);
+    } else if (c.rail) { this.trainCtl = ctl; this.stepped = this.stepTrain(c, dt); if (this.riding !== c) return; }
+    else this.step(c, dt, ctl);
     // La vista gira con la vagoneta: lo que ha girado la vía desde el fotograma anterior se suma a hacia donde miras (en
     // múltiplos de media vuelta no cuenta: al pasar a otra pieza recorrida al revés, su «adelante» se da la vuelta).
     const yawT = Math.atan2(-c.t[0], -c.t[2]);
@@ -366,6 +404,7 @@ class Carts {
   // El jugador, sentado en la vagoneta c (también tras ajustar los enganches, que la mueven un poco).
   seat(c) {
     const p = this.g.player;
+    if (c.rail) { const e = this.trainEye(c); p.pos.set(e[0], e[1] - CONFIG.player.eyeHeight, e[2]); p.vel.set(0, 0, 0); p.onGround = true; return; }
     p.pos.set(c.x + c.up[0] * 0.2, c.y + c.up[1] * 0.2, c.z + c.up[2] * 0.2);
     p.vel.set(0, 0, 0); p.onGround = true;
   }
@@ -442,6 +481,7 @@ class Carts {
       if (r) {
         const f = this.sample(r.piece, r.s);
         c.piece = r.piece; c.s = r.s; c.v = c.vx * f.t[0] + c.vz * f.t[2]; c.vx = c.vy = c.vz = 0;
+        if (c.rail) c.front = c.t[0] * f.t[0] + c.t[2] * f.t[2] < 0 ? -1 : 1;   // (el morro, hacia donde lo tenía)
       }
     }
     this.place(c);
@@ -530,6 +570,7 @@ class Carts {
     for (let guard = 0; guard < 32 && (c.s > c.piece.len || c.s < 0); guard++) {
       const e = c.s > c.piece.len ? 1 : 0, over = e ? c.s - c.piece.len : -c.s, nx = this.next(c.piece, e);
       if (!nx) { c.s = e ? c.piece.len : 0; return false; }
+      if (nx.trail && c.trail) c.trail.push(nx.trail);
       const k = (e ? 1 : -1) * (nx.end === 0 ? 1 : -1);
       c.v *= k; c.dirSign *= k; c.front *= k;
       c.piece = nx.piece;
@@ -577,18 +618,19 @@ class Carts {
   update(dt) {
     const g = this.g, P = g.player.pos, close = [];
     if (this.remote) { this.followRemote(dt); return; }
+    this.stepTrains(dt);
     const eyes = g.net.isHost ? g.net.bodies() : [], see = this.viewRange();
     for (const c of this.list) {
       const mine = Math.hypot(c.x - P.x, c.z - P.z) < see;
       if (c.mesh) c.mesh.visible = mine;
       close.push(c);
-      if (c !== this.riding) this.step(c, dt, c.rider ? this.remoteCtl(c) : null);
+      if (c !== this.riding && !c.rail) this.step(c, dt, c.rider ? this.remoteCtl(c) : null);
       this.engineFx(c, dt, c.loco && c.loco.thr > 0 ? c.loco.thr : 0);
       if (c.cannon && c.cannon.reload > 0) c.cannon.reload -= dt;
       c.lightT -= dt;
       if (c.lightT <= 0 && c.mesh) {
         c.lightT = 0.3;
-        const b = Math.max(0.2, g.brightnessAt(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)));
+        const b = Math.max(0.2, g.brightnessAt(Math.floor(c.x), Math.floor(c.y + (c.rail ? 2 : 0.5)), Math.floor(c.z)));
         if (c === this.sel) c.mesh.material.color.setRGB(b * 1.5, b * 1.15, b * 0.35); else c.mesh.material.color.setScalar(b);   // (la elegida para enganchar, dorada)
       }
     }
@@ -611,6 +653,7 @@ class Carts {
   // El humo de la chimenea de la locomotora en marcha (más cuanto más regulador) y, de vez en cuando, su resoplido.
   engineFx(c, dt, thr) {
     const g = this.g;
+    if (c.rail) { this.trainFx(c, dt, thr); return; }
     if (!thr || !c.mesh || !c.mesh.visible) return;
     c.smokeT = (c.smokeT || 0) - dt;
     if (c.smokeT > 0) return;
@@ -670,12 +713,16 @@ class Carts {
     const det = this.detOn || (this.detOn = new Map());
     for (const c of near) {
       if (!c.piece) continue;
-      const x = Math.floor(c.x), y = Math.floor(c.y + 0.01), z = Math.floor(c.z);
-      const id = w.get(x, y, z), d = BLOCKS[id];
-      if (d.detectorRail) {
-        det.set(g.cellKey(x, y, z), this.clock);
-        if (!d.detectorRail.on) { g.setBlock(x, y, z, d.detectorRail.onId); if (this.hear(x, z)) Sound.click(); g.updatePower(x, y, z); }
+      let x = Math.floor(c.x), y = Math.floor(c.y + 0.01), z = Math.floor(c.z);
+      const cells = c.rail ? this.trainCells(c) : [[x, y, z]];   // (un tren, todas las que tiene debajo)
+      for (const [a, b, e] of cells) {
+        const d = BLOCKS[w.get(a, b, e)];
+        if (!d.detectorRail) continue;
+        det.set(g.cellKey(a, b, e), this.clock);
+        if (!d.detectorRail.on) { g.setBlock(a, b, e, d.detectorRail.onId); if (this.hear(a, e)) Sound.click(); g.updatePower(a, b, e); }
       }
+      if (c.rail) [x, y, z] = cells[0];
+      const d = BLOCKS[w.get(x, y, z)];
       const cell = x + ',' + y + ',' + z;
       if (d.unloadRail && c.unloadCell !== cell && (c.cargo || c.load.length) && !(g.powered(x, y, z) || g.wirePowered(x, y, z) || g.powered(x, y - 1, z))) this.unloadAll(c);
       c.unloadCell = d.unloadRail ? cell : null;
@@ -694,6 +741,7 @@ class Carts {
     const v = TRACK12.v;
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
       const a = near[i], b = near[j];
+      if (a.rail || b.rail) continue;   // (los trenes: trains.js)
       if (!a.piece || !b.piece || a.links.includes(b)) continue;   // (las enganchadas no chocan: las lleva couple)
       const d = [b.x - a.x, b.y - a.y, b.z - a.z], dist = v.len3(d);
       if (dist >= 0.95 || dist < 1e-6) continue;
@@ -721,7 +769,7 @@ class Carts {
 
   // ---------- Carga ----------
 
-  mass(c) { return c.loco ? CART.locoMass : c.cannon ? 2 : c.big ? 1 + c.load.length * 0.25 : c.cargo ? CART.cargoMass : 1; }
+  mass(c) { return c.rail ? c.rail.mass + c.load.length * 0.15 : c.loco ? CART.locoMass : c.cannon ? 2 : c.big ? 1 + c.load.length * 0.25 : c.cargo ? CART.cargoMass : 1; }
 
   // ¿Se puede cargar el bloque id? (lo que se pone como bloque: no el aire, el agua, las vagonetas ni los tramos de vía)
   canCarry(id) {
@@ -774,29 +822,35 @@ class Carts {
     if (hand === undefined) hand = itemOf(g.hotbar[g.slot]);
     if (!look) look = g.lastDir || { x: 0, z: -1 };
     if (this.remote) { this.ask('cargo', { i: c.id, h: hand, dx: +look.x.toFixed(2), dz: +look.z.toFixed(2) }); g.swingT = 1; return; }
+    if (c.rail && !(c.big && this.canCarry(hand) && c.load.length < c.rail.load) && TRAIN12.wool.has(hand)) {
+      // Un tren, con una lana en la mano: se pinta de su color (los de carga, cuando ya no les cabe más).
+      this.setPaint(c, TRAIN12.wool.get(hand)); Sound.pop(); this.say(c.rail.name + ': pintado'); if (!this.replyTo) g.swingT = 1; return;
+    }
+    if (c.rail && !c.loco && !c.big) { this.say('Ctrl + clic derecho con una lana en la mano: lo pinta de su color'); return; }
     if (c.loco) {
       // Locomotora: Ctrl + clic derecho la arranca (hacia donde miras, a tres cuartos de regulador) o la para.
       const L = c.loco;
-      if (L.thr > 0) { L.thr = 0; this.say('Locomotora parada (sigue rodando hasta frenarse)'); }
-      else { const k = (look.x * c.t[0] + look.z * c.t[2]) * c.front; L.gear = k < 0 ? -1 : 1; L.thr = 0.75; this.say('Locomotora en marcha' + (L.gear < 0 ? ' (marcha atrás)' : '') + ': Ctrl + clic derecho para pararla'); Sound.fizz(); }
+      if (c.rail) for (const o of this.train(c)) if (o.loco && o !== c) o.loco.thr = 0;
+      if (L.thr > 0) { L.thr = 0; L.stop = true; this.say(c.rail ? c.rail.name + ': frenando' : 'Locomotora parada (sigue rodando hasta frenarse)'); }
+      else { const k = (look.x * c.t[0] + look.z * c.t[2]) * c.front; L.gear = k < 0 ? -1 : 1; L.thr = 0.75; L.stop = false; this.say((c.rail ? c.rail.name : 'Locomotora') + ' en marcha' + (L.gear < 0 ? ' (marcha atrás)' : '') + ': Ctrl + clic derecho para pararla'); Sound.fizz(); }
       return;
     }
     if (c.cannon) { this.say('Súbete (clic derecho) para disparar el cañón'); return; }
     if (c.rider) { this.say('Va alguien montado'); return; }
     if (c.big) {
       // La de carga: un bloque más (el de la mano) o, si no se puede, fuera el último.
-      const id = hand;
-      if (c.load.length < CART.bigLoad && this.canCarry(id) && !BLOCKS[id].explosive && !BLOCKS[id].firework && id !== B.TNT) {
+      const id = hand, cap = c.rail ? c.rail.load : CART.bigLoad;
+      if (c.load.length < cap && this.canCarry(id) && !BLOCKS[id].explosive && !BLOCKS[id].firework && id !== B.TNT) {
         c.load.push(id); this.setLoad(c);
         Sound.block('place', BLOCKS[id].sound || 'stone');
-        this.say('Carga: ' + c.load.length + '/' + CART.bigLoad + (c.load.length === CART.bigLoad ? ' (llena: Ctrl + clic derecho descarga la última)' : ''));
+        this.say('Carga: ' + c.load.length + '/' + cap + (c.load.length === cap ? ' (llena: Ctrl + clic derecho descarga la última)' : ''));
       } else if (c.load.length) {
         const spot = this.unloadSpots(c, 1)[0];
         if (!spot) { this.say('No hay sitio al lado de la vía para descargarla'); return; }
         const last = c.load.pop(); this.setLoad(c);
         g.setBlock(spot[0], spot[1], spot[2], last);
         Sound.block('place', BLOCKS[last].sound || 'stone');
-        this.say('Carga: ' + c.load.length + '/' + CART.bigLoad);
+        this.say('Carga: ' + c.load.length + '/' + cap);
       } else { this.say('Coge un bloque para cargarlo (los explosivos y los fuegos, en la vagoneta normal)'); return; }
       if (!this.replyTo) g.swingT = 1;
       return;
@@ -827,6 +881,7 @@ class Carts {
 
   // Sitios libres para dejar n bloques al lado de la vía: a los dos lados, apilados hasta 3 de alto, y luego más lejos.
   unloadSpots(c, n) {
+    if (c.rail) return this.trainSpots(c, n);
     const g = this.g, w = g.world, r = TRACK12.v.cross(c.up, c.t), y = Math.floor(c.y - 0.05), out = [], seen = new Set();
     for (let k = 1; k <= 3 && out.length < n; k++) for (const side of [1, -1]) for (let h = 0; h < 3 && out.length < n; h++) {
       const a = Math.floor(c.x + r[0] * side * k), d = Math.floor(c.z + r[2] * side * k), b = y + h, key = a + ',' + b + ',' + d;
@@ -854,6 +909,7 @@ class Carts {
 
   // El dibujo de la carga de la de carga: hasta 9 cubitos (3 × 3) dentro de la caja.
   setLoad(c) {
+    if (c.rail) { this.setTrainLoad(c); return; }
     if (c.cargoMesh) { c.mesh.remove(c.cargoMesh); c.cargoMesh.geometry.dispose(); c.cargoMesh = null; }
     if (!c.load.length || !c.mesh) return;
     const mb = new MeshBuilder(true, 64), h = 0.14;
@@ -951,6 +1007,7 @@ class Carts {
     const p = this.g.player, P = p.pos, pr = CONFIG.player.width / 2, ph = CONFIG.player.height;
     for (const c of this.list) {
       if (c === this.riding) continue;
+      if (c.rail) { this.collidePlayerTrain(c); continue; }
       const dx = P.x - c.x, dz = P.z - c.z;
       if (dx * dx + dz * dz > 4) continue;
       const top = c.y + 0.75, bottom = c.y - 0.1;
@@ -1016,6 +1073,7 @@ class Carts {
   // Engancha a y c (o las desengancha, si ya lo estaban).
   linkToggle(a, c) {
     const g = this.g;
+    if (a.rail || c.rail) { this.linkTrains(a, c); return; }
     if (a.links.includes(c)) {
       a.links.splice(a.links.indexOf(c), 1); c.links.splice(c.links.indexOf(a), 1);
       Sound.block('break', 'metal'); this.say('Desenganchadas');
@@ -1032,7 +1090,7 @@ class Carts {
   couple(close) {
     const v = TRACK12.v, here = new Set(close);
     for (let it = 0; it < 4; it++) for (const a of close) for (const b of a.links) {
-      if (a.id > b.id || !here.has(b) || !a.piece || !b.piece) continue;
+      if (a.rail || a.id > b.id || !here.has(b) || !a.piece || !b.piece) continue;
       const d = [b.x - a.x, b.y - a.y, b.z - a.z], dist = v.len3(d);
       if (dist < 1e-6) continue;
       const n = v.mul(d, 1 / dist), ka = v.mul(a.t, a.v), kb = v.mul(b.t, b.v);
@@ -1053,7 +1111,7 @@ class Carts {
     const used = new Set();
     if (!this.barGeo) { this.barGeo = new THREE.BoxGeometry(1, 1, 1); this.barMat = new THREE.MeshBasicMaterial({ color: 0x2c2c30 }); }
     for (const a of close) for (const b of a.links) {
-      if (a.id > b.id || !a.mesh || !b.mesh || !a.mesh.visible) continue;
+      if (a.rail || a.id > b.id || !a.mesh || !b.mesh || !a.mesh.visible) continue;
       const key = a.id + '-' + b.id;
       used.add(key);
       let m = this.bars.get(key);
@@ -1076,7 +1134,7 @@ class Carts {
     let n = 0;
     if (this.remote) return 0;   // (los pistones los mueve el anfitrión)
     for (const c of this.list) {
-      if (!c.piece || Math.abs(c.y - (y + 0.3)) > 1 || Math.hypot(c.x - (x + 0.5), c.z - (z + 0.5)) > 1.05) continue;
+      if (!c.piece || c.rail || Math.abs(c.y - (y + 0.3)) > 1 || Math.hypot(c.x - (x + 0.5), c.z - (z + 0.5)) > 1.05) continue;
       const k = c.t[0] * dir[0] + c.t[1] * dir[1] + c.t[2] * dir[2];
       if (Math.abs(k) < 0.3) continue;
       c.v = Math.sign(k) * Math.max(CART.pistonSpeed, Math.abs(c.v));
@@ -1122,9 +1180,9 @@ class Carts {
     const r3 = (v) => +v.toFixed(3);
     // (t: hacia el morro, en la locomotora; flags: 1 de carga, 2 mecha, 4 chirría, 8 locomotora, 16 cañón, 32 motor en marcha)
     g.net.queue({ t: 'carts', l: near.map((c) => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.t[0] * c.front), r3(c.t[1] * c.front), r3(c.t[2] * c.front), r3(c.up[0]), r3(c.up[1]), r3(c.up[2]),
-      +(c.v * c.front).toFixed(2), (c.big ? 1 : 0) + (c.fuse > 0 ? 2 : 0) + (c.squealT > 0 ? 4 : 0) + (c.loco ? 8 : 0) + (c.cannon ? 16 : 0) + (c.loco && c.loco.thr > 0 ? 32 : 0),
+      +(c.v * c.front).toFixed(2), (c.big ? 1 : 0) + (c.fuse > 0 ? 2 : 0) + (c.squealT > 0 ? 4 : 0) + (c.loco ? 8 : 0) + (c.cannon ? 16 : 0) + (c.loco && c.loco.thr > 0 ? 32 : 0) + (c.hornT > 0 ? 64 : 0),
       c.cargo || 0, c.big ? c.load.slice() : c.loco ? Math.round(c.loco.thr * 100) : 0,
-      c === this.riding ? g.net.id : c.rider || 0, c.links.map((o) => o.id)]) });
+      c === this.riding ? g.net.id : c.rider || 0, c.links.map((o) => o.id), ...(c.rail ? [[c.kind, c.paint || '', c.loco ? c.loco.gear : 0]] : [])]) });
   }
 
   // Invitado: lo que manda el anfitrión. Las que no vienen, fuera (también las de la partida guardada: aquí mandan las suyas).
@@ -1134,12 +1192,13 @@ class Carts {
     for (const q of l) {
       if (!Array.isArray(q) || q.length < 16 || !q.slice(0, 11).every(Number.isFinite)) continue;
       const [rid, x, y, z, t0, t1, t2, u0, u1, u2, v, flags, cargo, load, rider] = q, big = !!(flags & 1);
-      const kind = big ? 'big' : flags & 8 ? 'loco' : flags & 16 ? 'cannon' : '';
+      const tr = Array.isArray(q[16]) && TRAIN[q[16][0]] ? q[16] : null;   // (un tren: clase, color y marcha)
+      const kind = tr ? tr[0] : big ? 'big' : flags & 8 ? 'loco' : flags & 16 ? 'cannon' : '';
       seen.add(rid);
       let c = byId.get(rid);
       if (c && c.kind !== kind) { this.remove(c); c = null; }
       if (!c) {
-        c = { rid, id: rid, kind, big, loco: kind === 'loco' ? { thr: 0, gear: 1 } : null, cannon: kind === 'cannon' ? { reload: 0, ammo: 0 } : null, front: 1, load: [], links: [], cargo: 0, fuse: 0, piece: null, s: 0, v: 0, dirSign: 0, x, y, z, up: [u0, u1, u2], t: [t0, t1, t2], beta: 0,
+        c = { rid, id: rid, kind, big, loco: kind === 'loco' ? { thr: 0, gear: 1 } : null, cannon: kind === 'cannon' ? { reload: 0, ammo: 0 } : null, front: 1, load: [], ...this.railPart(kind), links: [], cargo: 0, fuse: 0, piece: null, s: 0, v: 0, dirSign: 0, x, y, z, up: [u0, u1, u2], t: [t0, t1, t2], beta: 0,
           mesh: null, cell: '', lightT: 0, squealT: 0, follow: new NetFollow(), pos3: new THREE.Vector3(x, y, z), tFrom: [t0, t1, t2], uFrom: [u0, u1, u2] };
         c.follow.push(c.pos3, 0, x, y, z, 0, now);
         this.list.push(c); byId.set(rid, c);
@@ -1147,9 +1206,15 @@ class Carts {
       } else c.follow.push(c.pos3, 0, x, y, z, 0, now);
       // (Ejes: de los de ahora a los nuevos; una vía recorrida al revés da la vuelta a t, y la vagoneta es igual por los dos lados.)
       let tn = [t0, t1, t2];
-      if (!c.loco && TRACK12.v.dot(tn, c.t) < 0) tn = TRACK12.v.mul(tn, -1);   // (la locomotora no es igual por los dos lados)
+      if (!c.loco && !c.rail && TRACK12.v.dot(tn, c.t) < 0) tn = TRACK12.v.mul(tn, -1);   // (la locomotora no es igual por los dos lados)
       c.tFrom = c.t.slice(); c.uFrom = c.up.slice(); c.tTo = tn; c.uTo = [u0, u1, u2];
       c.v = v; c.fuse = flags & 2 ? 1 : 0; c.squealT = flags & 4 ? 0.2 : 0; c.rider = rider || 0;
+      if (tr) {
+        if (tr[1] && tr[1] !== c.paint) this.setPaint(c, tr[1]);
+        if (c.loco) c.loco.gear = tr[2] < 0 ? -1 : 1;
+        if (flags & 64 && !c.horning && c !== this.riding) this.hornSound(c);
+        c.horning = !!(flags & 64);
+      }
       if (c.loco) c.loco.thr = flags & 32 ? Math.max(0.05, (Number(load) || 0) / 100) : 0;
       const ld = big && Array.isArray(load) ? load.filter((id) => BLOCKS[id]) : [];
       if (big && ld.join() !== c.load.join()) { c.load = ld; this.setLoad(c); }
@@ -1177,6 +1242,7 @@ class Carts {
       c.x = c.pos3.x; c.y = c.pos3.y; c.z = c.pos3.z;
       if (c.tTo) { const k = c.follow.t; c.t = v.norm(v.add(v.mul(c.tFrom, 1 - k), v.mul(c.tTo, k))); c.up = v.norm(v.add(v.mul(c.uFrom, 1 - k), v.mul(c.uTo, k))); }
       const near = Math.hypot(c.x - P.x, c.z - P.z) < this.viewRange();
+      if (c.rail) { c.roll = (c.roll + c.v * dt) % 1e4; if (near && (c.v || !c.bogies)) this.remoteBogies(c); }
       this.orient(c, c.up, c.t);
       c.mesh.visible = near;
       if (!near) continue;
@@ -1187,7 +1253,7 @@ class Carts {
       if (c.fuse > 0) { const on = Math.floor(performance.now() / 125) % 2 === 0; c.mesh.material.color.setScalar(on ? 1.6 : 0.6); c.lightT = 0; }
       else if (c.lightT <= 0) {
         c.lightT = 0.3;
-        const b = Math.max(0.2, g.brightnessAt(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)));
+        const b = Math.max(0.2, g.brightnessAt(Math.floor(c.x), Math.floor(c.y + (c.rail ? 2 : 0.5)), Math.floor(c.z)));
         if (c === this.sel) c.mesh.material.color.setRGB(b * 1.5, b * 1.15, b * 0.35); else c.mesh.material.color.setScalar(b);
       }
     }
@@ -1212,17 +1278,18 @@ class Carts {
     this.replyTo = ev.from;
     try {
       switch (ev.a) {
-        case 'place': if (['x', 'y', 'z'].every(num) && g.world.inBounds(ev.x, ev.y, ev.z)) this.placeOn({ x: ev.x, y: ev.y, z: ev.z }, ev.k); break;
+        case 'place': if (['x', 'y', 'z'].every(num) && g.world.inBounds(ev.x, ev.y, ev.z)) this.placeOn({ x: ev.x, y: ev.y, z: ev.z }, ev.k, num('dx') && num('dz') ? { x: ev.dx, z: ev.dz } : null); break;
+        case 'horn': if (c && c.rail && c.rider === ev.from) { c.hornT = 0.5; this.hornSound(c); } break;
         case 'remove': if (c) { if (c.rider || c === this.riding) this.say('Va alguien montado'); else this.remove(c); } break;
         case 'shove': if (c && ['dx', 'dy', 'dz'].every(num)) this.shove(c, { x: ev.dx, y: ev.dy, z: ev.dz }); break;
         case 'push':
-          if (c && c.piece && num('vx') && num('vz')) {
+          if (c && c.piece && !c.rail && num('vx') && num('vz')) {
             const want = ev.vx * c.t[0] + ev.vz * c.t[2], k = c.cargo || c.load.length ? 0.7 : 1;
             if (Math.abs(want) > 0.1 && (Math.sign(c.v) !== Math.sign(want) || Math.abs(c.v) < Math.abs(want * k))) c.v = Math.max(-8, Math.min(8, want * k));
           }
           break;
         case 'mount':
-          if (!c) break;
+          if (!c || (c.rail && !c.rail.eye)) break;
           if (c === this.riding || (c.rider && c.rider !== ev.from) || c.cargo || c.load.length) { this.say(c.cargo || c.load.length ? 'Va cargada' : 'Ya va alguien en esa vagoneta', { off: c.id }); break; }
           c.rider = ev.from; c.rctl = null;
           break;
@@ -1242,6 +1309,11 @@ class Carts {
     return this.list.map((c, i) => {
       const l = c.links.map((o) => this.list.indexOf(o)).filter((j) => j > i);
       const q = [+c.x.toFixed(3), +c.y.toFixed(3), +c.z.toFixed(3)];
+      if (c.rail) {
+        // Un tren: el punto de la vía (no el centro del cuerpo) y { tr: [clase, color, hacia dónde mira: x, z], motor, carga }.
+        const p = c.piece ? this.sample(c.piece, c.s).p : [c.x, c.y, c.z], d = this.bodyDir(c);
+        return [...p.map((n) => +n.toFixed(3)), l, 0, { tr: [c.kind, c.paint || '', +d[0].toFixed(3), +d[2].toFixed(3)], motor: c.loco ? [+c.loco.thr.toFixed(2), c.loco.gear] : 0, carga: c.load.slice() }];
+      }
       const extra = c.big ? { big: c.load.slice() } : c.loco ? { loco: [+c.loco.thr.toFixed(2), c.loco.gear, c.front] } : c.cannon ? { cannon: 1 } : null;
       if (l.length || c.cargo || extra) q.push(l);
       if (c.cargo || extra) q.push(c.cargo);
@@ -1258,6 +1330,16 @@ class Carts {
       const ok = Array.isArray(q) && q.length >= 3 && q.slice(0, 3).every(Number.isFinite);
       const cargo = ok && q[4] && this.canCarry(q[4]) ? q[4] : 0;
       const ex = ok && q[5] && typeof q[5] === 'object' ? q[5] : {};
+      if (ok && Array.isArray(ex.tr) && TRAIN[ex.tr[0]]) {
+        const [k, paint, dx, dz] = ex.tr, n = r ? this.add(r.piece, r.s, 0, null, k) : this.addFree(q[0], q[1], q[2], 0, k);
+        if (r) { const t = this.sample(r.piece, r.s).t; n.front = dx * t[0] + dz * t[2] < 0 ? -1 : 1; } else n.t = [dx || 0, 0, dz || 1];
+        this.placeTrain(n);
+        if (paint) this.setPaint(n, paint);
+        if (n.loco && Array.isArray(ex.motor)) { n.loco.thr = Math.max(0, Math.min(1, Number(ex.motor[0]) || 0)); n.loco.gear = ex.motor[1] < 0 ? -1 : 1; }
+        if (n.big && Array.isArray(ex.carga)) { n.load = ex.carga.filter((id) => this.canCarry(id)).slice(0, n.rail.load); this.setLoad(n); }
+        made.push(n);
+        continue;
+      }
       const big = Array.isArray(ex.big) ? ex.big.filter((id) => this.canCarry(id)).slice(0, CART.bigLoad) : null;
       const kind = big ? 'big' : Array.isArray(ex.loco) ? 'loco' : ex.cannon ? 'cannon' : '';
       const c = r ? this.add(r.piece, r.s, kind ? 0 : cargo, null, kind) : ok ? this.addFree(q[0], q[1], q[2], kind ? 0 : cargo, kind) : null;
@@ -1272,7 +1354,7 @@ class Carts {
     }
     (arr || []).forEach((q, i) => {
       if (!made[i] || !Array.isArray(q) || !Array.isArray(q[3])) return;
-      for (const j of q[3]) { const o = made[j]; if (o && o !== made[i] && !o.links.includes(made[i]) && o.links.length < 2 && made[i].links.length < 2) { o.links.push(made[i]); made[i].links.push(o); } }
+      for (const j of q[3]) { const o = made[j]; if (o && o.rail && made[i].rail) { if (o.piece && made[i].piece && !o.links.includes(made[i]) && o.links.length < 2 && made[i].links.length < 2) this.hookUp(made[i], o, 0); continue; } if (o && !o.rail && !made[i].rail && o !== made[i] && !o.links.includes(made[i]) && o.links.length < 2 && made[i].links.length < 2) { o.links.push(made[i]); made[i].links.push(o); } }
     });
   }
 }

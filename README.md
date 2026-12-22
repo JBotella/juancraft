@@ -137,6 +137,8 @@ js/autores.js     resolución automática
 js/settings.js    ventana de Opciones (guardadas en el navegador)
 js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa
+js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
+js/catenary.js    postes y cable de los tranvías
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)
 js/blocks-v9.js   paquete v9: asedio, portones, muebles, comida y categorías del inventario (añadir al final)

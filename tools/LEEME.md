@@ -7,6 +7,11 @@ ven jugando (o no se ven: un bloque que se queda flotando puede pasar desapercib
 El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, el mismo que para
 `crear-exe.bat`.
 
+## `node tools\probar-trenes.js`
+
+Los trenes y el tranvía (`js\trains.js`) en el juego de verdad: marcha, uso y red, a la vez. Con `fotos --fotos=carpeta`, saca
+además capturas de cada vehículo.
+
 ## `node tools\comprobar.js`
 
 Revisa los bloques y las texturas. Comprueba:

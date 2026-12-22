@@ -2503,6 +2503,57 @@ fuego, agua) no llevan eco. Se quita en *Opciones → Sonido → Eco en cuevas y
 - Parámetros (gravedad, rozamiento, empuje, freno, velocidad máxima, agarre en curva, impulso, rebote): `CART`, al principio de
   `js/carts.js`. Las piezas: `js/blocks-v12.js`.
 
+### Trenes y tranvía de tamaño realista (*Vías → Trenes y tranvía*)
+
+Van por las mismas vías que las vagonetas, pero a escala: un bloque es un metro. Miden unos 2,2 de ancho y 3,2 de alto, como
+un tren de vía estrecha, y se apoyan en dos bogies, así que en las curvas van cruzados sobre la vía, como los de verdad.
+
+| Vehículo | Largo | Qué tiene |
+|---|---|---|
+| **Tranvía clásico** | 8,4 | Amarillo y blanco, con trole y letrero 28E. Dos cabinas. Sube cuestas de 45°. Hasta 50 km/h |
+| **Locomotora de vapor** | 7 | Humo, bielas que se mueven y silbato. Hasta 79 km/h |
+| **Ténder de carbón** | 4,4 | Para ir detrás de la de vapor |
+| **Locomotora diésel** | 8 | La que más fuerza tiene. Hasta 108 km/h |
+| **Automotor** | 10 | Coche con motor y dos cabinas. Hasta 100 km/h |
+| **Coche de viajeros** | 10 | Te sientas dentro (clic derecho) |
+| **Vagón abierto** y **plataforma** | 8 | Llevan 24 bloques, que se ven |
+| **Vagón cerrado** y **cisterna** | 8 | De adorno |
+
+- **Poner:** clic derecho en una vía, con el morro hacia donde miras. Necesita vía seguida para todo su largo. **Si apuntas
+  cerca del extremo de un tren, se engancha solo a él.**
+- **Conducir:** clic derecho te sube. **W** sube el regulador (hacia donde miras); **S** lo baja y, a cero, frena; **clic
+  izquierdo**, bocina, silbato o campana; **Mayús** te baja, al andén si lo hay. Marcha atrás, en el tranvía y el automotor
+  pasas a la otra cabina. Dos locomotoras en el mismo tren tiran juntas.
+- **Sin subirte:** **Ctrl + clic derecho** la arranca (hacia donde miras) o la para. Sin nadie a los mandos frena sola antes del
+  final de la vía, pero no ve a otros trenes: si los alcanza, choca.
+- **Enganchar y desenganchar:** **Mayús + clic derecho** en uno y luego en otro (a menos de 4 bloques, por la misma vía). No
+  se enganchan con las vagonetas. **Quitar:** Mayús + clic izquierdo.
+- **Pintar:** **Ctrl + clic derecho** con una **lana** en la mano. El vagón abierto y la plataforma cargan la lana mientras les
+  quepa: solo se pintan llenos.
+- **Cargar:** **Ctrl + clic derecho** con un bloque en el vagón abierto o la plataforma. La vía de descarga los vacía.
+- **Estaciones:** una vía impulsora apagada. El tren frena poco a poco hasta dejar encima el centro del primer vehículo y
+  espera; con un pulso de energía (un botón) sale. Conduciendo, S hasta cero y luego W sale sin esperar.
+- **Sitio:** el tren no choca con los bloques: los atraviesa. Deja libre un bloque a cada lado de la vía y 4 de alto. Un
+  andén de un bloque de alto pegado a la vía queda a ras del suelo de los coches (menos en el tranvía, que va más bajo).
+- **Curvas y cuestas:** para los trenes, de radio 7,5 o más (hay nuevas de **9,5** y **12,5**, también peraltadas); para el
+  tranvía, desde 2,5. El desvío pequeño es una esquina cerrada: para los trenes largos, los **desvíos amplios**. Con vagones, mejor
+  cuestas suaves (1 en 4).
+- **Desvíos:** con un tren encima no se cambian; si los mueve la energía, cambian cuando ha pasado.
+- **Desvíos amplios** (*Vías → Desvíos amplios*), de un clic, a derecha o izquierda: **a vía paralela** (12 de largo; el ramal
+  sale a 3 bloques) y **en curva** (8 × 8, radio 7,5). El **desvío de tranvía** (4 × 4, radio 3,5) está en *Vía de tranvía*.
+  - **Clic derecho** en cualquier parte lo cambia. La marca de la entrada: blanca, recto; naranja, por el ramal. El raíl por
+    el que no se va, oscuro.
+  - Con una palanca, un botón o un cable al lado de la entrada (la celda de la marca) obedece a la energía: con energía, al ramal.
+  - Un tren que llega desde el otro lado, por el ramal que no toca, lo cambia él solo y pasa.
+  - Dos **a vía paralela**, uno a la derecha y otro enfrente a la izquierda, hacen un apartadero para que se crucen dos trenes.
+- **Catenaria** (*Vías → Vía de tranvía → Poste de catenaria*): pon los postes al lado de la vía, a 3 bloques como mucho; el
+  brazo y el cable salen solos. El cable sigue la vía (curvas, cuestas y ramales) hasta el poste siguiente, si está a menos de
+  28 bloques. Un poste entre dos vías echa un brazo a cada una. Es de adorno: el tranvía anda igual sin cable.
+- **Vía de tranvía** (*Vías → Vía de tranvía*): los raíles embutidos en adoquín, con curvas de 1,5 a 5,5, cuestas y **Adoquín a
+  ras de vía** para el resto de la calle. Se une con la vía normal y vale para todos.
+- **En multijugador** los mueve el anfitrión y los invitados pueden conducirlos. En cada vehículo cabe una persona.
+- Fuerza, velocidad, medidas y peso de cada uno: `TRAIN`, al principio de `js/trains.js`.
+
 ### Explosiones en cadena con las armas
 
 Las explosiones de las armas (granada, bomba incendiaria arrojadiza, barriles y bombas de catapulta, balas de cañón,

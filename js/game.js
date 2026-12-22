@@ -378,6 +378,7 @@ class Game {
     this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
     this.boats = new Boats(this);     // barcas (boats.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
+    this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
     this.treeFall = new TreeFall(this);   // árboles que caen al talarlos (treefall.js)
@@ -834,6 +835,7 @@ class Game {
         if (e.button === 0) this.siege.fire(); else if (e.button === 2) this.siege.leave();
         return;
       }
+      if (e.button === 0 && this.carts.riding && this.carts.riding.rail) { this.carts.horn(this.carts.riding); return; }   // (tren: la bocina, trains.js)
       if (e.button === 0 && this.carts.riding && this.carts.riding.cannon) { this.carts.fire(); return; }   // (vagoneta cañón: carts.js)
       if (e.button === 0 && this.siege.heldWeapon()) { this.siege.useWeapon(this.siege.heldWeapon()); return; }
       // Bomba regulable en la mano: el clic derecho cambia la potencia (con Mayús, hacia atrás); el clic central (o Ctrl +
@@ -1018,6 +1020,7 @@ class Game {
     this.movers.reset();
     this.boats.reset();
     this.carts.reset();
+    this.catenary.reset();
     this.lifts.reset();
     this.debris.reset();
     this.winter.reset();
@@ -1664,6 +1667,7 @@ class Game {
     // Vías (blocks-v12.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
     // y las vagonetas vuelven a mirar por dónde van.
     if (TRACK12.isTrack(old) || TRACK12.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
+    this.catenary.touch(this.cellKey(x, y, z), old, id);
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -3815,6 +3819,7 @@ class Game {
       if (this.intersectsPlayer(a, b, c, id)) { this.toast('Apártate para colocarlo'); return; }
     }
     this.bulk((set) => { for (const [a, b, c, id] of cells) set(a, b, c, id); });
+    if (BLOCKS[cells[0][3]].turnout) this.updatePower(...cells[0]);
     this.setShapes(cells.filter((q) => q[4] !== undefined).flatMap(([a, b, c, , code]) => [this.cellKey(a, b, c), code]));
     Sound.block('place', 'glass');
     this.swingT = 1;
@@ -3985,6 +3990,8 @@ class Game {
     const def = BLOCKS[h.id];
     if (def.interact === 'big') { this.toggleBig(h.x, h.y, h.z); return; }
     if (def.interact === 'curb') { this.setBlock(h.x, h.y, h.z, def.curbNext); Sound.block('place', soundMaterial(def)); return; }   // bordillo bajo: lado o centro
+    if (def.interact === 'points') { if (!this.carts.throwPoints(h.x, h.y, h.z)) this.toast('Hay un tren encima del desvío: espera a que pase'); return; }   // desvío amplio (trains.js)
+    if (def.railSwitch && this.carts.trainOver(h.x, h.y, h.z)) { this.toast('Hay un tren encima del desvío: espera a que pase'); return; }
     if (def.interact === 'switch') { this.setBlock(h.x, h.y, h.z, def.switchTo); Sound.click(); return; }
     if (def.interact === 'liftCall') { this.lifts.call(h.x, h.y, h.z); return; }   // botón de ascensor (lifts.js)
     if (def.interact === 'siege') {
@@ -4325,11 +4332,15 @@ class Game {
         const L = d.logicGate, inp = (side) => this.logicInput(a, b, c, side);
         const want = !!L.fn(inp((L.f + 3) % 4), inp((L.f + 1) % 4), inp((L.f + 2) % 4));
         if (want !== L.on) (this.logicLater || (this.logicLater = new Map())).set(this.cellKey(a, b, c), { at: this.ticker.time + 0.1, a, b, c });
+      } else if (d.turnout) {
+        // Desvío amplio: obedece a lo que tenga al lado (o debajo) de la celda de entrada, la de la marca.
+        if (d.trackKit.dx || d.trackKit.dz || (!wired(a, b, c) && !wired(a, b - 1, c))) continue;
+        if ((on(a, b, c) || on(a, b - 1, c)) !== d.turnout.on && !this.carts.throwPoints(a, b, c)) this.carts.switchBusy(a, b, c, true);
       } else if (d.railSwitch) {
         // Desvío (blocks-v12.js): si está conectado, cambiado con energía y recto sin ella (si no, se cambia a mano).
         if (!wired(a, b, c) && !wired(a, b - 1, c)) continue;
         const want = on(a, b, c) || on(a, b - 1, c) ? d.railSwitch.onId : d.railSwitch.off;
-        if (want !== id) { this.setBlock(a, b, c, want); Sound.click(); }
+        if (want !== id && !this.carts.switchBusy(a, b, c)) { this.setBlock(a, b, c, want); Sound.click(); }   // (con un tren encima, cuando pase)
       } else if (d.piston) {
         // Pistón (blocks-v12.js): con energía, sale; sin ella (aunque ya no tenga nada al lado), vuelve.
         const out = on(a, b, c);
@@ -5234,7 +5245,7 @@ class Game {
       if (!this.cartTilt || !this.cartTiltOn) this.cartTilt = want.clone(); else this.cartTilt.slerp(want, 1 - Math.exp(-dt * 12));
       this.cartTiltOn = true;
       const tu = new THREE.Vector3(0, 1, 0).applyQuaternion(this.cartTilt), h = 0.2 + CONFIG.player.eyeHeight;
-      eye = new THREE.Vector3(rc.x + tu.x * h, rc.y + tu.y * h, rc.z + tu.z * h);
+      eye = rc.rail ? new THREE.Vector3(...this.carts.trainEye(rc)) : new THREE.Vector3(rc.x + tu.x * h, rc.y + tu.y * h, rc.z + tu.z * h);
       this.camera.position.copy(eye);
       this.camera.quaternion.copy(this.cartTilt).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')));
     } else {
@@ -5294,6 +5305,7 @@ class Game {
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
+    this.catenary.update(dt);
     this.debris.update(dt);
     this.collapse.rumble();
     Sound.flushHits();   // (los golpes de cascotes y escombros de este momento, juntos)
@@ -5861,6 +5873,7 @@ class Game {
     if (this.tools && this.tools.guide) this.tools.guide.dirty = true;
     this.horizonDirty = true;
     if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
+    for (let k = 0; k < idx.length; k++) this.catenary.touch(idx[k], old[k], w.data[idx[k]]);
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {

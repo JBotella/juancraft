@@ -3429,10 +3429,15 @@ const TRACK12 = {};
   // Punto de la línea central (sin levantar por el peralte) en u (0 a 1).
   const at = (s, u) => {
     if (s.kind === 'line') return [s.a[0] + (s.b[0] - s.a[0]) * u, s.a[1] + (s.b[1] - s.a[1]) * u, s.a[2] + (s.b[2] - s.a[2]) * u];
+    if (s.kind === 'ess') {
+      // Una ese suave: a lo largo avanza por igual y de lado va poco a poco (los extremos, rectos).
+      const k = u * u * (3 - 2 * u), z = Math.abs(s.b[2] - s.a[2]) > Math.abs(s.b[0] - s.a[0]);
+      return [s.a[0] + (s.b[0] - s.a[0]) * (z ? k : u), s.a[1], s.a[2] + (s.b[2] - s.a[2]) * (z ? u : k)];
+    }
     const th = s.a0 + (s.a1 - s.a0) * u;
     return [s.cx + s.r * Math.cos(th), s.y, s.cz + s.r * Math.sin(th)];
   };
-  const lengthOf = (s) => (s.kind === 'line' ? len3(sub(s.b, s.a)) : s.r * Math.abs(s.a1 - s.a0));
+  const lengthOf = (s) => (s.kind === 'line' ? len3(sub(s.b, s.a)) : s.kind === 'ess' ? Array.from({ length: 32 }, (_, i) => len3(sub(at(s, (i + 1) / 32), at(s, i / 32)))).reduce((p, q) => p + q) : s.r * Math.abs(s.a1 - s.a0));
   TRACK12.at = at; TRACK12.lengthOf = lengthOf;
   // Peralte en u: nada en los extremos (para enlazar con lo recto) y todo en el centro de la curva.
   const bankAt = (s, u) => (s.bank ? s.bank * Math.sin(Math.PI * u) : 0);
@@ -3458,11 +3463,11 @@ const TRACK12 = {};
   TRACK12.rotP = rotP;
   const rotSpec = (s, q) => {
     if (!q) return s;
-    if (s.kind === 'line') { const [ax, az] = rotP(s.a[0], s.a[2], q), [bx, bz] = rotP(s.b[0], s.b[2], q); return Object.assign({}, s, { a: [ax, s.a[1], az], b: [bx, s.b[1], bz] }); }
+    if (s.kind !== 'arc') { const [ax, az] = rotP(s.a[0], s.a[2], q), [bx, bz] = rotP(s.b[0], s.b[2], q); return Object.assign({}, s, { a: [ax, s.a[1], az], b: [bx, s.b[1], bz] }); }
     const [cx, cz] = rotP(s.cx, s.cz, q);
     return Object.assign({}, s, { cx, cz, a0: s.a0 + q * Math.PI / 2, a1: s.a1 + q * Math.PI / 2 });
   };
-  const moveSpec = (s, dx, dy, dz) => (s.kind === 'line'
+  const moveSpec = (s, dx, dy, dz) => (s.kind !== 'arc'
     ? Object.assign({}, s, { a: [s.a[0] + dx, s.a[1] + dy, s.a[2] + dz], b: [s.b[0] + dx, s.b[1] + dy, s.b[2] + dz] })
     : Object.assign({}, s, { cx: s.cx + dx, cz: s.cz + dz, y: s.y + dy }));
   TRACK12.rotSpec = rotSpec; TRACK12.moveSpec = moveSpec;
@@ -3530,8 +3535,8 @@ const TRACK12 = {};
   TRACK12.kitSpecAt = kitSpecAt;
   // ¿El tramo de la celda (x, y, z) (una pieza de curva o cuesta) acaba en el punto (ex, eh, ez)? eh: la altura.
   const kitEndAt = (kd, x, y, z, ex, eh, ez) => {
-    const s = kitSpecAt(kd, x, y, z);
-    return [at(s, 0), at(s, 1)].some((p) => Math.abs(p[0] - ex) < 0.01 && Math.abs(p[2] - ez) < 0.01 && Math.abs(p[1] - eh) < 0.01);
+    const s = kitSpecAt(kd, x, y, z), o = TRACK12.KITS[kd.k].other, s2 = o !== undefined ? kitSpecAt(Object.assign({}, kd, { k: o }), x, y, z) : null;   // (un desvío amplio: también el ramal)
+    return [at(s, 0), at(s, 1), ...(s2 ? [at(s2, 1)] : [])].some((p) => Math.abs(p[0] - ex) < 0.01 && Math.abs(p[2] - ez) < 0.01 && Math.abs(p[1] - eh) < 0.01);
   };
   TRACK12.kitEndAt = kitEndAt;
 
@@ -4151,13 +4156,17 @@ const AUTO12 = { items: [] };
 {
   const cache = new Map(), N = 4, TOP = 2 / 16, WIDE = 0.36;   // (WIDE: lo ancho de la vía, a cada lado del centro)
   TRACK12.walkBoxes = (get, x, y, z, def) => {
-    let key, spec;
-    if (def.trackKit) { key = 'k' + def.id; spec = TRACK12.kitSpecAt(def.trackKit, x, y, z); }
+    let key, spec, spec2 = null;
+    if (def.trackKit) {
+      const o = TRACK12.KITS[def.trackKit.k].other;
+      key = 'k' + def.id; spec = TRACK12.kitSpecAt(def.trackKit, x, y, z);
+      if (o !== undefined) spec2 = TRACK12.kitSpecAt(Object.assign({}, def.trackKit, { k: o }), x, y, z);   // (desvío amplio: los dos ramales)
+    }
     else { const sk = TRACK12.shapeKey(get, x, y, z, def.id); key = def.id + ':' + sk; spec = TRACK12.moveSpec(TRACK12.DYN[sk] || TRACK12.DYN.L0, x, y, z); }
     if (cache.has(key)) return cache.get(key);
     // Puntos de la vía (relativos a la celda) y, en cada cuarto de la celda, la altura de la vía más cercana.
     const pts = [], n = Math.max(24, Math.ceil(TRACK12.lengthOf(spec) * 24));
-    for (let i = 0; i <= n; i++) { const p = TRACK12.at(spec, i / n); pts.push([p[0] - x, p[1] - y, p[2] - z]); }
+    for (const s of spec2 ? [spec, spec2] : [spec]) for (let i = 0; i <= n; i++) { const p = TRACK12.at(s, i / n); pts.push([p[0] - x, p[1] - y, p[2] - z]); }
     const boxes = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
@@ -4296,6 +4305,178 @@ const CURB12 = { items: [] };
   ST12.add('Formas', 'Bordillos bajos', CURB12.items, 'Verjas y púas');
 }
 
+// ---------- Trenes y tranvía de tamaño realista (trains.js), curvas amplias y vía de tranvía ----------
+// Los objetos con que se ponen los vehículos (cartItem: su clase, TRAIN en trains.js), las casillas con que se dibujan
+// (TRAIN12.tiles), curvas de radio 9,5 y 12,5 y la vía embutida en adoquín. Al final, para no mover los ids de antes.
+const TRAIN12 = { items: [], tram: [] };
+{
+  const T = ST12.T, sh = ST12.sh;
+  const flat = (c, lo = 0.94, d = 0.08) => T((x, y, a) => sh(c, lo + a.rand() * d));
+  const plank = (c) => T((x, y, a) => sh(c, (x % 4 === 0 ? 0.68 : 0.92) + a.rand() * 0.1));
+  // Chapa: una junta fina abajo.
+  const sheet = (c) => T((x, y, a) => sh(c, (y === 15 ? 0.86 : 0.96) + a.rand() * 0.05));
+  const GLYPH = { 2: ['111', '001', '111', '100', '111'], 8: ['111', '101', '111', '101', '111'], E: ['111', '100', '110', '100', '111'] };
+  const tiles = TRAIN12.tiles = {
+    black: flat([38, 38, 42]), frame: flat([58, 58, 64]), steel: flat([150, 152, 158]), wheel: flat([70, 70, 76]), spoke: flat([176, 178, 184]), red: flat([160, 36, 30]), brass: flat([200, 160, 66]),
+    roof: flat([92, 94, 98]), white: sheet([236, 230, 212]), wood: plank([134, 90, 52]), floor: plank([98, 70, 46]), seat: flat([124, 60, 40]), coal: T((x, y, a) => sh([40, 40, 44], 0.5 + a.rand() * 0.9)),
+    lamp: flat([255, 238, 170], 0.98, 0.02), grille: T((x, y, a) => sh(y % 3 === 0 ? [30, 30, 34] : [84, 86, 92], 0.95 + a.rand() * 0.05)),
+    sign: T((x, y) => { let on = false; '28E'.split('').forEach((ch, i) => { const u = x - 1 - i * 5, v = (y - 3) >> 1; if (u >= 0 && u < 4 && v >= 0 && v < 5) on = on || GLYPH[ch][v][Math.min(2, u)] === '1' && u < 3; }); return on ? [250, 240, 200] : [24, 24, 28]; }),
+  };
+  // Colores de la chapa: con una lana en la mano, Ctrl + clic derecho pinta el vehículo de su color (trains.js: paint).
+  const RGB = { roja: [168, 38, 34], naranja: [226, 116, 30], amarilla: [246, 190, 36], lima: [130, 190, 50], verde: [34, 96, 60], 'verde azulado': [30, 130, 100], aguamarina: [70, 180, 160], cian: [50, 150, 180],
+    azul: [36, 66, 136], índigo: [62, 50, 136], violeta: [112, 54, 146], magenta: [176, 52, 140], rosa: [226, 140, 168], negra: [44, 44, 50], gris: [120, 124, 130], blanca: [232, 232, 226] };
+  TRAIN12.paints = {}; TRAIN12.wool = new Map();
+  for (const [name, c] of Object.entries(RGB)) {
+    TRAIN12.paints[name] = sheet(c);
+    const id = BLOCKS.findIndex((d) => d && d.name === 'Lana ' + name);
+    if (id > 0) TRAIN12.wool.set(id, name);
+  }
+
+  // Iconos: cada vehículo, encogido a lo que cabe en un cubo (de perfil: el largo, x).
+  const P = TRAIN12.paints, t = tiles;
+  const wheels = [[2, 0, 4, 5, 3, 12], [11, 0, 4, 14, 3, 12]].map((q) => [q, t.wheel]);
+  const coach = (low, up, roof) => [[[0, 3, 4, 16, 7, 12], low], ...[0, 4, 8, 12, 15].map((x) => [[x, 7, 4, x + 1, 10, 12], up]), [[0, 10, 4, 16, 11, 12], up], [[0, 11, 3.5, 16, 12, 12.5], roof], ...wheels];
+  const item = (kind, name, boxes) => {
+    const id = cube(name, boxes[0][1], { shape: 'boxes', boxes: boxes.map(([q, tile]) => Object.assign(box(q), { t: tile })), solid: false, opaque: false, blocksLight: false, sound: 'metal', cartItem: kind, place: () => null });
+    TRAIN12.items.push(id); TRAIN12[kind] = id;
+    return id;
+  };
+  item('tranvia', 'Tranvía clásico', [...coach(P.amarilla, t.white, t.roof).slice(0, -2), [[4, 0, 4, 7, 3, 12], t.wheel], [[9, 0, 4, 12, 3, 12], t.wheel], [[7, 12, 7.5, 8, 16, 8.5], t.black], [[1, 15, 7.5, 7, 16, 8.5], t.black]]);
+  item('vapor', 'Locomotora de vapor', [[[5, 4, 5, 15, 9, 11], t.black], [[0, 3, 4, 5, 11, 12], P.verde], [[0, 11, 3.5, 6, 12, 12.5], t.black], [[12, 9, 7, 14, 13, 9], t.black], [[8, 9, 7, 10, 11, 9], t.brass], [[0, 2.5, 4, 16, 4, 12], t.red], [[2, 0, 4, 5, 3, 12], t.wheel], [[6, 0, 4, 9, 3, 12], t.wheel], [[10, 0, 4, 13, 3, 12], t.wheel]]);
+  item('tender', 'Ténder de carbón', [[[2, 3, 4, 14, 9, 12], P.verde], [[3, 9, 5, 13, 11, 11], t.coal], ...wheels]);
+  item('diesel', 'Locomotora diésel', [[[5, 3, 5, 16, 9, 11], P.azul], [[0, 3, 4, 5, 9, 12], P.azul], [[0, 9, 4, 5, 12, 12], t.white], [[0, 12, 3.5, 6, 13, 12.5], t.roof], [[0, 2.5, 4, 16, 3.5, 12], t.brass], ...wheels]);
+  item('automotor', 'Automotor', coach(P.roja, t.white, t.roof));
+  item('coche', 'Coche de viajeros', coach(P.verde, P.verde, t.black));
+  item('abierto', 'Vagón abierto', [[[0, 3, 4, 16, 8, 5], t.wood], [[0, 3, 11, 16, 8, 12], t.wood], [[0, 3, 5, 1, 8, 11], t.wood], [[15, 3, 5, 16, 8, 11], t.wood], [[1, 3, 5, 15, 4, 11], t.floor], ...wheels]);
+  item('plataforma', 'Vagón plataforma', [[[0, 3, 4, 16, 4, 12], t.floor], ...[1, 5, 10, 14].flatMap((x) => [[[x, 4, 4, x + 1, 8, 5], t.frame], [[x, 4, 11, x + 1, 8, 12], t.frame]]), ...wheels]);
+  item('cerrado', 'Vagón cerrado', [[[0, 3, 4, 16, 10, 12], t.wood], [[0, 10, 3.5, 16, 11, 12.5], t.roof], [[5, 4, 3.5, 11, 9, 12.5], P.roja], ...wheels]);
+  item('cisterna', 'Vagón cisterna', [[[1, 4, 4, 15, 10, 12], t.steel], [[7, 10, 7, 9, 12, 9], t.black], [[0, 3, 4, 16, 4, 12], t.frame], ...wheels]);
+
+  // ---- Curvas amplias (para los trenes largos) ----
+  const BANK = 8 * Math.PI / 180, arc = (n, bank) => ({ kind: 'arc', cx: 1 + n, cz: 1, r: n + 0.5, a0: Math.PI, a1: 1.5 * Math.PI, y: 0, bank });
+  const icon = (d) => TRACK12.elements(TRACK12.DYN[d], RAIL12.tiles).map(([, b]) => b);
+  for (const n of [9, 12]) for (const bank of [0, BANK]) {
+    const nm = (bank ? 'Curva peraltada de radio ' : 'Curva de vía de radio ') + n + ',5', k = RAIL12.makeKit(nm, arc(n, bank));
+    ST12.add('Vías', bank ? 'Curvas peraltadas' : 'Curvas', [RAIL12.kitItem(nm + ' a la derecha', k, n, 'right', icon('C1')), RAIL12.kitItem(nm + ' a la izquierda', k, n, 'left', icon('C2'))]);
+  }
+
+  // ---- Vía de tranvía: los raíles, a ras del adoquín ----
+  const H = 1.7, cobble = T((x, y, a) => { const u = (x + ((y >> 2) % 2) * 2) % 4, v = y % 4; return sh(u === 0 || v === 0 ? [74, 74, 78] : [142, 140, 134], 0.88 + a.rand() * 0.14); });
+  const plate = Object.assign(box([0, 0, 0, 16, H, 16]), { t: cobble });
+  // En cuesta: cada traviesa se ensancha hasta tocar la siguiente (una losa inclinada).
+  const slab = (b, l) => Object.assign({}, b, { b: [-0.5, 0, -l / 2 - 0.004, 0.5, H / 16, l / 2 + 0.004], o: [-0.5, 0, -l / 2 - 0.004], t: cobble });
+  const paved = (boxes, sloped, l) => (sloped ? boxes.map((b) => (b.t === RAIL12.tiles.tie ? slab(b, l) : b)) : [plate, ...boxes.filter((b) => b.t !== RAIL12.tiles.tie)]);
+  const tieStep = (s) => { const L = TRACK12.lengthOf(s); return L / Math.max(1, Math.round(L * 3)); };
+  const dyn = {};
+  for (const [k, s] of Object.entries(TRACK12.DYN)) dyn[k] = paved(TRACK12.elements(s, RAIL12.tiles).map(([, b]) => b), k[0] === 'S', tieStep(s));
+  const pickFlat = [box([0, 0, 0, 16, 2, 16])], pickSlope = [box([0, 0, 0, 16, 8, 16])];
+  const ids = newIds(2);
+  for (let axis = 0; axis < 2; axis++) defBlock(ids + axis, 'Vía de tranvía', cobble, {
+    shape: 'boxes', boxes: dyn['L' + axis], itemBoxes: dyn.L0, solid: false, opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', item: ids, rail: { axis },
+    shapeFn: (get, x, y, z, id) => dyn[TRACK12.shapeKey(get, x, y, z, id)],
+    pickFn: (get, x, y, z, id) => (TRACK12.shapeKey(get, x, y, z, id)[0] === 'S' ? pickSlope : pickFlat),
+    place: (c) => ids + (Math.abs(c.look.x) > Math.abs(c.look.z) ? 1 : 0), rotate: (id) => (id === ids ? ids + 1 : ids),
+    canStay: (get, x, y, z) => !!BLOCKS[get(x, y - 1, z)].solid,
+  });
+  TRAIN12.tramRail = ids; TRAIN12.tram.push(ids);
+  const pave = (k, sloped, l) => { for (const cells of TRACK12.KITS[k].cells) for (const [, , id] of cells) BLOCKS[id].boxes = paved(BLOCKS[id].boxes, sloped, l); };
+  for (const n of [1, 2, 3, 5]) {
+    const nm = 'Curva de tranvía de radio ' + n + ',5', k = RAIL12.makeKit(nm, arc(n, 0));
+    pave(k, false);
+    TRAIN12.tram.push(RAIL12.kitItem(nm + ' a la derecha', k, n, 'right', dyn.C1), RAIL12.kitItem(nm + ' a la izquierda', k, n, 'left', dyn.C2));
+  }
+  for (const L of [2, 4]) {
+    const s = { kind: 'line', a: [0.5, 0, 1], b: [0.5, 1, 1 - L] }, nm = 'Cuesta de tranvía (sube 1 en ' + L + ')', k = RAIL12.makeKit(nm.replace('sube ', ''), s);
+    pave(k, true, tieStep(s));
+    TRAIN12.tram.push(RAIL12.kitItem(nm, k, 0, null, dyn.S0));
+  }
+  TRAIN12.paving = cube('Adoquín a ras de vía', cobble, { shape: 'boxes', boxes: [plate], opaque: false, blocksLight: false, cullSelf: false, sound: 'stone', canStay: (get, x, y, z) => !!BLOCKS[get(x, y - 1, z)].solid });
+  TRAIN12.tram.push(TRAIN12.paving);
+  ST12.add('Vías', 'Trenes y tranvía', TRAIN12.items, 'Curvas');
+  ST12.add('Vías', 'Vía de tranvía', TRAIN12.tram, 'Curvas');
+}
+
+// ---------- Desvíos amplios y catenaria (trains.js, catenary.js) ----------
+// Un desvío amplio son dos tramos de un clic en las mismas celdas: el recto y el ramal. Solo uno manda (el que siguen los
+// trenes): hay un juego de bloques para cada posición (turnout.alt: el mismo sitio en la otra) y cambiarlo es cambiar todas
+// sus celdas. El raíl por el que no se va, oscuro; la marca de la entrada, blanca (recto) o naranja (ramal).
+const CAT12 = { tall: 5 };
+{
+  const T = ST12.T, sh = ST12.sh, tie = RAIL12.tiles.tie, items = [];
+  const dull = T((x, y, a) => sh([98, 78, 62], 0.9 + a.rand() * 0.12));
+  const marks = [[232, 232, 232], [240, 140, 30]].map((c) => T((x, y, a) => sh(c, 0.94 + a.rand() * 0.06)));
+  // main: el largo de lo recto; branch: el ramal (los dos salen de la celda (0, 0) hacia el norte).
+  const turnout = (name, main, branch, paved) => {
+    const specs = [{ kind: 'line', a: [0.5, 0, 1], b: [0.5, 0, 1 - main] }, branch], kits = [];
+    for (let on = 0; on < 2; on++) {
+      const k = TRACK12.KITS.length, K = { name, spec: (q) => TRACK12.rotSpec(specs[on], q), cells: [], other: k + (on ? -1 : 1) };
+      TRACK12.KITS.push(K); kits.push(k);
+      for (let q = 0; q < 4; q++) {
+        const cells = new Map(), put = (x, z) => { const key = x + ',' + z; if (!cells.has(key)) cells.set(key, { x, z, boxes: [] }); return cells.get(key); };
+        put(0, 0);
+        specs.forEach((ref, which) => {
+          const s = TRACK12.rotSpec(ref, q), m0 = TRACK12.rotSpec(specs[0], q);
+          const e = TRACK12.at(s, 1), f = TRACK12.frame(s, 0.999); put(Math.floor(e[0] - f.t[0] * 0.05), Math.floor(e[2] - f.t[2] * 0.05));
+          for (const [c, b] of TRACK12.elements(s, { tie, rail: which === on ? RAIL12.tiles.rail : dull })) {
+            const cell = put(Math.floor(c[0]), Math.floor(c[2]));
+            // (Las traviesas del ramal, solo donde ya se ha separado de lo recto.)
+            const off = m0.a[0] === m0.b[0] ? Math.abs(c[0] - m0.a[0]) : Math.abs(c[2] - m0.a[2]), along = m0.a[0] === m0.b[0] ? Math.abs(c[2] - m0.a[2]) : Math.abs(c[0] - m0.a[0]);
+            if (b.t === tie && (paved || (which && off < 0.7 && along < main))) continue;
+            const n = TRACK12.shiftBox(b, cell.x, 0, cell.z);
+            if (which !== on) n.m[7] -= 0.004;   // (los raíles que se cruzan, sin caras en el mismo plano)
+            if (b.t === tie && cell.x === 0 && cell.z === 0) n.t = marks[on];
+            cell.boxes.push(n);
+          }
+        });
+        const list = [...cells.values()], base = newIds(list.length);
+        if (paved) for (const c of list) { c.boxes.unshift(Object.assign(box([0, 0, 0, 16, 1.7, 16]), { t: BLOCKS[TRAIN12.paving].tex[0] })); if (c === list[0]) c.boxes.push(Object.assign(box([6, 1, 5, 10, 1.85, 11]), { t: marks[on] })); }
+        K.cells[q] = list.map((c, i) => [c.x, c.z, base + i]);
+        list.forEach((c, i) => defBlock(base + i, name, RAIL12.tiles.rail, {
+          shape: 'boxes', boxes: c.boxes, solid: false, opaque: false, blocksLight: false, cullSelf: false, sound: 'metal',
+          trackKit: { k, q, dx: c.x, dz: c.z }, turnout: { on: !!on }, interact: 'points', pickFn: () => pick,
+          canStay: (get, x, y, z) => !!BLOCKS[get(x, y - 1, z)].solid,
+          rotate: () => K.cells[(q + 1) % 4].find(([x, z]) => x === -c.z && z === c.x)[2],
+        }));
+      }
+    }
+    // En la otra posición, cada celda es la misma del otro juego.
+    kits.forEach((k, on) => TRACK12.KITS[k].cells.forEach((l, q) => l.forEach(([x, z, id]) => { BLOCKS[id].turnout.alt = BLOCKS[id].switchTo = TRACK12.KITS[kits[1 - on]].cells[q].find((c) => c[0] === x && c[1] === z)[2]; })));
+    return kits;
+  };
+  const pick = [box([0, 0, 0, 16, 2, 16])];
+  const icon = (d, paved) => [...(paved ? [Object.assign(box([0, 0, 0, 16, 1.7, 16]), { t: BLOCKS[TRAIN12.paving].tex[0] })] : []), ...['L0', d].flatMap((k, i) => TRACK12.elements(TRACK12.DYN[k], RAIL12.tiles).map(([, b]) => Object.assign({}, b, { m: b.m.map((v, j) => (j === 7 && i ? v - 0.004 : v)) })).filter((b) => b.t !== tie || (!paved && !i)))];
+  const ess = (W, L) => ({ kind: 'ess', a: [0.5, 0, 1], b: [0.5 + W, 0, 1 - L], rho: L * L / (6 * Math.abs(W)) });
+  const arc = (n, s) => (s > 0 ? { kind: 'arc', cx: 1 + n, cz: 1, r: n + 0.5, a0: Math.PI, a1: 1.5 * Math.PI, y: 0, bank: 0 } : { kind: 'arc', cx: -n, cz: 1, r: n + 0.5, a0: 0, a1: -Math.PI / 2, y: 0, bank: 0 });
+  for (const [name, main, branch, size, paved] of [
+    ['Desvío amplio a vía paralela', 12, (s) => ess(3 * s, 12), '12 de largo; el ramal sale en paralelo, a 3 bloques'],
+    ['Desvío amplio en curva', 8, (s) => arc(7, s), '8 × 8; el ramal es una curva de radio 7,5'],
+    ['Desvío de tranvía', 4, (s) => arc(3, s), '4 × 4; el ramal es una curva de radio 3,5', true],
+  ]) {
+    const hands = [1, -1].map((s) => {
+      const nm = name + (s > 0 ? ' a la derecha' : ' a la izquierda'), kits = turnout(nm, main, branch(s), paved);
+      const id = RAIL12.kitItem(nm, kits[0], main, 'right', icon(s > 0 ? 'C1' : 'C2', paved));
+      BLOCKS[id].kit.size = size + ', empezando donde apuntas y hacia donde miras';
+      for (const l of TRACK12.KITS[kits[1]].cells) for (const [, , c] of l) BLOCKS[c].item = id;
+      ST12.add('Vías', paved ? 'Vía de tranvía' : 'Desvíos amplios', [id], 'Curvas');
+      return kits;
+    });
+    // El reflejo de cada uno (mirror.js): el de la otra mano, en la misma posición.
+    for (let on = 0; on < 2; on++) { TRACK12.KITS[hands[0][on]].mirror = hands[1][on]; TRACK12.KITS[hands[1][on]].mirror = hands[0][on]; }
+  }
+
+  // ---- Poste de catenaria: 5 bloques de alto, de un clic; el brazo y el cable los dibuja catenary.js desde el de arriba ----
+  const steel = TRAIN12.tiles.black, ids = newIds(3), stay = (get, x, y, z) => { const id = get(x, y - 1, z); return !!BLOCKS[id].solid; };
+  const parts = [[[5, 0, 5, 11, 3, 11], [6, 3, 6, 10, 16, 10]], [[6.5, 0, 6.5, 9.5, 16, 9.5]], [[6.5, 0, 6.5, 9.5, 15, 9.5], [6, 15, 6, 10, 16, 10]]];
+  const post = { shape: 'boxes', opaque: false, blocksLight: false, cullSelf: false, sound: 'metal', canStay: stay };
+  parts.forEach((l, i) => defBlock(ids + i, 'Poste de catenaria', steel, Object.assign({}, post, { boxes: l.map((b) => Object.assign(box(b), { t: steel })) })));
+  CAT12.top = ids + 2;
+  CAT12.item = cube('Poste de catenaria', steel, Object.assign({}, post, { canStay: undefined, solid: false,
+    boxes: [[7, 0, 7, 9, 16, 9], [6, 0, 6, 10, 1, 10], [0, 13, 7.5, 7, 14, 8.5], [0, 11, 7.7, 0.6, 13, 8.3]].map((b) => Object.assign(box(b), { t: steel })),
+    kit: { size: '5 bloques de alto, a un máximo de 3 de la vía', cells: (x, y, z) => [0, 1, 1, 1, 2].map((p, i) => [x, y + i, z, ids + p]) } }));
+  for (let i = 0; i < 3; i++) BLOCKS[ids + i].item = CAT12.item;
+  ST12.add('Vías', 'Vía de tranvía', [CAT12.item], 'Curvas');
+}
+
 // ---------- Caras que parpadeaban ----------
 // Piezas con cajas que comparten una cara en el mismo plano pero pintada distinto (herrajes sobre un marco, traviesas de las
 // vías...): la tarjeta gráfica no sabe cuál poner delante y las va alternando. Aquí la de abajo se mete unas milésimas de
@@ -4335,7 +4516,7 @@ FLICKER12.fix = (bs) => {
   return out;
 };
 for (const d of BLOCKS) {
-  if (!d || d.shape !== 'boxes' || !/^(Mirador |Vía|Curva |Cuesta |Desvío|Vagoneta|Cohete )/.test(d.name)) continue;
+  if (!d || d.shape !== 'boxes' || !(d.cartItem || /^(Mirador |Vía|Curva |Cuesta |Desvío|Vagoneta|Cohete )/.test(d.name))) continue;
   if (d.boxes) d.boxes = FLICKER12.fix(d.boxes);
   if (d.shapeFn) { const fn = d.shapeFn; d.shapeFn = (get, x, y, z, id, collide) => { const bs = fn(get, x, y, z, id, collide); return collide ? bs : FLICKER12.fix(bs); }; }
 }

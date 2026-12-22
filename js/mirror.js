@@ -111,6 +111,9 @@ const MirrorBlocks = {
       if (!this.kits.has(k)) this.kits.set(k, []);
       this.kits.get(k).push([t.dx, t.dy || 0, t.dz, i]);
     }
+    // (Desvíos amplios: el de la otra mano.)
+    const other = TRACK12.KITS[BLOCKS[id].trackKit.k].mirror;
+    if (other !== undefined) { const t = BLOCKS[id].trackKit, c = TRACK12.KITS[other].cells[mirDir(t.q)].find(([x, z]) => x === -t.dx && z === t.dz); return c ? c[2] : null; }
     const { k, q, dx, dz } = BLOCKS[id].trackKit, dy = BLOCKS[id].trackKit.dy || 0;
     const ends = (n, flip, ox, oz) => [0, 1].map((u) => { const p = TRACK12.at(TRACK12.KITS[k].spec(n), u); return [(flip ? 1 - p[0] : p[0]) + ox, p[1], p[2] + oz].map((v) => Math.round(v * 100)).join(); }).sort().join(';');
     const key = (l, ox, oz) => l.map((c) => [c[0] + ox, c[1], c[2] + oz].join()).sort().join(';');

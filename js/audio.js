@@ -518,6 +518,15 @@ const Sound = (() => {
     [[0.5, 0.35, 1.2], [1, 1, 1], [1.2, 0.45, 0.8], [1.5, 0.35, 0.7], [2, 0.4, 0.6], [2.66, 0.2, 0.45], [3.2, 0.12, 0.3]].forEach(([m, g, l]) => tone(f * m, d * l, 0.09 * g * vol, 'sine', sfx, 0, 0.003));
   }
 
+  // Trenes (trains.js): golpe de vapor y silbato (steam), bocina (horn) o campana de tranvía (bell). v: de 0 a 1.
+  function chuff(v) { burst({ type: 'bandpass', f: 700, q: 0.6 }, 0.35 * v, 0.16); }
+  function trainHorn(kind, v) {
+    if (kind === 'bell') { bell(false, v); setTimeout(() => bell(false, v * 0.8), 220); return; }
+    const notes = kind === 'steam' ? [622, 740, 932] : [311, 370, 466];
+    for (const f of notes) sweep(f * 0.97, f, 0.9, 0.09 * v, kind === 'steam' ? 'triangle' : 'sawtooth');
+    if (kind === 'steam') burst({ type: 'highpass', f: 2500, q: 0.3 }, 0.12 * v, 0.9);
+  }
+
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -590,7 +599,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();
