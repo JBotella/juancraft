@@ -1,89 +1,22 @@
 Registro de tirones de Juancraft: cada fotograma que tardó más de 33 ms (se nota como un tirón).
-Desde: 19/12/2026, 11:33:44 · 1.0 minutos · 3207 fotogramas medidos
+Desde: 21/12/2026, 21:38:44 · 1.5 minutos · 5239 fotogramas medidos
 Tarjeta gráfica: ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)
-Pantalla: 1350 x 761 (x1), resolución de dibujo 1.25 · procesadores: 12 · hilos de mallas: 4
+Pantalla: 1280 x 649 (x1.5), resolución de dibujo 1.25 · procesadores: 12 · hilos de mallas: 4
 Distancia de visión: Lejana · iluminación suave sí · luz en la mano no · partículas sí · nubes 3d · horizonte lejano sí · reflejos sí
 Mundo: 512 x 256 x 512 · navegador: AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
 
-RESUMEN: 73 tirones · por causa: espera 55, dibujo 12, limpieza de memoria 4, trozos 2 · el peor: 191 ms a las 11:33:50 (espera)
+RESUMEN: 6 tirones · por causa: espera 6 · el peor: 161 ms a las 21:38:54 (espera)
 
 hora        ms  causa               lógica    red trozos dibujo espera   pendientes/en hilos  triángulos llamadas  memoria  posición
-11:33:50   191  espera (en menú de pausa)     1      0      4      7    179   0/12                   1205 mil      508   508 MB  296, 41, 131
-11:33:51    36  espera                   1      0      6      5     24   0/6                    1217 mil      581   515 MB  296, 41, 131
-11:33:56    48  espera                   6      0      6     11     25   0/4                    1335 mil      856   544 MB  297, 38, 144
-11:33:57    33  espera                   1      0      8     11     14   0/10                   1353 mil      889   555 MB  297, 38, 144  · 2 trozos marcados (agua 0, bloques 1, luz 1)
-11:34:00    33  espera                   1      0      6      8     18   0/3                    1414 mil      969   591 MB  297, 38, 144
-11:34:00    36  dibujo                   1      0     12     15      7   15/12                  1414 mil      970   580 MB  297, 38, 144
-11:34:00    48  espera                   1      0      0     10     38   1/12                   1417 mil      973   588 MB  297, 38, 144
-11:34:00    67  espera                   1      0      7     11     48   0/12                   1425 mil      979   590 MB  297, 38, 144
-11:34:01    41  espera                   1      0      8     10     22   0/9                    1442 mil     1000   607 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:01    35  espera                   1      0      6      8     20   0/11                   1450 mil     1012   601 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:01    50  dibujo                   1      0     23     25      1   11/12                  1469 mil     1026   597 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:01    52  espera                   1      0     10     15     26   0/9                    1469 mil     1027   597 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:02    43  trozos                   1      0     22     22      0   12/12                  1487 mil     1052   609 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:02    48  espera                   1      0     10     13     24   0/10                   1485 mil     1049   609 MB  297, 38, 144  · 17 trozos marcados (agua 0, bloques 0, luz 0, herramientas 1)
-11:34:04    33  espera                   1      0      6      6     21   0/12                   1451 mil      927   621 MB  296, 38, 146
-11:34:05    47  espera                   1      0      7      8     31   0/3                    1436 mil      957   633 MB  296, 38, 147
-11:34:07    33  espera                   1      0     10     11     12   0/4                    1517 mil      991   645 MB  296, 38, 147
-11:34:08    52  espera (en ventana «Más herramientas»)     1      0      5     11     35   0/12                   1553 mil     1010   658 MB  296, 38, 147
-11:34:08    37  dibujo (en ventana «Más herramientas»)     1      0     10     14     12   0/12                   1554 mil     1012   642 MB  296, 38, 147
-11:34:09    38  espera (en ventana «Más herramientas»)     1      0      0      9     28   0/0                    1558 mil     1014   655 MB  296, 38, 147
-11:34:10    34  espera (en ventana «Más herramientas»)     1      0      0     14     19   0/0                    1558 mil     1014   454 MB  296, 38, 147
-11:34:11    40  espera (en ventana «Más herramientas»)     0      0      0      8     32   0/0                    1558 mil     1014   452 MB  296, 38, 147
-11:34:12    34  limpieza de memoria (en ventana «Más herramientas»)     0      0      0      9     25   0/0                    1558 mil     1014   434 MB  296, 38, 147
-11:34:15    33  espera (en ventana «Más herramientas»)     0      0      0     12     21   0/0                    1558 mil     1014   454 MB  296, 38, 147
-11:34:17    50  limpieza de memoria (en ventana «Más herramientas»)     1      0      0      9     40   0/0                    1558 mil     1014   440 MB  296, 38, 147
-11:34:18    34  espera (en ventana «Más herramientas»)     0      0      0     11     22   0/0                    1558 mil     1014   457 MB  296, 38, 147
-11:34:19    33  espera (en ventana «Más herramientas»)     1      0      0     13     20   0/0                    1558 mil     1014   453 MB  296, 38, 147
-11:34:21    33  dibujo (en ventana «Más herramientas»)     1      0      0     17     16   0/0                    1558 mil     1014   448 MB  296, 38, 147
-11:34:22    33  limpieza de memoria (en ventana «Más herramientas»)     1      0      0     15     18   0/0                    1558 mil     1014   442 MB  296, 38, 147
-11:34:22    33  espera (en ventana «Más herramientas»)     1      0      0     15     17   0/0                    1558 mil     1014   442 MB  296, 38, 147
-11:34:24    37  espera (en ventana «Más herramientas»)     0      0      0     16     21   0/0                    1558 mil     1014   443 MB  296, 38, 147
-11:34:25    33  espera (en ventana «Más herramientas»)     0      0      0     15     17   0/0                    1558 mil     1014   454 MB  296, 38, 147
-11:34:26    37  espera (en ventana «Más herramientas»)     0      0      0      9     27   0/0                    1558 mil     1014   457 MB  296, 38, 147
-11:34:30    40  espera                   8      0      1     12     20   0/1                    1505 mil     1246   463 MB  297, 38, 148
-11:34:32    33  espera                   1      0      0     10     22   0/0                    1744 mil     1173   474 MB  297, 38, 151
-11:34:32    48  espera                   1      0      0     11     36   0/0                    1780 mil      940   454 MB  297, 38, 150
-11:34:33    36  dibujo                   1      0      0     23     12   0/0                    1862 mil      982   470 MB  298, 38, 149
-11:34:33    43  espera                   1      0      0     14     28   0/0                    1856 mil      980   470 MB  299, 38, 149
-11:34:33    34  espera                   2      0      0     10     22   0/0                    1828 mil      970   471 MB  298, 38, 148
-11:34:33    33  espera                   2      0      1     11     20   0/0                    1828 mil      970   476 MB  298, 38, 148
-11:34:33    33  limpieza de memoria      4      0      0      9     20   0/0                    1828 mil      970   452 MB  298, 38, 148
-11:34:34    34  espera                   2      0      0     11     22   0/0                    1772 mil      963   464 MB  297, 38, 146
-11:34:35    33  espera                   1      0      0     12     20   0/0                    1772 mil      963   470 MB  297, 38, 146
-11:34:36    34  espera                   1      0      0     12     21   0/0                    1772 mil      963   465 MB  297, 38, 146
-11:34:37    44  espera (en menú de pausa)     1      0      0     18     25   0/0                    1772 mil      963   465 MB  297, 38, 146
-11:34:37    33  espera (en menú de pausa)     1      0      0     12     20   0/0                    1772 mil      963   466 MB  297, 38, 146
-11:34:37    51  espera (en menú de pausa)     2      0      0     22     27   0/0                    1772 mil      963   468 MB  297, 38, 146
-11:34:37    54  espera (en menú de pausa)     1      0      0     25     28   0/0                    1772 mil      963   468 MB  297, 38, 146
-11:34:37    77  espera (en menú de pausa)     1      0      0     20     55   0/0                    1772 mil      963   469 MB  297, 38, 146
-11:34:37    36  dibujo (en menú de pausa)     1      0      0     23     12   0/0                    1772 mil      963   469 MB  297, 38, 146
-11:34:37    36  dibujo (en menú de pausa)     6      0      0     25      5   0/0                    1772 mil      963   471 MB  297, 38, 146
-11:34:37    51  espera (en menú de pausa)     1      0      0     24     27   0/0                    1772 mil      963   471 MB  297, 38, 146
-11:34:37    49  trozos (en menú de pausa)     1      0     55     17      0   0/0                    1772 mil      963   472 MB  297, 38, 146
-11:34:37    74  espera (en menú de pausa)     1      0      0     13     60   0/0                    1772 mil      963   472 MB  297, 38, 146
-11:34:38    34  dibujo (en menú de pausa)     1      0      0     24      9   0/0                    1772 mil      963   453 MB  297, 38, 146
-11:34:38    37  dibujo (en menú de pausa)     2      0      0     19     16   0/0                    1772 mil      963   453 MB  297, 38, 146
-11:34:38    34  dibujo (en menú de pausa)     5      0      0     18     10   0/0                    1772 mil      963   455 MB  297, 38, 146
-11:34:38    41  espera (en menú de pausa)     1      0      0     17     23   0/0                    1772 mil      963   460 MB  297, 38, 146
-11:34:38    44  espera (en menú de pausa)     1      0      0     20     23   0/0                    1772 mil      963   466 MB  297, 38, 146
-11:34:38    42  dibujo (en menú de pausa)     7      0      1     22     13   0/0                    1772 mil      963   469 MB  297, 38, 146
-11:34:38    39  espera (en menú de pausa)     0      0      0     19     20   0/0                    1772 mil      963   469 MB  297, 38, 146
-11:34:38    48  espera (en menú de pausa)     1      0      0      9     39   0/0                    1772 mil      963   474 MB  297, 38, 146
-11:34:39    43  espera (en menú de pausa)     1      0      0     18     24   0/0                    1772 mil      963   479 MB  297, 38, 146
-11:34:39    39  espera (en menú de pausa)     1      0      0     18     20   0/0                    1772 mil      963   455 MB  297, 38, 146
-11:34:39    49  espera (en menú de pausa)     1      0      0     17     32   0/0                    1772 mil      963   456 MB  297, 38, 146
-11:34:39    40  espera (en menú de pausa)     1      0      0     15     25   0/0                    1772 mil      963   456 MB  297, 38, 146
-11:34:40    65  espera (en menú de pausa)     1      0      0     22     42   0/0                    1772 mil      963   477 MB  297, 38, 146
-11:34:40    70  espera (en menú de pausa)     1      0      0     21     48   0/0                    1772 mil      963   478 MB  297, 38, 146
-11:34:40    49  espera (en menú de pausa)     1      0      0     23     26   0/0                    1772 mil      963   479 MB  297, 38, 146
-11:34:40    47  espera (en menú de pausa)     1      0      0     21     25   0/0                    1772 mil      963   479 MB  297, 38, 146
-11:34:40    36  dibujo (en menú de pausa)     1      0      0     20     16   0/0                    1772 mil      963   455 MB  297, 38, 146
-11:34:41    45  espera (en menú de pausa)     1      0      0     16     28   0/0                    1772 mil      963   465 MB  297, 38, 146
-11:34:44    33  espera (en menú de pausa)     1      0      0     10     23   0/0                    1772 mil      963   464 MB  297, 38, 146
+21:38:51    33  espera (en ventana «Cargar partida»)     0      0      6      5     22   0/10                   1274 mil      610  1019 MB  296, 41, 131
+21:38:54   161  espera (en menú de pausa)     0      0      3      4    154   0/12                   1360 mil      755  1169 MB  296, 41, 131
+21:38:54    54  espera (en menú de pausa)     0      0      6      7     40   0/10                   1358 mil      750  1171 MB  296, 41, 131
+21:40:01    33  espera                   1      0      0      6     27   0/0                    1536 mil      445   452 MB  334, 36, 269
+21:40:12    34  espera (en menú de pausa)     0      0      0      5     28   0/0                     974 mil      401   470 MB  293, 36, 334
+21:40:13    34  espera (en menú de pausa)     0      0      0      7     26   0/0                     974 mil      401   453 MB  293, 36, 334
 
 Cada minuto: fotogramas por segundo de media, el peor segundo, cuántos tirones y cuánto rato se jugó (sin menús).
-  11:33   media  52 fps   peor segundo  16 fps    73 tirones   jugando  39 %
+  21:38   media  56 fps   peor segundo   1 fps     3 tirones   jugando  77 %
 
 Las causas (lo que más tardó en ese fotograma, como en F3):
   trozos: construir las mallas del mundo (al moverte o al cambiar bloques). Ayuda bajar la distancia de visión.

@@ -553,7 +553,8 @@ izquierda; al elegir una, a la derecha salen sus ajustes:
 - **Controles:** sensibilidad e inversión del ratón. (Las teclas, en el menú de pausa → *Controles...*)
 - **Movimiento:** velocidades de andar, correr, volar y volar rápido; altura del salto, subir andando
   (escalón), gravedad, velocidad nadando, efecto de vista al correr y permitir volar.
-- **Construir:** alcance, rotura instantánea, rapidez al romper y pausa entre golpes.
+- **Construir:** alcance, rotura instantánea, rapidez al romper, pausa entre golpes y si al pintar toda la superficie se
+  queda en el mismo material.
 - **Día y noche:** duración del día y luz por la noche.
 - **Reglas del mundo:** fuego que se propaga y quema, TNT (y su fuerza), arena que cae, hierba, brotes
   (con **crecimiento instantáneo** o la **rapidez de crecimiento de los árboles**, de ×1 a ×10; mientras el
@@ -1121,6 +1122,9 @@ poner cualquier cosa, igual que si no estuviera. Vale para paredes, techos y sue
   la superficie seguida que tenga el mismo acabado que esa cara (como el bote de pintura de un programa de dibujo):
   una pared entera, un techo, un suelo. Para en las esquinas, en los huecos y donde cambia el acabado, y como mucho
   pinta 4.096 caras de una vez.
+  En *Opciones → Construir → Pintar toda la superficie* se elige si se queda en el **mismo material** que el bloque
+  apuntado: *Solo con los chapados* (de entrada), *Siempre* (también suelos, techos y pinturas) o *Nunca*. La rasqueta, la
+  palanqueta y el cepillo quitan siempre toda la superficie seguida, sea del material que sea.
 - **Quitar:** la **rasqueta** quita pinturas, papeles, revestimientos y techos; la **palanqueta para suelos** quita
   tarimas, mármoles, baldosas y moquetas. Cada una quita solo lo suyo (no te llevarás el zócalo al quitar el suelo).
   Agachado, quitan toda la superficie seguida.
@@ -1475,6 +1479,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `repeatDelay` | 0.22 | 0.02 – 5 | Segundos entre repeticiones con el botón pulsado. 0.05 = romper o colocar muy rápido. También en *Opciones → Pausa entre golpes*. |
 | `bedrockBreakable` | false | — | `true` permite romper el lecho de roca. Debajo de la capa 0 hay un suelo invisible, así que no te puedes caer del mundo. |
 | `toolMaxBlocks` | 2000000 | 1 – 50 millones | Máximo de bloques por operación de las herramientas (rellenar, vaciar, pegar…). |
+| `paintSameMaterial` | `'chapados'` | `'chapados'`, `'siempre'` o `'nunca'` | Al pintar toda la superficie (agachado o Ctrl), si se queda en el mismo material. También en *Opciones → Construir*. |
 | `undoSteps` | 10 | 0 – 100 | Operaciones de herramientas que se pueden deshacer con U. 0 = sin deshacer (ahorra memoria). |
 
 ### 5.5 Comportamiento de los bloques — `physics`
@@ -1773,7 +1778,8 @@ Se guardan en `saves/bloques.json`. Tras guardar hay que **recargar el juego** (
 - **Chapados** (*Pinturas → Chapados*): la piedra y el ladrillo de cada material (sillería, sillería gótica, piedra de
   catedral, toba, mármol, ladrillo romano...) como pintura, con la misma textura que el bloque. Sirven para vestir
   cualquier cara, o la piedra de un mirador o una cúpula, y que quede igual que el material de al lado. Se quitan con la
-  rasqueta. Agachado (o con Ctrl), se chapa toda la superficie seguida, pero solo del mismo material: no pasa al de al lado.
+  rasqueta. Agachado (o con Ctrl), se chapa toda la superficie seguida, pero solo del mismo material: no pasa al de al lado
+  (se cambia en *Opciones → Construir → Pintar toda la superficie*).
 - **Motivos grandes de otro tamaño:** con el mismo motivo en la mano, clic en uno ya puesto: cambia de tamaño (de 1 x 1
   a 6 x 6, y vuelta a empezar), en el mismo sitio. El tamaño elegido se queda para los siguientes de ese motivo (también
   agachado, rellenando una pared).

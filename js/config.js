@@ -64,6 +64,8 @@ const CONFIG = {
     breakSpeed: 1,           // Rapidez al romper con dureza (2 = el doble de rápido, 0.5 = la mitad).
     bedrockBreakable: false, // Permitir romper el lecho de roca.
     toolMaxBlocks: 2000000,  // Máximo de bloques por operación de las herramientas (rellenar, pegar...).
+    paintSameMaterial: 'chapados', // Pintar toda la superficie (agachado o Ctrl): 'chapados' = solo los chapados se quedan en el
+                             // mismo material; 'siempre' = también pinturas, suelos y techos; 'nunca' = pasa de un material a otro.
     undoSteps: 30,           // Operaciones que se pueden deshacer (herramientas y bloques puestos o quitados a mano).
   },
 
@@ -221,6 +223,7 @@ const CONFIG = {
   fix(c.game, 'autosaveMinutes', 0, 1440);
   fix(c.building, 'toolMaxBlocks', 1, 50000000, true);
   fix(c.building, 'undoSteps', 0, 100, true);
+  if (!['chapados', 'siempre', 'nunca'].includes(c.building.paintSameMaterial)) c.building.paintSameMaterial = 'chapados';
   fix(c.time, 'dayLengthMinutes', 0.5, 1440);
   fix(c.time, 'nightBrightness', 0, 1);
   fix(c.time, 'seasonDays', 0.25, 100);

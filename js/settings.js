@@ -37,6 +37,8 @@ const SETTINGS_DEF = [
   { key: 'instantBreak', path: ['building', 'instantBreak'], label: 'Rotura instantánea (sin dureza)', type: 'check' },
   { key: 'breakSpeed', path: ['building', 'breakSpeed'], label: 'Rapidez al romper', type: 'range', min: 0.25, max: 5, step: 0.25, unit: '×' },
   { key: 'repeatDelay', path: ['building', 'repeatDelay'], label: 'Pausa entre golpes (clic mantenido)', type: 'range', min: 0.02, max: 1, step: 0.01, unit: ' s' },
+  { key: 'paintSameMaterial', path: ['building', 'paintSameMaterial'], label: 'Pintar toda la superficie (Mayús o Ctrl): solo el mismo material', type: 'select',
+    options: [['chapados', 'Solo con los chapados'], ['siempre', 'Siempre (también suelos, techos y pinturas)'], ['nunca', 'Nunca (pasa de un material a otro)']] },
   { group: 'Día y noche' },
   { key: 'dayLength', path: ['time', 'dayLengthMinutes'], label: 'Duración del día', type: 'range', min: 1, max: 120, step: 1, unit: ' min' },
   { key: 'night', path: ['time', 'nightBrightness'], label: 'Luz por la noche', type: 'range', min: 0, max: 1, step: 0.02, pct: true },

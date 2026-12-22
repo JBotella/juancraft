@@ -76,6 +76,12 @@ const HELP_EXTRA = [
   [/^Pistón pegajoso/, ['Al volver se trae el bloque que tenga pegado.']],
 ];
 
+// Si con esa pintura (su definición), agachado, se pinta solo el mismo material (Opciones > Construir).
+function paintSameMaterial(def) {
+  const m = CONFIG.building.paintSameMaterial;
+  return !def.scraper && (m === 'siempre' || (m === 'chapados' && !!def.cladding));
+}
+
 const ItemHelp = {
   cache: new Map(),
 
@@ -89,11 +95,11 @@ const ItemHelp = {
     if (d.scraper) add('Herramienta: clic derecho en una cara quita ' + (d.scraper === 'floor' ? 'el suelo puesto' : 'la pintura o el revestimiento') + '. Agachado (o Ctrl), de toda la superficie seguida.', 'Clic derecho: quitar');
     else if (p && p.kind === 'decal') add('Capa de desgaste: clic derecho la pone encima de lo que haya (pintura o no). El cepillo la quita.', 'Clic derecho: poner la capa');
     else if (p && p.big) {
-      add('Motivo grande: un clic lo pone entero, centrado en la cara apuntada. Agachado (o Ctrl), rellena toda la superficie.', 'Clic derecho: poner');
+      add('Motivo grande: un clic lo pone entero, centrado en la cara apuntada. Agachado (o Ctrl), rellena toda la superficie' + (paintSameMaterial(d) ? ' del mismo material.' : '.'), 'Clic derecho: poner');
       add('Con el mismo motivo en la mano, clic en uno puesto: cambia de tamaño (1 x 1 a 6 x 6).', 'Clic en él: tamaño');
     } else if (p) {
       add((p.kind === 'floor' ? 'Suelo' : d.cladding ? 'Chapado' : 'Pintura') + ': clic derecho pinta la cara apuntada; otra vez, la gira 90°. No es un bloque: va encima de uno.', 'Clic derecho: pintar');
-      add(d.cladding ? 'Agachado (o Ctrl): toda la superficie seguida del mismo material.' : 'Agachado (o Ctrl): toda la superficie seguida.', 'Agachado o Ctrl: todo');
+      add(paintSameMaterial(d) ? 'Agachado (o Ctrl): toda la superficie seguida del mismo material.' : 'Agachado (o Ctrl): toda la superficie seguida.', 'Agachado o Ctrl: todo');
       add('Se quita con la ' + (p.kind === 'floor' ? 'palanqueta' : 'rasqueta') + '.');
     }
     // --- Lo de algunas piezas, escrito a mano ---

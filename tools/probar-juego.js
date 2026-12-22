@@ -751,6 +751,20 @@ const comp = (texto, ok, extra) => { console.log((ok ? 'OK  ' : 'MAL ') + texto 
         let t = 0, l = 0; for (let x = -2; x < 3; x++) for (let y = 1; y < 5; y++) if (w.paintAt(X + x, Y + y, Z, 4)) (y < 3 ? t++ : l++);
         return { chapados: STY12.cladding.length, tierra: t, ladrillo: l }; })()`);
       comp('chapado agachado: toda la tierra (10 caras) y nada del ladrillo de encima', r.tierra === 10 && r.ladrillo === 0 && r.chapados > 60, JSON.stringify(r));
+      // Opción «solo el mismo material»: cada valor, con un chapado, un suelo y la palanqueta (esta pasa siempre).
+      const m = await ev(`(() => { const g = __mcrf, w = g.world, X = ${o.ox}, Y = ${o.oy}, Z = ${o.oz} - 2, out = {};
+        const id = (n) => BLOCKS.findIndex((d) => d && d.name === n), T = id('Tierra');
+        const ch = id('Chapado de sillería gótica'), su = V11.paints.floor[0], pal = BLOCKS.findIndex((d) => d && d.scraper === 'floor');
+        const d = SETTINGS_DEF.find((s) => s.key === 'paintSameMaterial'), antes = Settings.get(d.path);
+        const caras = () => { let n = 0; for (let x = -2; x < 3; x++) for (let y = 1; y < 5; y++) if (w.paintAt(X + x, Y + y, Z, 4)) n++; return n; };
+        const limpia = () => { for (let x = -2; x < 3; x++) for (let y = 1; y < 5; y++) w.setPaint(X + x, Y + y, Z, 4, 0); };
+        const pinta = (p) => { g.player.sneaking = true; g.paintFace({ x: X, y: Y + 1, z: Z, id: T, n: [0, 0, 1] }, p, BLOCKS[p]); g.player.sneaking = false; return caras(); };
+        for (const [v] of d.options) { g.changeSetting(d, v); limpia(); const a = pinta(ch); limpia(); const b = pinta(su);
+          out[v] = [a, b, /mismo material/.test(ItemHelp.of(su).lines.join(' '))]; }
+        g.changeSetting(d, 'nunca'); limpia(); pinta(su); g.changeSetting(d, 'siempre'); out.quitar = pinta(pal);
+        g.changeSetting(d, antes); limpia(); return out; })()`);
+      comp('opción de pintar solo el mismo material: chapados, siempre y nunca (y la palanqueta quita todo)',
+        JSON.stringify(m) === JSON.stringify({ chapados: [10, 20, false], siempre: [10, 10, true], nunca: [20, 20, false], quitar: 0 }), JSON.stringify(m));
     }
 
     // ---------- Registro de tirones (versión 11): los fotogramas lentos se apuntan solos en saves/tirones.txt ----------

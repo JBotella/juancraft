@@ -2198,6 +2198,7 @@ class Game {
 
   applySetting(key) {
     switch (key) {
+      case 'paintSameMaterial': ItemHelp.cache.clear(); break;   // (la ayuda de las pinturas lo dice)
       case 'renderDistance': {
         const i = RENDER_DISTANCES.findIndex((r) => r.name === CONFIG.game.renderDistance);
         this.renderDist = i >= 0 ? i : RENDER_DISTANCES.findIndex((r) => r.name === 'Normal');
@@ -2869,8 +2870,8 @@ class Game {
     if (def.paint && def.paint.big && !this.player.sneaking) { this.paintBigAt(h, id, def, f); return; }
     if (this.paintNew(cur, id, def, true) === null) return;
     const part = this.paintPart(def);
-    // (Los chapados, agachado, solo por el mismo material: no pasan al de al lado.)
-    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur), def.cladding ? h.id : -1) : [[h.x, h.y, h.z]];
+    // (Agachado, según la opción paintSameMaterial, no pasa a otro material. Las herramientas de quitar, siempre pasan.)
+    const cells = this.player.sneaking ? this.paintRegion(h.x, h.y, h.z, f, part, part(cur), paintSameMaterial(def) ? itemOf(h.id) : -1) : [[h.x, h.y, h.z]];
     const list = [];
     for (const [x, y, z] of cells) { const v = this.paintNew(w.paintAt(x, y, z, f), id, def, true); if (v !== null) list.push([x, y, z, f, v]); }
     if (cells.length > 1) this.centerBig(list, def);
@@ -3038,6 +3039,7 @@ class Game {
   // vale match (la pintura con su giro, o la capa; 0: sin nada). Como el bote de pintura de un programa de dibujo; como mucho PAINT_FILL_MAX.
   // En las escaleras sigue los peldaños: de una escalera pasa también a otra que esté un bloque más adelante o más atrás
   // (en la dirección de la cara), así se pintan todas las huellas, o todas las tabicas, de un tramo.
+  // only: solo los bloques de esa pieza (itemOf: vale girada o en otra postura); -1, cualquiera.
   paintRegion(x0, y0, z0, f, part, match, only = -1) {
     const w = this.world, n = FACES[f].dir, axes = [0, 1, 2].filter((a) => !n[a]);
     // Empezando en una escalera solo se pasa a escaleras, y empezando en otra cosa, no se entra en ellas (si no, se
@@ -3050,7 +3052,7 @@ class Game {
       const k = (y * w.sz + z) * w.sx + x;
       if (seen.has(k) || isStairLike(w.data[k]) !== onStairs || (step && !onStairs)) continue;
       seen.add(k);
-      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match || (only >= 0 && w.data[k] !== only)) continue;
+      if (!canPaint(w.data[k]) || part(w.paintAt(x, y, z, f)) !== match || (only >= 0 && itemOf(w.data[k]) !== only)) continue;
       const front = BLOCKS[w.get(x + n[0], y + n[1], z + n[2])];
       if (front.opaque && front.shape === 'cube') continue;
       out.push([x, y, z]);
