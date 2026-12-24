@@ -262,6 +262,7 @@ class Avatar {
   set(ev) {
     this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn; this.sitting = !!ev.si;
     this.flying = !!ev.fl;
+    this.sled = Number.isFinite(ev.tr) ? ev.tr : undefined;   // (va en el trineo: sleigh.js)
     if (Number.isFinite(ev.h)) this.setHeld(ev.h);
     // Golpe con el brazo (romper, poner, atacar): llega un contador que sube con cada golpe.
     if (Number.isFinite(ev.sw)) { if (this.swingN !== undefined && ev.sw !== this.swingN) this.swingP = 0; this.swingN = ev.sw; }
@@ -338,7 +339,8 @@ class Avatar {
     const lim = this.sitting ? 0.9 : 1.25, rel = wrap(this.yaw - this.bodyYaw);
     if (Math.abs(rel) > lim) this.bodyYaw = wrap(this.yaw - Math.sign(rel) * lim);
     else if (speed <= 0.6 && Math.abs(rel) > 0.85) this.bodyYaw += wrap(this.yaw - this.bodyYaw) * Math.min(1, dt * 3);
-    this.head.rotation.y = wrap(this.yaw - this.bodyYaw);
+    if (this.sled !== undefined) this.bodyYaw += wrap(this.sled - this.bodyYaw) * (snap ? 1 : Math.min(1, dt * 10));   // (sentado, de frente al trineo)
+    this.head.rotation.y = this.sled === undefined ? wrap(this.yaw - this.bodyYaw) : Math.max(-1.3, Math.min(1.3, wrap(this.yaw - this.bodyYaw)));
     // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo.
     const lean = this.sneak && !this.sitting ? 0.45 : 0;
     this.upper.rotation.x = -lean;
@@ -527,12 +529,13 @@ class Net {
     this.sendTimer -= dt;
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
-      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding ? 1 : 0, h: itemOf(g.hotbar[g.slot] || 0), sw: g.swingN || 0, fl: p.flying ? 1 : 0 };
+      const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding || g.sleigh.on ? 1 : 0, h: itemOf(g.hotbar[g.slot] || 0), sw: g.swingN || 0, fl: p.flying ? 1 : 0 };
+      if (g.sleigh.on) pos.tr = +g.sleigh.on.yaw.toFixed(2);   // (en el trineo: hacia dónde va)
       const key = JSON.stringify(pos);
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {
         this.timeTimer -= 0.1;
-        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
+        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', decor: g.time.decor || 'ninguna', rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
         this.mobTimer -= 0.1;
         if (this.mobTimer <= 0 && g.mobs.enabled) {
           // Solo los que están cerca de algún invitado (a más de 96 bloques no se ven): con cientos de peces en el
@@ -589,6 +592,7 @@ class Net {
       case 'fw': // alguien ha lanzado un fuego artificial (game.js: fireworkFx)
         if (Number.isFinite(ev.x) && Number.isFinite(ev.y) && Number.isFinite(ev.z) && ['sphere', 'willow', 'ring', 'crackle'].includes(ev.b)) g.fireworkFx(ev.x, ev.y, ev.z, ev.b, ev.s | 0, Math.min(40, Math.max(5, +ev.h || 20)));
         break;
+      case 'gf': if (w && !g.netLoading) g.sleigh.add(ev); break;   // un regalo lanzado desde el trineo (sleigh.js)
       case 'bell': // alguien ha tocado una campana (movers.js)
         if (Number.isInteger(ev.x) && Number.isInteger(ev.y) && Number.isInteger(ev.z)) g.movers.ring(ev.x, ev.y, ev.z);
         break;
@@ -644,7 +648,9 @@ class Net {
       case 'time':
         if (!this.isClient) break;
         g.time.t = ev.tt; g.time.mode = ev.mode;
-        if (Number.isFinite(ev.day)) g.time.day = ev.day; if (ev.season in SEASON_NAMES && ev.season !== g.time.season) { g.time.season = ev.season; g.updateSeasonButton(); } g.liquidMode = ev.liq || g.liquidMode;
+        if (Number.isFinite(ev.day)) g.time.day = ev.day; if (ev.season in SEASON_NAMES && ev.season !== g.time.season) { g.time.season = ev.season; g.updateSeasonButton(); }
+        if (typeof ev.decor === 'string' && ev.decor !== (g.time.decor || 'ninguna')) { g.time.decor = Decor.mode(ev) ? ev.decor : 'ninguna'; g.updateDecorButton(); }
+        g.liquidMode = ev.liq || g.liquidMode;
         g.weather.mode = 'variable'; g.weather.raining = !!ev.rain; g.weather.storm = !!ev.storm; g.weather.timer = 1e9;
         break;
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;

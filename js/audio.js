@@ -527,6 +527,11 @@ const Sound = (() => {
     if (kind === 'steam') burst({ type: 'highpass', f: 2500, q: 0.3 }, 0.12 * v, 0.9);
   }
 
+  // Cascabeles del trineo (decor.js): unos cuantos tintineos agudos y seguidos.
+  function sleighBells(v) {
+    for (let i = 0; i < 4; i++) { const f = 3100 + Math.random() * 1500; sweep(f, f * 0.99, 0.12, 0.035 * v, 'triangle', i * 0.045 + Math.random() * 0.02); }
+  }
+
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -599,7 +604,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, sleighBells, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

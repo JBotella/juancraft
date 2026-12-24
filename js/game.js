@@ -247,7 +247,7 @@ function patchLighting(mat, uniforms, seasonal) {
     sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\nvarying float vDyn;\nuniform vec3 uDynPos;\nuniform float uDynLight;\n' + sh.vertexShader.replace('#include <color_vertex>',
       '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;');
     if (seasonal) {
-      sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
+      sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeaLeaf = Seasons.uniforms.uSeaLeaf; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
       sh.uniforms.uSeaRain = Seasons.uniforms.uSeaRain; sh.uniforms.uSeaRainSize = Seasons.uniforms.uSeaRainSize;
       sh.vertexShader = Seasons.vertex + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + Seasons.vertexMain);
       sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', (seasonal === 'agua' ? Seasons.ice() : Seasons.fragment()) + '#include <color_fragment>');
@@ -379,6 +379,8 @@ class Game {
     this.boats = new Boats(this);     // barcas (boats.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
+    this.decor = new Decor(this);         // modos de decoración: Navidad (decor.js)
+    this.sleigh = new Sleigh(this);       // trineo de Papá Noel (sleigh.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
     this.treeFall = new TreeFall(this);   // árboles que caen al talarlos (treefall.js)
@@ -778,6 +780,7 @@ class Game {
     $('btnNew').addEventListener('click', () => this.openNewWorldDialog());
     $('btnTime').addEventListener('click', () => this.cycleTimeMode());
     $('btnSeason').addEventListener('click', () => this.cycleSeason());
+    $('btnMods').addEventListener('click', () => this.openModsDialog());
     $('btnLiquids').addEventListener('click', () => this.cycleLiquidMode());
     $('btnCollapse').addEventListener('click', () => this.cycleCollapse());
     $('btnSound').addEventListener('click', () => { Sound.init(); this.cycleSound(); });
@@ -835,6 +838,7 @@ class Game {
         if (e.button === 0) this.siege.fire(); else if (e.button === 2) this.siege.leave();
         return;
       }
+      if (this.sleigh.on) { if (e.button === 0) this.sleigh.throwGift(); return; }   // (en el trineo: regalos)
       if (e.button === 0 && this.carts.riding && this.carts.riding.rail) { this.carts.horn(this.carts.riding); return; }   // (tren: la bocina, trains.js)
       if (e.button === 0 && this.carts.riding && this.carts.riding.cannon) { this.carts.fire(); return; }   // (vagoneta cañón: carts.js)
       if (e.button === 0 && this.siege.heldWeapon()) { this.siege.useWeapon(this.siege.heldWeapon()); return; }
@@ -883,7 +887,7 @@ class Game {
       if (!e.ctrlKey && !e.metaKey && this.copy.key(e.code)) { e.preventDefault(); return; }   // (flechas: mantenidas, se repiten)
       // La tecla pulsada, traducida a la de siempre de su acción (keys.js): de aquí en adelante, code. Manejando una máquina de
       // asedio, la del zoom es el zoom aunque se esté en el modo construcción; girar la plantilla, también fuera de él.
-      let K = Keys.resolve(e.code, this.buildMode);
+      let K = Keys.resolve(e.code, this.buildMode && !this.sleigh.on);
       if (K.build && this.siege.on && Keys.resolve(e.code).id === 'zoom') K = Keys.resolve(e.code);
       if (!this.buildMode && (this.stamp || this.tools.mode === 'guide') && ['turn', 'flip'].includes(Keys.resolve(e.code, true).id)) K = Keys.resolve(e.code, true);
       const code = K.code;
@@ -905,6 +909,7 @@ class Game {
       if (code === 'F1') { e.preventDefault(); if (!e.repeat) this.togglePhotoMode(); return; }
       if (code === 'F7') { e.preventDefault(); if (!e.repeat) this.cycleQuality(); return; }
       if (code === 'F8') { e.preventDefault(); if (!e.repeat) this.cycleSeason(); return; }
+      if (code === 'F10') { e.preventDefault(); if (!e.repeat) this.cycleDecor(); return; }
       if (code === 'F6') { e.preventDefault(); if (!e.repeat) this.toggleHandHelp(); return; }
       if (e.code === 'Escape' && ItemHelp.pinned()) { e.preventDefault(); ItemHelp.hide(); return; }
       if (code === 'F2') { e.preventDefault(); if (!e.repeat) this.takeScreenshot(); return; }
@@ -938,6 +943,7 @@ class Game {
           break;
         }
         case 'KeyV': this.toggleFly(); break;
+        case 'KeyX': this.sleigh.toggle(); break;   // (en el modo construcción, una esquina)
         case 'KeyN': this.cycleTimeMode(); break;
         case 'KeyJ': this.cycleLiquidMode(); break;
         case 'KeyM': this.cycleSound(); break;
@@ -966,6 +972,7 @@ class Game {
   }
 
   toggleFly() {
+    if (this.sleigh.on) return;
     if (!CONFIG.player.allowFlying) { this.player.flying = false; return; }
     this.player.flying = !this.player.flying;
     this.player.vel.y = 0;
@@ -1021,6 +1028,7 @@ class Game {
     this.boats.reset();
     this.carts.reset();
     this.catenary.reset();
+    this.sleigh.reset(); this.decor.reset(); this.updateDecorButton();
     this.lifts.reset();
     this.debris.reset();
     this.winter.reset();
@@ -1098,8 +1106,8 @@ class Game {
     const w = this.world, p = this.player;
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
-      player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1181,6 +1189,7 @@ class Game {
     // (Las estaciones: el día en que va el mundo y la estación elegida; los mundos de antes, automática desde el día 0.)
     this.time.day = meta.time && Number.isFinite(meta.time.day) ? meta.time.day : 0;
     this.time.season = meta.time && meta.time.season in SEASON_NAMES ? meta.time.season : 'auto';
+    this.time.decor = Decor.mode(meta.time) ? meta.time.decor : 'ninguna';
     this.updateSeasonButton();
     this.liquidMode = meta.liquids in LIQUID_MODES ? meta.liquids : CONFIG.physics.liquidMode;
     this.updateLiquidButton();
@@ -1248,6 +1257,29 @@ class Game {
   }
 
   closeDialog() { $('dialog').classList.add('hidden'); }
+
+  // Ventana Mods: una tarjeta por modo de decoración (DECOR_MODES, en decor.js). Solo uno a la vez.
+  openModsDialog() {
+    const body = this.openDialog('Mods'), guest = this.net.isClient, now = this.time.decor || 'ninguna';
+    body.appendChild(el('p', 'dlgNote edNote', guest ? 'Estás de invitado: los elige el anfitrión.' : 'Visten el mundo sin cambiar ningún bloque: al quitarlos, todo queda como estaba. Uno a la vez; se guarda con el mundo.'));
+    for (const [k, M] of Object.entries(DECOR_MODES)) {
+      if (k === 'ninguna') continue;
+      const on = k === now, card = body.appendChild(el('div', 'modCard' + (on ? ' on' : '')));
+      card.appendChild(el('div', 'modIcon', M.icon));
+      const t = card.appendChild(el('div', 'modText'));
+      t.appendChild(el('b', '', M.name + (on ? ' · activado' : ''))); t.appendChild(el('p', '', M.about));
+      const btns = card.appendChild(el('div', 'modBtns'));
+      if (on && M.ride) {   // (también los invitados)
+        const r = btns.appendChild(el('button', 'mc-btn', M.ride + ' (' + Keys.name('sleigh') + ')'));
+        r.dataset.ride = k; r.title = 'Subirte (o bajarte) y seguir jugando';
+        r.onclick = () => { this.closeDialog(); this.sleigh.toggle(); this.lock(); };
+      }
+      const b = btns.appendChild(el('button', 'mc-btn', on ? 'Quitar' : 'Activar'));
+      b.dataset.mod = k; b.disabled = guest;
+      b.onclick = () => { this.setDecor(on ? 'ninguna' : k); this.openModsDialog(); };
+    }
+    body.appendChild(el('button', 'mc-btn', 'Volver')).onclick = () => this.closeDialog();
+  }
 
   openEditorsDialog() {
     const body = this.openDialog('Editores');
@@ -1667,7 +1699,7 @@ class Game {
     // Vías (blocks-v12.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
     // y las vagonetas vuelven a mirar por dónde van.
     if (TRACK12.isTrack(old) || TRACK12.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
-    this.catenary.touch(this.cellKey(x, y, z), old, id);
+    this.catenary.touch(this.cellKey(x, y, z), old, id); this.decor.touch(this.cellKey(x, y, z), old, id);
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -4420,7 +4452,7 @@ class Game {
   // siguiente ascensor de la misma columna que tenga sitio encima.
   useElevator(dir) {
     const p = this.player, w = this.world;
-    if (p.flying) return false;
+    if (p.flying || this.sleigh.on) return false;
     const x = Math.floor(p.pos.x), z = Math.floor(p.pos.z), y = Math.floor(p.pos.y - 0.05);
     if (!BLOCKS[w.get(x, y, z)].elevator || !p.onGround) return false;
     const free = (yy) => !BLOCKS[w.get(x, yy, z)].solid && !BLOCKS[w.get(x, yy + 1, z)].solid;
@@ -5166,7 +5198,7 @@ class Game {
         left: k.KeyA || k.ArrowLeft, right: k.KeyD || k.ArrowRight,
         jump: k.Space, sneak: k.ShiftLeft || k.ShiftRight, sprint: k.KeyQ || this.sprintTap,
       };
-      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
+      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.sleigh.on) this.sleigh.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
       this.zooming = !!k.KeyZ;   // (en el modo construcción, Z no llega aquí: marca una esquina)
@@ -5178,7 +5210,7 @@ class Game {
       if (p.pos.y < -20) this.respawn();
       if (!this.mouse[0] && this.breaking) { this.breaking = null; this.showCrack(null); }
 
-      if (this.siege.on) { /* el ratón es de la máquina */ }
+      if (this.siege.on || this.sleigh.on) { /* el ratón es de la máquina (o de los regalos) */ }
       else if (this.mouse[0] && this.siege.heldWeapon()) this.siege.useWeapon(this.siege.heldWeapon());
       else if (this.mouse[0] && !this.targetMob && !this.targetCart && !this.targetLift) this.updateBreaking(dt);
       else if (this.mouse[0] || this.mouse[2]) {
@@ -5282,6 +5314,7 @@ class Game {
     const lh = this.lifts.raycast(eye, dir, CONFIG.building.reach);
     this.targetLift = lh && (!this.target || lh.t < this.target.t) && !this.targetCart && (!mh || !this.targetMob || lh.t < mh.t) ? lh.lift : null;
     if (this.targetLift) { this.target = null; this.targetMob = null; }
+    if (this.sleigh.on) this.target = this.targetMob = this.targetCart = this.targetLift = null;   // (desde el trineo solo se lanzan regalos)
     // Telémetro de la mira: llega más lejos que la mano, así que recorre hasta
     // CONFIG.view.aimMaxDist bloques; solo se calcula si se va a ver (zoom o F3).
     this.aim = (this.zooming || this.showDebug) ? this.aimAt(eye, dir) : null;
@@ -5306,6 +5339,8 @@ class Game {
     else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.catenary.update(dt);
+    this.decor.update(dt);
+    this.sleigh.update(dt);
     this.debris.update(dt);
     this.collapse.rumble();
     Sound.flushHits();   // (los golpes de cascotes y escombros de este momento, juntos)
@@ -5482,12 +5517,14 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding ? 1 : 0, h: itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding || this.sleigh.on ? 1 : 0, tr: this.sleigh.on ? this.sleigh.on.yaw : undefined, h: itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
-      const hit = raycast(this.world, eye, back, CONFIG.view.thirdDistance);
-      const d = hit ? Math.max(0.3, hit.t - 0.3) : CONFIG.view.thirdDistance;
+      const far = this.sleigh.on ? Math.max(SLEIGH.view, CONFIG.view.thirdDistance) : CONFIG.view.thirdDistance;
+      if (this.sleigh.on) { const up = new THREE.Vector3(0, 1, 0), h = raycast(this.world, eye, up, SLEIGH.lift + 0.3); eye = eye.clone().addScaledVector(up, h ? Math.max(0, h.t - 0.3) : SLEIGH.lift); }
+      const hit = raycast(this.world, eye, back, far);
+      const d = hit ? Math.max(0.3, hit.t - 0.3) : far;
       this.camera.position.copy(eye).addScaledVector(back, d);
       if (mode === 2) this.camera.rotation.set(-p.pitch, p.yaw + Math.PI, 0);
       this.camera.updateMatrixWorld();
@@ -5564,11 +5601,24 @@ class Game {
 
   // Estaciones (seasons.js): automática (pasan solas) o una fija.
   cycleSeason() {
+    const M = Decor.mode(this.time);
+    if (M && M.season) { this.toast('Con la decoración de ' + M.name + ' es siempre ' + SEASON_NAMES[M.season].toLowerCase()); return; }
     const order = ['auto', ...SEASON_ORDER];
     this.time.season = order[(order.indexOf(this.time.season || 'auto') + 1) % order.length];
     this.updateSeasonButton();
     this.toast('Estación: ' + SEASON_NAMES[this.time.season] + (this.time.season === 'auto' ? ' (ahora, ' + SEASON_NAMES[Seasons.current(this.time)].toLowerCase() + ')' : ''));
   }
+  // Modo de decoración (decor.js): viste el mundo para una fiesta. En red, el del anfitrión.
+  cycleDecor() {
+    if (this.net.isClient) { this.toast('La decoración la elige el anfitrión'); return; }
+    const l = Object.keys(DECOR_MODES);
+    this.setDecor(l[(l.indexOf(this.time.decor || 'ninguna') + 1) % l.length]);
+  }
+  setDecor(k) {
+    this.time.decor = k; this.net.timeTimer = 0;   // (a los invitados, enseguida)
+    this.updateDecorButton(); this.toast('Decoración: ' + DECOR_MODES[k].name);
+  }
+  updateDecorButton() { const b = $('btnMods'), M = Decor.mode(this.time); if (b) b.textContent = M ? 'Mods: ' + M.name : 'Mods...'; }
   updateSeasonButton() { const b = $('btnSeason'); if (b) b.textContent = 'Estación: ' + SEASON_NAMES[(this.time && this.time.season) || 'auto']; }
 
   // Eco (Sound.echo): rayos desde la cabeza hacia los lados y hacia arriba, uno por fotograma, para saber si se está en un
@@ -5873,7 +5923,7 @@ class Game {
     if (this.tools && this.tools.guide) this.tools.guide.dirty = true;
     this.horizonDirty = true;
     if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
-    for (let k = 0; k < idx.length; k++) this.catenary.touch(idx[k], old[k], w.data[idx[k]]);
+    for (let k = 0; k < idx.length; k++) { this.catenary.touch(idx[k], old[k], w.data[idx[k]]); this.decor.touch(idx[k], old[k], w.data[idx[k]]); }
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {

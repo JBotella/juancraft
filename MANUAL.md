@@ -131,6 +131,8 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
+| F10 | **Modo de decoración:** ninguna → Navidad |
+| X | **Trineo de Papá Noel:** subir o bajar (solo con el modo Navidad; en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
@@ -2371,6 +2373,47 @@ barre el aire y el golpe es más fuerte cuanto más tronco y más deprisa llega.
 No cae nada si el tronco es parte de una construcción (toca tablones, piedra, cristal...) ni si sigue sujeto por otro
 lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la caída y el tronco tumbado). Se quita en
 *Opciones → Reglas del mundo → Los árboles caen al talarlos*.
+
+### Mods: modos de decoración (menú de pausa → *Mods...*, o tecla F10)
+
+Visten el mundo entero para una fiesta. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
+vez); F10 pasa de uno a otro sin abrirla. **No cambian ni un bloque:** al quitar el modo, todo queda como estaba. El modo se
+guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). De momento hay uno:
+
+**Navidad**
+
+- **Tejados y muros:** bombillas de colores que parpadean, en los bordes con una caída de dos bloques o más.
+- **Abetos** (y pinos y demás de hoja perenne) junto a las casas: luces, bolas, espumillón, estrella y regalos al pie. En los
+  bosques se adornan solo unos cuantos. Los árboles de hoja caduca que hay junto a las casas, con lucecitas blancas.
+- **Puertas** de la calle: una corona (con la puerta cerrada).
+- **Muñecos de nieve** de cuando en cuando, en lo llano y cerca de las casas. Se atraviesan.
+- **Tranvía y trenes:** bombillas bajo el techo de los coches y una corona delante.
+- **Aldeanos y jugadores:** gorro de Papá Noel.
+- **De noche**, cada pocos minutos, un trineo con renos cruza el cielo. Se oyen los cascabeles.
+- **Es siempre invierno** mientras dura (nieve, estanques helados); la estación que tuvieras vuelve al quitarlo.
+  Los árboles de hoja caduca, eso sí, conservan casi todas las hojas, verdes, para que luzcan los adornos.
+
+**El trineo de Papá Noel** (tecla X, o el botón *Trineo* de la ventana *Mods*)
+
+Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés (a cielo abierto) y vuelas con sus renos:
+
+| Control | Qué hace |
+|---|---|
+| W / S | Avanzar / frenar y, parado, atrás. Al soltar, planea y se queda flotando |
+| Q (mantener) | Más deprisa |
+| A / D | Girar (el ratón solo mira, así que puedes apuntar a un lado mientras avanzas) |
+| Espacio / Mayús | Subir / bajar. Mayús, ya en el suelo: bajarte |
+| Clic izquierdo | Lanzar un regalo hacia donde miras (mantener: uno tras otro) |
+| X | Bajarte (en el aire, sigues volando) |
+
+- Si hay algo delante, los renos suben solos para pasar por encima.
+- Se ve en tercera persona; con C se cambia. Al bajarte vuelve la vista que tuvieras.
+- **Los regalos** no son bloques: si caen desde alto abren un paracaídas, se quedan en el suelo cinco minutos (120 a la vez,
+  como mucho) y se abren, con confeti, cuando se acerca un jugador a pie o un aldeano. No se guardan con el mundo.
+- **En red**, cualquiera puede ir en su trineo, también los invitados, y todos ven los trineos y los regalos de los demás.
+
+Si construyes o derribas algo, los adornos cambian con ello. Se adorna hasta 96 bloques alrededor (o hasta donde se vea). Las
+bombillas brillan, pero no alumbran lo de alrededor. Para añadir otro modo: `DECOR_MODES`, en `js/decor.js`.
 
 ### Estaciones del año (tecla F8 o menú de pausa → *Estación*)
 

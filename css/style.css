@@ -386,6 +386,16 @@ body.editing #hotbar, body.editing #crosshair { display: none; }
 .mc-btn.menuPlay { margin: 0 0 8px; font-size: 26px; min-height: 46px; }
 .menuGrid, .quickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .menuGrid .mc-btn, .quickGrid .mc-btn { margin: 0; }
+.menuGrid .menuWide { grid-column: 1 / -1; }
+.modCard { display: flex; align-items: center; gap: 14px; padding: 12px; margin: 0 0 10px; background: rgba(0, 0, 0, 0.28); border: 2px solid rgba(255, 255, 255, 0.12); }
+.modCard.on { border-color: #ffffa0; background: rgba(126, 136, 200, 0.28); }
+.modIcon { flex: 0 0 56px; font-size: 44px; line-height: 56px; text-align: center; }
+.modText { flex: 1; min-width: 0; }
+.modText b { display: block; font-size: 24px; line-height: 28px; font-weight: normal; color: #fff; }
+.modCard.on .modText b { color: #ffffa0; }
+.modText p { margin: 4px 0 0; font-size: 18px; line-height: 20px; color: #bbb; }
+.modBtns { flex: 0 0 130px; display: flex; flex-direction: column; gap: 8px; }
+.modBtns .mc-btn { width: 130px; margin: 0; }
 .quickGrid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .quickGrid .mc-btn { font-size: 18px; min-height: 36px; padding: 4px 6px; }
 .menuSep {

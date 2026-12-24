@@ -694,7 +694,7 @@ function createEnvironment(world) {
         '  bool hGreen = diffuseColor.g > diffuseColor.r * 1.1 && diffuseColor.g > diffuseColor.b;\n' +
         '  float hLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n' +
         '  if (hGreen) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.55, 0.18) * hLum * 2.0, uSeason.z * 0.7);\n' +
-        '  if (!(diffuseColor.b > diffuseColor.r * 1.2 && diffuseColor.b > diffuseColor.g)) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.97), uSeason.w * 0.85 * max(vHUp, hGreen ? 0.75 : 0.0));');
+        '  if (!(diffuseColor.b > diffuseColor.r * 1.2 && diffuseColor.b > diffuseColor.g)) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.97) * diffuse, uSeason.w * 0.85 * max(vHUp, hGreen ? 0.75 : 0.0));');
     }
   };
   disposables.push(hMat);

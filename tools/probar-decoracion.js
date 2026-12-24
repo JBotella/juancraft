@@ -1,0 +1,136 @@
+'use strict';
+// Prueba de los modos de decoración (js/decor.js): Navidad en el juego de verdad: adornos, que no toca el mundo, guardar y red.
+// Uso: node tools/probar-decoracion.js [adornos|mods|trineo|red|fotos|fotosTrineo] [--fotos=carpeta]   (sin nada: todas menos las fotos, a la vez)
+const path = require('path'), fs = require('fs');
+const { abrirJuego, esperar } = require('./navegador.js');
+let fallos = 0;
+const comp = (q, ok, d) => { if (!ok) fallos++; console.log((ok ? 'OK  ' : 'MAL ') + q + (d !== undefined ? ': ' + JSON.stringify(d) : '')); };
+const fotos = (process.argv.find((a) => a.startsWith('--fotos=')) || '').slice(8), parte = process.argv.slice(2).find((a) => !a.startsWith('--'));
+
+// Una casa (x -4..4, z -4..4) con tejado a dos aguas y puerta al sur, un abeto, un roble, césped alrededor y una vía.
+const AYUDA = `window.g = __mcrf; window.K = g.decor; window.by = (n) => BLOCKS.findIndex((d) => d && d.name === n);
+  window.llena = () => { K.scanT = 0; for (let i = 0; i < 3000; i++) { K.update(0.02); if (i > 30 && !K.busy) break; } };
+  window.cuadro = (x, z) => K.tiles.get(Math.floor((o.ox + x) / 16) + ',' + Math.floor((o.oz + z) / 16));
+  window.bombillas = () => [...K.tiles.values()].reduce((n, t) => n + t.bulbs, 0);
+  window.escena = async (hora = 'dia') => { const c = {}; for (let x = -31; x < 32; x++) for (let z = -31; z < 32; z++) c[x + ',0,' + z] = B.GRASS;
+    for (let y = 1; y <= 4; y++) for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (Math.abs(x) === 4 || Math.abs(z) === 4) c[x + ',' + y + ',' + z] = y === 2 && Math.abs(x) === 2 && Math.abs(z) === 4 ? B.GLASS : B.BRICK;
+    for (let i = 0; i <= 5; i++) for (let z = -5; z <= 5; z++) for (const s of [-1, 1]) { const x = s * (5 - i); c[x + ',' + (5 + i) + ',' + z] = B.PLANKS; if (Math.abs(z) === 4) for (let y = 5; y < 5 + i; y++) c[x + ',' + y + ',' + z] = B.BRICK; }
+    c['0,1,4'] = B.DOOR; c['0,2,4'] = B.DOOR + 8;
+    const set = (x, y, z, id) => { c[x + ',' + y + ',' + z] = id; }, get = (x, y, z) => c[x + ',' + y + ',' + z] || 0; let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    Trees.spruce(set, get, 11, 0, 7, rnd, B.SPRUCE_LOG, by('Hojas de abeto')); Trees.classic(set, get, -11, 0, 8, rnd, B.LOG, B.LEAVES, 5, 2);
+    for (let x = -30; x <= 30; x++) c[x + ',1,14'] = RAIL12.rail + 1;
+    K.reset(); window.o = await g.captureScene({ cells: c, time: hora }); g.weather.precipitationAt = () => 0; g.player.pos.set(o.ox + 5, o.oy + 6, o.oz + 24); g.player.flying = true; return o; };
+  0`;
+
+const partes = {
+  async adornos(J) {
+    let r = await J.ev(`(async () => { await escena(); const w = g.world, suma = () => { let h = 0; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }, out = { antes: suma() }; K.update(0.02); out.nada = K.tiles.size;
+      g.mobs.add('villager', o.ox + 3, o.oy + 1, o.oz + 9); g.carts.placeOn({ x: o.ox - 2, y: o.oy + 1, z: o.oz + 14 }, 'tranvia', { x: 1, z: 0 }); g.carts.update(0.02);
+      g.cycleDecor(); out.modo = g.time.decor; out.boton = document.getElementById('btnMods').textContent; llena(); g.updateEnvironment(0.016, g.camera.position); out.invierno = Seasons.uniforms.uSeason.value.w; out.bombillas = bombillas(); out.cuadros = K.tiles.size;
+      out.gorro = g.mobs.list.some((m) => m.head && K.extra.has(m.head)); out.tren = K.extra.has(g.carts.list[0].mesh); out.igual = suma() === out.antes;
+      const meta = g.worldMeta('x'); out.guarda = meta.time.decor; g.cycleSeason(); out.estacion = g.time.season || 'auto';
+      const hijos = g.scene.children.length; g.cycleDecor(); K.update(0.02); out.quita = [g.time.decor, K.tiles.size, K.extra.size, g.carts.list[0].mesh.children.some((m) => m.material === K.mat), hijos - g.scene.children.length > 0]; g.updateEnvironment(0.016, g.camera.position); out.vuelve = Seasons.uniforms.uSeason.value.w; return out; })()`);
+    comp('Navidad: adorna la casa, los árboles, el tranvía y al aldeano, trae el invierno, no cambia ni un bloque, se guarda y se quita sin dejar nada', r.nada === 0 && r.modo === 'navidad' && r.boton === 'Mods: Navidad' && r.invierno === 1 && r.bombillas > 150 && r.gorro && r.tren && r.igual && r.guarda === 'navidad' && r.estacion === 'auto' && r.quita[0] === 'ninguna' && !r.quita[1] && !r.quita[2] && !r.quita[3] && r.quita[4] && r.vuelve < 1, r);
+
+    r = await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; llena(); const n0 = bombillas(), out = { n0 };
+      const corona = () => { const p = cuadro(0, 4).mesh.geometry.attributes.position; let n = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - o.ox - 0.5) < 0.5 && Math.abs(p.getY(i) - o.oy - 2.4) < 0.6 && p.getZ(i) > o.oz + 5 && p.getZ(i) < o.oz + 5.3) n++; return n; };
+      out.puerta = corona(); g.setBlock(o.ox, o.oy + 2, o.oz + 4, B.DOOR + 8 + 4); g.setBlock(o.ox, o.oy + 1, o.oz + 4, B.DOOR + 4); for (let i = 0; i < 60 || K.busy; i++) K.update(0.02); out.abierta = corona();
+      for (let z = -5; z <= 5; z++) g.setBlock(o.ox + 5, o.oy + 5, o.oz + z, 0); for (let i = 0; i < 60 || K.busy; i++) K.update(0.02); out.sinAlero = bombillas();
+      for (let y = 1; y < 14; y++) if (BLOCKS[g.world.get(o.ox + 11, o.oy + y, o.oz + 7)].name === 'Tronco de abeto') g.setBlock(o.ox + 11, o.oy + y, o.oz + 7, 0); for (let i = 0; i < 60 || K.busy; i++) K.update(0.02); out.sinAbeto = bombillas(); return out; })()`);
+    comp('al cambiar bloques, los adornos los siguen: puerta abierta sin corona, sin alero ni abeto no quedan bombillas en el aire', r.puerta > 100 && r.abierta === 0 && r.sinAlero < r.n0 && r.sinAbeto < r.sinAlero - 40, r);
+
+    r = await J.ev(`(async () => { await escena('noche'); g.time.decor = 'navidad'; g.playing = true; g.updateEnvironment(0.016, g.camera.position); llena(); const out = {}; K.skyT = 0.01; K.update(0.02); out.sale = !!K.sleigh; let m = 1e9, a = 0; for (let i = 0; i < 40 * 20; i++) { K.update(0.05); if (K.sleigh) { a = Math.max(a, K.sleigh.mesh.position.y - g.player.pos.y); m = Math.min(m, K.sleigh.mesh.position.distanceTo(g.player.pos)); } } out.cerca = Math.round(m); out.alto = Math.round(a); out.seVa = !K.sleigh && K.skyT > 60;
+      const M = DECOR_MODES.navidad; g.time.decor = 'constructor'; K.update(0.02); out.raro = K.on === null; return out; })()`);
+    comp('el trineo cruza el cielo de noche y se va; un modo desconocido no rompe nada', r.sale && r.cerca > 25 && r.cerca < 90 && r.alto > 25 && r.seVa && r.raro, r);
+  },
+
+  async mods(J) {
+    const r = await J.ev(`(async () => { await escena(); const out = {}, q = () => document.querySelector('#dlgBody [data-mod=navidad]'), hoja = () => { Seasons.update(g.time); return Seasons.uniforms.uSeaLeaf.value; };
+      document.getElementById('btnMods').click(); out.abre = document.getElementById('dlgTitle').textContent; out.tarjetas = document.querySelectorAll('.modCard').length; out.boton = q().textContent; g.time.season = 'invierno'; out.hoja0 = hoja(); q().click(); out.modo = g.time.decor; out.luego = q().textContent; out.marcada = !!document.querySelector('.modCard.on'); out.hoja = hoja();
+      q().click(); out.quitado = g.time.decor; out.menu = document.getElementById('btnMods').textContent; out.hoja2 = hoja(); return out; })()`);
+    comp('ventana Mods: una tarjeta por modo, que lo activa y lo quita; con Navidad los árboles conservan las hojas, en invierno normal no', r.abre === 'Mods' && r.tarjetas === 1 && r.boton === 'Activar' && r.hoja0 === 0 && r.modo === 'navidad' && r.luego === 'Quitar' && r.marcada && r.hoja === 1 && r.quitado === 'ninguna' && r.menu === 'Mods...' && r.hoja2 === 0, r);
+  },
+
+  async trineo(J) {
+    const VUELA = `window.TRI = g.sleigh; window.vuela = (seg, ctl = {}) => { for (let i = 0; i < seg * 50 && TRI.on; i++) { TRI.drive(0.02, ctl); TRI.update(0.02); } }; window.suelta = (seg) => { for (let i = 0; i < seg * 50; i++) TRI.update(0.02); }; window.pon = (x, y, z, yaw = 0) => { g.playing = false; TRI.on && TRI.leave(); g.player.pos.set(o.ox + x, o.oy + y, o.oz + z); g.player.yaw = yaw; TRI.mount(); g.player.vel.set(0, 0, 0); };
+      window.suma = () => { let h = 0; const w = g.world; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }; 0`;
+    let r = await J.ev(`(async () => { await escena(); g.time.decor = 'ninguna'; ${VUELA}; const out = { antes: suma() }; g.player.pos.set(o.ox + 20.5, o.oy + 1, o.oz + 24.5); g.viewMode = 0; out.sinModo = TRI.mount();
+      g.time.decor = 'navidad'; g.player.pos.set(o.ox, o.oy + 1, o.oz); out.techo = TRI.mount(); pon(20.5, 1, 25.5); out.sube = !!TRI.on && g.viewMode === 1; out.guarda = g.worldMeta('x').player.flying;
+      const a = TRI.on, x0 = a.x, z0 = a.z, y0 = a.y; vuela(1, { jump: true }); out.alto = +(a.y - y0).toFixed(1); vuela(1.5, { forward: true }); out.avanza = +(z0 - a.z).toFixed(1); out.recto = Math.abs(a.x - x0) < 0.01; vuela(1, { left: true }); out.gira = +(a.yaw).toFixed(2); out.mira = Math.abs(g.player.yaw - a.yaw) < 1e-6; vuela(9); out.para = Math.abs(a.v) < 0.1; const h = a.y; vuela(1); out.flota = Math.abs(a.y - h) < 0.01;
+      TRI.leave(); out.baja = !TRI.on && g.player.flying && g.viewMode === 0; pon(20.5, 3, 25.5); vuela(3, { sneak: true }); out.suelo = !TRI.on && !g.player.flying && Math.abs(g.player.pos.y - o.oy - 1) < 0.1; out.igual = suma() === out.antes; return out; })()`);
+    comp('trineo: solo con Navidad y a cielo abierto; sube, avanza, gira, se para flotando y se baja (volando, o en el suelo con Mayús), sin tocar un bloque', !r.sinModo && !r.techo && r.sube && r.guarda && r.alto > 5 && r.avanza > 6 && r.recto && r.gira > 1.2 && r.mira && r.para && r.flota && r.baja && r.suelo && r.igual, r);
+
+    r = await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; ${VUELA}; pon(0.5, 1, 27); const a = TRI.on; let dentro = 0, alto = 0; for (let i = 0; i < 200; i++) { vuela(0.02, { forward: true, sprint: true }); if (TRI.hits(a.x, a.y, a.z)) dentro++; alto = Math.max(alto, a.y - o.oy); } return { dentro, alto: +alto.toFixed(1), z: +(a.z - o.oz).toFixed(1) }; })()`);
+    comp('lanzado contra la casa, los renos lo suben por encima y nunca se mete en un bloque', !r.dentro && r.alto > 9 && r.z < -12, r);
+
+    r = await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; ${VUELA}; g.mobs.list.slice().forEach((m) => g.mobs.remove(m)); const out = {}; pon(20.5, 30, 24.5); g.lastDir = { x: 0, y: -1, z: 0 }; TRI.throwGift(); TRI.throwGift(); out.uno = TRI.gifts.length; const q = TRI.gifts[0]; let par = false, vmax = 0; for (let i = 0; i < 600 && !q.rest; i++) { TRI.update(0.02); par = par || q.chute.visible; if (q.p[1] < o.oy + 12) vmax = Math.max(vmax, -q.v[1]); } out.par = par && !q.chute.visible; out.vmax = +vmax.toFixed(1); out.suelo = +(q.p[1] - o.oy - 1).toFixed(2);
+      suelta(1); out.sigue = TRI.gifts.length; const X = Math.floor(q.p[0]), Z = Math.floor(q.p[2]); g.setBlock(X, o.oy, Z, 0); g.setBlock(X, o.oy - 1, Z, B.DIRT); suelta(1.5); out.cae = q.p[1] < o.oy + 0.5;
+      TRI.leave(); g.player.pos.set(q.p[0], q.p[1], q.p[2]); suelta(1); out.abre = TRI.gifts.length;
+      TRI.add({ x: o.ox + 25, y: o.oy + 3, z: o.oz + 25, vx: 0, vy: 0, vz: 0, k: 1 }); suelta(1.5); g.mobs.add('villager', o.ox + 25.5, o.oy + 1, o.oz + 25.5); out.antes = TRI.gifts.length; suelta(1); out.aldeano = TRI.gifts.length;
+      for (let i = 0; i < 150; i++) TRI.add({ x: o.ox - 25, y: o.oy + 9, z: o.oz - 25, vx: 0, vy: 0, vz: 0, k: i }); out.tope = TRI.gifts.length; TRI.add({ x: NaN }); out.malo = TRI.gifts.length;
+      pon(20.5, 5, 24.5); const hijos = g.scene.children.length; g.setDecor('ninguna'); TRI.update(0.02); out.quita = [!!TRI.on, TRI.gifts.length, hijos - g.scene.children.length >= 121, g.player.flying]; return out; })()`);
+    comp('regalos: uno por clic, con paracaídas, se posan, caen si les quitas el suelo, los abren jugador y aldeano, hay tope y se van con el modo', r.uno === 1 && r.par && r.vmax < 6 && Math.abs(r.suelo) < 0.1 && r.sigue === 1 && r.cae && r.abre === 0 && r.antes === 1 && r.aldeano === 0 && r.tope === 120 && r.malo === 120 && !r.quita[0] && !r.quita[1] && r.quita[2] && r.quita[3], r);
+
+    // Con el teclado, el ratón y la ventana de verdad.
+    r = await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; ${VUELA}; const out = {}, tecla = (t, c) => document.dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })), espera = (ms) => new Promise((f) => setTimeout(f, ms)); g.player.pos.set(o.ox + 20.5, o.oy + 9, o.oz + 24.5); g.playing = true; g.buildMode = false; tecla('keydown', 'KeyX'); out.sube = !!TRI.on;
+      g.canvas.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true })); await espera(1200); g.mouse[0] = false; out.lanza = TRI.thrown; out.rompe = !!g.breaking; out.hud = !document.getElementById('cartSpeed').classList.contains('hidden') && document.querySelector('#cartSpeed .extra').textContent; tecla('keydown', 'KeyV'); out.muneco = g.selfAvatar.sitting; tecla('keydown', 'KeyX'); out.baja = !TRI.on && document.getElementById('cartSpeed').classList.contains('hidden');
+      g.playing = false; g.openModsDialog(); const b = document.querySelector('[data-ride=navidad]'); out.boton = b && b.textContent; g.lock = () => {}; b.click(); out.ventana = !!TRI.on && document.getElementById('dialog').classList.contains('hidden'); TRI.leave(); return out; })()`);
+    comp('tecla X, clic mantenido, contador y botón de la ventana Mods', r.sube && r.lanza >= 2 && !r.rompe && /Regalos: \d+/.test(r.hud) && r.muneco && r.baja && r.boton === 'Trineo (X)' && r.ventana, r);
+  },
+
+  async red(J) {
+    await J.ev(`(async () => { await escena(); await g.net.host('Ana', { build: true }); g.playing = true; return 0; })()`);
+    const I = await J.otraPestana();
+    await I.ev(`(async () => { localStorage.setItem('mcrf.playerName', 'Beto'); await __mcrf.joinMultiplayer(); const g = __mcrf; g.captureMode = true; g.playing = true; g.player.pos.set(${await J.ev('o.ox + 5')}, ${await J.ev('o.oy + 6')}, ${await J.ev('o.oz + 20')}); g.player.flying = true; })()`);
+    await I.ev(AYUDA); await J.ev('(g.cycleDecor(), 0)');
+    const hasta = async (P, q) => { for (let i = 0; i < 40; i++) { if (await P.ev(q)) return true; await esperar(250); } return false; };
+    const r = { pone: await hasta(I, `g.time.decor === 'navidad' && bombillas() > 100`), gorro: await hasta(J, `[...g.net.avatars.values()].some((a) => K.extra.has(a.head))`) };
+    // El invitado, en su trineo: el anfitrión lo ve, y también lo que lanza.
+    await I.ev('(g.playing = true, g.sleigh.mount(), 0)'); const t = { sube: await I.ev('!!g.sleigh.on'), ve: await hasta(J, 'g.sleigh.others.size === 1 && [...g.net.avatars.values()][0].sitting') };
+    await I.ev('(g.lastDir = { x: 0, y: -1, z: 0 }, g.sleigh.throwGift(), 0)'); t.regalo = await hasta(J, 'g.sleigh.gifts.length === 1'); t.propio = (await I.ev('g.sleigh.thrown')) === 1;
+    await I.ev('(g.sleigh.leave(), 0)'); t.baja = await hasta(J, 'g.sleigh.others.size === 0');
+    comp('red: el anfitrión ve al invitado en su trineo y el regalo que lanza', t.sube && t.ve && t.regalo && t.propio && t.baja, t);
+    await I.ev('(g.cycleDecor(), 0)'); r.noManda = (await I.ev('g.time.decor')) === 'navidad'; await J.ev('(g.cycleDecor(), 0)'); r.quita = await hasta(I, `g.time.decor === 'ninguna' && K.tiles.size === 0`);
+    comp('red: el invitado ve la decoración del anfitrión (y no la cambia), y los jugadores llevan gorro', r.pone && r.gorro && r.noManda && r.quita, r);
+    if (I.errores.length) comp('sin errores en el invitado', false, I.errores.slice(0, 3));
+  },
+
+  async fotosTrineo(J) {
+    if (!fotos) return;
+    fs.mkdirSync(fotos, { recursive: true });
+    await J.ev('(document.body.classList.remove("photo"), 0)');
+    for (const h of ['dia', 'noche']) {
+      await J.ev(`(async () => { await escena('${h}'); g.time.decor = 'navidad'; llena(); g.sleigh.reset(); g.viewMode = 0; g.playing = true; g.player.pos.set(o.ox + 14, o.oy + 9, o.oz + 27); g.player.yaw = 0.35; g.player.pitch = -0.25; g.sleigh.mount(); g.keys.KeyW = true; return 0; })()`);
+      await J.fotogramas(12); await J.ev('(g.keys.KeyW = false, g.sleigh.on.v = 2, g.mouse[0] = true, 0)'); await esperar(1500); await J.ev('(g.mouse[0] = false, 0)'); await J.fotogramas(3); await J.captura(path.join(fotos, 'trineo-3p-' + h + '.png'));
+      await J.ev('(g.viewMode = 0, g.player.pitch = -0.15, 0)'); await J.fotogramas(6); await J.captura(path.join(fotos, 'trineo-1p-' + h + '.png'));
+      await J.ev('(g.sleigh.on.v = 0, g.viewMode = 2, g.player.yaw += 0.9, g.player.pitch = 0.1, 0)'); await J.fotogramas(6); await J.captura(path.join(fotos, 'trineo-2p-' + h + '.png'));
+      await J.ev(`(() => { g.sleigh.leave(); g.viewMode = 0; g.playing = false; for (let i = 0; i < 12; i++) g.sleigh.add({ x: o.ox + 8 + (i % 4) * 1.3, y: o.oy + (i < 8 ? 3 : 12), z: o.oz + 8 + (i >> 2) * 1.4, vx: 0, vy: i < 8 ? 0 : -8, vz: 0, k: i }); for (let i = 0; i < 40; i++) g.sleigh.update(0.02); g.captureView([o.ox + 10, o.oy + 4.5, o.oz + 17], [o.ox + 10, o.oy + 3, o.oz + 9]); return 0; })()`); await J.fotogramas(3); await J.captura(path.join(fotos, 'regalos-' + h + '.png'));
+    }
+  },
+
+  async fotos(J) {
+    if (!fotos) return;
+    fs.mkdirSync(fotos, { recursive: true });
+    const foto = async (n, p, m) => { await J.ev(`(g.captureView([o.ox + ${p[0]}, o.oy + ${p[1]}, o.oz + ${p[2]}], [o.ox + ${m[0]}, o.oy + ${m[1]}, o.oz + ${m[2]}]), 0)`); await J.fotogramas(40); await J.captura(path.join(fotos, n + '.png')); };
+    await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; g.updateDecorButton(); document.body.classList.remove('photo'); if (g.photoMode) g.togglePhotoMode(); g.showMenu(); return 0; })()`); await J.fotogramas(10); await J.captura(path.join(fotos, 'nav-menu.png'));
+    await J.ev('(g.openModsDialog(), 0)'); await J.fotogramas(5); await J.captura(path.join(fotos, 'nav-mods.png')); await J.ev('(g.closeDialog(), g.hideMenu(), g.photoMode || g.togglePhotoMode(), 0)');
+    for (const h of ['dia', 'noche']) {
+      await J.ev(`(async () => { await escena('${h}'); g.time.decor = 'navidad'; g.playing = true; const m = g.mobs.add('villager', o.ox + 3.5, o.oy + 1, o.oz + 9, Math.PI); g.carts.placeOn({ x: o.ox - 4, y: o.oy + 1, z: o.oz + 14 }, 'tranvia', { x: 1, z: 0 }); g.carts.placeOn({ x: o.ox + 14, y: o.oy + 1, z: o.oz + 14 }, 'vapor', { x: 1, z: 0 }); llena(); return 0; })()`);
+      await J.fotogramas(40);
+      await foto('nav-casa-' + h, [7, 5, 20], [1, 4, 2]); await foto('nav-abeto-' + h, [15, 4, 13], [11, 4.5, 7]); await foto('nav-puerta-' + h, [2, 3, 10], [1, 2.5, 4]);
+      await foto('nav-tren-' + h, [22, 4, 21], [12, 2, 13]);
+      await foto('nav-roble-' + h, [-15, 5, 17], [-10, 5, 8]);
+      if (h === 'noche') { await J.ev('(K.skyT = 0.01, K.update(0.02), K.sleigh.t = 15, 0)'); await J.fotogramas(3); await J.ev(`(() => { const s = K.sleigh.mesh.position; g.captureView([o.ox + 7, o.oy + 5, o.oz + 24], [s.x, s.y, s.z]); return 0; })()`); await J.fotogramas(3); await J.captura(path.join(fotos, 'nav-trineo.png')); }
+    }
+  },
+};
+
+(async () => {
+  await Promise.all((parte ? [parte] : ['adornos', 'mods', 'trineo', 'red']).map(async (p) => {
+    let J;
+    try { J = await abrirJuego({ ancho: /^fotos/.test(p) ? 1000 : 480, alto: /^fotos/.test(p) ? 640 : 300 }); await J.ev(AYUDA); await partes[p](J); if (J.errores.length) comp('sin errores en el juego (' + p + ')', false, J.errores.slice(0, 3)); }
+    catch (e) { comp(p, false, String(e && e.message || e).slice(0, 900)); } finally { if (J) await J.cerrar(); }
+  }));
+  console.log(fallos ? fallos + ' MAL' : 'TODO BIEN');
+  process.exit(fallos ? 1 : 0);
+})();

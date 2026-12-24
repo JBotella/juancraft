@@ -9,7 +9,6 @@
   "treeInstant": true,
   "sound": 0.35,
   "resolution": 1.25,
-  "autoRes": "fluida",
   "dynamic": false,
   "lightLevel": "normal",
   "mobs": false

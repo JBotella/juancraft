@@ -20,7 +20,7 @@ const SEASON_ORDER = ['primavera', 'verano', 'otono', 'invierno'];
 const SEASON_CLS = { LEAVES: 1, EVERGREEN: 2, GRASS_TOP: 3, PLANT: 4, GRASS_SIDE: 5 };
 
 const Seasons = {
-  uniforms: { uSeason: { value: new THREE.Vector4(0, 1, 0, 0) }, uSeasonCls: { value: null },
+  uniforms: { uSeason: { value: new THREE.Vector4(0, 1, 0, 0) }, uSeaLeaf: { value: 0 }, uSeasonCls: { value: null },
     uSeaRain: { value: null }, uSeaRainSize: { value: new THREE.Vector2(0, 0) } },
 
   // Casillas de textura de cada clase, deducidas de los bloques (nombre y forma).
@@ -50,7 +50,8 @@ const Seasons = {
 
   // Cuánto de cada estación hay ahora: [primavera, verano, otoño, invierno] (suman 1).
   weights(time) {
-    const w = [0, 0, 0, 0], mode = (time && time.season) || 'auto';
+    const w = [0, 0, 0, 0], decor = typeof Decor === 'undefined' ? null : Decor.mode(time);
+    const mode = (decor && decor.season) || (time && time.season) || 'auto';   // (un modo de decoración trae su estación: decor.js)
     if (mode !== 'auto') { w[Math.max(0, SEASON_ORDER.indexOf(mode))] = 1; return w; }
     const days = Math.max(0.1, CONFIG.time.seasonDays || 3), pos = (((time.day || 0) + (time.t || 0)) / days) % 4;
     const i = Math.floor(pos), f = pos - i, k = f < 0.75 ? 0 : (f - 0.75) / 0.25, s = k * k * (3 - 2 * k);
@@ -61,7 +62,8 @@ const Seasons = {
   // La que más se nota ahora.
   current(time) { const w = this.weights(time); return SEASON_ORDER[w.indexOf(Math.max(...w))]; },
 
-  update(time) { const w = this.weights(time); this.uniforms.uSeason.value.set(w[0], w[1], w[2], w[3]); return w; },
+  // (uSeaLeaf: con algunos modos de decoración, los árboles no se quedan pelados en invierno: decor.js, leaves.)
+  update(time) { const w = this.weights(time), M = typeof Decor === 'undefined' ? null : Decor.mode(time); this.uniforms.uSeaLeaf.value = (M && M.leaves) || 0; this.uniforms.uSeason.value.set(w[0], w[1], w[2], w[3]); return w; },
 
   // Hasta dónde baja la nieve en cada columna del mundo (World.rainTop), en una textura para el sombreador: lo que queda
   // debajo de un techo de cristal (invernaderos, cúpulas, lucernarios) tiene luz de cielo abierto, pero no nieve. Cada
@@ -106,7 +108,7 @@ const Seasons = {
   // El trozo de sombreador: se aplica al color de la textura, antes de la luz. vSeaPos: la posición en el mundo.
   vertex: 'varying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n',
   vertexMain: '\n  vSeaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vSeaEye = transpose(mat3(viewMatrix)) * (-mvPosition.xyz);',
-  fragmentHead: 'uniform vec4 uSeason;\nuniform sampler2D uSeasonCls;\nuniform sampler2D uSeaRain;\nuniform vec2 uSeaRainSize;\nvarying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n' +
+  fragmentHead: 'uniform vec4 uSeason;\nuniform float uSeaLeaf;\nuniform sampler2D uSeasonCls;\nuniform sampler2D uSeaRain;\nuniform vec2 uSeaRainSize;\nvarying vec3 vSeaPos;\nvarying vec3 vSeaEye;\n' +
     'float seaHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' +
     // ¿Le cae la nieve a la celda de altura y, en la columna de p (x, z)? 1 sí, 0 si tiene un techo encima (updateRain).
     'float seaOpen(vec2 p, float y) {\n  vec2 c = floor(p);\n  if (c.x < 0.0 || c.y < 0.0 || c.x >= uSeaRainSize.x || c.y >= uSeaRainSize.y) return 1.0;\n' +
@@ -129,8 +131,8 @@ const Seasons = {
       // Hojas caducas. Otoño: amarillas, naranjas o rojas; invierno: pocas y pardas; primavera: verde vivo y alguna flor.
       vec3 au = hb < 0.33 ? vec3(1.0, 0.78, 0.22) : (hb < 0.72 ? vec3(0.95, 0.47, 0.12) : vec3(0.78, 0.18, 0.1));
       diffuseColor.rgb = mix(diffuseColor.rgb, au * lum * 2.3, uSeason.z);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.37, 0.26) * lum * 2.0, uSeason.w);
-      if (ht < uSeason.w * 0.78) diffuseColor.a = 0.0;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.37, 0.26) * lum * 2.0, uSeason.w * (1.0 - 0.85 * uSeaLeaf));
+      if (ht < uSeason.w * mix(0.78, 0.12, uSeaLeaf)) diffuseColor.a = 0.0;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.95, 1.18, 0.82), uSeason.x);
       if (ht > 1.0 - 0.06 * uSeason.x) diffuseColor.rgb = hb < 0.5 ? vec3(1.0, 0.78, 0.88) : vec3(1.0, 0.98, 0.95);
     } else if (cls > 1.5 && cls < 2.5) {

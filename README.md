@@ -138,6 +138,8 @@ js/settings.js    ventana de Opciones (guardadas en el navegador)
 js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
+js/decor.js       modos de decoración (Navidad)
+js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos
 js/catenary.js    postes y cable de los tranvías
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)

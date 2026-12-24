@@ -7,6 +7,12 @@ ven jugando (o no se ven: un bloque que se queda flotando puede pasar desapercib
 El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, el mismo que para
 `crear-exe.bat`.
 
+## `node tools\probar-decoracion.js`
+
+Los modos de decoración (`js\decor.js`): que adornan, que no cambian ni un bloque, que se quitan del todo, y en red; y el
+trineo (`js\sleigh.js`): vuelo, choques, regalos, teclas y lo que ven los demás. Con
+`fotos --fotos=carpeta`, saca además capturas de día y de noche (`fotosTrineo`, las del trineo).
+
 ## `node tools\probar-trenes.js`
 
 Los trenes y el tranvía (`js\trains.js`) en el juego de verdad: marcha, uso y red, a la vez. Con `fotos --fotos=carpeta`, saca
