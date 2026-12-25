@@ -5660,6 +5660,7 @@ class Game {
     const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
     this.winter.update(dt);
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
+    this.weather.boltColor = (Decor.mode(this.time) || {}).bolt;
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();

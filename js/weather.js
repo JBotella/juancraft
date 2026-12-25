@@ -184,6 +184,7 @@ class Weather {
     seg(px, py, pz, x, ground, z);
     this.bolt.geometry.setDrawRange(0, n * 2);
     this.bolt.geometry.attributes.position.needsUpdate = true;
+    this.bolt.material.color.setHex(this.boltColor || 0xf4f6ff);   // (la decoración puede cambiarlo: game.js)
     this.bolt.visible = true; this.bolt.material.opacity = 1; this.boltLife = 0.3;
     this.flash = 1; this.flash2 = 0.12;
     const dist = Math.hypot(x - cam.x, z - cam.z);

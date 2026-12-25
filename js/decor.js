@@ -15,7 +15,7 @@
 //    vehículo de trains.js), sky (algo que cruza el cielo: { build(P), every, first, time, sound, beat (cada cuánto suena), day
 //    (también de día), spin (gira sobre sí), scale (tamaño) }), ride (el nombre de lo que se conduce: de momento, el trineo de sleigh.js),
 //    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
-//    haga falta en cada fotograma) y stop(D) (recogerlo al quitar el modo).
+//    haga falta en cada fotograma), ground (true: sus adornos siguen el suelo, también la piedra), bolt (color de los rayos de la lluvia) y stop(D) (recogerlo al quitar el modo).
 //  Halloween y Del Revés van en su archivo: decor-halloween.js y decor-enves.js.
 // =====================================================================
 
@@ -454,7 +454,7 @@ class Decor {
 
   // Ha cambiado la celda i: su cuadro (y el de al lado, si está cerca del borde) se rehace un momento después.
   touch(i, old, id) {
-    if (!this.on || (this.kinds[old] === this.kinds[id] && this.kinds[id] !== DK.BUILT)) return;
+    if (!this.on || (this.kinds[old] === this.kinds[id] && this.kinds[id] !== DK.BUILT && !(this.on.ground && BLOCKS[old].opaque !== BLOCKS[id].opaque))) return;
     const w = this.g.world, x = i % w.sx, z = Math.floor(i / w.sx) % w.sz, S = DECOR_CFG.tile;
     for (const a of new Set([x - 4, x, x + 4].map((v) => Math.floor(v / S)))) for (const c of new Set([z - 4, z, z + 4].map((v) => Math.floor(v / S)))) { const k = a + ',' + c; if (this.tiles.has(k) && !this.dirty.has(k)) this.dirty.set(k, 0.35); }
   }

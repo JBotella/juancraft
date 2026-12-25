@@ -85,6 +85,11 @@ const partes = {
       comp(nombre + ': adorna, cambia el aire, lo del cielo, no toca ni un bloque, se guarda y se quita del todo', r.aire && r.piezas > 1500 && r.puerta > 60 && r.gorro && r.tren && r.guarda === k && r.estacion === 'otono' && r.dentro > 500 && r.pasa === (k === 'halloween') && r.seVa && (k === 'enves' ? r.apaga.salto < 0.05 && r.apaga.al1s > r.apaga.al2s && r.apaga.al2s < 0.1 && r.apaga.niebla <= 490 && r.rayo.every(Boolean) : r.bichos && r.luces === 2) && r.finito && r.igual && r.vuelve && r.quita, r);
     }
     const r = await J.ev(`(() => { g.time.decor = 'ninguna'; const l = []; for (let i = 0; i < 4; i++) { g.cycleDecor(); l.push(g.time.decor); } return l; })()`);
+    const e = await J.ev(`(async () => { await escena(); g.time.decor = 'enves'; const w = g.world; for (let x = -31; x < 32; x++) for (let z = -31; z < -8; z++) for (let y = 1; y <= (z < -20 ? 3 : 1); y++) w.set(o.ox + x, o.oy + y, o.oz + z, x < 0 ? B.STONE : B.GRASS); K.update(0.02);
+      const hay = new Set(), cortes = []; for (let x = -30; x < 31; x++) for (let z = -30; z < 31; z++) for (const [n, l] of [[26, true], [34, false]]) { const P = new DecorPad(); ENVES.vine(K, P, o.ox + x, o.oz + z, n, l, (a, c) => ENVES.street(K, a, c)); if (P.idx.length) hay.add([n, x, z].join()); }
+      for (const k of hay) { const [n, x, z] = k.split(',').map(Number); if (Math.abs(x) < 30 && Math.abs(z) < 30 && DIR_XZ.filter(([a, b]) => hay.has([n, x + a, z + b].join())).length < 2) cortes.push(k); }
+      g.weather.stormLevel = 1; g.weather.boltTimer = 0; g.updateEnvironment(0.01, g.camera.position); const c = g.weather.bolt.material.color, rojo = c.r > 0.9 && c.g < 0.3; g.weather.stormLevel = 0; return { celdas: hay.size, cortes, rojo }; })()`);
+    comp('Del Revés: las enredaderas del suelo no se cortan (desniveles, piedra, árboles y aleros) y los rayos de la lluvia son rojos', e.celdas > 200 && !e.cortes.length && e.rojo, e);
     comp('F10 pasa por todos', r.join() === 'navidad,halloween,enves,ninguna', r);
   },
 

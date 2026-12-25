@@ -2433,12 +2433,12 @@ Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés 
 Tu mismo mundo visto por detrás, como un tapiz del revés:
 
 - **Penumbra ocre** a cualquier hora (de noche, más oscura), sin sol ni estrellas; se ve hasta unos 65 bloques.
-- **Tormenta:** cada 7 a 21 segundos el cielo se descose en un desgarrón de luz ámbar, con su trueno. La luz
+- **Tormenta:** cada 7 a 21 segundos el cielo se descose con un rayo rojo, con su trueno, casi siempre hacia donde miras. La luz
   parpadea y se apaga poco a poco; mientras, la niebla se abre casi del todo y se ve lo lejano, siempre con algo de bruma. No cae en ningún sitio ni quema.
 - **Ceniza** flotando por todas partes, también bajo techo (con las partículas activadas).
 - **Dentro de los edificios**, en todos los pisos: cordones trenzados que trepan por las paredes y cruzan los techos, hebras que
-  cuelgan, nudos que brillan y costuras por el suelo. No estorban al andar.
-- **Costuras** que brillan serpenteando por el suelo, e hilachas que suben despacio a tu alrededor.
+  cuelgan, nudos que brillan y enredaderas por el suelo. No estorban al andar.
+- **Enredaderas** que brillan serpenteando por el suelo sin cortarse (suben por los desniveles de hasta tres bloques), e hilachas que suben despacio a tu alrededor.
 - **Tejados y árboles** se deshilachan hacia arriba. Las **puertas** de la calle y el morro de los trenes están cosidos con aspas
   (es solo el dibujo: las puertas se abren igual).
 - **Aldeanos y jugadores** llevan un dedal por sombrero.
