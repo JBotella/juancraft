@@ -11,7 +11,7 @@ El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, 
 
 Los modos de decoración (`js\decor.js`): que adornan, que no cambian ni un bloque, que se quitan del todo, y en red; y el
 trineo (`js\sleigh.js`): vuelo, choques, regalos, teclas y lo que ven los demás. Con
-`fotos --fotos=carpeta`, saca además capturas de día y de noche (`fotosTrineo`, las del trineo).
+`fotos --fotos=carpeta`, saca además capturas de día y de noche (`fotosTrineo`, las del trineo; `fotosHalloween` y `fotosEnves`, las de esos modos).
 
 ## `node tools\probar-trenes.js`
 

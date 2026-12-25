@@ -12,8 +12,11 @@
 //    name, icon y about (en la ventana Mods), season (la estación que se ve mientras dura), leaves (de 0 a 1, cuánto conservan
 //    en invierno las hojas y el verde los árboles de hoja caduca), *tile(D, P, cx, cz) (los adornos de un cuadro, en la pizarra P),
 //    hat(P) (gorro de aldeanos y jugadores: origen, lo alto de la cabeza; -z, la cara), train(P, S, front) (los de un
-//    vehículo de trains.js) sky (algo que cruza el cielo: { build(P), every, sound }) y ride (el nombre de lo
-//    que se conduce: de momento, el trineo de sleigh.js).
+//    vehículo de trains.js), sky (algo que cruza el cielo: { build(P), every, first, time, sound, beat (cada cuánto suena), day
+//    (también de día), spin (gira sobre sí), scale (tamaño) }), ride (el nombre de lo que se conduce: de momento, el trineo de sleigh.js),
+//    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
+//    haga falta en cada fotograma) y stop(D) (recogerlo al quitar el modo).
+//  Halloween y Del Revés van en su archivo: decor-halloween.js y decor-enves.js.
 // =====================================================================
 
 const DECOR_CFG = {
@@ -61,6 +64,8 @@ class DecorPad {
     this.gp.push(p[0] + this.o[0], p[1] + this.o[1], p[2] + this.o[2]); this.gc.push(c[0], c[1], c[2], k);
     return this;
   }
+  // Ejes para box (su m): lo de delante (+z) mirando hacia el lado f (DIR_XZ).
+  facing(f) { const [fx, fz] = DIR_XZ[f]; return { x: [fz, 0, -fx], y: [0, 1, 0], z: [fx, 0, fz], c: [0, 0, 0] }; }
   mesh(D) {
     if (!this.idx.length) return null;
     const g = new THREE.BufferGeometry(), F = (n, l, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(l, s));
@@ -87,7 +92,7 @@ const XMAS = {
       const y = D.top(x, z);
       if (y < 1) continue;
       const kind = D.kinds[w.get(x, y, z)];
-      if (kind === DK.BUILT) this.eaves(D, P, x, y, z);
+      if (kind === DK.BUILT) { this.eaves(D, P, x, y, z); if (this.inside(D, P, x, y, z)) yield; }
       else if (kind === DK.EVERGREEN || kind === DK.LEAF) { if (this.tree(D, P, x, y, z)) yield; }
       else if (kind === DK.GROUND && D.hash(x, 5, z) < 0.0014) this.snowman(D, P, x, y, z);
       for (let q = y; q > 0; q--) if (D.kinds[w.get(x, q, z)] === DK.DOOR) this.wreathDoor(D, P, x, q, z);
@@ -112,7 +117,7 @@ const XMAS = {
       pts.push([0.999, H(0.999)]);
       for (let i = 1; i < pts.length; i++) P.bar(at(...pts[i - 1]), at(...pts[i]), 0.012, this.dark, 0, 0b110100);   // (ni las puntas ni la de arriba)
       const back = [0b010000, 0b000010, 0b100000, 0b000001][d];   // (la cara que da a la pared)
-      for (let i = 1; i <= N; i++) { const n = (dx ? z : x) * N + i; P.bulb(at(pts[i][0], pts[i][1] - 0.06), this.colors[((n % 5) + 5) % 5], ((n * 0.37) % 1 + 1) % 1, 0.09, back | 0b000100); }
+      for (let i = 1; i <= N; i++) { const n = (dx ? z : x) * N + i; P.bulb(at(pts[i][0], pts[i][1] - 0.06), this.colors[((n % this.colors.length) + this.colors.length) % this.colors.length], ((n * 0.37) % 1 + 1) % 1, 0.09, back | 0b000100); }
     }
   },
 
@@ -188,11 +193,9 @@ const XMAS = {
 
   // Corona en las puertas que dan a la calle (cerradas), por fuera.
   wreathDoor(D, P, x, y, z) {
-    const w = D.g.world, d = BLOCKS[w.get(x, y, z)].door, e = (d.facing + 2) % 4;
-    const open = (f) => { const [dx, dz] = DIR_XZ[f]; for (let n = 1; n <= 3; n++) { const X = x + dx * n, Z = z + dz * n; if (BLOCKS[w.get(X, y, Z)].opaque) return 9; if (w.isLit(X, y, Z)) return n; } return 9; };
-    const a = open(e), b = open((e + 2) % 4), f = a <= b ? e : (e + 2) % 4;
-    if (Math.min(a, b) > 3 || BLOCKS[w.get(x + DIR_XZ[f][0], y, z + DIR_XZ[f][1])].solid) return;
-    const [dx, dz] = DIR_XZ[f], off = f === e ? 0.5 : DOOR_T - 0.5;   // (la hoja va pegada al lado e)
+    const s = D.doorSpot(x, y, z);
+    if (!s) return;
+    const { dx, dz, off } = s;
     D.light(P, x + dx, y, z + dz); P.at(x + 0.5, y, z + 0.5);
     this.wreath(P, [dx * off, 0.42, dz * off], [dz, 0, -dx], [dx, 0, dz]);
   },
@@ -213,6 +216,53 @@ const XMAS = {
     P.bar(at(0.16, 1.25, 0.33), at(0.16, 0.88, 0.37), 0.05, this.red);
   },
 
+  // Dentro de los edificios: guirnaldas de abeto con luces donde la pared llega al techo, estrellas y bolas que cuelgan,
+  // coronas y calcetines a la altura de los ojos, regalos junto a las paredes y un arbolito en algunos rincones.
+  inside(D, P, x, top, z) {
+    return D.rooms(P, x, top, z, (y, R) => {
+      const h = D.hash(x * 3, y, z * 3);
+      for (const d of R.walls) {
+        const at = R.at(d), [dx, dz] = DIR_XZ[d], r = D.hash(x * 4 + d, y, z);
+        P.at(x, y, z);
+        if (R.ceil) {
+          const v = (u) => 0.9 - 0.2 * Math.sin(u * Math.PI);
+          for (let i = 0; i < 4; i++) { P.bar(at(i / 4, v(i / 4), 0.07), at((i + 1) / 4, v((i + 1) / 4), 0.07), 0.05, i % 2 ? this.green : [0.14, 0.45, 0.19], 0, 0b110000); }
+          for (let i = 0; i < 3; i++) { const u = (i + 0.5) / 3, n = (dx ? z : x) * 3 + i; P.bulb(at(u, v(u) - 0.07, 0.13), this.colors[((n % 5) + 5) % 5], (((n * 0.37) % 1) + 1) % 1, 0.08); }
+        }
+        if (R.eye && r < 0.1) this.wreath(P, at(0.5, 0.5, 0), [dz, 0, -dx], [-dx, 0, -dz]);
+        else if (R.eye && r < 0.24) {
+          const c = [this.red, this.green, [0.2, 0.35, 0.8]][(r * 300 | 0) % 3], m = P.facing((d + 2) % 4), g = (q, k) => P.box(q, k, 0, m);
+          P.at(x + 0.5 + dx * 0.5, y, z + 0.5 + dz * 0.5);   // (un calcetín)
+          g([-0.12, 0.1, 0.02, 0.1, 0.5, 0.14], c); g([-0.12, 0.02, 0.02, 0.24, 0.2, 0.14], c); g([-0.15, 0.5, 0.01, 0.13, 0.62, 0.16], this.white); g([0.18, 0.02, 0.015, 0.27, 0.14, 0.145], this.white);
+        }
+      }
+      P.at(x + 0.5, y, z + 0.5);
+      if (R.ceil && !R.walls.length && h < 0.12) {
+        const l = 0.3 + 2 * h;
+        P.bar([0, 1 - l, 0], [0, 1, 0], 0.008, this.gold);
+        if (h < 0.05) for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * Math.PI * 0.4; P.bar([0, 1 - l, 0], [Math.cos(a) * 0.2, 1 - l + Math.sin(a) * 0.2, 0], 0.03, [1, 0.85, 0.3], 1); }
+        else { P.cube([0, 1 - l - 0.08, 0], 0.17, [this.red, this.gold, this.white][(h * 500 | 0) % 3]); P.cube([0, 1 - l + 0.02, 0], 0.06, this.gold); }
+      }
+      if (!R.floor || R.door) return;
+      if (R.corner && R.tall && h < 0.4) this.smallTree(P, h);
+      else if (R.walls.length && h < 0.2) for (let i = 0; i < 1 + (h * 100 | 0) % 2; i++) {
+        const s = 0.13 + 0.4 * h, q = i ? -0.22 : 0.18, H = 0.2 + 0.6 * h, c = [this.red, [0.12, 0.45, 0.2], [0.2, 0.35, 0.8], [0.55, 0.2, 0.6]][((h * 200 | 0) + i) % 4];
+        P.box([q - s, 0, -q - s, q + s, H, -q + s], c); P.box([q - s - 0.01, 0, -q - 0.035, q + s + 0.01, H + 0.012, -q + 0.035], this.gold); P.box([q - 0.035, 0, -q - s - 0.01, q + 0.035, H + 0.016, -q + s + 0.01], this.gold);
+      }
+    });
+  },
+
+  // Un arbolito de casa, de menos de dos bloques, con sus luces, su estrella y dos regalos.
+  smallTree(P, h) {
+    P.box([-0.16, 0, -0.16, 0.16, 0.22, 0.16], this.red); P.box([-0.05, 0.22, -0.05, 0.05, 0.35, 0.05], this.brown);
+    for (let i = 0; i < 5; i++) {
+      const r = 0.43 - i * 0.08, y = 0.35 + i * 0.25;
+      P.box([-r, y, -r, r, y + 0.26, r], i % 2 ? this.green : [0.12, 0.41, 0.17]);
+      for (let k = 0; k < 4; k++) { const [a, b] = DIR_XZ[k], t = (((i * 3 + k * 5) * 0.31 + h) % 1 - 0.5) * r * 1.3; P.bulb([a * (r + 0.02) + b * t, y + 0.12, b * (r + 0.02) + a * t], this.colors[(i + k) % 5], (i * 0.23 + k * 0.31) % 1, 0.07); }
+    }
+    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * Math.PI * 0.4; for (const q of [0, 1]) P.bar([0, 1.74, 0], q ? [0, 1.74 + Math.sin(a) * 0.15, Math.cos(a) * 0.15] : [Math.cos(a) * 0.15, 1.74 + Math.sin(a) * 0.15, 0], 0.025, [1, 0.85, 0.3], 1); }
+  },
+
   // Gorro de Papá Noel.
   hat(P) {
     P.box([-0.26, -0.05, -0.26, 0.26, 0.07, 0.26], this.white); P.box([-0.22, 0.07, -0.22, 0.22, 0.2, 0.22], this.red);
@@ -224,7 +274,7 @@ const XMAS = {
     if (/^(tranvia|automotor|coche|cerrado)$/.test(kind)) for (const s of [-1, 1]) {
       const n = Math.round((S.L - 1) / 0.42), X = s * (S.W / 2 + 0.09), Z = (i) => -(S.L - 1) / 2 + (S.L - 1) * i / n;
       for (let i = 0; i < n; i++) P.bar([X, 2.98 - (i % 2) * 0.07, Z(i)], [X, 2.98 - ((i + 1) % 2) * 0.07, Z(i + 1)], 0.012, this.dark);
-      for (let i = 0; i <= n; i++) P.bulb([X, 2.92 - (i % 2) * 0.07, Z(i)], this.colors[i % 5], (i * 0.37) % 1);
+      for (let i = 0; i <= n; i++) P.bulb([X, 2.92 - (i % 2) * 0.07, Z(i)], this.colors[i % this.colors.length], (i * 0.37) % 1);
     }
     if (!S.force) return;
     const y = kind === 'vapor' ? 1.95 : 1.5;
@@ -335,6 +385,16 @@ class Decor {
     return [0.05, 0.3, 0.5, 0.7, 0.95].every((t) => h(t) > 0.1) ? h : null;
   }
 
+  // La puerta cerrada cuya mitad de arriba está en (x, y, z), si da a la calle: el lado de fuera (f; dx, dz) y a qué distancia
+  // del centro de la celda queda por ahí la hoja (off). null si no da a la calle.
+  doorSpot(x, y, z) {
+    const w = this.g.world, d = BLOCKS[w.get(x, y, z)].door, e = (d.facing + 2) % 4;
+    const open = (f) => { const [dx, dz] = DIR_XZ[f]; for (let n = 1; n <= 3; n++) { const X = x + dx * n, Z = z + dz * n; if (BLOCKS[w.get(X, y, Z)].opaque) return 9; if (w.isLit(X, y, Z)) return n; } return 9; };
+    const a = open(e), b = open((e + 2) % 4), f = a <= b ? e : (e + 2) % 4, [dx, dz] = DIR_XZ[f];
+    if (Math.min(a, b) > 3 || BLOCKS[w.get(x + dx, y, z + dz)].solid) return null;
+    return { f, dx, dz, off: f === e ? 0.5 : DOOR_T - 0.5 };   // (la hoja va pegada al lado e)
+  }
+
   // ¿Hay algo construido a menos de r bloques? (Por zonas de 4 x 4, que se recuerdan.)
   nearBuilt(x, z, r) {
     const key = (x >> 2) + ',' + (z >> 2) + ',' + r;
@@ -357,12 +417,33 @@ class Decor {
   // La luz de los adornos que se pongan ahora: la de la celda (x, y, z).
   light(P, x, y, z) { const w = this.g.world; P.sky = w.isLit(x, y, z) ? 1 : SHADOW; const l = w.lightAt(x, y, z); P.block = l ? BLOCK_BRIGHT[l] : 0; }
 
+  // Recorre por dentro la columna (x, z) de un edificio, de lo más alto (top) hasta el suelo, y llama a fn(y, R) en cada celda
+  // libre que no ve el cielo: R.walls (los lados con pared maciza), ceil y floor (techo y suelo macizos), eye (a la altura de
+  // los ojos), corner (rincón), tall (caben dos bloques), door (hay una puerta al lado) y at(d) (de un punto de la pared d,
+  // (u a lo ancho, v a lo alto, o hacia dentro), a la celda). true si ha puesto algo.
+  rooms(P, x, top, z, fn) {
+    const w = this.g.world, full = (a, b, c) => BLOCKS[w.get(a, b, c)].opaque, free = (b) => w.get(x, b, z) === B.AIR, n = P.idx.length;
+    if (P.pos.length > 900000) return false;   // (un rascacielos: hasta aquí)
+    const at = (d) => { const [dx, dz] = DIR_XZ[d]; return (u, v, o = 0.05) => [dx ? (dx > 0 ? 1 - o : o) : u, v, dz ? (dz > 0 ? 1 - o : o) : u]; };
+    for (let y = top - 1; y > 0 && y > top - 64; y--) {
+      const id = w.get(x, y, z);
+      if (this.kinds[id] === DK.GROUND) break;
+      if (id !== B.AIR || w.isLit(x, y, z)) continue;
+      const walls = [0, 1, 2, 3].filter((d) => full(x + DIR_XZ[d][0], y, z + DIR_XZ[d][1])), floor = full(x, y - 1, z);
+      this.light(P, x, y, z); P.at(x, y, z);
+      fn(y, { walls, floor, at, ceil: full(x, y + 1, z), eye: !floor && free(y - 1) && full(x, y - 2, z), tall: free(y + 1),
+        corner: walls.some((d) => walls.includes((d + 1) % 4)), door: DIR_XZ.some(([a, b]) => BLOCKS[w.get(x + a, y, z + b)].door) });
+    }
+    return P.idx.length > n;
+  }
+
   // ---------- Los cuadros ----------
   drop(key) { const t = this.tiles.get(key); if (t && t.mesh) { this.g.scene.remove(t.mesh); this.free(t.mesh); } this.tiles.delete(key); }
   free(m) { m.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
 
   // Quita todos los adornos (los cuadros, los gorros, los de los trenes y el trineo).
   clear() {
+    if (this.on && this.on.stop) this.on.stop(this);
     for (const k of [...this.tiles.keys()]) this.drop(k);
     for (const [host, m] of this.extra) host.remove(m);
     for (const m of new Set(this.shared ? this.shared.values() : [])) this.free(m);
@@ -431,16 +512,17 @@ class Decor {
       if (k >= 1) { g.scene.remove(s.mesh); this.free(s.mesh); this.sleigh = null; this.skyT = S.every * (0.7 + 0.6 * Math.random()); return; }
       const u = (k - 0.5) * 260, C = Math.cos(s.a), D = Math.sin(s.a);
       s.mesh.position.set(s.x + C * u - D * 45, s.y + Math.sin(k * Math.PI) * 14 + Math.sin(s.t * 1.6) * 1.2, s.z + D * u + C * 45);
-      if (S.sound && (s.bell -= dt) <= 0) { s.bell = 0.42; const v = Math.max(0, 1 - s.mesh.position.distanceTo(p) / 130); if (v > 0) Sound[S.sound](v); }
+      if (S.spin) s.mesh.rotation.y += S.spin * dt;
+      if (S.sound && (s.bell -= dt) <= 0) { s.bell = S.beat || 0.42; const v = Math.max(0, 1 - s.mesh.position.distanceTo(p) / 130); if (v > 0) Sound[S.sound](v); }
       return;
     }
-    if (night < 0.7 || !g.playing || g.sleigh.on) return;
+    if ((night < 0.7 && !S.day) || !g.playing || g.sleigh.on) return;
     if (this.skyT === null || this.skyT === undefined) this.skyT = S.first;
     if ((this.skyT -= dt) > 0) return;
     const P = new DecorPad(); S.build(P);
     const mesh = P.mesh(this), a = Math.random() * Math.PI * 2;
     mesh.material = this.skyMat; mesh.children.forEach((q) => { q.material = this.skyGlow; });
-    mesh.scale.setScalar(1.5); mesh.rotation.y = -a - Math.PI / 2;
+    mesh.scale.setScalar(S.scale || 1.5); mesh.rotation.y = -a - Math.PI / 2;
     this.sleigh = { mesh, a, t: 0, x: p.x, y: Math.max(p.y, g.world.sy * 0.5) + 34, z: p.z, bell: 0 };
     g.scene.add(mesh); this.updateSky(0, 1);
   }
@@ -467,5 +549,7 @@ class Decor {
     for (const [k, t] of this.dirty) this.dirty.set(k, t - dt);
     this.work(performance.now() + DECOR_CFG.budget);
     this.updateSky(dt, night);
+    if (M.tick && g.playing) M.tick(this, dt);
+    if (M.drift && g.playing && CONFIG.graphics.particles && !g.captureStill) M.drift(this, dt);
   }
 }

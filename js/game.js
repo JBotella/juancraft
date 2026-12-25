@@ -379,7 +379,7 @@ class Game {
     this.boats = new Boats(this);     // barcas (boats.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
-    this.decor = new Decor(this);         // modos de decoración: Navidad (decor.js)
+    this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.sleigh = new Sleigh(this);       // trineo de Papá Noel (sleigh.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
@@ -5585,7 +5585,10 @@ class Game {
       .lerp(C_STORM, storm * 0.7).lerp(C_FLASH, flash * 0.75);
     const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.78, 0.6), Math.max(sunset * 0.4, fixedGold * 0.75))
       .lerp(new THREE.Color(0.72, 0.8, 1), (1 - day) * (1 - fixedGold));
-    return { t, sunAngle: a, fog: this.weather ? this.weather.fogLevel || 0 : 0, daylight: bright, starAlpha: (1 - smoothstep(-0.3, 0.1, sunH)) * (1 - rain), skyColor, light: tint.multiplyScalar(bright), rain };
+    const st = { t, sunAngle: a, fog: this.weather ? this.weather.fogLevel || 0 : 0, daylight: bright, starAlpha: (1 - smoothstep(-0.3, 0.1, sunH)) * (1 - rain), skyColor, light: tint.multiplyScalar(bright), rain };
+    const M = Decor.mode(this.time);
+    if (M && M.air) M.air(st);   // (algunos modos de decoración cambian el aire: decor.js)
+    return st;
   }
 
   cycleTimeMode() {
@@ -5608,7 +5611,7 @@ class Game {
     this.updateSeasonButton();
     this.toast('Estación: ' + SEASON_NAMES[this.time.season] + (this.time.season === 'auto' ? ' (ahora, ' + SEASON_NAMES[Seasons.current(this.time)].toLowerCase() + ')' : ''));
   }
-  // Modo de decoración (decor.js): viste el mundo para una fiesta. En red, el del anfitrión.
+  // Modo de decoración (decor.js): viste el mundo entero. En red, el del anfitrión.
   cycleDecor() {
     if (this.net.isClient) { this.toast('La decoración la elige el anfitrión'); return; }
     const l = Object.keys(DECOR_MODES);
@@ -5686,6 +5689,7 @@ class Game {
     } else {
       fog.color.setHex(SKY_HEX); fog.near = this.fogNear * (1 - 0.6 * st.rain); fog.far = this.fogFar * (1 - 0.35 * st.rain);
       this.scene.background.setHex(SKY_HEX);
+      if (st.fogFar && st.fogFar < fog.far) { fog.far = st.fogFar; fog.near = Math.min(fog.near, st.fogFar * 0.15); }
       // Bruma al amanecer: más fuerte justo al salir el sol (t = 0) y se va en un rato.
       if (CONFIG.graphics.morningFog && this.time.mode === 'ciclo') {
         const t = st.t, d = t > 0.5 ? t - 1 : t; // distancia al amanecer (negativa = un poco antes)

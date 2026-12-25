@@ -1,5 +1,5 @@
 {
-  "renderDistance": "Lejana",
+  "renderDistance": "Total",
   "flySprintSpeed": 25,
   "instantBreak": true,
   "paintSameMaterial": "siempre",
@@ -9,7 +9,9 @@
   "treeInstant": true,
   "sound": 0.35,
   "resolution": 1.25,
+  "autoRes": "nitida",
   "dynamic": false,
   "lightLevel": "normal",
+  "mirror": false,
   "mobs": false
 }

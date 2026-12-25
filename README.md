@@ -139,6 +139,8 @@ js/mobs.js        animales
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
 js/decor.js       modos de decoración (Navidad)
+js/decor-halloween.js  modo Halloween
+js/decor-enves.js      modo Del Revés: el mundo visto por detrás
 js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos
 js/catenary.js    postes y cable de los tranvías
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización

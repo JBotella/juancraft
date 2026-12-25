@@ -532,6 +532,11 @@ const Sound = (() => {
     for (let i = 0; i < 4; i++) { const f = 3100 + Math.random() * 1500; sweep(f, f * 0.99, 0.12, 0.035 * v, 'triangle', i * 0.045 + Math.random() * 0.02); }
   }
 
+  // La bandada de la bruja (decor-halloween.js): chillidos cortos y un aleteo.
+  function bats(v) {
+    for (let i = 0; i < 3; i++) { const f = 2600 + Math.random() * 900; sweep(f, f * 0.7, 0.07, 0.05 * v, 'triangle', i * 0.11 + Math.random() * 0.05); }
+    for (let i = 0; i < 4; i++) burst({ type: 'bandpass', f: 500, q: 0.8 }, 0.05 * v, 0.07, 1, sfx, i * 0.09);
+  }
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -604,7 +609,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, sleighBells, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

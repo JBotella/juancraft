@@ -131,7 +131,7 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
-| F10 | **Modo de decoración:** ninguna → Navidad |
+| F10 | **Modo de decoración:** ninguna → Navidad → Halloween → Del Revés |
 | X | **Trineo de Papá Noel:** subir o bajar (solo con el modo Navidad; en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
@@ -2376,9 +2376,9 @@ lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la 
 
 ### Mods: modos de decoración (menú de pausa → *Mods...*, o tecla F10)
 
-Visten el mundo entero para una fiesta. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
+Visten el mundo entero. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
 vez); F10 pasa de uno a otro sin abrirla. **No cambian ni un bloque:** al quitar el modo, todo queda como estaba. El modo se
-guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). De momento hay uno:
+guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay tres:
 
 **Navidad**
 
@@ -2388,6 +2388,8 @@ guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él).
 - **Puertas** de la calle: una corona (con la puerta cerrada).
 - **Muñecos de nieve** de cuando en cuando, en lo llano y cerca de las casas. Se atraviesan.
 - **Tranvía y trenes:** bombillas bajo el techo de los coches y una corona delante.
+- **Dentro de los edificios**, en todos los pisos: guirnaldas con luces junto al techo, estrellas y bolas colgadas, coronas y
+  calcetines en las paredes, regalos y un arbolito en algunos rincones.
 - **Aldeanos y jugadores:** gorro de Papá Noel.
 - **De noche**, cada pocos minutos, un trineo con renos cruza el cielo. Se oyen los cascabeles.
 - **Es siempre invierno** mientras dura (nieve, estanques helados); la estación que tuvieras vuelve al quitarlo.
@@ -2411,6 +2413,36 @@ Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés 
 - **Los regalos** no son bloques: si caen desde alto abren un paracaídas, se quedan en el suelo cinco minutos (120 a la vez,
   como mucho) y se abren, con confeti, cuando se acerca un jugador a pie o un aldeano. No se guardan con el mundo.
 - **En red**, cualquiera puede ir en su trineo, también los invitados, y todos ven los trineos y los regalos de los demás.
+
+**Halloween**
+
+- **Puertas** de la calle: calabazas encendidas a cada lado, una sobre otra (donde quepan), y un murciélago en la hoja.
+- **Tejados y muros:** bombillas naranjas y moradas, calabazas y telarañas con arañas que cuelgan de un hilo.
+- **Árboles** junto a las casas: fantasmas de sábana colgados de las ramas.
+- **Césped** cerca de las casas: muchas calabazas, arañas grandes, lápidas (de alguna sale una mano) y monstruos
+  quietos: espantapájaros, esqueletos, momias y un bicho peludo de un solo ojo. Son adornos: no atacan y se atraviesan.
+- **Murciélagos** que revolotean a tu alrededor a cielo abierto, de día y de noche.
+- **Tranvía y trenes:** bombillas y una calabaza en el morro. **Aldeanos y jugadores:** sombrero de bruja.
+- **Dentro de los edificios**, en todos los pisos: luces junto al techo, telarañas en los rincones, arañas, murciélagos y
+  fantasmas colgados, ojos en las paredes, calabazas por el suelo y, en algún rincón, un monstruo.
+- **De noche**, el cielo se vuelve morado, con neblina, y cada pocos minutos pasa una bruja en su escoba con sus murciélagos.
+- **Es siempre otoño** mientras dura.
+
+**Del Revés**
+
+Tu mismo mundo visto por detrás, como un tapiz del revés:
+
+- **Penumbra ocre** a cualquier hora (de noche, más oscura), sin sol ni estrellas; se ve hasta unos 65 bloques.
+- **Tormenta:** cada 7 a 21 segundos el cielo se descose en un desgarrón de luz ámbar, con su trueno. La luz
+  parpadea y se apaga poco a poco; mientras, la niebla se abre casi del todo y se ve lo lejano, siempre con algo de bruma. No cae en ningún sitio ni quema.
+- **Ceniza** flotando por todas partes, también bajo techo (con las partículas activadas).
+- **Dentro de los edificios**, en todos los pisos: cordones trenzados que trepan por las paredes y cruzan los techos, hebras que
+  cuelgan, nudos que brillan y costuras por el suelo. No estorban al andar.
+- **Costuras** que brillan serpenteando por el suelo, e hilachas que suben despacio a tu alrededor.
+- **Tejados y árboles** se deshilachan hacia arriba. Las **puertas** de la calle y el morro de los trenes están cosidos con aspas
+  (es solo el dibujo: las puertas se abren igual).
+- **Aldeanos y jugadores** llevan un dedal por sombrero.
+- **Es siempre otoño** mientras dura: hierba seca y hojas rojizas.
 
 Si construyes o derribas algo, los adornos cambian con ello. Se adorna hasta 96 bloques alrededor (o hasta donde se vea). Las
 bombillas brillan, pero no alumbran lo de alrededor. Para añadir otro modo: `DECOR_MODES`, en `js/decor.js`.
