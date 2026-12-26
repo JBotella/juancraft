@@ -5521,8 +5521,8 @@ class Game {
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
-      const far = this.sleigh.on ? Math.max(SLEIGH.view, CONFIG.view.thirdDistance) : CONFIG.view.thirdDistance;
-      if (this.sleigh.on) { const up = new THREE.Vector3(0, 1, 0), h = raycast(this.world, eye, up, SLEIGH.lift + 0.3); eye = eye.clone().addScaledVector(up, h ? Math.max(0, h.t - 0.3) : SLEIGH.lift); }
+      const far = this.sleigh.on ? Math.max(this.sleigh.S.view, CONFIG.view.thirdDistance) : CONFIG.view.thirdDistance;
+      if (this.sleigh.on) { const up = new THREE.Vector3(0, 1, 0), h = raycast(this.world, eye, up, this.sleigh.S.lift + 0.3); eye = eye.clone().addScaledVector(up, h ? Math.max(0, h.t - 0.3) : this.sleigh.S.lift); }
       const hit = raycast(this.world, eye, back, far);
       const d = hit ? Math.max(0.3, hit.t - 0.3) : far;
       this.camera.position.copy(eye).addScaledVector(back, d);
@@ -5533,7 +5533,9 @@ class Game {
     const held = BLOCKS[this.hotbar[this.slot]], U = this.lightUniforms;
     const lit = CONFIG.graphics.dynamicLights && held.light >= 8;
     U.uDynLight.value = lit ? held.light * 0.6 : 0;
-    if (lit) { U.uDynPos.value.copy(eye); const c = LIGHT_TINTS[held.lightColor || 0]; U.uDynTint.value.setRGB(c[0], c[1], c[2]); }
+    const lamp = this.sleigh.on && this.sleigh.craft && this.sleigh.craft.lamp;   // (los faros del submarino, por delante)
+    if (lamp) { const a = this.sleigh.on; U.uDynLight.value = lamp; U.uDynPos.value.set(a.x - Math.sin(a.yaw) * 5, a.y + 0.8, a.z - Math.cos(a.yaw) * 5); U.uDynTint.value.setRGB(1, 0.95, 0.75); }
+    else if (lit) { U.uDynPos.value.copy(eye); const c = LIGHT_TINTS[held.lightColor || 0]; U.uDynTint.value.setRGB(c[0], c[1], c[2]); }
   }
 
   updateHand(dt) {
@@ -5660,7 +5662,7 @@ class Game {
     const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
     this.winter.update(dt);
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
-    this.weather.boltColor = (Decor.mode(this.time) || {}).bolt;
+    const M = Decor.mode(this.time) || {}; this.weather.boltColor = M.bolt; this.weather.dry = !!M.dry;
     this.weather.update(dt, this.world, eye, st.daylight);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();

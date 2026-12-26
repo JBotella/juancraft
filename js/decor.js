@@ -13,10 +13,11 @@
 //    en invierno las hojas y el verde los árboles de hoja caduca), *tile(D, P, cx, cz) (los adornos de un cuadro, en la pizarra P),
 //    hat(P) (gorro de aldeanos y jugadores: origen, lo alto de la cabeza; -z, la cara), train(P, S, front) (los de un
 //    vehículo de trains.js), sky (algo que cruza el cielo: { build(P), every, first, time, sound, beat (cada cuánto suena), day
-//    (también de día), spin (gira sobre sí), scale (tamaño) }), ride (el nombre de lo que se conduce: de momento, el trineo de sleigh.js),
+//    (también de día), spin (gira sobre sí), scale (tamaño) }), ride (el nombre de lo que se conduce: el trineo de sleigh.js o,
+//    con craft, otra cosa: SUBMARINE, en decor-mar.js), dry (true: ni lluvia ni nieve ni pájaros),
 //    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
 //    haga falta en cada fotograma), ground (true: sus adornos siguen el suelo, también la piedra), bolt (color de los rayos de la lluvia) y stop(D) (recogerlo al quitar el modo).
-//  Halloween y Del Revés van en su archivo: decor-halloween.js y decor-enves.js.
+//  Halloween, Del Revés y Bajo el mar van en su archivo: decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
 // =====================================================================
 
 const DECOR_CFG = {
@@ -30,7 +31,7 @@ const DECOR_CFG = {
 
 // ---------- La pizarra: cajas de colores ----------
 class DecorPad {
-  constructor() { this.pos = []; this.col = []; this.lit = []; this.idx = []; this.gp = []; this.gc = []; this.sky = 1; this.block = 0; this.at(0, 0, 0); }
+  constructor() { this.pos = []; this.col = []; this.lit = []; this.idx = []; this.gp = []; this.gc = []; this.sky = 1; this.block = 0; this.swy = []; this.sway = 0; this.swayY = 0; this.at(0, 0, 0); }
   at(x, y, z) { this.o = [x, y, z]; return this; }
   // Una caja [x0, y0, z0, x1, y1, z1] de un color [r, g, b]. blink: 0, le da la luz que haya; más de 0, brilla sola y, si pasa
   // de 1, parpadea (la parte decimal: a qué compás). m: girada, tres ejes y un centro (a: x, y, z; c).
@@ -44,6 +45,8 @@ class DecorPad {
         const p = [0, 0, 0]; p[a] = b[f & 1 ? a : a + 3]; p[u] = b[i ? u + 3 : u]; p[v] = b[j ? v + 3 : v];
         const q = m ? [0, 1, 2].map((e) => m.x[e] * p[0] + m.y[e] * p[1] + m.z[e] * p[2] + m.c[e]) : p;
         this.pos.push(q[0] + o[0], q[1] + o[1], q[2] + o[2]); this.col.push(c[0] * k, c[1] * k, c[2] * k); this.lit.push(this.sky, this.block, blink);
+        // (sway: lo que se mece por cada bloque que se aleja de la altura swayY; como mucho, medio bloque)
+        this.swy.push(this.sway ? Math.min(0.5, Math.abs(q[1] + o[1] - this.swayY) * this.sway) : 0);
       }
       this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     }
@@ -69,7 +72,7 @@ class DecorPad {
   mesh(D) {
     if (!this.idx.length) return null;
     const g = new THREE.BufferGeometry(), F = (n, l, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(l, s));
-    F('position', this.pos, 3); F('color', this.col, 3); F('decLit', this.lit, 3); g.setIndex(this.idx); g.computeBoundingSphere();
+    F('position', this.pos, 3); F('color', this.col, 3); F('decLit', this.lit, 3); if (this.swy.some((v) => v)) F('decSway', this.swy, 1); g.setIndex(this.idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, D.mat);
     if (this.gp.length) {
       const h = new THREE.BufferGeometry();
@@ -329,8 +332,8 @@ class Decor {
     const patch = (glow) => (sh) => {
       sh.uniforms.uSkyLight = U.uSkyLight; sh.uniforms.uTime = U.uTime; sh.uniforms.uGlowK = this.glowK;
       const beat = 'float decBeat(float p) { return p > 1.0 ? 0.45 + 0.55 * smoothstep(-0.5, 0.5, sin(uTime * 2.2 + fract(p) * 6.2832)) : 1.0; }\n';
-      sh.vertexShader = 'uniform vec3 uSkyLight;\nuniform float uTime;\nuniform float uGlowK;\n' + (glow ? 'attribute vec4 decGlow;\nvarying vec3 vGlow;\n' : 'attribute vec3 decLit;\nvarying vec3 vLit;\n') + beat
-        + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (glow ? '  vGlow = decGlow.rgb * decBeat(decGlow.a) * uGlowK;' : '  vLit = decLit.z > 0.0 ? vec3(decBeat(decLit.z)) : max(max(uSkyLight * decLit.x, vec3(decLit.y)), vec3(0.03));'));
+      sh.vertexShader = 'uniform vec3 uSkyLight;\nuniform float uTime;\nuniform float uGlowK;\n' + (glow ? 'attribute vec4 decGlow;\nvarying vec3 vGlow;\n' : 'attribute vec3 decLit;\nattribute float decSway;\nvarying vec3 vLit;\n') + beat
+        + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (glow ? '  vGlow = decGlow.rgb * decBeat(decGlow.a) * uGlowK;' : '  transformed.xz += decSway * vec2(sin(uTime * 1.1 + position.x * 0.35 + position.y * 0.5), cos(uTime * 0.9 + position.z * 0.35 + position.y * 0.4));\n  vLit = decLit.z > 0.0 ? vec3(decBeat(decLit.z)) : max(max(uSkyLight * decLit.x, vec3(decLit.y)), vec3(0.03));'));
       sh.fragmentShader = (glow ? 'varying vec3 vGlow;\n' : 'varying vec3 vLit;\n') + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (glow ? '  diffuseColor.rgb *= vGlow;' : '  diffuseColor.rgb *= vLit;'));
     };
     this.glowK = { value: 0.5 };
@@ -516,7 +519,7 @@ class Decor {
       if (S.sound && (s.bell -= dt) <= 0) { s.bell = S.beat || 0.42; const v = Math.max(0, 1 - s.mesh.position.distanceTo(p) / 130); if (v > 0) Sound[S.sound](v); }
       return;
     }
-    if ((night < 0.7 && !S.day) || !g.playing || g.sleigh.on) return;
+    if ((night < 0.7 && !S.day) || !g.playing || (g.sleigh.on && !this.on.craft)) return;
     if (this.skyT === null || this.skyT === undefined) this.skyT = S.first;
     if ((this.skyT -= dt) > 0) return;
     const P = new DecorPad(); S.build(P);

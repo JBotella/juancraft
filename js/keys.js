@@ -41,7 +41,7 @@ const KEY_ACTIONS = [
   { id: 'time', label: 'Hora: automática, día o noche', code: 'KeyN' },
   { id: 'season', label: 'Estación del año', code: 'F8' },
   { id: 'decor', label: 'Modo de decoración (Navidad, Halloween, Del Revés)', code: 'F10' },
-  { id: 'sleigh', label: 'Trineo de Papá Noel (con el modo Navidad): subir o bajar', code: 'KeyX' },
+  { id: 'sleigh', label: 'Trineo (modo Navidad) o submarino (Bajo el mar): subir o bajar', code: 'KeyX' },
   { id: 'weather', label: 'Clima', code: 'KeyY' },
   { id: 'liquids', label: 'Agua y lava', code: 'KeyJ' },
   { id: 'collapse', label: 'Derrumbes realistas', code: 'KeyK' },

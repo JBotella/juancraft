@@ -7,10 +7,12 @@
 //  Los regalos no son bloques: caen (con paracaídas, si es desde alto), se quedan un rato en el suelo y se abren al
 //  acercarse un jugador o un aldeano. No se guardan. En red: el trineo va con la posición de cada jugador (net.js: tr) y
 //  cada regalo se manda al lanzarlo ('gf'); de ahí en adelante, lo mueve cada uno en su ordenador.
+//  Otros modos conducen otra cosa con lo mismo (vuelo, choques, red): su craft dice medidas (cfg), modelos, textos y lo que
+//  lanza. El submarino: SUBMARINE, en decor-mar.js.
 // =====================================================================
 
 const SLEIGH = {
-  speed: 18, fast: 30, back: 4, climb: 10, turn: 1.5,   // bloques por segundo (y radianes)
+  speed: 18, fast: 30, back: 4, climb: 10, turn: 1.5, drag: 0.7,   // bloques por segundo (y radianes)
   half: 0.92, tall: 2.6,       // la caja con la que choca (los renos no chocan: tiran hacia arriba al ver algo delante)
   seat: 0.53,                  // de los patines a los pies del que va sentado
   pivot: [0, 1.1, 1],          // el asiento, en el modelo: gira alrededor de él
@@ -22,14 +24,21 @@ const SLEIGH = {
 const GIFT_TOYS = ['un tranvía de juguete', 'una peonza', 'un oso de peluche', 'una bufanda', 'un tambor', 'un puzle', 'una cometa', 'unos patines', 'una bola de nieve', 'carbón... dulce', 'un barco de vela', 'unos calcetines'];
 
 class Sleigh {
-  constructor(game) { this.g = game; this.on = null; this.gifts = []; this.others = new Map(); this.cool = 0; this.thrown = 0; }
+  constructor(game) { this.g = game; this.on = null; this.gifts = []; this.others = new Map(); this.cool = 0; this.thrown = 0; this.craft = null; }
 
-  // ¿Lo tiene el modo de ahora?
-  get available() { const M = Decor.mode(this.g.time); return !!(M && M.ride); }
+  // Las medidas de lo que se conduce.
+  get S() { return this.craft ? this.craft.cfg : SLEIGH; }
+  // Lo que se conduce en el modo de ahora (this.craft; null, el trineo). Si ha cambiado, recoge lo de antes. ¿Hay algo?
+  sync() {
+    const M = Decor.mode(this.g.time), c = M && M.ride ? M.craft || null : undefined;
+    if (c !== this.was) { if (this.on || this.shared) this.clear(); this.craft = c || null; this.was = c; }
+    return c !== undefined;
+  }
 
   // ---------- Modelos (compartidos) ----------
   get models() {
     if (this.shared) return this.shared;
+    if (this.craft) return (this.shared = this.craft.models(this.g.decor));
     const D = this.g.decor, X = XMAS, lit = (P) => { P.sky = 1; P.block = 0.45; return P; };   // (el farol del trineo: de noche se ve)
     const sled = [0, 1].map((flip) => { const P = lit(new DecorPad()).at(...SLEIGH.pivot.map((v) => -v)); X.sleigh(P, { glow: 0, pairs: 3, santa: false, flip }); return P.mesh(D); });
     const gift = [[X.red, X.gold], [[0.12, 0.5, 0.22], X.red], [[0.2, 0.38, 0.9], X.white], [X.white, X.red], [[0.6, 0.22, 0.68], X.gold]].map(([c, t]) => {
@@ -53,6 +62,7 @@ class Sleigh {
   }
   // Galope y cascabeles, según lo deprisa que vaya (v).
   gallop(s, dt, v) {
+    if (this.craft) { this.craft.run(this, s, dt, v); return; }
     s.gait += dt * (v > 0.6 ? Math.min(8, 2 + v * 0.3) : 0);
     const k = Math.floor(s.gait) % 2; s.f[0].visible = !k; s.f[1].visible = !!k;
     if (v > 0.6 && (s.bell -= dt) <= 0) { s.bell = 0.42; const d = s === this.on ? 0.45 : Math.max(0, 1 - s.mesh.position.distanceTo(this.g.player.pos) / 70); if (d > 0) Sound.sleighBells(d); }
@@ -64,19 +74,20 @@ class Sleigh {
   mount() {
     const g = this.g, p = g.player, w = g.world;
     if (this.on || !w) return false;
-    if (!this.available) { g.toast('El trineo sale con el modo Navidad (menú de pausa → Mods)'); return false; }
+    if (!this.sync()) { g.toast('El trineo sale con el modo Navidad y el submarino, con Bajo el mar (menú de pausa → Mods)'); return false; }
+    const C = this.craft;
     if (g.boats.busy || g.carts.riding || g.siege.on) { g.toast('Bájate antes de donde vas'); return false; }
-    if (!w.isLit(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z))) { g.toast('El trineo necesita cielo abierto: sal de debajo del techo'); return false; }
+    if (!C && !w.isLit(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z))) { g.toast('El trineo necesita cielo abierto: sal de debajo del techo'); return false; }
     // Donde estás o, si no cabe, más arriba.
     let y = p.pos.y;
-    while (this.hits(p.pos.x, y, p.pos.z)) if ((y += 0.5) > p.pos.y + 60) { g.toast('Aquí no cabe el trineo'); return false; }
+    while (this.hits(p.pos.x, y, p.pos.z)) if ((y += 0.5) > p.pos.y + 60) { g.toast('Aquí no cabe el ' + (C ? C.name : 'trineo')); return false; }
     if (g.seat) g.seat = null;
-    g.decor.dropSky();   // (el que cruzaba el cielo es este)
+    if (!C) g.decor.dropSky();   // (el que cruzaba el cielo es este)
     this.on = Object.assign(this.build(), { x: p.pos.x, y, z: p.pos.z, yaw: p.yaw, v: 0, vy: 0, tilt: 0, roll: 0, down: 0, view: g.viewMode });
     g.viewMode = 1; p.flying = false; g.breaking = null; g.showCrack(null);
     this.thrown = 0; this.shown = '';
     this.place();
-    g.toast('En el trineo: W y S avanzar y frenar, A y D girar, Espacio y Mayús subir y bajar. Clic: lanzar regalos. ' + Keys.name('sleigh') + ' para bajarte');
+    g.toast((C ? C.help : 'En el trineo: W y S avanzar y frenar, A y D girar, Espacio y Mayús subir y bajar. Clic: lanzar regalos. ') + Keys.name('sleigh') + ' para bajarte');
     g.carts.showSpeed(true);
     return true;
   }
@@ -102,27 +113,27 @@ class Sleigh {
   clear() {
     if (this.on) this.leave();
     this.reset();
-    if (this.shared) { for (const m of [...this.shared.sled, ...this.shared.gift, this.shared.chute]) this.g.decor.free(m); this.shared = null; }
+    if (this.shared) { for (const m of [...this.shared.sled, ...this.shared.gift, this.shared.chute]) if (m) this.g.decor.free(m); this.shared = null; }
   }
 
   // ---------- Volar ----------
-  hits(x, y, z, h = SLEIGH.half) { return this.g.player.collides(this.g.world, x - h, y, z - h, x + h, y + SLEIGH.tall, z + h); }
+  hits(x, y, z, h = this.S.half) { return this.g.player.collides(this.g.world, x - h, y, z - h, x + h, y + this.S.tall, z + h); }
   water(x, y, z) { return !!BLOCKS[this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))].liquid; }
 
   // Cada fotograma, en vez de mover al jugador (Game.frame).
   drive(dt, ctl) {
-    const a = this.on, S = SLEIGH, g = this.g, p = g.player;
+    const a = this.on, S = this.S, g = this.g, p = g.player, wet = !this.craft;   // (wet: el agua lo para)
     // (Si algo ha llevado al jugador a otro sitio, el trineo va detrás.)
     if (Math.hypot(p.pos.x - a.x, p.pos.y - a.y - S.seat, p.pos.z - a.z) > 3) { a.x = p.pos.x; a.y = p.pos.y; a.z = p.pos.z; a.v = a.vy = 0; for (let i = 0; i < 120 && this.hits(a.x, a.y, a.z); i++) a.y += 0.5; }
     p.sprinting = !!ctl.sprint && !!ctl.forward;
     const turn = ((ctl.left ? 1 : 0) - (ctl.right ? 1 : 0)) * S.turn * dt;
     a.yaw += turn; p.yaw += turn;
     const want = ctl.forward ? (p.sprinting ? S.fast : S.speed) : ctl.back ? -S.back : 0;
-    a.v += (want - a.v) * (1 - Math.exp(-dt * (ctl.back && a.v > 0 ? 2.5 : ctl.forward ? 1 : 0.7)));
+    a.v += (want - a.v) * (1 - Math.exp(-dt * (ctl.back && a.v > 0 ? 2.5 : ctl.forward ? 1 : S.drag)));
     let up = ((ctl.jump ? 1 : 0) - (ctl.sneak ? 1 : 0)) * S.climb;
     // Algo delante de los renos: tiran hacia arriba y, si está ya encima, aflojan.
     const dx = -Math.sin(a.yaw), dz = -Math.cos(a.yaw);
-    if (a.v > 1) for (const d of [3, 6, 9, 9 + a.v * 0.4]) if (this.hits(a.x + dx * d, a.y + 0.1, a.z + dz * d, 0.6)) { up = S.climb; if (d <= 9) a.v = Math.min(a.v, 1 + d); break; }
+    if (wet && a.v > 1) for (const d of [3, 6, 9, 9 + a.v * 0.4]) if (this.hits(a.x + dx * d, a.y + 0.1, a.z + dz * d, 0.6)) { up = S.climb; if (d <= 9) a.v = Math.min(a.v, 1 + d); break; }
     a.vy += (up - a.vy) * (1 - Math.exp(-dt * 5));
     if (a.y > g.world.sy + 60 && a.vy > 0) a.vy = 0;
     // Mover, por partes y eje a eje: lo que choca se para.
@@ -130,7 +141,7 @@ class Sleigh {
     let floor = false;
     for (let i = 0; i < n; i++) {
       let y = a.y + a.vy * t;
-      if (this.hits(a.x, y, a.z) || (a.vy < 0 && this.water(a.x, y, a.z))) { floor = a.vy < 0; let lo = a.y, hi = y; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (this.hits(a.x, m, a.z) || (floor && this.water(a.x, m, a.z))) hi = m; else lo = m; } y = lo; a.vy = 0; }
+      if (this.hits(a.x, y, a.z) || (wet && a.vy < 0 && this.water(a.x, y, a.z))) { floor = a.vy < 0; let lo = a.y, hi = y; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (this.hits(a.x, m, a.z) || (wet && floor && this.water(a.x, m, a.z))) hi = m; else lo = m; } y = lo; a.vy = 0; }
       a.y = y;
       const x = a.x + dx * a.v * t, z = a.z + dz * a.v * t;
       if (!this.hits(x, a.y, a.z)) a.x = x;
@@ -150,33 +161,34 @@ class Sleigh {
 
   place() {
     const a = this.on, p = this.g.player;
-    a.mesh.position.set(a.x, a.y + SLEIGH.pivot[1], a.z); a.mesh.rotation.set(a.tilt, a.yaw, a.roll);
-    p.pos.set(a.x, a.y + SLEIGH.seat, a.z); p.vel.set(0, 0, 0); p.onGround = false; p.flying = false; p.sneaking = false;
+    a.mesh.position.set(a.x, a.y + this.S.pivot[1], a.z); a.mesh.rotation.set(a.tilt, a.yaw, a.roll);
+    p.pos.set(a.x, a.y + this.S.seat, a.z); p.vel.set(0, 0, 0); p.onGround = false; p.flying = false; p.sneaking = false;
   }
 
   hud() {
     const el = document.getElementById('cartSpeed'), kmh = Math.round(Math.abs(this.on.v) * 3.6), key = kmh + ',' + this.thrown;
     if (!el || key === this.shown) return;
     this.shown = key;
-    el.firstChild.textContent = kmh; el.querySelector('i').style.width = Math.min(100, Math.abs(this.on.v) / SLEIGH.fast * 100) + '%'; el.classList.remove('squeal');
-    el.querySelector('.extra').textContent = 'Regalos: ' + this.thrown + ' (clic: lanzar)';
+    el.firstChild.textContent = kmh; el.querySelector('i').style.width = Math.min(100, Math.abs(this.on.v) / this.S.fast * 100) + '%'; el.classList.remove('squeal');
+    el.querySelector('.extra').textContent = this.craft ? this.craft.count(this.thrown) : 'Regalos: ' + this.thrown + ' (clic: lanzar)';
     this.g.carts.shownExtra = null;
   }
 
   // ---------- Regalos ----------
   // Lanza uno hacia donde se mira (con lo que ya lleva el trineo).
   throwGift() {
-    const a = this.on, g = this.g, d = g.lastDir || { x: 0, y: 0, z: -1 }, S = SLEIGH, e = g.player.eye, r = (v) => +v.toFixed(2);
+    const a = this.on, g = this.g, d = g.lastDir || { x: 0, y: 0, z: -1 }, S = this.S, e = g.player.eye, r = (v) => +v.toFixed(2);
     if (!a || this.cool > 0) return;
     this.cool = S.every;
     const near = [e.x + d.x * 0.8, e.y - 0.3, e.z + d.z * 0.8], at = this.solid(...near) ? [e.x, e.y - 0.3, e.z] : near;
-    const ev = { t: 'gf', x: r(at[0]), y: r(at[1]), z: r(at[2]), vx: r(-Math.sin(a.yaw) * a.v + d.x * S.throwV), vy: r(a.vy * 0.5 + d.y * S.throwV + 2), vz: r(-Math.cos(a.yaw) * a.v + d.z * S.throwV), k: Math.floor(Math.random() * 5) };
+    const ev = this.craft ? this.craft.shoot(this) : { t: 'gf', x: r(at[0]), y: r(at[1]), z: r(at[2]), vx: r(-Math.sin(a.yaw) * a.v + d.x * S.throwV), vy: r(a.vy * 0.5 + d.y * S.throwV + 2), vz: r(-Math.cos(a.yaw) * a.v + d.z * S.throwV), k: Math.floor(Math.random() * 5) };
     this.add(ev); this.thrown++; g.swingT = 1;
     if (g.net.active) g.net.queue(ev);
   }
 
   add(ev) {
-    if (!this.available || ![ev.x, ev.y, ev.z, ev.vx, ev.vy, ev.vz].every(Number.isFinite)) return;
+    if (!this.sync() || ![ev.x, ev.y, ev.z, ev.vx, ev.vy, ev.vz].every(Number.isFinite)) return;
+    if (this.craft) { while (this.gifts.length >= this.S.max) this.remove(this.gifts[0]); this.craft.add(this, ev); return; }
     const M = this.models, lim = (v) => Math.max(-60, Math.min(60, v)), mesh = new THREE.Group(), chute = M.chute.clone();
     mesh.add(M.gift[Math.abs(ev.k | 0) % M.gift.length].clone(), chute); chute.visible = false;
     mesh.position.set(ev.x, ev.y, ev.z); this.g.scene.add(mesh);
@@ -233,7 +245,7 @@ class Sleigh {
   }
 
   update(dt) {
-    if (!this.available) { if (this.on || this.shared) this.clear(); return; }
+    if (!this.sync()) return;
     const g = this.g;
     this.cool = Math.max(0, this.cool - dt);
     // Los trineos de los demás.
@@ -242,12 +254,13 @@ class Sleigh {
       if (a.sled === undefined || !a.seen) continue;
       let s = this.others.get(a);
       if (!s) { this.others.set(a, (s = this.build())); s.id = id; s.mesh.position.copy(a.pos); }
-      const y = a.pos.y - SLEIGH.seat + SLEIGH.pivot[1], v = dt > 0 ? Math.hypot(a.pos.x - s.mesh.position.x, y - s.mesh.position.y, a.pos.z - s.mesh.position.z) / dt : 0;
+      const y = a.pos.y - this.S.seat + this.S.pivot[1], v = dt > 0 ? Math.hypot(a.pos.x - s.mesh.position.x, y - s.mesh.position.y, a.pos.z - s.mesh.position.z) / dt : 0;
       s.v = (s.v || 0) + (Math.min(40, v) - (s.v || 0)) * Math.min(1, dt * 5);
       s.mesh.position.set(a.pos.x, y, a.pos.z); s.mesh.rotation.y = a.bodyYaw || 0;
       this.gallop(s, dt, s.v);
     }
     for (const q of this.gifts.slice()) {
+      if (this.craft) { this.craft.step(this, q, dt); continue; }
       q.t += dt;
       if (!q.rest) this.fly(q, dt);
       else {

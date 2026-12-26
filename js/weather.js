@@ -103,6 +103,7 @@ class Weather {
         this.storm = this.raining && Math.random() < CONFIG.weather.stormChance;
       }
     } else { this.raining = this.mode === 'lluvia' || this.mode === 'tormenta'; this.storm = this.mode === 'tormenta'; }
+    if (this.dry) this.raining = false;   // (un modo de decoración sin lluvia: game.js)
     const st = this.storm && this.raining ? 1 : 0;
     this.stormLevel += Math.sign(st - this.stormLevel) * Math.min(Math.abs(st - this.stormLevel), dt / 8);
     this.updateLightning(dt, world, cam);

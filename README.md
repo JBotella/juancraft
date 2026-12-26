@@ -141,7 +141,8 @@ js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías qu
 js/decor.js       modos de decoración (Navidad)
 js/decor-halloween.js  modo Halloween
 js/decor-enves.js      modo Del Revés: el mundo visto por detrás
-js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos
+js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos (y la base del submarino)
+js/decor-mar.js   modo Bajo el mar y su submarino
 js/catenary.js    postes y cable de los tranvías
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización
 js/saves.js       formato .mcrf y almacenamiento (carpeta o navegador)

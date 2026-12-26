@@ -537,6 +537,11 @@ const Sound = (() => {
     for (let i = 0; i < 3; i++) { const f = 2600 + Math.random() * 900; sweep(f, f * 0.7, 0.07, 0.05 * v, 'triangle', i * 0.11 + Math.random() * 0.05); }
     for (let i = 0; i < 4; i++) burst({ type: 'bandpass', f: 500, q: 0.8 }, 0.05 * v, 0.07, 1, sfx, i * 0.09);
   }
+  // Bajo el mar (decor-mar.js): el canto de la ballena, la hélice, un torpedo y su estallido de burbujas.
+  function whale(v) { const f = 150 + Math.random() * 60; sweep(f, f * 2.1, 1.4, 0.16 * v, 'sine'); sweep(f * 2.1, f * 1.2, 1.8, 0.16 * v, 'sine', 1.3); sweep(f * 0.6, f * 0.45, 2.2, 0.14 * v, 'sine', 3); }
+  function propeller(v) { burst({ type: 'lowpass', f: 220, q: 1 }, 0.3 * v, 0.14); }
+  function torpedo(v) { if (v > 0) { burst({ type: 'bandpass', f: 900, q: 0.8 }, 0.3 * v, 0.35, 0.8); sweep(320, 140, 0.3, 0.12 * v, 'sine'); } }
+  function bubbleBurst(v) { if (v <= 0) return; burst({ type: 'lowpass', f: 400, q: 0.7 }, 0.5 * v, 0.4); for (let i = 0; i < 9; i++) { const f = 350 + Math.random() * 700; sweep(f, f * 1.8, 0.07, 0.08 * v, 'sine', 0.05 + i * 0.05 + Math.random() * 0.04); } }
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -609,7 +614,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, whale, propeller, torpedo, bubbleBurst, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

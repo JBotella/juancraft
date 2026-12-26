@@ -120,7 +120,7 @@ class Nature {
       const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);
       const inside = ex >= 0 && ez >= 0 && ex < w.sx && ez < w.sz && !w.isLit(ex, ey, ez);
       const deep = inside && ey < w.heightMap[ez * w.sx + ex] - 8;
-      this.hear = g.eyeLiquid ? 0 : deep ? 0 : inside ? 0.35 : 1;
+      this.hear = g.eyeLiquid || (g.weather && g.weather.dry) ? 0 : deep ? 0 : inside ? 0.35 : 1;
       this.checkRainbow(st, bw);
     }
     this.updateSounds(dt);

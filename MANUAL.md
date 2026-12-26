@@ -131,8 +131,8 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
-| F10 | **Modo de decoración:** ninguna → Navidad → Halloween → Del Revés |
-| X | **Trineo de Papá Noel:** subir o bajar (solo con el modo Navidad; en modo construcción, X sigue marcando la esquina 2) |
+| F10 | **Modo de decoración:** ninguna → Navidad → Halloween → Del Revés → Bajo el mar |
+| X | **Trineo de Papá Noel** (con el modo Navidad) o **submarino** (con Bajo el mar): subir o bajar (en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
@@ -2378,7 +2378,7 @@ lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la 
 
 Visten el mundo entero. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
 vez); F10 pasa de uno a otro sin abrirla. **No cambian ni un bloque:** al quitar el modo, todo queda como estaba. El modo se
-guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay tres:
+guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay cuatro:
 
 **Navidad**
 
@@ -2443,6 +2443,31 @@ Tu mismo mundo visto por detrás, como un tapiz del revés:
   (es solo el dibujo: las puertas se abren igual).
 - **Aldeanos y jugadores** llevan un dedal por sombrero.
 - **Es siempre otoño** mientras dura: hierba seca y hojas rojizas.
+
+**Bajo el mar**
+
+Tu mundo, hundido (se anda y se construye igual: el agua es solo el dibujo):
+
+- **Agua azul** a cualquier hora, casi negra de noche; se ve hasta unos 80 bloques. De día, **rayos de sol** a cielo abierto.
+- **Bancos de peces** de cinco clases, **mantas** y **medusas** que brillan nadan a tu alrededor. Burbujas y plancton por todas partes.
+- **Una ballena con su cría** pasa por encima cada minuto y pico, de día y de noche. Se la oye cantar.
+- **Suelo:** praderas y bosques de algas que se mecen, corales, anémonas, estrellas, almejas con perla y, muy de cuando en
+  cuando, un ancla o un cofre. Son adornos: se atraviesan y no se recogen.
+- **Tejados:** algas que cuelgan de los bordes, corales y anémonas. **Puertas** de la calle: un timón de barco.
+- **Dentro de los edificios**, en todos los pisos: luces, algas por las paredes, ojos de buey con un pez, estrellas, medusas que
+  cuelgan del techo y algún cofre en los rincones.
+- **Tranvía y trenes:** luces y un timón en el morro. **Aldeanos y jugadores:** escafandra de buzo.
+- **No llueve ni hay tormentas** mientras dura, no se oyen pájaros y es siempre verano.
+
+**El submarino** (tecla X, o el botón *Submarino* de la ventana *Mods*)
+
+Se conduce como el trineo (W, S, A, D, Espacio, Mayús y Q para ir más deprisa), con estas diferencias:
+
+- Sale en cualquier sitio donde quepa, también bajo techo, y se mete en el agua de verdad.
+- Va más despacio, frena antes y no salta los obstáculos: se para contra ellos.
+- Los **faros** alumbran lo que tienes delante.
+- **Clic izquierdo:** un torpedo de burbujas hacia donde miras. Estalla al chocar, espanta a los peces y no rompe nada.
+- **En red**, todos ven los submarinos y los torpedos de los demás.
 
 Si construyes o derribas algo, los adornos cambian con ello. Se adorna hasta 96 bloques alrededor (o hasta donde se vea). Las
 bombillas brillan, pero no alumbran lo de alrededor. Para añadir otro modo: `DECOR_MODES`, en `js/decor.js`.
