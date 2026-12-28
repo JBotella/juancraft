@@ -4546,6 +4546,10 @@ const TOWN12 = {};
     defBlock(id, 'Mostrador de ' + name, top, { shape: 'boxes', boxes: [B12([0.4, 0, 0.4, 15.6, 14, 15.6], body), B12([0, 14, 0, 16, 16, 16], top)], solid: true, opaque: false, blocksLight: false, cullSelf: false, sound });
     return id;
   });
-  const add = (tab, ids) => { const t = INVENTORY_TABS.find((q) => q.name === tab); t.items.push(...ids); if (t.groups) t.groups[t.groups.length - 1].items.push(...ids.filter((i) => !t.groups[t.groups.length - 1].items.includes(i))); };
-  add('Vida', [TOWN12.jobSign, ...TOWN12.desks]);
+  // En el inventario: el grupo Oficios (pestaña Vida) junta lo que sirve para trabajar, aunque también esté en su sitio de siempre; y los
+  // mostradores, además, en Muebles.
+  const named = (names) => names.map((n) => BLOCKS.findIndex((d) => d && d.name === n)).filter((id) => id > 0);
+  const group = (tab, name, ids) => { const t = INVENTORY_TABS.find((q) => q.name === tab); t.groups.push({ name, items: ids }); t.items = t.groups.flatMap((g) => g.items); };
+  group('Vida', 'Oficios', [TOWN12.jobSign, ...TOWN12.desks, ...named(['Encimera de cocina', 'Trigo', 'Lavanda', 'Girasol', 'Calabaza', 'Sandía', 'Arbusto de bayas', 'Caña de azúcar'])]);
+  group('Muebles', 'Mostradores', TOWN12.desks.slice());
 }

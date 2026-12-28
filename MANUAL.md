@@ -656,14 +656,14 @@ derecho en un aldeano**: ves dónde vive y puedes darle otra casa (*Asignarle ot
 está la suya con una columna de luz, o dejar que vuelva a elegir él. Con una casa asignada pasa a vivir en esa zona, aunque sea de otro pueblo; si estaba
 llena, se muda uno de los que la eligieron por su cuenta.
 
-**Oficios: el Cartel de oficio** (pestaña *Vida*). Ponlo donde vayan a trabajar (el patio del castillo, el huerto, la tienda) y elige el oficio, cuántos
+**Oficios: el Cartel de oficio** (pestaña *Vida*, grupo *Oficios*, con los mostradores y los cultivos que sirven). Ponlo donde vayan a trabajar (el patio del castillo, el huerto, la tienda) y elige el oficio, cuántos
 y hasta qué distancia del cartel. Se apuntan los vecinos del pueblo que no tengan oficio, los más cercanos primero; si faltan, llegan nuevos. La
 ventana dice qué hay por allí para trabajar. Clic derecho en el cartel para cambiarlo; si lo quitas, se quedan sin oficio.
 
 - **Soldados** (hasta 20): guardia y rondas, sobre todo en lo alto de las murallas, detrás de las almenas y junto a las puertas. Si son dos o más, la
   mitad vela de noche y duerme de día. Duermen en el edificio más cercano al cartel. No se mueven por la lluvia, los rayos ni las explosiones.
 - **Granjeros** (hasta 12): de día van con la azada de un cultivo a otro: trigo, lavanda, girasoles, calabazas, sandías, bayas, caña y frutales. No los gastan.
-- **Tenderos** (hasta 4): atienden de día detrás de un **Mostrador** (de madera o de mármol, en la pestaña *Vida*), una encimera o una mesa que esté cerca del
+- **Tenderos** (hasta 4): atienden de día detrás de un **Mostrador** (de madera o de mármol; también en *Muebles*), una encimera o una mesa que esté cerca del
   cartel. Los vecinos se pasan a comprar.
 
 Cada oficio tiene su ropa en cada época: el soldado medieval lleva cota de malla, lanza y escudo; el de 1900, quepis y fusil. También puedes darle o
