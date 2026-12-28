@@ -160,6 +160,7 @@ const CONFIG = {
   // ---- Modo survival ----
   survival: {
     difficulty: 'normal',   // 'tranquila' (sin hambre y la mitad de daño), 'normal' o 'dificil'. En una partida compartida, la del anfitrión.
+    guide: true,            // La guía «Qué hago ahora» del inventario.
   },
 
   // ---- Vida: animales y aldeanos ----

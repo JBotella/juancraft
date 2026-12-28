@@ -65,6 +65,7 @@ class Survival {
   start(on, s) {
     if (on) this.g.player.flying = false;
     this.on = !!on; this.bed = null; this.hostDif = null; this.fill();
+    Guide.start(this.on && s ? s.guide : null);
     this.g.bag.load(this.on && s ? s.bag : null);
     if (this.on && s && typeof s === 'object') {
       const num = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : b);
@@ -74,7 +75,7 @@ class Survival {
     }
     this.draw();
   }
-  save() { return { bag: this.g.bag.save(), hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
+  save() { return { guide: [...Guide.done], bag: this.g.bag.save(), hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
 
   dif() { const k = this.hostDif || CONFIG.survival.difficulty; return k in DIFFICULTIES ? k : 'normal'; }
   get rules() { return DIFFICULTIES[this.dif()]; }
@@ -174,6 +175,7 @@ class Survival {
     } else this.healT = 0;
     if (this.food <= 0 && this.hp > D.floor) { this.starveT += dt; if (this.starveT >= 4) { this.starveT = 0; this.hurt(1, 7, 0, true); } } else this.starveT = 0;
     this.eat(dt);
+    if (D.hunger) Guide.hunger(this);
     this.draw();
   }
 
@@ -208,6 +210,10 @@ class Survival {
     if (!this.on || this.dead) return false;
     if (this.eating) return true;
     if (g.player.sneaking || g.targetMob || g.targetCart || g.targetLift) return false;
+    if (hand === SURV12.meat && !(h && (BLOCKS[h.id].interact || g.bag.usable(h.id) || foodOf(h.id)))) {
+      if (g.mouseTimer <= 0 || !this.told) { this.told = true; g.toast('Está cruda: cocínala en un horno, en la pestaña Comida (agachado: ponerla)'); }
+      return true;
+    }
     const inHand = foodOf(hand) > 0, there = h && foodOf(h.id) > 0;
     if (!inHand && !there) return false;
     if (h && !there && (BLOCKS[h.id].interact || SEAT[h.id] || g.bag.usable(h.id))) return false;   // (puertas, cofres, sillas...)
@@ -232,6 +238,7 @@ class Survival {
     if (E.t < SURVIVAL.eatTime) return;
     this.eating = null;
     this.food = Math.min(SURVIVAL.max, this.food + foodOf(E.id));
+    Guide.mark('comer', g.bag);
     if (!E.at) g.bag.take(E.id, 1, E.slot);
     if (E.at) g.setBlock(...E.at, /^Plato (con|de) /.test(BLOCKS[E.id].name) ? Survival.emptyPlate() : B.AIR);
   }

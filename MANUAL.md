@@ -1414,6 +1414,9 @@ En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, co
 | **Yunque** | Hierro y oro: faroles, rejas, armas, vías y máquinas | 8 lingotes de hierro y 2 piedras |
 | **Telar** | Lana, telas, banderas y pinturas | 6 tablones y 4 palos |
 
+- **Si no sabes qué hacer:** el inventario tiene una guía, *Qué hago ahora*, con el siguiente paso; se quita en *Opciones → Survival*. Al coger algo sale para
+  qué sirve, y F6 lo cuenta entero: si se come, qué se hace con ello y de dónde sale. En un taller, clic derecho en una pieza.
+- **Carne:** cruda no se come. Cocínala en un horno, en la pestaña *Comida*: con 1 sale un conejo colgado, con 2 un filete y con 3 un cochinillo.
 - **Materiales:** vale cualquier madera, piedra, lana o planta de su clase. *Para empezar:* tala un árbol, haz tablones y la mesa; después piedra, el
   horno y el banco de cantero. El carbón sale de su mena o de quemar troncos en el horno. Los lingotes, de las menas con carbón.
 - **Animales:** clic derecho en una oveja da lana (cada 4 minutos). A golpes, los animales dan carne; con un arma, antes. **Se acaban:** haz más
@@ -1708,6 +1711,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | Parámetro | Por defecto | Qué hace |
 |---|---|---|
 | `difficulty` | `'normal'` | `'tranquila'`, `'normal'` o `'dificil'` (*Opciones → Survival*). Solo cuenta en los mundos en survival. |
+| `guide` | `true` | La guía *Qué hago ahora* del inventario. |
 
 ### 5.6e Vida: animales y aldeanos — `mobs`
 

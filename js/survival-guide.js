@@ -1,0 +1,98 @@
+'use strict';
+
+// =====================================================================
+//  Ayudas del modo survival: para qué sirve lo que llevas (en la línea de encima de la barra, en F6 y con clic derecho en
+//  un taller), avisos de hambre y la guía «Qué hago ahora» del inventario.
+// =====================================================================
+
+// Para qué sirve cada material, y de dónde sale lo que no se fabrica.
+const MAT_USES = {
+  tronco: 'Haz 4 tablones con cada uno, en el inventario.', madera: 'Para casi todo lo de madera, en la mesa de trabajo.', piedra: 'Para lo de piedra, en el banco de cantero, y para el horno.',
+  tierra: 'Con 2 haces arcilla en el banco de cantero.', arena: 'En el horno, con carbón, se hace cristal.', arcilla: 'En el horno, con carbón, se hacen ladrillos.', ladrillo: 'Para tejas, terracota y macetas, en el banco de cantero.',
+  cristal: 'Para ventanas, lámparas e invernaderos, en el horno.', carbon: 'Para antorchas, y para el horno: ladrillos, cristal y lingotes.', mineralHierro: 'En el horno, con 1 de carbón, da 2 lingotes de hierro.', mineralOro: 'En el horno, con 1 de carbón, da 2 lingotes de oro.',
+  hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Con 2 haces trigo en la mesa de trabajo; también sirve para pinturas y setos.',
+  trigo: 'No se come así: en el horno, con 2 haces pan.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
+};
+const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de/, 'Bajo tierra. Las de oro, en lo más hondo.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
+
+// La guía: [clave, qué, cómo, qué hay que llevar para darlo por hecho (o null: lo dice otra parte)].
+const GUIDE_STEPS = [
+  ['tronco', 'Tala un árbol', 'Mantén el clic izquierdo en un tronco. Con uno basta para empezar.', /^Tronco/],
+  ['tablones', 'Haz tablones', 'Aquí a la derecha: clic en Tablones. Cada tronco da 4.', /^Tablones/],
+  ['mesa', 'Haz una mesa de trabajo', 'Cuesta 4 tablones. Colócala en el suelo y haz clic derecho en ella para usarla.', /^Mesa de trabajo$/],
+  ['piedra', 'Consigue piedra', 'Cava hacia abajo o busca una montaña. Necesitas unas 12.', /^(Piedra|Roca|Granito|Diorita|Andesita|Toba|Arenisca)$/],
+  ['horno', 'Haz un horno de leña', 'En la mesa de trabajo, con 8 piedras. Sirve para cocinar y para fundir.', /^Horno de leña$/],
+  ['comer', 'Come algo', 'La carne cruda se cocina en el horno (pestaña Comida). También valen el pan y las manzanas de las hojas. Ponlo en la barra y mantén el clic derecho.', null],
+  ['luz', 'Haz antorchas', 'A mano, con 4 palos y 1 de carbón. El carbón sale de su mena o de quemar un tronco en el horno.', /^Antorcha$/],
+  ['cantero', 'Haz un banco de cantero', 'En la mesa de trabajo: 4 tablones y 4 piedras. Hace todo lo de piedra y ladrillo.', /^Banco de cantero$/],
+  ['lana', 'Consigue lana', 'Clic derecho en una oveja. O 4 plantas en el telar.', /^Lana /],
+  ['telar', 'Haz un telar', 'En la mesa de trabajo: 6 tablones y 4 palos.', /^Telar$/],
+  ['cama', 'Haz una cama y duerme', 'En el telar, con lana. Haz clic derecho en ella: reaparecerás ahí si mueres.', null],
+  ['cofre', 'Haz un cofre', 'En la mesa de trabajo, con 8 tablones. Clic derecho para guardar cosas.', /^Cofre$/],
+  ['hierro', 'Consigue hierro', 'Busca menas de hierro bajo tierra y fúndelas en el horno con carbón: cada una da 2 lingotes.', /^Lingote de hierro$/],
+  ['yunque', 'Haz un yunque', 'En la mesa de trabajo: 8 lingotes de hierro y 2 piedras. Hace todo lo de metal.', /^Yunque$/],
+];
+
+const Guide = {
+  // ---------- Qué es lo que llevas ----------
+  muslos(id) { const f = foodOf(id) / 2; return String(f).replace('.', ',') + (f === 1 ? ' muslo' : ' muslos'); },
+  cost(P) { return Object.entries(P.cost).map(([m, n]) => n + ' × ' + CRAFT_MATS[m].name.toLowerCase()).join(' y '); },
+  // Líneas de ayuda de un bloque en survival, y la corta (hint).
+  about(id) {
+    Craft.init();
+    id = itemOf(id);
+    const L = [], P = Craft.price(id), st = Craft.stationOf(id), m = Craft.matOf.get(id), f = foodOf(id);
+    let hint = '';
+    if (f) { L.push('Se come: mantén pulsado el clic derecho. Llena ' + this.muslos(id) + '. Agachado, se coloca.'); hint = 'Mantén clic derecho: comer (llena ' + this.muslos(id) + ')'; }
+    if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
+    if (isChest(id)) { L.push('Colócalo y haz clic derecho en él: guarda 27 montones.'); hint = 'Colócalo y clic derecho en él: guardar cosas'; }
+    if (m && !st) { L.push(MAT_USES[m]); hint = hint || MAT_USES[m]; }
+    if (P) L.push('Se hace ' + (P.st === 'mano' ? 'a mano, en el inventario' : 'en: ' + CRAFT_STATIONS[P.st].name) + '. ' + (P.n > 1 ? P.n + ' cuestan ' : 'Cuesta ') + this.cost(P) + '.');
+    else { const g = GET_FROM.find(([re]) => re.test(BLOCKS[id].name)); if (g) L.push('Se consigue: ' + g[1]); }
+    return { L, hint };
+  },
+
+  // ---------- Avisos ----------
+  // Con hambre: una vez al bajar de cada escalón, con lo que se puede hacer con lo que llevas.
+  hunger(S) {
+    const lv = S.food <= 0 ? 3 : S.food <= SURVIVAL.runFood ? 2 : S.food < SURVIVAL.healFood ? 1 : 0;
+    if (lv > (this.level || 0)) S.g.toast(['', 'Tienes hambre y ya no te curas. ', 'Tienes mucha hambre: no puedes correr. ', '¡Te mueres de hambre! '][lv] + this.dinner(S.g.bag));
+    this.level = lv;
+  },
+  dinner(bag) {
+    let best = null;
+    for (const s of bag.slots) if (s && foodOf(s.id) > (best ? foodOf(best) : 1)) best = s.id;
+    if (best) return 'Llevas ' + BLOCKS[best].name + ': en la mano, mantén el clic derecho';
+    if (Craft.have(bag, 'carne')) return 'Cocina la carne cruda en un horno';
+    if (Craft.have(bag, 'trigo') > 1) return 'Haz pan en un horno con el trigo';
+    return 'Caza un animal y cocina la carne, o rompe hojas: a veces dan manzanas';
+  },
+
+  // ---------- Qué hago ahora ----------
+  done: new Set(),
+  start(l) { this.done = new Set(Array.isArray(l) ? l.filter((k) => GUIDE_STEPS.some(([q]) => q === k)) : []); this.level = 0; },
+  next() { return GUIDE_STEPS.find(([k]) => !this.done.has(k)) || null; },
+  // Mira lo que se lleva. quiet: sin decir nada (al cargar).
+  look(bag, quiet) {
+    let last = null;
+    for (const [k, what, , re] of GUIDE_STEPS) if (re && !this.done.has(k) && bag.slots.some((s) => s && re.test(BLOCKS[s.id].name))) { this.done.add(k); last = what; }
+    if (last && !quiet) this.tell(bag);
+  },
+  mark(k, bag) { if (!this.done.has(k)) { this.done.add(k); this.tell(bag); } },
+  tell(bag) {
+    if (!CONFIG.survival.guide || bag.g.netLoading) return;
+    const n = this.next();
+    bag.say(n ? '¡Hecho! Ahora: ' + n[1].charAt(0).toLowerCase() + n[1].slice(1) : '¡Guía completa! Ya sabes todo lo básico');
+  },
+  // El recuadro del inventario.
+  panel(box) {
+    if (!CONFIG.survival.guide) return;
+    const n = this.next();
+    if (!n) return;
+    const p = box.appendChild(el('div', 'guideBox'));
+    p.appendChild(el('div', 'guideTop', 'Qué hago ahora · ' + (this.done.size + 1) + ' de ' + GUIDE_STEPS.length));
+    p.appendChild(el('b', '', n[1])); p.appendChild(el('p', '', n[2]));
+    const more = GUIDE_STEPS.filter(([k]) => !this.done.has(k)).slice(1, 3).map((q) => q[1]);
+    if (more.length) p.appendChild(el('p', 'guideNext', 'Después: ' + more.join(' · ')));
+  },
+};

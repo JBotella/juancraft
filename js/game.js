@@ -4729,7 +4729,7 @@ class Game {
 
   sleep(h) {
     const t = this.skyState().t;
-    if (this.survival.on) this.survival.bed = [h.x, h.y, h.z]; else this.world.spawn = { x: h.x + 0.5, y: h.y + 0.6, z: h.z + 0.5 };
+    if (this.survival.on) { this.survival.bed = [h.x, h.y, h.z]; Guide.done.add('cama'); } else this.world.spawn = { x: h.x + 0.5, y: h.y + 0.6, z: h.z + 0.5 };
     if (this.time.mode === 'noche') { this.toast('En modo "siempre de noche" no se puede dormir. Punto de aparición fijado.'); return; }
     if (this.time.mode === 'dia' || t < 0.52 || t > 0.97) { this.toast('Solo se puede dormir de noche. Punto de aparición fijado.'); return; }
     this.time.t = 0.0;

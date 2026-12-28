@@ -86,6 +86,12 @@ body.survival:has(#menu:not(.hidden)) #vitals { display: none; }
 .bagHead .mc-input { flex: 1; min-width: 0; margin: 0 0 6px; }
 .craftInfo { min-height: 50px; padding: 4px 8px; margin: 4px 0; background: rgba(0, 0, 0, 0.45); border: 2px solid #000; font-size: 19px; }
 .craftInfo span { margin-right: 14px; }
+.craftInfo .eats { color: #ffd27a; }
+.guideBox { margin-top: 10px; padding: 8px 10px; background: rgba(30, 60, 40, 0.75); border: 2px solid #000; font-size: 19px; line-height: 21px; }
+.guideBox .guideTop { color: #9be08a; font-size: 18px; }
+.guideBox b { color: #ffffa0; font-size: 22px; }
+.guideBox p { margin: 3px 0; }
+.guideBox .guideNext { color: #aab; font-size: 18px; }
 .craftInfo .yes { color: #9be08a; }
 .craftInfo .lack { color: #ff9a8a; }
 .craftGrid { flex: 1; min-height: 120px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; align-content: start; padding: 4px; background: rgba(0, 0, 0, 0.35); border: 2px solid #000; scrollbar-gutter: stable; }

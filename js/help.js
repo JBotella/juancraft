@@ -90,7 +90,14 @@ const ItemHelp = {
   cache: new Map(),
 
   // { name, where, lines: [texto], hint: línea corta } de la pieza id.
+  // (En survival, antes lo que importa allí: si se come, para qué sirve, de dónde sale: survival-guide.js.)
   of(id, where) {
+    const h = this.base(id, where), g = typeof window !== 'undefined' && window.__mcrf;
+    if (!g || !g.survival || !g.survival.on || !id) return h;
+    const { L, hint } = Guide.about(id);
+    return Object.assign({}, h, { lines: [...L, ...h.lines.filter((t) => !/^(Rueda|Se puede pintar)/.test(t))], hint: hint || h.hint });
+  },
+  base(id, where) {
     if (this.cache.has(id)) { const c = this.cache.get(id); return Object.assign({}, c, { where: where || c.where }); }
     const d = BLOCKS[id], L = [], short = [];
     const add = (t, s) => { if (t && !L.includes(t)) L.push(t); if (s) short.push(s); };

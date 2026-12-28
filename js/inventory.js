@@ -23,7 +23,7 @@ class Bag {
     return out;
   }
   static pack(l) { return l.map((s) => (s ? [s.id, s.n] : 0)); }
-  load(l) { this.slots = Bag.clean(l, BAG.size); this.sel = null; this.shorn.clear(); this.changed(); }
+  load(l) { this.slots = Bag.clean(l, BAG.size); this.sel = null; this.shorn.clear(); this.quiet = true; this.changed(); this.quiet = false; }
   save() { return Bag.pack(this.slots); }
 
   count(id) { let n = 0; for (const s of this.slots) if (s && s.id === id) n += s.n; return n; }
@@ -54,7 +54,9 @@ class Bag {
     if (!this.on) return;
     for (let i = 0; i < BAG.bar; i++) g.hotbar[i] = this.slots[i] ? this.slots[i].id : 0;
     g.updateHotbar();
-    if (this.open) this.refresh();
+    const n = Guide.done.size;
+    Guide.look(this, this.quiet);
+    if (this.open) { if (n !== Guide.done.size && this.guideBox) { this.guideBox.innerHTML = ''; Guide.panel(this.guideBox); } this.refresh(); }
   }
   say(t) { setTimeout(() => this.g.toast(t), 0); }   // (después de lo que diga la herramienta)
 
@@ -334,7 +336,8 @@ class Bag {
 
   show(station, chest = null) {
     const g = this.g;
-    g.inventoryOpen = true; this.open = true; this.station = station; this.chest = chest; this.sel = null; this.tab = '';
+    g.inventoryOpen = true; this.open = true; this.station = station; this.chest = chest; this.sel = null; this.tab = station === 'horno' && g.hotbar[g.slot] === SURV12.meat ? 'Comida' : '';   // (con la carne en la mano, a cocinar)
+    if (station !== 'mano') Guide.done.add(station);   // (usa uno que ya había: ese paso, hecho)
     g.mouse = [false, false, false]; g.keys = {};
     $('bagWin').classList.remove('hidden');
     if (document.pointerLockElement) document.exitPointerLock();
@@ -367,6 +370,8 @@ class Bag {
     drop.onclick = () => { if (!this.sel || this.sel[0] !== 'bag') { this.g.toast('Elige antes un montón de los que llevas'); return; } this.slots[this.sel[1]] = null; this.sel = null; this.changed(); };
     row.appendChild(el('button', 'mc-btn small', 'Cerrar')).onclick = () => this.g.closeInventory();
     left.appendChild(el('p', 'dlgNote', this.chest !== null ? 'Clic: pasa el montón al otro lado. Clic derecho: solo la mitad.' : 'Clic en un montón y clic en otro hueco: lo mueve. Clic derecho en el hueco: solo la mitad. Mayús + clic: a la barra, o de vuelta.'));
+    this.guideBox = null;
+    if (this.chest === null) { this.guideBox = left.appendChild(el('div')); Guide.panel(this.guideBox); }
     if (this.chest === null) this.buildCraft(box.appendChild(el('div', 'bagRight')), S);
     this.refresh();
   }
@@ -383,7 +388,7 @@ class Bag {
     this.info = right.appendChild(el('div', 'craftInfo', 'Pasa el ratón por una pieza para ver lo que cuesta.'));
     const grid = right.appendChild(el('div', 'craftGrid'));
     grid.id = 'craftGrid';
-    right.appendChild(el('p', 'dlgNote', S.about + ' Clic: fabricar. Mayús + clic: todo lo que se pueda, hasta 99.'));
+    right.appendChild(el('p', 'dlgNote', S.about + ' Clic: fabricar. Mayús + clic: hasta 99. Clic derecho: para qué sirve.'));
     const fill = () => {
       const token = this.token = (this.token || 0) + 1, norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), words = norm(q.value.trim()).split(/\s+/).filter(Boolean);
       let l = [...new Set(tabs.filter(([t]) => !this.tab || t === this.tab).flatMap(([, i]) => i))];
@@ -414,6 +419,8 @@ class Bag {
     if (P.n > 1) c.appendChild(el('span', 'bagN', String(P.n)));
     c.classList.toggle('no', !Craft.can(this, P));
     c.onmouseenter = () => this.tellPrice(id);
+    c.oncontextmenu = (e) => { e.preventDefault(); if (ItemHelp.card().classList.contains('near')) ItemHelp.hide(); else ItemHelp.showAt(ItemHelp.of(id), c.getBoundingClientRect()); };
+    c.onmouseleave = () => ItemHelp.hide();
     c.onclick = (e) => { const n = Craft.make(this, id, e.shiftKey); if (n) { Sound.pop(); this.tellPrice(id, n); } else this.tellPrice(id, 0); };
     this.crafts.set(id, c);
   }
@@ -421,6 +428,7 @@ class Bag {
     const P = Craft.price(id), L = this.info;
     L.innerHTML = '';
     L.appendChild(el('b', '', (made ? '¡Hecho! +' + made + ' ' : P.n > 1 ? P.n + ' × ' : '') + BLOCKS[id].name));
+    if (foodOf(id)) L.appendChild(el('span', 'eats', ' · llena ' + Guide.muslos(id)));
     const row = L.appendChild(el('div'));
     for (const [m, n] of Object.entries(P.cost)) { const have = Craft.have(this, m); row.appendChild(el('span', have >= n ? 'yes' : 'lack', n + ' ' + CRAFT_MATS[m].name + ' (tienes ' + have + ')')); }
     if (made === 0) L.appendChild(el('div', 'lack', Craft.can(this, P) ? 'No te cabe: haz sitio' : 'Te falta material'));
@@ -448,7 +456,7 @@ class Bag {
   refresh() {
     const draw = (cells, l, kind) => cells.forEach((c, i) => {
       const s = l[i], img = c.firstChild, key = s ? s.id : 0;
-      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name : ''; }
+      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') : ''; }
       c.lastChild.textContent = s && s.n > 1 ? s.n : '';
       c.classList.toggle('sel', !!this.sel && this.sel[0] === kind && this.sel[1] === i);
     });

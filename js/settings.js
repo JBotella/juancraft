@@ -97,6 +97,7 @@ const SETTINGS_DEF = [
   // when: la opción solo sale si se cumple. redraw: al cambiarla se redibuja la sección (otras dependen de ella).
   { group: 'Survival' },
   { key: 'difficulty', path: ['survival', 'difficulty'], label: 'Dificultad de los mundos en survival', type: 'select', options: [['tranquila', 'Tranquila (sin hambre)'], ['normal', 'Normal'], ['dificil', 'Difícil']] },
+  { key: 'guide', path: ['survival', 'guide'], label: 'Guía «Qué hago ahora» en el inventario', type: 'check' },
   { group: 'Vida' },
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Que haya vida (animales y aldeanos)', type: 'check', redraw: true },
   { key: 'life', path: ['mobs', 'life'], label: 'Qué vida quieres', type: 'select', redraw: true, when: () => CONFIG.mobs.enabled,
