@@ -94,8 +94,17 @@ const SETTINGS_DEF = [
   { key: 'rainbow', path: ['graphics', 'rainbow'], label: 'Arcoíris al acabar de llover', type: 'check' },
   { key: 'aurora', path: ['graphics', 'aurora'], label: 'Auroras boreales en las noches de invierno', type: 'check' },
   { key: 'shootingStars', path: ['graphics', 'shootingStars'], label: 'Estrellas fugaces', type: 'check' },
+  // when: la opción solo sale si se cumple. redraw: al cambiarla se redibuja la sección (otras dependen de ella).
+  { group: 'Vida' },
+  { key: 'mobs', path: ['mobs', 'enabled'], label: 'Que haya vida (animales y aldeanos)', type: 'check', redraw: true },
+  { key: 'life', path: ['mobs', 'life'], label: 'Qué vida quieres', type: 'select', redraw: true, when: () => CONFIG.mobs.enabled,
+    options: [['todo', 'Toda'], ['aldeanos', 'Solo aldeanos'], ['animales', 'Solo animales'], ['elegir', 'Elegir uno a uno']] },
+  ...[['villager', 'Aldeanos'], ['cow', 'Vacas'], ['pig', 'Cerdos'], ['sheep', 'Ovejas'], ['chicken', 'Gallinas'], ['fish', 'Peces'], ['tropicalFish', 'Peces tropicales']]
+    .map(([k, label]) => ({ key: 'life_' + k, path: ['life', k], label: '· ' + label, type: 'check', redraw: true, when: () => CONFIG.mobs.enabled && CONFIG.mobs.life === 'elegir' })),
+  { key: 'villageLife', path: ['mobs', 'villageLife'], label: 'Los aldeanos hacen vida de pueblo', type: 'check', when: () => CONFIG.mobs.enabled && Mobs.allows('villager') },
+  { key: 'era', path: ['mobs', 'era'], label: 'Cómo visten (si su pueblo no dice otra cosa)', type: 'select', when: () => CONFIG.mobs.enabled && Mobs.allows('villager'), options: TOWN_ERAS },
+  { type: 'action', label: 'Empezar de cero con los aldeanos', button: 'Quitarlos todos…', run: (g) => g.removeVillagers(null), when: () => CONFIG.mobs.enabled && Mobs.allows('villager') },
   { group: 'Mundo' },
-  { key: 'mobs', path: ['mobs', 'enabled'], label: 'Animales', type: 'check' },
   { key: 'autosave', path: ['game', 'autosaveMinutes'], label: 'Autoguardado', type: 'select',
     options: [[0, 'Nunca'], [1, 'Cada minuto'], [3, 'Cada 3 minutos'], [5, 'Cada 5 minutos'], [10, 'Cada 10 minutos']] },
 ];

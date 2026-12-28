@@ -231,7 +231,7 @@ class Sleigh {
     const g = this.g, near = (o, r) => Math.hypot(o.x - q.p[0], o.z - q.p[2]) < r && Math.abs(o.y - q.p[1]) < 2;
     if (!this.on && near(g.player.pos, 1.2)) return 1;
     for (const a of g.net.avatars.values()) if (a.sled === undefined && near(a.pos, 1.2)) return 2;
-    return g.mobs.list.some((m) => m.type === 'villager' && near(m.pos, 1.6)) ? 2 : 0;
+    return g.mobs.list.some((m) => m.type === 'villager' && Mobs.allows('villager') && near(m.pos, 1.6)) ? 2 : 0;
   }
   openGift(q, who) {
     const g = this.g, [x, y, z] = q.p, d = Math.hypot(g.player.pos.x - x, g.player.pos.y - y, g.player.pos.z - z);

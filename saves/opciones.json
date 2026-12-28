@@ -13,5 +13,6 @@
   "dynamic": false,
   "lightLevel": "normal",
   "mirror": false,
-  "mobs": false
+  "life": "aldeanos",
+  "era": "medieval"
 }

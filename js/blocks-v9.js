@@ -990,7 +990,7 @@ function blockToughness(def) {
   tab('Adornos', decor);
   tab('Carteles', [['Carteles', signs]]);
   tab('Energía', [['Energía', energy]]);
-  tab('Animales', [['Animales', animals]]);
+  tab('Vida', [['Animales y aldeanos', animals]]);
   INVENTORY_TABS.length = 0;
   INVENTORY_TABS.push(...tabs);
 }

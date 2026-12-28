@@ -395,20 +395,23 @@ class Avatar {
 const MOB_KINDS = Object.keys(MOB_TYPES);
 // Cada animal llega con el número fijo que tiene en el anfitrión (rid): solo se crean los nuevos y se quitan los que
 // ya no llegan (antes, si cambiaba un solo animal, se rehacían todos: un tirón cada vez que salía un banco de peces).
-// Mensaje: [número, tipo, x, y, z, ángulo, herido].
+// Mensaje: [número, tipo, x, y, z, ángulo, herido, cuánto mira hacia arriba, aspecto, época de la ropa, oficio, trabajando].
 Mobs.prototype.applyRemote = function (list) {
   const byRid = new Map();
   for (const m of this.list) if (m.rid !== undefined) byRid.set(m.rid, m);
   const seen = new Set(), now = netNow();
   for (const e of list) {
-    const [rid, kind, x, y, z, yaw, hurt] = e, type = MOB_KINDS[kind];
+    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work] = e, type = MOB_KINDS[kind];
     if (!type) continue;
     seen.add(rid);
     let mob = byRid.get(rid);
     if (mob && mob.type !== type) { this.remove(mob); mob = null; }
-    if (!mob) { mob = this.add(type, x, y, z, yaw); mob.rid = rid; mob.follow = new NetFollow(); }
+    if (!mob) { mob = this.add(type, x, y, z, yaw, variant); mob.rid = rid; mob.follow = new NetFollow(); }
     mob.follow.push(mob.pos, mob.yaw, x, y, z, yaw, now);
     if (hurt) mob.hurt = 0.3;
+    mob.look = +look || 0;
+    if (type === 'villager' && TOWN_ERAS[era]) this.wear(mob, TOWN_ERAS[era][0], JOB_KEYS[job]);
+    mob.work = work;
   }
   for (const m of this.list.slice()) if (m.rid === undefined || !seen.has(m.rid)) this.remove(m);
 };
@@ -419,13 +422,11 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
     if (!m.mesh || !m.follow) continue;
     const bx = m.pos.x, bz = m.pos.z;
     m.yaw = m.follow.step(dt, m.pos);
-    const near = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) < 80;
+    const near = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) < 80 && Mobs.allows(m.type);
     m.mesh.visible = near;
     if (!near) continue;
     const moving = Math.hypot(m.pos.x - bx, m.pos.z - bz) / Math.max(dt, 1e-3);
-    m.legPhase += moving * dt * 6;
-    const swing = Math.sin(m.legPhase) * Math.min(0.7, moving * 0.5);
-    m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
+    MobModels.pose(m, dt, moving, moving < 0.1);
     m.mesh.position.copy(m.pos);
     m.mesh.rotation.y = m.yaw;
     if (m.hurt > 0) m.hurt -= dt;
@@ -435,7 +436,7 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
 };
 
 // Mensajes que cambian el mundo (o lo que hay en él): el invitado no puede aplicarlos hasta tenerlo cargado.
-const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'ry', 'bell']);
+const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'ry', 'bell', 'vil']);
 
 class Net {
   constructor(game) {
@@ -544,7 +545,7 @@ class Net {
           const eyes = this.bodies();
           if (eyes.length) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
-            this.out.push({ t: 'mobs', l: g.mobs.list.filter(near).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0]) });
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work ? 1 : 0]) });
           }
         }
       }
@@ -596,6 +597,7 @@ class Net {
         if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z].every(Number.isInteger)) { g.weather.strike(ev.x + 0.5, ev.z + 0.5, g.camera.position, ev.y); LIGHTNING.sparks(g, ev); }
         break;
       case 'gf': if (w && !g.netLoading) g.sleigh.add(ev); break;   // un regalo lanzado desde el trineo (sleigh.js)
+      case 'vil': if (this.isClient && w && Array.isArray(ev.l)) { w.villages = ev.l; if (g.mapOpen) { g.fillMapList(); g.drawMap(); } } break;   // los pueblos han cambiado (towns.js)
       case 'bell': // alguien ha tocado una campana (movers.js)
         if (Number.isInteger(ev.x) && Number.isInteger(ev.y) && Number.isInteger(ev.z)) g.movers.ring(ev.x, ev.y, ev.z);
         break;

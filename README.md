@@ -139,6 +139,11 @@ js/keys.js        teclas configurables (ventana Controles)
 js/autores.js     resolución automática
 js/settings.js    ventana de Opciones (guardadas en el navegador)
 js/mobs.js        animales
+js/mobmodels.js   figuras de los animales y los aldeanos, y cómo se mueven
+js/pathfind.js    caminos: por dónde se puede ir andando (puertas, escaleras, calles)
+js/towns.js       pueblos: hasta dónde llega cada uno, su gente y de qué época viste
+js/villagers.js   vida de los pueblos: casas, horarios y qué hace cada aldeano
+js/jobs.js        oficios: el cartel, soldados, granjeros y tenderos
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
 js/decor.js       modos de decoración (Navidad)

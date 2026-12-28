@@ -4520,3 +4520,32 @@ for (const d of BLOCKS) {
   if (d.boxes) d.boxes = FLICKER12.fix(d.boxes);
   if (d.shapeFn) { const fn = d.shapeFn; d.shapeFn = (get, x, y, z, id, collide) => { const bs = fn(get, x, y, z, id, collide); return collide ? bs : FLICKER12.fix(bs); }; }
 }
+
+// ---------- Pueblos: Cartel de oficio (jobs.js) y mostradores ----------
+// Va lo último: sus números son los siguientes a todos los de antes.
+const TOWN12 = {};
+{
+  const tBoard = newTile((a, t) => {
+    // Un tablón con marco y un escudo, una espiga y una moneda (se ven las columnas 2 a 13 y las filas 2 a 10).
+    a.planks(t, [170, 128, 78]);
+    for (let i = 0; i < 16; i++) for (const [x, y] of [[i, 2], [i, 10], [2, i], [13, i]]) a.px(t, x, y, [92, 62, 36]);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 3; x++) if (y < 5 || x === 1) a.px(t, 3 + x, 3 + y, x === 1 || y === 2 ? [236, 226, 190] : [166, 44, 40]);
+    for (let y = 0; y < 7; y++) { a.px(t, 8, 3 + y, [120, 140, 50]); if (y < 4) { a.px(t, 8, 3 + y, [214, 176, 60]); a.px(t, 7, 3 + y, y % 2 ? [240, 208, 96] : [186, 140, 40]); a.px(t, 9, 3 + y, y % 2 ? [186, 140, 40] : [240, 208, 96]); } }
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) a.px(t, 10 + x, 5 + y, x === 1 && y === 1 ? [176, 130, 30] : [244, 206, 74]);
+  });
+  const B12 = ST12.box, wood = T.PLANKS, sound = 'wood';
+  TOWN12.jobSign = newIds(1);
+  defBlock(TOWN12.jobSign, 'Cartel de oficio', wood, {
+    shape: 'boxes', boxes: [B12([6.5, 0, 6.5, 9.5, 5, 9.5], T.LOG_SIDE), B12([2, 5, 2, 14, 14, 14], tBoard), B12([1, 14, 1, 15, 16, 15], T.LOG_SIDE)],
+    solid: true, opaque: false, blocksLight: false, cullSelf: false, interact: 'job', jobSign: true, sound, canStay: (get, x, y, z) => solidBelow(get, x, y, z),
+  });
+  const tMarble = newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, a.sh([232, 230, 224], (x * 3 + y * 5) % 23 < 2 ? 0.86 : 0.97 + ((x * 7 + y * 11) % 5) * 0.01)); });
+  const tFront = newTile((a, t) => { a.planks(t, [88, 60, 40]); for (let y = 3; y < 14; y++) for (let x = 1; x < 15; x++) if (x % 7 === 1 || x % 7 === 6 || y === 3 || y === 13) a.px(t, x, y, [62, 40, 26]); });
+  TOWN12.desks = [['madera', wood, T.LOG_SIDE], ['mármol', tMarble, tFront]].map(([name, top, body]) => {
+    const id = newIds(1);
+    defBlock(id, 'Mostrador de ' + name, top, { shape: 'boxes', boxes: [B12([0.4, 0, 0.4, 15.6, 14, 15.6], body), B12([0, 14, 0, 16, 16, 16], top)], solid: true, opaque: false, blocksLight: false, cullSelf: false, sound });
+    return id;
+  });
+  const add = (tab, ids) => { const t = INVENTORY_TABS.find((q) => q.name === tab); t.items.push(...ids); if (t.groups) t.groups[t.groups.length - 1].items.push(...ids.filter((i) => !t.groups[t.groups.length - 1].items.includes(i))); };
+  add('Vida', [TOWN12.jobSign, ...TOWN12.desks]);
+}

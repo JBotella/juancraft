@@ -154,10 +154,16 @@ const CONFIG = {
     shootingStars: true,     // Estrellas fugaces en las noches despejadas (firmament.js).
   },
 
-  // ---- Animales ----
+  // ---- Vida: qué seres se ven (mobs.life: 'elegir') ----
+  life: { villager: true, cow: true, pig: true, sheep: true, chicken: true, fish: true, tropicalFish: true },
+
+  // ---- Vida: animales y aldeanos ----
   mobs: {
     enabled: true,  // Vacas, cerdos, ovejas y gallinas.
     density: 1.0,   // Multiplicador de la cantidad de animales en los mundos nuevos (0 = ninguno).
+    life: 'todo',   // Qué vida hay: 'todo', 'aldeanos' (solo ellos), 'animales' (sin aldeanos) o 'elegir' (los de life, aquí arriba). Lo demás se esconde, no se borra.
+    era: 'antigua',   // De qué época visten los aldeanos que no viven en un pueblo con la suya elegida: 'medieval', 'antigua', '1900' o 'actual' (towns.js).
+    villageLife: true, // Los aldeanos hacen vida de pueblo: casa, paseos, refugiarse de la lluvia... (villagers.js). false = pasean sin más.
   },
 
   // ---- Clima ----

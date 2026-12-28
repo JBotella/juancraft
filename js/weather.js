@@ -178,6 +178,7 @@ class Weather {
   strike(x, z, cam, y) {
     const d = Math.hypot(x - cam.x, z - cam.z);
     this.clearBolt();
+    if (this.decor) this.decor.g.villagers.alarm(x, z, 35);
     if (this.decor) this.bolt = new SkyBolt(this.decor, 'lluvia', x, z, cam.y, d, this.boltColor || 0x6f9cff, y);   // (la decoración puede cambiar el color: game.js)
     this.flash = 1; this.flash2 = 0.12;
     Sound.thunder(d);

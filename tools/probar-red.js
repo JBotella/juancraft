@@ -30,7 +30,7 @@ ctx.THREE = Object.assign(ctx.THREE, {
 ctx.THREE.Mesh.prototype = Object.create(Obj.prototype);
 ctx.performance = { now: () => ctx.__ahora * 1000 };
 ctx.__ahora = 0;
-for (const f of ['mobs.js', 'net.js', 'map.js']) vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f });
+for (const f of ['towns.js', 'mobmodels.js', 'mobs.js', 'net.js', 'map.js']) vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f });
 
 // Un Mobs del invitado sin texturas ni escena: se cuenta cuántas mallas se construyen.
 const Mobs = ejec('Mobs'), MOB_KINDS = ejec('MOB_KINDS');

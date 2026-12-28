@@ -7,113 +7,17 @@
 //  Se guardan con la partida.
 // =====================================================================
 
-// Pinta una textura pequeña de 16x16 para una parte del cuerpo.
-function mobTexture(paint) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d');
-  const img = g.createImageData(16, 16);
-  const rnd = mulberry32(paint.length * 7919 + 13);
-  const px = (x, y, col) => { const i = (y * 16 + x) * 4; img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255; };
-  paint(px, rnd);
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  return t;
-}
-const noisy = (base, v) => (px, rnd) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const f = 1 + (rnd() - 0.5) * v; px(x, y, base.map((c) => Math.min(255, c * f))); } };
-const faceOf = (base, eyes, extra) => (px, rnd) => {
-  noisy(base, 0.08)(px, rnd);
-  for (const [x, y] of [[3, 6], [4, 6], [11, 6], [12, 6]]) px(x, y, eyes);
-  if (extra) extra(px);
-};
-
-// Tipos: tamaño (para chocar), velocidad y partes [ancho, alto, fondo, x, y, z, textura(s), pata?].
-// El animal mira hacia -z; y = 0 son los pies.
+// Tipos: tamaño (para chocar), velocidad y sonido. Su figura, en mobmodels.js.
 const MOB_TYPES = {
-  cow: {
-    name: 'Vaca', w: 0.9, h: 1.4, speed: 1.2, sound: 'cow',
-    tex: () => ({
-      body: mobTexture((px, rnd) => { noisy([80, 55, 35], 0.15)(px, rnd); for (let i = 0; i < 40; i++) { const x = (rnd() * 13) | 0, y = (rnd() * 13) | 0; for (let k = 0; k < 6; k++) px(x + (k % 3), y + ((k / 3) | 0), [235, 235, 230]); } }),
-      head: mobTexture(faceOf([80, 55, 35], [20, 20, 20], (px) => { for (let x = 5; x <= 10; x++) for (let y = 10; y <= 13; y++) px(x, y, [200, 160, 150]); })),
-      leg: mobTexture(noisy([70, 50, 30], 0.15)),
-    }),
-    parts: [['body', 0.9, 0.9, 1.4, 0, 0.95, 0.05], ['head', 0.6, 0.6, 0.45, 0, 1.25, -0.85, true],
-      ['leg', 0.25, 0.75, 0.25, -0.28, 0.75, -0.45, false, 'leg'], ['leg', 0.25, 0.75, 0.25, 0.28, 0.75, -0.45, false, 'leg'],
-      ['leg', 0.25, 0.75, 0.25, -0.28, 0.75, 0.55, false, 'leg'], ['leg', 0.25, 0.75, 0.25, 0.28, 0.75, 0.55, false, 'leg']],
-  },
-  pig: {
-    name: 'Cerdo', w: 0.9, h: 0.9, speed: 1.3, sound: 'pig',
-    tex: () => ({
-      body: mobTexture(noisy([240, 165, 165], 0.08)),
-      head: mobTexture(faceOf([240, 165, 165], [30, 30, 30], (px) => { for (let x = 6; x <= 9; x++) for (let y = 9; y <= 12; y++) px(x, y, [220, 130, 135]); px(6, 10, [120, 60, 60]); px(9, 10, [120, 60, 60]); })),
-      leg: mobTexture(noisy([225, 150, 150], 0.08)),
-    }),
-    parts: [['body', 0.75, 0.6, 1.1, 0, 0.6, 0.05], ['head', 0.55, 0.55, 0.5, 0, 0.75, -0.75, true],
-      ['leg', 0.22, 0.4, 0.22, -0.22, 0.4, -0.35, false, 'leg'], ['leg', 0.22, 0.4, 0.22, 0.22, 0.4, -0.35, false, 'leg'],
-      ['leg', 0.22, 0.4, 0.22, -0.22, 0.4, 0.45, false, 'leg'], ['leg', 0.22, 0.4, 0.22, 0.22, 0.4, 0.45, false, 'leg']],
-  },
-  sheep: {
-    name: 'Oveja', w: 0.9, h: 1.3, speed: 1.1, sound: 'sheep',
-    tex: () => ({
-      body: mobTexture(noisy([238, 238, 232], 0.12)),
-      head: mobTexture(faceOf([200, 190, 180], [20, 20, 20], (px) => { for (let x = 6; x <= 9; x++) px(x, 11, [160, 140, 130]); })),
-      leg: mobTexture(noisy([200, 190, 180], 0.1)),
-    }),
-    parts: [['body', 0.9, 0.85, 1.2, 0, 0.95, 0.05], ['head', 0.5, 0.5, 0.55, 0, 1.2, -0.75, true],
-      ['leg', 0.22, 0.7, 0.22, -0.25, 0.7, -0.38, false, 'leg'], ['leg', 0.22, 0.7, 0.22, 0.25, 0.7, -0.38, false, 'leg'],
-      ['leg', 0.22, 0.7, 0.22, -0.25, 0.7, 0.45, false, 'leg'], ['leg', 0.22, 0.7, 0.22, 0.25, 0.7, 0.45, false, 'leg']],
-  },
-  chicken: {
-    name: 'Gallina', w: 0.4, h: 0.7, speed: 1.0, sound: 'chicken', flutter: true,
-    tex: () => ({
-      body: mobTexture(noisy([245, 245, 245], 0.06)),
-      head: mobTexture(faceOf([245, 245, 245], [20, 20, 20], (px) => { for (let x = 6; x <= 9; x++) for (let y = 8; y <= 10; y++) px(x, y, [240, 180, 40]); for (let x = 7; x <= 8; x++) for (let y = 11; y <= 13; y++) px(x, y, [210, 40, 40]); })),
-      leg: mobTexture(noisy([240, 180, 40], 0.05)),
-    }),
-    parts: [['body', 0.38, 0.35, 0.5, 0, 0.45, 0.05], ['head', 0.25, 0.35, 0.22, 0, 0.75, -0.25, true],
-      ['leg', 0.06, 0.3, 0.06, -0.08, 0.3, 0.05, false, 'leg'], ['leg', 0.06, 0.3, 0.06, 0.08, 0.3, 0.05, false, 'leg']],
-  },
-  // Peces: el cuerpo lleva la cara delante; aquatic = nadan en 3D dentro del agua.
-  fish: {
-    name: 'Pez', w: 0.35, h: 0.3, speed: 1.6, aquatic: true,
-    tex: () => ({
-      body: mobTexture((px, rnd) => { noisy([120, 140, 150], 0.12)(px, rnd); for (let x = 0; x < 16; x++) for (let y = 11; y < 16; y++) px(x, y, [200, 205, 200]); }),
-      head: mobTexture(faceOf([120, 140, 150], [15, 15, 20])),
-      fin: mobTexture(noisy([95, 110, 120], 0.1)),
-    }),
-    parts: [['body', 0.16, 0.26, 0.48, 0, 0.15, 0, true], ['fin', 0.03, 0.24, 0.18, 0, 0.15, 0.32], ['fin', 0.03, 0.08, 0.16, 0, 0.32, 0.02]],
-  },
-  tropicalFish: {
-    name: 'Pez tropical', w: 0.3, h: 0.3, speed: 1.9, aquatic: true,
-    tex: () => ({
-      body: mobTexture((px, rnd) => { noisy([240, 120, 30], 0.08)(px, rnd); for (const sx of [4, 10]) for (let y = 0; y < 16; y++) { px(sx, y, [250, 250, 245]); px(sx + 1, y, [250, 250, 245]); } }),
-      head: mobTexture(faceOf([240, 120, 30], [15, 15, 20])),
-      fin: mobTexture(noisy([250, 245, 240], 0.05)),
-    }),
-    parts: [['body', 0.12, 0.28, 0.36, 0, 0.15, 0, true], ['fin', 0.03, 0.26, 0.16, 0, 0.15, 0.25], ['fin', 0.03, 0.1, 0.18, 0, 0.33, 0]],
-  },
-  // Aldeano: túnica, cabeza con nariz grande y brazos cruzados. home = centro de su pueblo.
-  villager: {
-    name: 'Aldeano', w: 0.6, h: 1.9, speed: 0.9, sound: 'villager',
-    tex: () => ({
-      body: mobTexture((px, rnd) => { noisy([110, 80, 55], 0.1)(px, rnd); for (let x = 0; x < 16; x++) px(x, 0, [80, 55, 35]); }),
-      head: mobTexture((px, rnd) => {
-        noisy([190, 140, 110], 0.06)(px, rnd);
-        for (let x = 0; x < 16; x++) for (let y = 0; y < 3; y++) px(x, y, [70, 50, 35]); // pelo
-        for (const [x, y] of [[4, 6], [5, 6], [10, 6], [11, 6]]) px(x, y, [40, 90, 40]); // ojos verdes
-        for (let x = 3; x <= 12; x++) px(x, 5, [90, 60, 40]); // cejas
-        for (let x = 7; x <= 8; x++) for (let y = 7; y <= 12; y++) px(x, y, [170, 115, 90]); // nariz
-      }),
-      headSide: mobTexture((px, rnd) => { noisy([190, 140, 110], 0.06)(px, rnd); for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) px(x, y, [70, 50, 35]); }),
-      arms: mobTexture(noisy([100, 72, 50], 0.1)),
-      leg: mobTexture(noisy([90, 65, 45], 0.1)),
-    }),
-    parts: [['body', 0.5, 0.82, 0.32, 0, 1.12, 0], ['head', 0.42, 0.44, 0.42, 0, 1.75, 0, true],
-      ['arms', 0.56, 0.2, 0.2, 0, 1.22, -0.22],
-      ['leg', 0.2, 0.72, 0.22, -0.12, 0.72, 0, false, 'leg'], ['leg', 0.2, 0.72, 0.22, 0.12, 0.72, 0, false, 'leg']],
-  },
+  cow: { name: 'Vaca', w: 0.9, h: 1.4, speed: 1.2, sound: 'cow' },
+  pig: { name: 'Cerdo', w: 0.9, h: 0.9, speed: 1.3, sound: 'pig' },
+  sheep: { name: 'Oveja', w: 0.9, h: 1.3, speed: 1.1, sound: 'sheep' },
+  chicken: { name: 'Gallina', w: 0.4, h: 0.7, speed: 1.0, sound: 'chicken', flutter: true },
+  // Peces: aquatic = nadan en 3D dentro del agua.
+  fish: { name: 'Pez', w: 0.35, h: 0.3, speed: 1.6, aquatic: true },
+  tropicalFish: { name: 'Pez tropical', w: 0.3, h: 0.3, speed: 1.9, aquatic: true },
+  // Aldeano. home = centro de su pueblo.
+  villager: { name: 'Aldeano', w: 0.6, h: 1.9, speed: 0.9, sound: 'villager' },
 };
 const AQUATIC_TYPES = ['fish', 'tropicalFish'];
 
@@ -135,6 +39,7 @@ class Mob {
     this.onGround = false;
     this.inWater = false;
     this.soundT = 5 + Math.random() * 20;
+    this.variant = (Math.random() * 65536) | 0;   // su aspecto (mobmodels.js)
   }
 }
 
@@ -143,11 +48,13 @@ class Mobs {
     this.list = [];
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.tex = {};
     this.enabled = CONFIG.mobs.enabled;
     this.group.visible = this.enabled;
     this.lightT = 0;
   }
+
+  // ¿Está este tipo entre la vida elegida (Opciones > Vida)? Los que no, siguen en el mundo, pero ni se ven ni se mueven.
+  static allows(type) { const k = CONFIG.mobs.life; return k === 'aldeanos' ? type === 'villager' : k === 'animales' ? type !== 'villager' : k === 'elegir' ? CONFIG.life[type] !== false : true; }
 
   setEnabled(on) { this.enabled = on; this.group.visible = on; }
 
@@ -159,57 +66,35 @@ class Mobs {
   disposeMesh(m) {
     if (!m.mesh) return;
     this.group.remove(m.mesh);
-    m.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((x) => x.dispose()); } });
+    for (const x of m.mats) x.dispose();   // (la geometría es compartida: MobModels)
     m.mesh = null;
   }
 
-  // Modelo de cajas texturizadas; las patas cuelgan de un pivote para poder moverlas.
-  buildMesh(m) {
-    const d = m.def;
-    if (!this.tex[m.type]) this.tex[m.type] = d.tex();
-    const T = this.tex[m.type];
-    const g = new THREE.Group();
-    m.mats = [];
-    m.legs = [];
-    for (const [tk, w, h, dz, x, y, z, isHead, leg] of d.parts) {
-      const geo = new THREE.BoxGeometry(w, h, dz);
-      let mat;
-      if (isHead) {
-        // La cara solo en la parte delantera (-z), el resto con la textura del cuerpo.
-        // (headSide: textura propia para los lados de la cabeza, si el animal la tiene)
-        mat = [0, 1, 2, 3, 4, 5].map((i) => new THREE.MeshBasicMaterial({ map: i === 5 ? T.head : T.headSide || T.body }));
-      } else mat = new THREE.MeshBasicMaterial({ map: T[tk] });
-      (Array.isArray(mat) ? mat : [mat]).forEach((x2) => m.mats.push(x2));
-      const mesh = new THREE.Mesh(geo, mat);
-      if (leg) {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, y, z);
-        mesh.position.set(0, -h / 2, 0);
-        pivot.add(mesh);
-        g.add(pivot);
-        m.legs.push(pivot);
-      } else {
-        mesh.position.set(x, y, z);
-        g.add(mesh);
-        if (isHead) m.head = mesh;
-      }
-    }
-    m.mesh = g;
-    this.group.add(g);
+  buildMesh(m) { MobModels.build(m); this.group.add(m.mesh); }
+
+  // Viste a un aldeano: la época (una de TOWN_ERAS) y el oficio (JOB_KEYS, o nada). La cara es la misma.
+  wear(m, era, job = null) {
+    const now = (m.era || CONFIG.mobs.era) + '|' + (m.worn || '');
+    m.era = era; m.worn = job;
+    if (!m.mesh || now === era + '|' + (job || '')) return;
+    const { visible, position, rotation } = m.mesh;
+    this.disposeMesh(m); this.buildMesh(m);
+    m.mesh.visible = visible; m.mesh.position.copy(position); m.mesh.rotation.y = rotation.y;
   }
 
-  add(type, x, y, z, yaw = Math.random() * Math.PI * 2) {
+  add(type, x, y, z, yaw = Math.random() * Math.PI * 2, variant) {
     const m = new Mob(type, x, y, z, yaw);
+    if (Number.isInteger(variant)) m.variant = variant & 65535;
     this.buildMesh(m);
     this.list.push(m);
     return m;
   }
 
-  serialize() { return this.list.map((m) => Object.assign({ t: m.type, x: +m.pos.x.toFixed(2), y: +m.pos.y.toFixed(2), z: +m.pos.z.toFixed(2), yaw: +m.yaw.toFixed(2) }, m.home ? { hx: m.home.x, hz: m.home.z } : {})); }
+  serialize() { return this.list.map((m) => Object.assign({ t: m.type, x: +m.pos.x.toFixed(2), y: +m.pos.y.toFixed(2), z: +m.pos.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {})); }
 
   load(arr) {
     this.clear();
-    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; }
+    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw, o.v); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; if (typeof o.casa === 'string') { m.casa = o.casa; m.fija = !!o.fija; } if (typeof o.post === 'string' && JOB_KEYS.includes(o.job)) { m.post = o.post; m.job = o.job; } }
   }
 
   // Peces en el agua honda y aldeanos en cada pueblo (mundos nuevos, y partidas de antes que no los tienen).
@@ -254,7 +139,7 @@ class Mobs {
   ambientFish(world, P) {
     let total = 0, near = 0;
     for (const m of this.list) if (m.def.aquatic) { total++; if (Math.hypot(m.pos.x - P.x, m.pos.z - P.z) < 40) near++; }
-    if (near >= 8 || total >= 300) return;
+    if (near >= 8 || total >= 300 || !Mobs.allows('fish') || !Mobs.allows('tropicalFish')) return;
     for (let t = 0; t < 30; t++) {
       const a = Math.random() * Math.PI * 2, d = 12 + Math.random() * 24;
       const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
@@ -297,6 +182,7 @@ class Mobs {
     if (!this.enabled) return null;
     let best = null;
     for (const m of this.list) {
+      if (!Mobs.allows(m.type)) continue;
       const hw = m.def.w / 2;
       const hit = rayBox(o, dir, [m.pos.x - hw, m.pos.y, m.pos.z - hw, m.pos.x + hw, m.pos.y + m.def.h, m.pos.z + hw]);
       if (hit && hit.t <= maxDist && (!best || hit.t < best.t)) best = { mob: m, t: hit.t };
@@ -340,6 +226,13 @@ class Mobs {
     return blocked;
   }
 
+  // Sube hasta medio bloque, lo justo para seguir hacia donde iba (una alfombra, una losa, un peldaño).
+  stepUp(world, m, dx, dz) {
+    const p = m.pos, k = 0.05 / Math.max(1e-6, Math.hypot(dx, dz)), x = p.x + dx * k, z = p.z + dz * k;
+    for (const h of [0.07, 0.13, 0.26, 0.51, 0.63]) if (!this.collides(world, m, p.x, p.y + h, p.z) && !this.collides(world, m, x, p.y + h, z)) { p.set(x, p.y + h, z); return true; }
+    return false;
+  }
+
   // ¿Hay suelo como mucho 3 bloques por debajo de este punto?
   groundNear(world, x, y, z) {
     for (let k = 0; k <= 3; k++) {
@@ -381,6 +274,7 @@ class Mobs {
     if (m.pos.y < -10) m.pos.y = world.sy;
     // Cola que se mueve y cuerpo inclinado según suba o baje.
     m.legPhase += dt * (inWater ? 8 : 20);
+    if (m.tail) m.tail.rotation.y = Math.sin(m.legPhase * 1.4) * 0.55;
     m.mesh.position.copy(m.pos);
     m.mesh.rotation.set(Math.max(-0.5, Math.min(0.5, m.vel.y * 0.4)), m.yaw + Math.sin(m.legPhase) * 0.12, 0, 'YXZ');
     if (m.hurt > 0) m.hurt -= dt;
@@ -400,13 +294,16 @@ class Mobs {
     const P = player.pos;
     for (const m of this.list) {
       const dist = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
-      const near = dist < 80;
+      const near = dist < 80 && Mobs.allows(m.type);
       if (m.mesh) m.mesh.visible = near;
-      if (!near) continue; // lejos: congelado y oculto
+      if (!near) { m.away = (m.away || 0) + dt; continue; } // lejos: congelado y oculto
       const d = m.def;
       if (d.aquatic) { this.swim(dt, world, m, relight, brightnessAt); continue; }
+      // Los aldeanos deciden solos adónde van (villagers.js), salvo si huyen de un golpe.
+      const mind = m.type === 'villager' && m.panic <= 0 && this.minds && CONFIG.mobs.villageLife !== false ? this.minds.drive(m, dt) : null;
+      if (mind) { m.state = mind.walk ? 'walk' : 'idle'; m.timer = 1; }
       // Decisiones: quieto o paseando; si huye, corre cambiando de rumbo.
-      m.timer -= dt;
+      if (!mind) m.timer -= dt;
       if (m.panic > 0) {
         m.panic -= dt;
         if (m.timer <= 0) { m.yaw = Math.random() * Math.PI * 2; m.timer = 0.8; }
@@ -416,12 +313,12 @@ class Mobs {
         else { m.state = 'idle'; m.timer = 2 + Math.random() * 6; }
       }
       // Aldeanos: si se alejan de su pueblo, vuelven hacia el centro.
-      if (m.home && m.panic <= 0 && m.state === 'walk' && Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 14)
+      if (!mind && m.home && m.panic <= 0 && m.state === 'walk' && Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 14)
         m.yaw = Math.atan2(-(m.home.x - m.pos.x), -(m.home.z - m.pos.z));
-      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : 1) * (m.inWater ? 0.5 : 1) : 0;
+      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : mind ? mind.run : 1) * (m.inWater ? 0.5 : 1) : 0;
       let fx = -Math.sin(m.yaw) * speed, fz = -Math.cos(m.yaw) * speed;
       // No tirarse por precipicios ni meterse en el agua.
-      if (speed && m.onGround && !this.groundNear(world, m.pos.x + fx * 0.5 + Math.sign(fx) * d.w * 0.5, m.pos.y, m.pos.z + fz * 0.5 + Math.sign(fz) * d.w * 0.5)) {
+      if (!mind && speed && m.onGround && !this.groundNear(world, m.pos.x + fx * 0.5 + Math.sign(fx) * d.w * 0.5, m.pos.y, m.pos.z + fz * 0.5 + Math.sign(fz) * d.w * 0.5)) {
         m.yaw += Math.PI * (0.6 + Math.random() * 0.8);
         fx = fz = 0;
         m.state = 'idle'; m.timer = 0.5 + Math.random();
@@ -434,15 +331,12 @@ class Mobs {
       m.inWater = !!inside.liquid;
       if (m.inWater) m.vel.y = Math.min(m.vel.y + 18 * dt, 1.5);
       else { m.vel.y -= 25 * dt; if (d.flutter && m.vel.y < -2) m.vel.y = -2; }
-      const blocked = this.move(world, m, m.vel.x * dt, m.vel.y * dt, m.vel.z * dt);
-      if (blocked && m.onGround && speed) m.vel.y = 7.2; // saltar un bloque
+      const vx = m.vel.x, vz = m.vel.z, blocked = this.move(world, m, vx * dt, m.vel.y * dt, vz * dt);
+      if (blocked && mind && m.onGround && speed && this.stepUp(world, m, vx * dt, vz * dt)) { m.vel.x = vx; m.vel.z = vz; }   // (losas y escaleras, sin saltar)
+      else if (blocked && m.onGround && speed) m.vel.y = mind ? 7.6 + 12.5 * dt : 7.2; // saltar un bloque (los aldeanos, seguro: con 7.2 y pocos fotogramas no se llega)
       if (m.pos.y < -10) m.pos.y = world.sy; // por si cae fuera del mundo
       // Animación de patas y cabeza.
-      const moving = Math.hypot(m.vel.x, m.vel.z);
-      m.legPhase += moving * dt * 6;
-      const swing = Math.sin(m.legPhase) * Math.min(0.7, moving * 0.5);
-      m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
-      if (m.head) m.head.rotation.x = m.state === 'idle' ? Math.sin(performance.now() / 900 + m.pos.x) * 0.15 : 0;
+      MobModels.pose(m, dt, Math.hypot(m.vel.x, m.vel.z), m.state === 'idle');
       m.mesh.position.copy(m.pos);
       m.mesh.rotation.y = m.yaw;
       // Luz y golpe (rojo).

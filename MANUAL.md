@@ -592,7 +592,7 @@ ventana y *Valores de config.js* vuelve a los de `config.js`. Con el juego abier
 que viajan con la carpeta de partidas (a otro PC o a otro navegador). Abriendo `index.html` directamente
 se guardan en el navegador.
 
-### Animales
+### Vida: animales y aldeanos
 
 En los prados aparecen grupos de **vacas, cerdos, ovejas y gallinas**; en el agua honda, bancos de
 **peces** (grises y tropicales naranjas) que nadan sin salir del agua; y en cada pueblo, **aldeanos**
@@ -601,20 +601,77 @@ saltan escalones de un bloque, no se tiran por los barrancos ni se meten solos e
 flotan), y de vez en cuando hacen su ruido. Si les das con el clic izquierdo se ponen rojos un
 momento y salen corriendo. No sufren daño: es un juego de construir.
 
+Cada uno tiene su aspecto, que se guarda con la partida: vacas pardas, negras, rojizas o crema, cada una con sus manchas; ovejas blancas, crema,
+pardas o negras; gallos y gallinas de varios colores; y **aldeanos** con su piel, pelo, barba, ropa (según la época) y, algunos, sombrero. Los animales pastan y picotean cuando están parados, mueven la cola y las gallinas aletean al caer.
+
 - Se guardan con la partida (dónde están). Las partidas de antes reciben sus animales, peces y
   aldeanos al cargarlas.
 - Solo se mueven los que están a menos de 80 bloques; los lejanos esperan quietos.
 - **Peces:** además de los del principio, si hay agua de al menos 2 bloques de hondo cerca de ti y
   pocos peces, van apareciendo bancos cerca (como mucho 300 en todo el mundo).
-- **Huevos (pestaña *Animales*):** uno por especie. Con el huevo en la mano, clic derecho suelta el
+- **Huevos (pestaña *Vida*):** uno por especie. Con el huevo en la mano, clic derecho suelta el
   animal donde apuntas (los peces, en el agua). **Mayús + clic izquierdo** sobre un animal lo quita.
 
-**Pueblos propios: la Campana del pueblo** (pestaña *Animales*). Ponla en la plaza de tu pueblo,
+**Pueblos propios: la Campana del pueblo** (pestaña *Vida*). Ponla en la plaza de tu pueblo,
 escribe su nombre y ya es un pueblo como los generados: sale en el mapa (**T**) con una casita y su
 nombre, recibe 3 aldeanos, y los aldeanos que tengan ese pueblo como casa pasean por allí sin alejarse.
-Clic derecho en la campana: suena y puedes cambiarle el nombre. Si la quitas, el pueblo desaparece del
-mapa (los aldeanos se quedan). Con huevos de aldeano puedes poner más: se quedan donde los sueltes.
-- Quitarlos: *Opciones → Animales*. Cantidad en mundos nuevos: `mobs.density` en `config.js`.
+Con huevos de aldeano puedes poner más: se quedan donde los sueltes.
+
+**Clic derecho en la campana** abre la ventana del pueblo:
+
+- **Hasta dónde llega:** aldea (40 bloques a la redonda), pueblo (80), ciudad (150) o lo que quieras, de 15 a 300. Al cambiarlo se ve la
+  **frontera** sobre el terreno, y se queda unos segundos al cerrar la ventana. En el mapa (**T**) se ve siempre, con el nombre y cuántos aldeanos hay.
+- **Más grande o con otra forma:** pon otra campana con **el mismo nombre**: amplía el pueblo en vez de crear otro. El nombre y la época valen para
+  todas; el tamaño es el de cada una. Con cada campana llegan 3 aldeanos. Donde se pisan dos pueblos, cada sitio es del que tenga la campana más cerca.
+- **Cuántos hay:** aldeanos que viven dentro, casas y para cuántos más hay sitio. Cuentan también los que sueltes con huevo dentro de la frontera.
+- **Cómo visten:** *medieval*, *pueblo antiguo*, *años 1900* o *actual*. Cambia la ropa; la cara es la misma. Para los que no viven en un pueblo con
+  época elegida: *Opciones → Vida → Cómo visten*.
+- **Quitar aldeanos…** borra los de ese pueblo para empezar de nuevo (pregunta antes, y no se pueden recuperar). Los de todo el mundo:
+  *Opciones → Vida → Empezar de cero con los aldeanos*. En cambio, desactivar la vida solo los esconde.
+
+Si quitas una campana, el pueblo pierde ese trozo; si era la única, desaparece del mapa (los aldeanos se quedan). Una campana en un pueblo
+generado le pone nombre a ese pueblo. En una partida compartida, los pueblos los lleva el anfitrión.
+
+- **Elegir qué vida hay** (*Opciones → Vida*; viene toda activada): **toda**, **solo aldeanos**, **solo animales** o **uno a uno**, con una
+  casilla para aldeanos, vacas, cerdos, ovejas, gallinas, peces y peces tropicales. Lo que quites se esconde, pero no se borra: al volver a ponerlo,
+  sigue donde estaba. También se puede quitar todo de golpe. Cantidad en mundos nuevos: `mobs.density` en `config.js`.
+
+**La vida de los pueblos.** Los aldeanos tienen casa y horario:
+
+- **De día** pasean por el pueblo, mejor por las calles que por la hierba, y se paran un rato en cada sitio.
+- **Al anochecer** vuelve cada uno a su casa (unos antes que otros), y por la mañana salen. Abren las puertas y las cierran al pasar.
+- **Si llueve** corren a casa y esperan a que escampe. Con la nieve no, salvo que haya tormenta.
+- **Miran al cielo** cuando hay fuegos artificiales, un eclipse o algo que lo cruza (el trineo, la bruja, la sardina...).
+- **Se asustan** de los rayos y las explosiones cercanas, y corren a esconderse.
+- Con el modo **Año Nuevo** no se acuestan hasta después de las campanadas.
+
+**Qué es una casa:** cualquier sitio con techo y paredes y una **puerta que dé a la calle**, de las que se abren a mano (las de hierro y los
+portones grandes no cuentan). No hay que marcar nada: las busca el juego hasta a 40 bloques del centro del pueblo (la campana, o donde
+soltaste al aldeano), y tarda menos de un minuto en ver las nuevas. Un edificio cuenta una sola vez, tenga las puertas y los cuartos que tenga. En una casa
+caben hasta cuatro, y en los edificios grandes más: uno por cada 20 bloques de suelo, hasta 30. Suben y
+bajan escaleras y escalones de un bloque. El que no encuentra casa libre busca un sitio cubierto.
+
+**Quién vive dónde.** Cada uno elige la libre más cercana de **su pueblo**, y tiende a repartirse antes que a amontonarse. Para decidirlo tú, **clic
+derecho en un aldeano**: ves dónde vive y puedes darle otra casa (*Asignarle otra casa*, y luego clic derecho en la puerta de la nueva), ver dónde
+está la suya con una columna de luz, o dejar que vuelva a elegir él. Con una casa asignada pasa a vivir en esa zona, aunque sea de otro pueblo; si estaba
+llena, se muda uno de los que la eligieron por su cuenta.
+
+**Oficios: el Cartel de oficio** (pestaña *Vida*). Ponlo donde vayan a trabajar (el patio del castillo, el huerto, la tienda) y elige el oficio, cuántos
+y hasta qué distancia del cartel. Se apuntan los vecinos del pueblo que no tengan oficio, los más cercanos primero; si faltan, llegan nuevos. La
+ventana dice qué hay por allí para trabajar. Clic derecho en el cartel para cambiarlo; si lo quitas, se quedan sin oficio.
+
+- **Soldados** (hasta 20): guardia y rondas, sobre todo en lo alto de las murallas, detrás de las almenas y junto a las puertas. Si son dos o más, la
+  mitad vela de noche y duerme de día. Duermen en el edificio más cercano al cartel. No se mueven por la lluvia, los rayos ni las explosiones.
+- **Granjeros** (hasta 12): de día van con la azada de un cultivo a otro: trigo, lavanda, girasoles, calabazas, sandías, bayas, caña y frutales. No los gastan.
+- **Tenderos** (hasta 4): atienden de día detrás de un **Mostrador** (de madera o de mármol, en la pestaña *Vida*), una encimera o una mesa que esté cerca del
+  cartel. Los vecinos se pasan a comprar.
+
+Cada oficio tiene su ropa en cada época: el soldado medieval lleva cota de malla, lanza y escudo; el de 1900, quepis y fusil. También puedes darle o
+quitarle el oficio a uno solo: clic derecho en el aldeano, *Oficio*. Solo trabajan donde se llega andando desde el cartel. De momento es solo
+vida de pueblo: ni se combate ni se compra.
+
+Cada aldeano recuerda su casa, y se guarda con la partida. Los que están a más de 80 bloques esperan quietos; al acercarte, están donde
+les toca a esa hora. Para que paseen sin más, como antes: *Opciones → Vida → Los aldeanos hacen vida de pueblo*.
 
 ### Mapa (tecla T)
 
@@ -1580,7 +1637,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `shootingStars` | true | Estrellas fugaces en las noches despejadas. |
 | `aurora` | true | Auroras boreales en las noches despejadas de invierno. |
 
-### 5.6e Animales — `mobs`
+### 5.6e Vida: animales y aldeanos — `mobs`
 
 | Parámetro | Valor | Qué hace |
 |---|---|---|

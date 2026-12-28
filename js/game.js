@@ -379,6 +379,7 @@ class Game {
     this.boats = new Boats(this);     // barcas (boats.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
+    this.villagers = this.mobs.minds = new Villagers(this);   // vida de los pueblos (villagers.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)
     this.shooting = new ShootingStars(this);   // estrellas fugaces (firmament.js)
@@ -1110,7 +1111,7 @@ class Game {
     return {
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1162,6 +1163,7 @@ class Game {
     }
     w.spawn = meta.spawn;
     w.villages = meta.villages || [];
+    w.jobs = Array.isArray(meta.jobs) ? meta.jobs.filter((p) => JOBS[p.job]) : [];
     w.markers = meta.markers || [];
     w.signs = new Map(meta.signs || []);
     // Pintura de las caras: [cara (índice de la celda * 6 + cara), bloque de la pintura, ...] (desde la versión 11).
@@ -1721,7 +1723,8 @@ class Game {
       if (BLOCKS[id].sign) this.refreshSign(key); else { w.signs.delete(key); this.removeSignMesh(key); }
     }
     // Campana del pueblo quitada: el pueblo deja de existir (los aldeanos se quedan).
-    if (BLOCKS[old].villageBell && !BLOCKS[id].villageBell && w.villages) w.villages = w.villages.filter((v) => !(v.bell && v.bell[0] === x && v.bell[1] === y && v.bell[2] === z));
+    if (BLOCKS[old].villageBell && !BLOCKS[id].villageBell && w.villages && !this.net.isClient) this.dropBell(x, y, z);
+    if (BLOCKS[old].jobSign && !BLOCKS[id].jobSign && !this.net.isClient) Jobs.drop(this, x, y, z);
     // Carteles que se unen: los de al lado pueden crecer o encoger.
     if (BLOCKS[old].sign || BLOCKS[id].sign) for (const [dx, dz] of DIR_XZ) if (BLOCKS[w.get(x + dx, y, z + dz)].sign) this.refreshSignRow(x + dx, y, z + dz);
     if (BLOCKS[id].sensor && this.sensors) this.sensors.add(this.cellKey(x, y, z));
@@ -1978,11 +1981,18 @@ class Game {
     g.imageSmoothingEnabled = false;
     const [ox, oy] = toScreen(0, 0);
     g.drawImage(this.mapImage, ox, oy, w.sx * v.scale, w.sz * v.scale);
-    // Pueblos, punto de aparición y jugador.
+    // Pueblos (cada uno con su frontera y, si son varias campanas, el nombre en la primera), punto de aparición y jugador.
+    if (w.villages && w.villages.length) g.drawImage(Towns.layer(w, w.villages), ox, oy, Math.ceil(w.sx / Towns.STEP) * Towns.STEP * v.scale, Math.ceil(w.sz / Towns.STEP) * Towns.STEP * v.scale);
+    const named = new Set();
     for (const vil of w.villages || []) {
       const [x, y] = toScreen(vil.x, vil.z);
       WorldMap.drawHouse(g, x, y, 7, '#d8a85a');
-      if (vil.name) { g.font = 'bold 15px "VT323", monospace'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(vil.name, x, y + 18); g.fillStyle = '#ffe6a8'; g.fillText(vil.name, x, y + 18); }
+      const key = Towns.key(vil);
+      if (named.has(key)) continue;
+      named.add(key);
+      const n = this.net.isClient ? 0 : Towns.people(this.mobs.list, w.villages, key).length, text = [vil.name, n ? n + (n === 1 ? ' aldeano' : ' aldeanos') : ''].filter(Boolean);
+      g.font = 'bold 15px "VT323", monospace'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000';
+      text.forEach((t, i) => { g.strokeText(t, x, y + 18 + i * 14); g.fillStyle = i || !vil.name ? '#fff' : '#ffe6a8'; g.fillText(t, x, y + 18 + i * 14); });
     }
     // Marcadores: chincheta azul con su nombre; el elegido, en amarillo.
     for (const mk of w.markers || []) {
@@ -2143,10 +2153,11 @@ class Game {
       b.onclick = () => { this.optTab = i; this.openOptions(true); };
     });
     for (const d of groups[this.optTab].items) {
-      if (d.type === 'hidden') continue;
+      if (d.type === 'hidden' || (d.when && !d.when())) continue;
       if (d.type === 'quality') { this.qualityRow(pane, d); continue; }
-      const row = pane.appendChild(el('label', 'optRow'));
+      const row = pane.appendChild(el(d.type === 'action' ? 'div' : 'label', 'optRow'));
       row.appendChild(el('span', '', d.label));
+      if (d.type === 'action') { row.appendChild(el('button', 'mc-btn', d.button)).onclick = async () => { await d.run(this); this.openOptions(true); }; continue; }
       const v = Settings.get(d.path);
       const off = d.disabledBy && Settings.get(SETTINGS_DEF.find((s) => s.key === d.disabledBy).path);
       row.classList.toggle('disabled', !!off);
@@ -2158,13 +2169,13 @@ class Game {
         input.onchange = () => {
           this.changeSetting(d, input.checked);
           // Si otra opción depende de esta, se redibuja la sección para activarla o desactivarla.
-          if (SETTINGS_DEF.some((s) => s.disabledBy === d.key)) { const top = pane.scrollTop; this.openOptions(true); const p = document.querySelector('.optPane'); if (p) p.scrollTop = top; }
+          if (d.redraw || SETTINGS_DEF.some((s) => s.disabledBy === d.key)) { const top = pane.scrollTop; this.openOptions(true); const p = document.querySelector('.optPane'); if (p) p.scrollTop = top; }
         };
       } else if (d.type === 'select') {
         input = row.appendChild(el('select', 'mc-input'));
         for (const [val, text] of d.options) input.appendChild(el('option', '', text)).value = String(val);
         input.value = String(v);
-        input.onchange = () => this.changeSetting(d, typeof d.options[0][0] === 'number' ? Number(input.value) : input.value);
+        input.onchange = () => { this.changeSetting(d, typeof d.options[0][0] === 'number' ? Number(input.value) : input.value); if (d.redraw) this.openOptions(true); };
       } else {
         input = row.appendChild(el('input'));
         input.type = 'range'; input.min = d.min; input.max = d.max; input.step = d.step; input.value = v;
@@ -3531,9 +3542,10 @@ class Game {
       else if (this.player.sneaking) this.carts.coupleClick(this.targetCart); else this.carts.mount(this.targetCart);
       return;
     }
-    if (this.targetMob) return;
+    if (this.targetMob) { if (this.targetMob.type === 'villager') this.openVillager(this.targetMob); return; }
     const h = this.target;
     if (!h) return;
+    if (this.housing) { this.pickHouse(h); return; }
     if (BLOCKS[this.hotbar[this.slot]].liftItem && !(BLOCKS[h.id].interact && !this.player.sneaking)) { if (!this.guestBlocked('build')) this.lifts.placeOn(h); return; }
     if (BLOCKS[this.hotbar[this.slot]].cartItem && !(BLOCKS[h.id].interact && !this.player.sneaking)) { if (!this.guestBlocked('build')) this.carts.placeOn(h); return; }
     if (this.guestBlocked('build')) return;
@@ -3803,6 +3815,7 @@ class Game {
     this.swingT = 1;
     if (pdef.sign) this.editSign(x, y, z);
     if (pdef.villageBell) this.registerVillage(x, y, z);
+    if (pdef.jobSign) Jobs.open(this, x, y, z);
   }
 
   // ¿El bloque id en (x, y, z) chocaría con el jugador?
@@ -4097,6 +4110,8 @@ class Game {
     } else if (def.interact === 'ringBell') {
       this.movers.ring(h.x, h.y, h.z);
       if (this.net.active) this.net.queue({ t: 'bell', x: h.x, y: h.y, z: h.z });   // que la oigan los demás
+    } else if (def.interact === 'job') {
+      Jobs.open(this, h.x, h.y, h.z);
     } else if (def.interact === 'bell') {
       Sound.elevator();
       this.registerVillage(h.x, h.y, h.z);
@@ -4574,7 +4589,7 @@ class Game {
     const w = this.world;
     if (!this.platesOn) this.platesOn = new Map();
     const bodies = [this.player.pos, ...this.net.bodies()];
-    if (this.mobs && this.mobs.enabled) for (const m of this.mobs.list) if (Math.abs(m.pos.x - this.player.pos.x) < 40 && Math.abs(m.pos.z - this.player.pos.z) < 40) bodies.push(m.pos);
+    if (this.mobs && this.mobs.enabled) for (const m of this.mobs.list) if (Mobs.allows(m.type) && Math.abs(m.pos.x - this.player.pos.x) < 40 && Math.abs(m.pos.z - this.player.pos.z) < 40) bodies.push(m.pos);
     const now = this.ticker.time;
     for (const p of bodies) {
       const x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z);
@@ -4990,6 +5005,7 @@ class Game {
     const w = this.world, E = def.explosive, k = this.cellKey(x, y, z);
     let r = E.r;
     if (E.radii) r = E.radii[w.shape.has(k) ? w.shape.get(k) : E.radii.indexOf(E.r)] || E.r;
+    if (E.kind !== 'show') this.villagers.alarm(x, z, 25 + r * 4);
     this.carts.blastNear(x + 0.5, y + 0.5, z + 0.5, r);   // (las vagonetas con TNT, en cadena)
     const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5, wet = DIRS6.some((d) => BLOCKS[w.get(x + d[0], y + d[1], z + d[2])].liquid);
     // (Lo roto, como números de celda: con la súper TNT pueden ser más de un millón. Lo que estalla en cadena, después.)
@@ -5106,6 +5122,7 @@ class Game {
   // Explosión de TNT: rompe una esfera irregular, enciende otras TNT, empuja al jugador.
   explode(x, y, z) {
     const w = this.world, r = CONFIG.physics.tntPower;
+    this.villagers.alarm(x, z, 25 + r * 4);
     this.carts.blastNear(x + 0.5, y + 0.5, z + 0.5, r);   // (las vagonetas con TNT, en cadena)
     this.collapse.startViolent();
     this.setBlock(x, y, z, B.AIR);
@@ -5343,9 +5360,10 @@ class Game {
     // Con el mapa abierto en multijugador, los demás se mueven: se redibuja dos veces por segundo.
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
-    else if (this.playing || this.net.isHost) this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z));
+    else if (this.playing || this.net.isHost) { if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.catenary.update(dt);
+    Towns.update(this, dt);
     this.decor.update(dt);
     this.sleigh.update(dt);
     this.debris.update(dt);
@@ -6544,30 +6562,83 @@ class Game {
     this.toast('Cúpula ' + P.name + ': ' + n + ' bloques' + (ds.smooth && !fam ? ' (este material no tiene escaleras ni losas: de bloques enteros)' : ''));
   }
 
-  // Campana del pueblo en (x, y, z): crea el pueblo (o le cambia el nombre si ya existe).
-  // Un pueblo nuevo sale en el mapa (T) con su nombre y recibe unos aldeanos.
+  // Campana del pueblo en (x, y, z): su ventana (nombre, tamaño, época, y cuánta gente y casas hay). La primera crea el pueblo; otra
+  // con el mismo nombre lo amplía (towns.js). Con cada una llegan unos aldeanos.
   registerVillage(x, y, z) {
     const w = this.world;
     if (this.net.isClient) { this.toast('Solo el anfitrión puede crear pueblos'); return; }
     w.villages = w.villages || [];
     let v = w.villages.find((q) => q.bell && q.bell[0] === x && q.bell[1] === y && q.bell[2] === z);
-    const isNew = !v;
+    const isNew = !v, wild = isNew && w.villages.find((q) => !q.bell && Math.hypot(q.x - x, q.z - z) < Towns.R);   // (un pueblo generado, sin campana: esta es la suya)
+    const oldKey = v && v.name ? Towns.key(v) : null;
     document.exitPointerLock();
-    const body = this.openDialog(isNew ? 'Nuevo pueblo' : 'Nombre del pueblo');
+    const body = this.openDialog(isNew ? 'Nuevo pueblo' : 'Pueblo');
     body.appendChild(el('label', 'dlgLabel', 'Nombre del pueblo (sale en el mapa):'));
     const name = body.appendChild(el('input', 'mc-input'));
     name.maxLength = 30;
-    name.value = v && v.name ? v.name : 'Pueblo ' + (w.villages.filter((q) => q.name).length + 1);
-    body.appendChild(el('p', 'dlgNote', 'Los aldeanos de este pueblo pasean por aquí cerca. Si quitas la campana, el pueblo desaparece del mapa.'));
+    name.value = v && v.name ? v.name : 'Pueblo ' + (new Set(w.villages.filter((q) => q.name).map(Towns.key)).size + 1);
+    const line = (label) => { const r = body.appendChild(el('label', 'optRow')); r.appendChild(el('span', '', label)); return r; };
+    const r1 = line('Hasta dónde llega'), size = r1.appendChild(el('select', 'mc-input'));
+    for (const [r, t] of TOWN_SIZES) size.appendChild(el('option', '', t + ' (' + r + ' bloques)')).value = r;
+    size.appendChild(el('option', '', 'A tu gusto')).value = '';
+    const r2 = line('Bloques desde la campana'), rad = r2.appendChild(el('input')), radText = r2.appendChild(el('span', 'optVal'));
+    rad.type = 'range'; rad.min = Towns.MIN; rad.max = Towns.MAX; rad.step = 5; rad.value = v ? Towns.radius(v) : Towns.R;
+    const r3 = line('Cómo visten sus aldeanos'), era = r3.appendChild(el('select', 'mc-input'));
+    era.appendChild(el('option', '', 'Como en Opciones (' + (TOWN_ERAS.find((q) => q[0] === CONFIG.mobs.era) || TOWN_ERAS[1])[1] + ')')).value = '';
+    for (const [k, t] of TOWN_ERAS) era.appendChild(el('option', '', t)).value = k;
+    era.value = (v && v.era) || '';
+    const info = body.appendChild(el('p', 'dlgText')), note = body.appendChild(el('p', 'dlgNote'));
     const row = body.appendChild(el('div', 'row'));
     const ok = row.appendChild(el('button', 'mc-btn', isNew ? 'Crear pueblo' : 'Hecho'));
     const cancel = row.appendChild(el('button', 'mc-btn', 'Cancelar'));
+    // Cómo quedarían los pueblos con lo que hay puesto en la ventana (sin tocar nada hasta aceptar).
+    // (al unirse a un pueblo que ya existe, viste como él, salvo que se elija otra cosa)
+    let picked = false;
+    era.onchange = () => { picked = true; };
+    const plan = () => {
+      const twin = w.villages.find((q) => q !== v && q.name && Towns.key(q) === name.value.trim().toLowerCase());
+      if (!picked) era.value = (v && v.era) || (twin && twin.era) || '';
+      const nm = twin && Towns.key(twin) !== oldKey ? twin.name : name.value.trim() || 'Pueblo', me = { ...(v || {}), x: v ? v.x : x, z: v ? v.z : z, bell: [x, y, z], name: nm, r: +rad.value, era: era.value || undefined };
+      const list = w.villages.filter((q) => q !== v && q !== wild).map((q) => (oldKey && Towns.key(q) === oldKey ? { ...q, name: nm } : { ...q }));
+      list.push(me);
+      return { list, me, key: Towns.key(me) };
+    };
+    // Cuenta casas y gente, poco a poco mientras la ventana está abierta. Solo vale la última cuenta que se ha pedido.
+    let turn = 0;
+    const count = () => {
+      const my = ++turn, P = plan(), n = Towns.people(this.mobs.list, P.list, P.key).length, bells = Towns.group(P.list, P.key).length, people = n + (n === 1 ? ' aldeano' : ' aldeanos');
+      size.value = TOWN_SIZES.some((q) => q[0] === +rad.value) ? rad.value : ''; radText.textContent = rad.value;
+      note.textContent = bells > 1 ? 'Este pueblo tiene ' + bells + ' campanas: juntas hacen su forma. El nombre y la época valen para todas; el tamaño es el de esta.' : 'Para que llegue más lejos o tenga otra forma, pon otra campana con el mismo nombre. Si quitas la campana, el pueblo desaparece del mapa.';
+      info.textContent = people + ' · contando casas…';
+      Towns.show(this, P.list, P.key);
+      this.villagers.attach();
+      const job = this.villagers.census(P.list, P.key), step = () => {
+        if (my !== turn || !info.isConnected || $('dialog').classList.contains('hidden')) return;
+        for (const end = performance.now() + 6; performance.now() < end;) {
+          const q = job.next();
+          if (!q.done) continue;
+          const { homes, room } = q.value, left = room - n;
+          info.textContent = people + ' · ' + homes + (homes === 1 ? ' casa' : ' casas') + ' · ' + (left >= 0 ? 'sitio para ' + left + ' más' : 'faltan casas para ' + -left);
+          return;
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    rad.oninput = count;
+    size.onchange = () => { if (size.value) rad.value = size.value; count(); };
+    name.onchange = count;
+    count();
     const done = (save) => {
+      turn++;
       this.closeDialog(); this.lock();
-      if (!save) return;
+      if (!save) { Towns.hide(this); return; }
+      const P = plan(), joins = Towns.group(P.list, P.key).length > 1;
+      if (wild) P.me.wild = { x: wild.x, z: wild.z, biome: wild.biome };
+      if (isNew) P.me.biome = w.biomeAt(x, z);
+      for (const q of P.list) if (Towns.key(q) === P.key) { q.name = P.me.name; q.era = P.me.era; }
+      w.villages = P.list;
       if (isNew) {
-        v = { x, z, biome: w.biomeAt(x, z), bell: [x, y, z] };
-        w.villages.push(v);
         // Unos aldeanos alrededor de la campana.
         for (let i = 0, t = 0; i < 3 && t < 30; t++) {
           const ax = x + Math.round((Math.random() - 0.5) * 8), az = z + Math.round((Math.random() - 0.5) * 8);
@@ -6576,20 +6647,75 @@ class Game {
           i++;
         }
       }
-      v.name = name.value.trim() || 'Pueblo';
-      this.toast((isNew ? 'Pueblo creado: ' : 'Pueblo: ') + v.name);
+      Towns.changed(this);
+      Towns.show(this, w.villages, P.key);
+      this.toast((isNew ? (joins ? 'Pueblo ampliado: ' : 'Pueblo creado: ') : 'Pueblo: ') + P.me.name);
     };
     ok.onclick = () => done(true);
     cancel.onclick = () => done(false);
+    if (!isNew) row.appendChild(el('button', 'mc-btn', 'Quitar aldeanos…')).onclick = async () => { turn++; await this.removeVillagers(Towns.key(v)); this.registerVillage(x, y, z); };
     name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); done(true); } };
     name.focus(); name.select();
+  }
+
+  // Clic derecho en un aldeano: dónde vive, y darle otra casa.
+  openVillager(m) {
+    this.mouse[2] = false; this.housing = null;
+    if (this.net.isClient) { this.toast('Solo el anfitrión puede cambiar de casa a los aldeanos'); return; }
+    if (CONFIG.mobs.villageLife === false) { this.toast('Los aldeanos no hacen vida de pueblo (Opciones → Vida)'); return; }
+    const V = this.villagers;
+    V.attach(); document.exitPointerLock();
+    const h = V.houseOf(m), ready = V.townOf(m).ready, body = this.openDialog('Aldeano'), t = Towns.at(this.world.villages, m.home.x, m.home.z), close = () => { this.closeDialog(); this.lock(); };
+    if (t) body.appendChild(el('p', 'dlgText', 'Vive en ' + (t.name || 'un pueblo sin nombre')));
+    const far = h && Math.round(Math.hypot(h.door.x - this.player.pos.x, h.door.z - this.player.pos.z)), others = h ? h.who.filter((o) => o !== m && o.casa === h.key).length : 0;
+    body.appendChild(el('p', 'dlgText', h ? 'Su casa está a ' + far + ' bloques de ti (X ' + h.door.x + ', Z ' + h.door.z + ')' + (others ? ', con ' + others + (others === 1 ? ' vecino' : ' vecinos') : '') : ready ? 'No tiene casa: no hay ninguna libre cerca' : 'Todavía está buscando casa'));
+    if (h) body.appendChild(el('p', 'dlgNote', (m.fija ? 'Se la has asignado tú.' : 'La ha elegido por su cuenta: la libre más cercana de su pueblo.') + (m.lost > V.time ? ' Ahora no encuentra el camino hasta ella.' : '') + ' Caben ' + h.inside.length + '.'));
+    Jobs.row(this, m, body);
+    const row = body.appendChild(el('div', 'row')), button = (text, run) => { row.appendChild(el('button', 'mc-btn', text)).onclick = () => { close(); run(); }; };
+    button(h ? 'Asignarle otra casa' : 'Asignarle casa', () => { this.housing = { m, until: performance.now() + 120000 }; this.toast('Ve a su nueva casa y haz clic derecho en la puerta (en otra cosa, se cancela)'); });
+    if (h) button('Ver dónde está', () => Towns.beam(this, h.door));
+    if (m.fija) button('Que elija', () => { V.free(m); this.toast('Volverá a elegir casa por su cuenta'); });
+    button('Cerrar', () => {});
+  }
+  // Eligiendo casa para un aldeano: clic derecho en h.
+  pickHouse(h) {
+    const { m, until } = this.housing, d = BLOCKS[h.id];
+    this.mouse[2] = false; this.swingT = 1;
+    if (performance.now() > until || !this.mobs.list.includes(m) || !PathFinder.isDoor(d)) { this.housing = null; this.toast('El aldeano se queda con la casa que tenía'); return; }
+    let y = h.y;
+    while (BLOCKS[this.world.get(h.x, y, h.z)].door && BLOCKS[this.world.get(h.x, y, h.z)].door.upper) y--;
+    const r = this.villagers.assign(m, h.x, y, h.z);
+    if (r.error) { this.toast(r.error); return; }   // (se puede probar en otra)
+    this.housing = null; Towns.wait = 0; Towns.beam(this, r.h.door, 6);
+    this.toast('Casa asignada' + (r.moved ? ': como estaba llena, otro vecino se buscará una nueva' : '. Irá a dormir allí'));
+  }
+
+  // Campana quitada: el pueblo pierde ese trozo o, si era la única, deja de existir (los aldeanos se quedan). Uno generado vuelve a ser lo que era.
+  dropBell(x, y, z) {
+    const w = this.world, v = w.villages.find((q) => q.bell && q.bell[0] === x && q.bell[1] === y && q.bell[2] === z);
+    if (!v) return;
+    w.villages = w.villages.filter((q) => q !== v);
+    if (v.wild) w.villages.push(v.wild);
+    Towns.hide(this); Towns.changed(this);
+  }
+
+  // Quita del mundo (de verdad) los aldeanos de un pueblo, o todos (key: null), preguntando antes.
+  async removeVillagers(key) {
+    if (this.net.isClient) { this.toast('Solo el anfitrión puede quitar aldeanos'); return; }
+    if (!this.world) { this.toast('Abre antes una partida'); return; }
+    const V = this.world.villages, l = key === null ? this.mobs.list.filter((m) => m.type === 'villager') : Towns.people(this.mobs.list, V, key), n = l.length, where = key === null ? 'de todo el mundo' : 'de ' + ((Towns.group(V, key)[0] || {}).name || 'este pueblo');
+    if (!n) { this.toast('No hay aldeanos que quitar'); return; }
+    if (!await this.confirmDialog('Se ' + (n === 1 ? 'va a quitar 1 aldeano ' : 'van a quitar ' + n + ' aldeanos ') + where + '. No se pueden recuperar, pero puedes poner otros con el huevo. Las casas y las campanas no se tocan.', 'Quitar')) return;
+    for (const m of l) { this.villagers.stop(m); this.mobs.remove(m); }
+    this.toast(n === 1 ? '1 aldeano quitado' : n + ' aldeanos quitados');
   }
 
   // Suelta un animal (huevo) en la celda (x, y, z). Los peces, solo en el agua; los aldeanos se quedan por ahí.
   spawnMobAt(type, x, y, z) {
     const w = this.world;
-    if (this.net.isClient) { this.toast('Solo el anfitrión puede soltar animales'); return; }
-    if (!CONFIG.mobs.enabled) { this.toast('Los animales están desactivados (Opciones → Animales)'); return; }
+    if (this.net.isClient) { this.toast('Solo el anfitrión puede soltar animales y aldeanos'); return; }
+    if (!CONFIG.mobs.enabled) { this.toast('La vida está desactivada (Opciones → Vida)'); return; }
+    if (!Mobs.allows(type)) { this.toast(MOB_TYPES[type].name + ': ahora no está entre la vida elegida (Opciones → Vida)'); return; }
     if (!w.inBounds(x, y, z)) return;
     if (MOB_TYPES[type].aquatic && !this.mobs.waterAt(w, x + 0.5, y + 0.5, z + 0.5)) { this.toast('Los peces hay que soltarlos en el agua'); return; }
     if (!MOB_TYPES[type].aquatic && BLOCKS[w.get(x, y, z)].solid) return;
