@@ -143,7 +143,7 @@ js/mobmodels.js   figuras de los animales y los aldeanos, y cómo se mueven
 js/pathfind.js    caminos: por dónde se puede ir andando (puertas, escaleras, calles)
 js/towns.js       pueblos: hasta dónde llega cada uno, su gente y de qué época viste
 js/villagers.js   vida de los pueblos: casas, horarios y qué hace cada aldeano
-js/jobs.js        oficios: el cartel, soldados, granjeros y tenderos
+js/jobs.js        oficios: el cartel, soldados, granjeros, tenderos, herreros y taberneros
 js/leisure.js     camas, bancos, charlas y saludos de los aldeanos
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas

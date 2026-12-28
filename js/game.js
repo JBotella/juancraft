@@ -379,6 +379,7 @@ class Game {
     this.boats = new Boats(this);     // barcas (boats.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
+    MobModels.hit = (m) => Jobs.strike(this, m);
     this.villagers = this.mobs.minds = new Villagers(this);   // vida de los pueblos (villagers.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)

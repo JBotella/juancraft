@@ -545,7 +545,7 @@ class Net {
           const eyes = this.bodies();
           if (eyes.length) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
-            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work ? 1 : 0, m.stance || 0]) });
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0]) });
           }
         }
       }

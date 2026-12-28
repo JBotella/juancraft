@@ -509,6 +509,14 @@ const Sound = (() => {
     }
   }
 
+  // Martillazo en un yunque. vol: 0 a 1.
+  function clang(vol) {
+    if (!ctx || mode === 'silencio' || vol <= 0) return;
+    const r = 0.95 + Math.random() * 0.1;
+    [[1180, 0.5, 0.1], [2050, 0.35, 0.07], [3260, 0.22, 0.045], [4700, 0.1, 0.025]].forEach(([f, d, v]) => tone(f * r, d, v * vol, 'sine'));
+    burst({ type: 'highpass', f: 2600, q: 0.7 }, 0.12 * vol, 0.03);
+  }
+
   // Campanita del ascensor.
   // Campanada: parciales desafinados como los de una campana de bronce (la grande, más grave y larga). vol: 0 a 1.
   // size: el tamaño de la campana (en bloques, más o menos): más pequeña, más aguda.
@@ -622,7 +630,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, clang, nature,
     get mode() { return mode; },
   };
 })();

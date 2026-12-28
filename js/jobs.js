@@ -10,6 +10,7 @@
 //  Las horas (t) son partes de día: 0 amanece, 0,5 anochece.
 // =====================================================================
 
+const DUSK_BAR = [0.4, 0.62];   // cuándo hay clientes en las tabernas
 const JOBS = {
   soldado: {
     name: 'Soldado', many: 'soldados', max: 20, r: 24, barracks: true, brave: true, stay: [10, 25],
@@ -57,6 +58,9 @@ const JOBS = {
       const w = V.world, desks = new Map();
       for (const c of cells) if (!c.door) for (const [dx, dz] of DIR_XZ) if (V.kinds.desk[w.get(c.x + dx, c.y, c.z + dz)]) { const k = [c.x + dx, c.y, c.z + dz].join(), d = desks.get(k); if (d) d.push(c); else desks.set(k, [c]); }
       // Se atiende desde el lado con menos sitio (la pared detrás); los clientes, enfrente.
+      // (habiendo mostrador, las mesas son para los clientes)
+      const bars = [...desks.keys()].filter((k) => V.kinds.bar[w.get(...k.split(',').map(Number))]);
+      if (bars.length) for (const k of [...desks.keys()]) if (!bars.includes(k)) desks.delete(k);
       const l = [];
       for (const [k, around] of desks) {
         const [x, y, z] = k.split(',').map(Number), side = (c) => ({ x: c.x, y: c.y, z: c.z, fx: x - c.x, fz: z - c.z });
@@ -67,6 +71,29 @@ const JOBS = {
       if (l.length) return { spots: V.spread(l.sort((a, b) => b.score - a.score), 8, 1.5), n: desks.size };
       const c = cells.find((q) => !q.door), far = c && cells.find((q) => !q.door && Math.hypot(q.x - c.x, q.z - c.z) > 1.4);
       return { spots: c ? [{ x: c.x, y: c.y, z: c.z, fx: far ? far.x - c.x : 0, fz: far ? far.z - c.z : 1, front: far && { x: far.x, y: far.y, z: far.z, fx: c.x - far.x, fz: c.z - far.z } }] : [], n: 0 };
+    },
+  },
+  herrero: {
+    name: 'Herrero', many: 'herreros', max: 4, r: 10, stay: [9, 16],
+    about: 'De día golpean el hierro en el yunque, con chispas, y van a la fragua, al horno de leña o a la muela de afilar.',
+    found: (n) => (n ? n + (n === 1 ? ' sitio de herrería' : ' sitios de herrería') : 'No hay yunque, fragua, horno ni muela a los que se llegue: solo pasearán'),
+    duty: (t) => (t >= 0.04 && t < 0.44 ? 'work' : null),
+    pick(V, p, cells) {
+      const w = V.world, tools = new Map(), used = new Set(), l = [];
+      for (const c of cells) if (!c.door) for (const [dx, dz] of DIR_XZ) { const kind = V.kinds.forge[w.get(c.x + dx, c.y, c.z + dz)]; if (!kind) continue; const k = [c.x + dx, c.y, c.z + dz].join(), t = tools.get(k) || { kind, l: [] }; t.l.push({ x: c.x, y: c.y, z: c.z, fx: dx, fz: dz }); tools.set(k, t); }
+      for (const { kind, l: around } of [...tools.values()].sort((a, b) => a.kind - b.kind)) { const s = around.find((q) => !used.has(Jobs.key(q))); if (s) { used.add(Jobs.key(s)); l.push(Object.assign(s, { w: kind, score: kind === 1 ? 1 : 0 })); } }
+      return { spots: l, n: tools.size };
+    },
+  },
+  tabernero: {
+    name: 'Tabernero', many: 'taberneros', max: 4, r: 12, stay: [14, 28],
+    about: 'Abren por la tarde y cierran de noche. Atienden detrás del mostrador o del tonel con grifo. Al caer la tarde vienen vecinos a sentarse, beber y charlar: pon mesas y asientos.',
+    found: (n, W) => (n ? n + (n === 1 ? ' mostrador' : ' mostradores') : 'No hay mostrador: atenderán junto al cartel') + ' · ' + (W.seats.length ? W.seats.length + (W.seats.length === 1 ? ' asiento' : ' asientos') + ' para los clientes' : 'no hay asientos, así que no vendrá nadie'),
+    duty: (t) => (t >= 0.3 && t < 0.64 ? 'work' : t >= 0.02 && t < 0.2 ? 'sleep' : null),
+    pick(V, p, cells, is) {
+      const w = V.world, r = JOBS.tendero.pick(V, p, cells, is), seats = new Map();
+      for (const c of cells) if (!c.door) for (const [dx, dz] of DIR_XZ) for (const e of [0, 1]) if (SEAT[w.get(c.x + dx, c.y + e, c.z + dz)]) seats.set([c.x + dx, c.y + e, c.z + dz].join(), { x: c.x + dx, y: c.y + e, z: c.z + dz });
+      return { ...r, seats: [...seats.values()] };
     },
   },
 };
@@ -134,7 +161,7 @@ const Jobs = {
     const look = () => {
       const my = ++turn, F = new PathFinder(w);
       see.textContent = 'Mirando los alrededores…'; p.job = job.value; p.r = +rad.i.value;
-      V.survey(p, (W) => { see.textContent = JOBS[p.job].found(W.n); }, F);
+      V.survey(p, (W) => { see.textContent = JOBS[p.job].found(W.n, W); }, F);
       const step = () => { if (my !== turn || !see.isConnected || $('dialog').classList.contains('hidden') || !F.queue.length) return; F.update(6); requestAnimationFrame(step); };
       requestAnimationFrame(step);
     };
@@ -166,18 +193,30 @@ const Jobs = {
   },
 };
 
+// Un martillazo de m en el yunque: chispas y golpe (lo llama la animación, también en los invitados).
+Jobs.strike = function (g, m) {
+  const P = g.player.pos, d = Math.hypot(m.pos.x - P.x, m.pos.y - P.y, m.pos.z - P.z);
+  if (d > 24) return;
+  Sound.clang((1 - d / 24) ** 2);
+  if (!CONFIG.graphics.particles) return;
+  const R = Math.random, uv = Particles.wholeTile(T_SPARK), x = m.pos.x - Math.sin(m.yaw) * 0.85, z = m.pos.z - Math.cos(m.yaw) * 0.85;
+  for (let i = 0; i < 9; i++) { const a = R() * Math.PI * 2, s = 0.6 + R() * 1.8; g.particles.spawn({ x, y: m.pos.y + 1.02, z, vx: Math.cos(a) * s, vy: 0.8 + R() * 2, vz: Math.sin(a) * s, life: 0.25 + R() * 0.4, size: 0.07 + R() * 0.05, grav: 9, uv, r: 1, g: 0.75 + R() * 0.2, b: 0.35, kind: 2 }); }
+};
+
 // ---------- El trabajo ----------
 Object.assign(Villagers.prototype, {
   // Qué bloques son cultivos y cuáles mostradores.
   learn() {
     if (this.kinds && this.kinds.n === BLOCKS.length) return;
-    const crop = new Uint8Array(MAX_BLOCK_IDS), desk = new Uint8Array(MAX_BLOCK_IDS);
+    const forge = new Uint8Array(MAX_BLOCK_IDS), bar = new Uint8Array(MAX_BLOCK_IDS), crop = new Uint8Array(MAX_BLOCK_IDS), desk = new Uint8Array(MAX_BLOCK_IDS);
     BLOCKS.forEach((d, i) => {
       if (!d || !d.name) return;
       if (/^(Trigo|Lavanda|Girasol( gigante)?|Mata de lavanda|Calabaza|Sandía|Arbusto de bayas|Caña de azúcar|Olivo|Limonero|Naranjo|Granado)$/.test(d.name)) crop[i] = 1;
       if (/^(Mostrador|Encimera|Mesa )/.test(d.name) && d.name !== 'Mesa de trabajo') desk[i] = 1;
+      if (/^(Mostrador|Encimera|Tonel con grifo)/.test(d.name)) desk[i] = bar[i] = 1;
+      if (d.name === 'Yunque') forge[i] = 1; else if (/^(Fragua|Horno|Muela de afilar)/.test(d.name)) forge[i] = 2;
     });
-    this.kinds = { n: BLOCKS.length, crop, desk };
+    this.kinds = { n: BLOCKS.length, crop, desk, bar, forge };
   },
   // De una lista ordenada, los primeros que quedan separados entre sí.
   spread(l, max, gap) { const out = []; for (const c of l) { if (out.length >= max) break; if (out.every((o) => Math.hypot(o.x - c.x, (o.y - c.y) * 2, o.z - c.z) >= gap)) out.push(c); } return out; },
@@ -206,12 +245,12 @@ Object.assign(Villagers.prototype, {
       if (!W) this.work.set(k, (W = { spots: null, n: 0, next: 0, busy: false }));
       if (W.busy || W.next > this.time) continue;
       W.busy = true; W.p = p;
-      this.survey(p, (r) => { W.spots = r.spots; W.n = r.n; W.busy = false; W.next = this.time + 60; }, this.scout);
+      this.survey(p, (r) => { W.spots = r.spots; W.n = r.n; W.seats = r.seats || []; W.busy = false; W.next = this.time + 60; }, this.scout);
     }
   },
   duty(m, E) { return m.post && JOBS[m.job] ? JOBS[m.job].duty(E.t, m) : null; },
   // ¿Sigue en su puesto aunque llueva? (Los soldados, siempre; los demás, bajo techo.)
-  steady(m, E) { return this.duty(m, E) === 'work' && (JOBS[m.job].brave || (m.work === 1 && this.covered(m))); },
+  steady(m, E) { return (m.act === 'taberna' && !!m.perch && this.covered(m)) || this.duty(m, E) === 'work' && (JOBS[m.job].brave || (m.work > 0 && this.covered(m))); },
   // Un sitio de trabajo libre para m: el suyo de siempre si hay que quedarse; si no, uno de los más cercanos.
   spotFor(m, W) {
     const J = JOBS[m.job], taken = new Set(this.g.mobs.list.filter((o) => o !== m && o.post === m.post && o.spot).map((o) => Jobs.key(o.spot))), l = W.spots.filter((s) => !taken.has(Jobs.key(s)) && !(m.badSpots && m.badSpots.has(Jobs.key(s))));
@@ -236,14 +275,35 @@ Object.assign(Villagers.prototype, {
     const s = m.spot, r = this.go(m, { x: s.x, y: s.y, z: s.z }, 'puesto' + Jobs.key(s));
     if (r === 'fail') { (m.badSpots = m.badSpots || new Set()).add(Jobs.key(s)); m.spot = null; m.pause = 1.5; this.stop(m); return 1; }
     if (r !== 'here') return J.brave ? 1.05 : 1.15;
-    m.hold = true; m.work = 1; this.turnTo(m, s.fx, s.fz, dt);
+    m.hold = true; m.work = s.w || 1; this.turnTo(m, s.fx, s.fz, dt);
     if ((m.stay -= dt) <= 0) { m.spot = null; m.work = 0; }
     return 1;
+  },
+  // ---------- La taberna ----------
+  // La taberna abierta a la que va m esta tarde (cada tarde van unos), o null.
+  tavern(m, E) {
+    if (E.t < DUSK_BAR[0] || E.t > DUSK_BAR[1] - ((m.uid * 0.29) % 1) * 0.06 || m.noBar > this.time || (m.uid * 0.37 + (this.g.time.day || 0) * 0.43) % 1 > 0.65) return null;
+    if (m.act === 'taberna' && m.bar && this.work.get(m.bar) && this.barOpen(m.bar)) return this.work.get(m.bar);
+    let best = null, bd = 60;
+    for (const [k, W] of this.work) { if (!W.p || W.p.job !== 'tabernero' || !W.seats || !W.seats.length) continue; const d = Math.hypot(W.p.x - m.home.x, W.p.z - m.home.z); if (d < bd && this.barOpen(k)) { bd = d; best = W; m.bar = k; } }
+    return best;
+  },
+  // (abierta: con el tabernero en faena por allí, aunque esté cambiando de sitio tras la barra)
+  barOpen(k) { const W = this.work.get(k); return !!W && !!W.p && this.g.mobs.list.some((o) => o.post === k && o.act === 'trabajo' && Math.hypot(o.pos.x - W.p.x, o.pos.z - W.p.z) < W.p.r + 3); },
+  // Va, se sienta, bebe y charla con los de al lado.
+  drinkUp(m, W) {
+    if (!m.chair) { m.chair = this.pickSeat(m, W.seats); if (!m.chair) { m.noBar = this.time + 40; return; } }
+    const r = this.go(m, m.chair.front, 'taberna' + Jobs.key(m.chair));
+    if (r === 'fail') { m.chair = null; m.noBar = this.time + 40; this.stop(m); return; }
+    if (r !== 'here') return;
+    if (!m.perch) this.sit(m);
+    m.drink = true;
+    m.talk = Math.sin(this.time * 0.35 + m.uid) > 0 && this.g.mobs.list.some((o) => o !== m && o.act === 'taberna' && o.perch && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < 3.2);
   },
   // Una tienda abierta cerca de m, para pasarse: la celda del cliente, o null.
   shopNear(m) {
     const l = [];
-    for (const o of this.g.mobs.list) if (o.job === 'tendero' && o.work === 1 && o.spot && o.spot.front && Math.hypot(o.spot.x - m.home.x, o.spot.z - m.home.z) < 40) l.push(o.spot.front);
+    for (const o of this.g.mobs.list) if (o.job === 'tendero' && o.work === 1 && o.spot && o.spot.front && Math.hypot(o.spot.x - m.home.x, o.spot.z - m.home.z) < 40 && !this.g.mobs.list.some((q) => q !== m && q.act === 'paseo' && q.counter && Jobs.key(q.counter) === Jobs.key(o.spot.front))) l.push(o.spot.front);   // (de uno en uno)
     return l.length ? l[Math.random() * l.length | 0] : null;
   },
 });
@@ -251,5 +311,6 @@ Object.assign(Villagers.prototype, {
   const i = Villagers.acts.findIndex((a) => a.name === 'casa');
   Villagers.acts.splice(i, 0,
     { name: 'trabajo', when: (V, m, E) => V.duty(m, E) === 'work', run: (V, m, dt, E) => V.labour(m, dt, E) },
-    { name: 'siesta', when: (V, m, E) => V.duty(m, E) === 'sleep', run(V, m) { V.sleep(m); return 1.1; } });   // (el turno de noche)
+    { name: 'siesta', when: (V, m, E) => V.duty(m, E) === 'sleep', run(V, m) { V.sleep(m); return 1.1; } },
+    { name: 'taberna', when: (V, m, E) => !V.duty(m, E) && !!V.tavern(m, E), run(V, m, dt, E) { V.drinkUp(m, V.tavern(m, E)); return 1.1; } });   // (el turno de noche)
 }

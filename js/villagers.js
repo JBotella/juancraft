@@ -291,7 +291,7 @@ class Villagers {
     if (m.away > 15) this.catchUp(m, E);
     m.away = 0;
     if (m.fear > 0) m.fear -= dt;
-    m.look = 0; m.hold = m.talk = m.wave = false;
+    m.look = 0; m.hold = m.talk = m.wave = m.drink = false;
     let act = null;
     for (const a of Villagers.acts) if (a.when(this, m, E)) { act = a; break; }
     if (m.act !== act.name) { m.act = act.name; m.actT = 0; this.townOf(m); this.stop(m); m.rest = 0; m.spot = null; m.work = 0; this.rise(m); m.chair = null; m.chat = null; m.hailT = 0; }
@@ -363,7 +363,7 @@ Villagers.acts = [
       if (!(m.rest > 0)) m.rest = s === 'fail' ? 1 + Math.random() * 2 : 3 + Math.random() * 9;
       if ((m.rest -= dt) > 0) return 1;
       const t = V.townOf(m), w = V.world, R = Math.random, a = R() * Math.PI * 2, d = Math.sqrt(R()) * VILLAGE_CFG.stroll, x = Math.floor(m.home.x + Math.cos(a) * d), z = Math.floor(m.home.z + Math.sin(a) * d);
-      let c = R() < 0.25 ? V.shopNear(m) : null;   // (de compras)
+      let c = R() < 0.4 ? V.shopNear(m) : null;   // (de compras)
       m.counter = c; m.chair = !c && R() < LEISURE.bench ? V.seatNear(m) : null;
       if (m.chair) c = m.chair.front; else if (!c && R() < LEISURE.visit) c = V.visit(m);
       if (!c && R() < 0.35 && t.houses.size) { const l = [...t.houses.values()].filter((h) => Math.hypot(h.front.x - m.home.x, h.front.z - m.home.z) < VILLAGE_CFG.stroll * 1.7); if (l.length) c = l[R() * l.length | 0].front; }   // (a la puerta de alguien)

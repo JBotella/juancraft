@@ -6,7 +6,7 @@
 //    pie), x, y, z (el bloque) }. Mientras tanto no se le aplica la física (mobs.js). Ponerse en camino (go) lo levanta.
 //  - m.chat: { with, t }: con quién habla. Los dos se paran, se miran y gesticulan por turnos.
 //  - m.stance: la postura que dibuja MobModels.pose y va por la red: 0 de pie, 1 sentado, 2 en la cama, 3 dormido en el suelo; + 4 si
-//    habla, + 8 si saluda.
+//    habla, + 8 si saluda, + 16 si bebe.
 // =====================================================================
 
 const LEISURE = {
@@ -44,8 +44,10 @@ Object.assign(Villagers.prototype, {
 
   // ---------- Asientos ----------
   // Un asiento libre al aire libre cerca de m: { x, y, z, top, face, front (desde dónde se sienta) } o null.
-  seatNear(m) {
-    const w = this.world, g = this.g, F = this.finder, taken = new Set(g.mobs.list.filter((o) => o !== m && o.chair).map((o) => Jobs.key(o.chair))), l = (this.townOf(m).seats || []).filter((s) => SEAT[w.get(s.x, s.y, s.z)] && !taken.has(Jobs.key(s)) && !(g.seat && Jobs.key(g.seat) === Jobs.key(s)) && Math.hypot(s.x - m.home.x, s.z - m.home.z) < VILLAGE_CFG.stroll * 1.8);
+  seatNear(m) { return this.pickSeat(m, (this.townOf(m).seats || []).filter((s) => Math.hypot(s.x - m.home.x, s.z - m.home.z) < VILLAGE_CFG.stroll * 1.8)); },
+  // Lo mismo, entre los de una lista.
+  pickSeat(m, list) {
+    const w = this.world, g = this.g, F = this.finder, taken = new Set(g.mobs.list.filter((o) => o !== m && o.chair).map((o) => Jobs.key(o.chair))), l = list.filter((s) => SEAT[w.get(s.x, s.y, s.z)] && !taken.has(Jobs.key(s)) && !(g.seat && Jobs.key(g.seat) === Jobs.key(s)));
     for (let k = 0; k < 4 && l.length; k++) {
       const s = l.splice(Math.random() * l.length | 0, 1)[0], q = g.seatInfo(s.x, s.y, s.z);
       const dirs = q.face >= 0 ? [q.face, (q.face + 1) % 4, (q.face + 3) % 4] : [0, 1, 2, 3].sort(() => Math.random() - 0.5);
@@ -114,6 +116,6 @@ Object.assign(Villagers.prototype, {
       if ((p.kind === 'asiento' && !SEAT[this.world.get(p.x, p.y, p.z)]) || (p.kind === 'cama' && !this.bedAt(p.x, p.y, p.z))) { this.rise(m); m.chair = null; m.rest = 0; this.stop(m); }
       else { m.pos.lerp(p.pos, Math.min(1, dt * 7)); m.yaw = p.yaw; m.vel.set(0, 0, 0); m.onGround = true; }
     }
-    m.stance = (m.perch ? { asiento: 1, cama: 2, suelo: 3 }[m.perch.kind] : 0) + (m.talk ? 4 : 0) + (m.wave ? 8 : 0);
+    m.stance = (m.perch ? { asiento: 1, cama: 2, suelo: 3 }[m.perch.kind] : 0) + (m.talk ? 4 : 0) + (m.wave ? 8 : 0) + (m.drink ? 16 : 0);
   },
 });

@@ -674,6 +674,11 @@ ventana dice qué hay por allí para trabajar. Clic derecho en el cartel para ca
 - **Tenderos** (hasta 4): atienden de día detrás de un **Mostrador** (de madera o de mármol; también en *Muebles*), una encimera o una mesa que esté cerca del
   cartel. Los vecinos se pasan a comprar.
 
+- **Herreros** (hasta 4): de día golpean en el **yunque**, con chispas, y van a la **fragua**, al horno de leña o a la muela de afilar.
+- **Taberneros** (hasta 4): abren por la tarde y cierran de noche. Atienden tras un mostrador, una encimera o un **tonel con grifo** (si no hay, tras una mesa).
+  Al caer la tarde vienen vecinos que viven cerca, se sientan en los asientos que haya alrededor del cartel, beben y charlan, y luego se van a dormir. No
+  son siempre los mismos. Sin asientos no viene nadie.
+
 Cada oficio tiene su ropa en cada época: el soldado medieval lleva cota de malla, lanza y escudo; el de 1900, quepis y fusil. También puedes darle o
 quitarle el oficio a uno solo: clic derecho en el aldeano, *Oficio*. Solo trabajan donde se llega andando desde el cartel. De momento es solo
 vida de pueblo: ni se combate ni se compra.

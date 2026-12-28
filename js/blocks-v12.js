@@ -4550,6 +4550,7 @@ const TOWN12 = {};
   // mostradores, además, en Muebles.
   const named = (names) => names.map((n) => BLOCKS.findIndex((d) => d && d.name === n)).filter((id) => id > 0);
   const group = (tab, name, ids) => { const t = INVENTORY_TABS.find((q) => q.name === tab); t.groups.push({ name, items: ids }); t.items = t.groups.flatMap((g) => g.items); };
-  group('Vida', 'Oficios', [TOWN12.jobSign, ...TOWN12.desks, ...named(['Encimera de cocina', 'Trigo', 'Lavanda', 'Girasol', 'Calabaza', 'Sandía', 'Arbusto de bayas', 'Caña de azúcar'])]);
+  group('Vida', 'Oficios', [TOWN12.jobSign, ...TOWN12.desks, ...named(['Encimera de cocina', 'Trigo', 'Lavanda', 'Girasol', 'Calabaza', 'Sandía', 'Arbusto de bayas', 'Caña de azúcar',
+    'Yunque', 'Fragua', 'Horno de leña', 'Muela de afilar', 'Tonel con grifo', 'Mesa de taberna de roble', 'Banco de taberna', 'Banqueta de tres patas', 'Jarra de cerveza'])]);
   group('Muebles', 'Mostradores', TOWN12.desks.slice());
 }
