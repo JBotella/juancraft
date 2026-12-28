@@ -285,19 +285,29 @@ class Mobs {
     }
   }
 
-  update(dt, world, player, brightnessAt) {
+  update(frame, world, player, brightnessAt) {
     if (!this.enabled) return;
-    this.fishT = (this.fishT || 3) - dt;
+    this.fishT = (this.fishT || 3) - frame;
     if (this.fishT <= 0) { this.fishT = 5; this.ambientFish(world, player.pos); }
-    this.lightT -= dt;
-    const relight = this.lightT <= 0;
-    if (relight) this.lightT = 0.5;
+    this.lightT -= frame;
+    const tick = this.lightT <= 0;
+    if (tick) this.lightT = 0.5;
     const P = player.pos;
     for (const m of this.list) {
       const dist = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
-      const near = dist < 80 && Mobs.allows(m.type);
-      if (m.mesh) m.mesh.visible = near;
-      if (!near) { m.away = (m.away || 0) + dt; continue; } // lejos: congelado y oculto
+      // Se mueve lo que esté cerca de algún jugador (eyes: los invitados, si los hay), aunque el anfitrión ande lejos.
+      let gap = dist;
+      if (this.eyes) for (const e of this.eyes) gap = Math.min(gap, Math.hypot(m.pos.x - e.x, m.pos.z - e.z));
+      const near = gap < 80 && Mobs.allows(m.type), seen = near && dist < 80;
+      if (m.mesh) m.mesh.visible = seen;
+      if (!near) { m.away = (m.away || 0) + frame; continue; } // lejos: congelado y oculto
+      // Los lejanos, cada pocos fotogramas (con el tiempo acumulado): a esa distancia no se nota y con muchos se ahorra más de la mitad.
+      m.lag = (m.lag || 0) + frame;
+      if (tick) m.dim = true;   // (toca mirarle la luz)
+      if (gap > 32 && m.lag < (gap > 52 ? 0.066 : 0.045)) continue;
+      const dt = Math.min(m.lag, 0.1);
+      const relight = m.dim;
+      m.lag = 0; m.dim = false;
       const d = m.def;
       if (d.aquatic) { this.swim(dt, world, m, relight, brightnessAt); continue; }
       // Los aldeanos deciden solos adónde van (villagers.js), salvo si huyen de un golpe.
@@ -339,7 +349,7 @@ class Mobs {
       else if (blocked && m.onGround && speed) m.vel.y = mind ? 7.6 + 12.5 * dt : 7.2; // saltar un bloque (los aldeanos, seguro: con 7.2 y pocos fotogramas no se llega)
       if (m.pos.y < -10) m.pos.y = world.sy; // por si cae fuera del mundo
       // Animación de patas y cabeza.
-      MobModels.pose(m, dt, Math.hypot(m.vel.x, m.vel.z), m.state === 'idle');
+      MobModels.pose(m, dt, Math.hypot(m.vel.x, m.vel.z), m.state === 'idle', dist);
       m.mesh.position.copy(m.pos);
       m.mesh.rotation.y = m.yaw;
       // Luz y golpe (rojo).

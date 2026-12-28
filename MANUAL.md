@@ -659,7 +659,7 @@ soltaste al aldeano), y tarda menos de un minuto en ver las nuevas. Un edificio 
 caben hasta cuatro, y en los edificios grandes más: uno por cada 20 bloques de suelo, hasta 30. Suben y
 bajan escaleras y escalones de un bloque. El que no encuentra casa libre busca un sitio cubierto.
 
-**Quién vive dónde.** Cada uno elige la libre más cercana de **su pueblo**, y tiende a repartirse antes que a amontonarse. Para decidirlo tú, **clic
+**Quién vive dónde.** Cada uno elige la libre más cercana de **su pueblo**, mejor si le queda una cama, y tiende a repartirse antes que a amontonarse. Para decidirlo tú, **clic
 derecho en un aldeano**: ves dónde vive y puedes darle otra casa (*Asignarle otra casa*, y luego clic derecho en la puerta de la nueva), ver dónde
 está la suya con una columna de luz, o dejar que vuelva a elegir él. Con una casa asignada pasa a vivir en esa zona, aunque sea de otro pueblo; si estaba
 llena, se muda uno de los que la eligieron por su cuenta.

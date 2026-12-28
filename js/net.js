@@ -426,7 +426,7 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
     m.mesh.visible = near;
     if (!near) continue;
     const moving = Math.hypot(m.pos.x - bx, m.pos.z - bz) / Math.max(dt, 1e-3);
-    MobModels.pose(m, dt, moving, moving < 0.1);
+    MobModels.pose(m, dt, moving, moving < 0.1, Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z));
     m.mesh.position.copy(m.pos);
     m.mesh.rotation.y = m.yaw;
     if (m.hurt > 0) m.hurt -= dt;

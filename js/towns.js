@@ -97,5 +97,6 @@ const Towns = {
     for (const m of g.mobs.list) if (m.type === 'villager') g.mobs.wear(m, this.eraOf(g.world.villages, m), m.job);
   },
   // Los pueblos han cambiado: que lo sepan los invitados.
-  changed(g) { this.wait = 0; if (g.net.isHost) g.net.queue({ t: 'vil', l: g.world.villages }); },
+  version: 0,
+  changed(g) { this.wait = 0; this.version++; if (g.net.isHost) g.net.queue({ t: 'vil', l: g.world.villages }); },
 };

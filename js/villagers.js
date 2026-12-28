@@ -115,7 +115,14 @@ class Villagers {
   house(x, y, z) { const it = this.building(x, y, z); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 
   // De qué pueblo es una casa (null: de ninguno).
-  townKey(list, h) { for (const k of h.doors) { const [x, , z] = k.split(','), v = Towns.at(list, +x + 0.5, +z + 0.5); if (v) return Towns.key(v); } return null; }
+  townKey(list, h) {
+    const n = list ? list.length : 0;
+    if (h.tk && h.tk.list === list && h.tk.n === n && h.tk.v === Towns.version) return h.tk.key;
+    let key = null;
+    for (const k of h.doors) { const [x, , z] = k.split(','), v = Towns.at(list, +x + 0.5, +z + 0.5); if (v) { key = Towns.key(v); break; } }
+    h.tk = { list, n, v: Towns.version, key };
+    return key;
+  }
 
   updateTowns(dt) {
     for (const t of this.towns.values()) {
@@ -163,7 +170,8 @@ class Villagers {
     h = null; m.casa = null;
     let best = Infinity;
     const from = m.job && JOBS[m.job].barracks ? { pos: m.home } : m;   // (los soldados, cerca de su cartel)
-    for (const q of t.houses.values()) { if (m.bad && m.bad.has(q.key)) continue; const n = used(q); if (n >= q.inside.length) continue; const d = Math.hypot(q.door.x - from.pos.x, q.door.z - from.pos.z) + n * (from === m ? 12 : 1); if (d < best && ok(q)) { best = d; h = q; } }
+    for (const q of t.houses.values()) { if (m.bad && m.bad.has(q.key)) continue; const n = used(q); if (n >= q.inside.length) continue; const d = Math.hypot(q.door.x - from.pos.x, q.door.z - from.pos.z) + n * (from === m ? 12 : 1) + (n >= q.beds ? 25 : 0);   // (mejor donde quede una cama)
+      if (d < best && ok(q)) { best = d; h = q; } }
     if (!h) { m.noHouse = this.time + 20; m.bad = null; return null; }
     m.casa = h.key; h.who.push(m);
     return h;
@@ -320,7 +328,8 @@ class Villagers {
     return r === 'fail' ? 'busy' : r;
   }
   // A dormir: en su cama, si la tiene.
-  sleep(m) { const r = this.goHome(m); if (r === 'here') this.lie(m, this.spotOf(m, this.houseOf(m))); else if (r === 'fail') this.goCover(m); }
+  // (dormido, solo lo repasa de vez en cuando)
+  sleep(m) { if (m.perch && m.nap > this.time) return; m.nap = this.time + 0.7 + Math.random() * 0.6; const r = this.goHome(m); if (r === 'here') this.lie(m, this.spotOf(m, this.houseOf(m))); else if (r === 'fail') this.goCover(m); }
   // Al sitio cubierto más cercano (un soportal, un portal...).
   goCover(m) {
     const w = this.world;

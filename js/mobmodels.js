@@ -279,8 +279,9 @@ const MobModels = {
   // Le hace a m su figura: m.mesh, y las piezas que se mueven (m.head, m.legs, m.arms, m.wings, m.tail, m.hat).
   build(m) {
     // (Los animales, pocos aspectos distintos, para compartir geometría; los aldeanos, muchos más.)
-    const M = (m.model = m.type === 'villager' ? this.get(m.type, m.variant % 512, m.era || CONFIG.mobs.era, m.worn) : this.get(m.type, m.variant % 24)), mat = new THREE.MeshBasicMaterial({ map: this.texture(), vertexColors: true }), g = new THREE.Group();
-    const put = (q, to = g) => { if (!q) return null; const o = new THREE.Mesh(q.geo, mat); o.position.set(...q.at); to.add(o); return o; };
+    const M = (m.model = m.type === 'villager' ? this.get(m.type, m.variant % 512, m.era || CONFIG.mobs.era, m.worn) : this.get(m.type, m.variant % 24)), mat = new THREE.MeshBasicMaterial({ map: this.texture(), vertexColors: true }), g = new THREE.Group(), parts = new THREE.Group();
+    g.add(parts); m.parts = parts; m.whole = null;
+    const put = (q, to = parts) => { if (!q) return null; const o = new THREE.Mesh(q.geo, mat); o.position.set(...q.at); to.add(o); return o; };
     m.mats = [mat]; m.torso = put(M.body); m.head = put(M.head); m.tail = put(M.tail);
     m.legs = (M.legs || []).map((q) => put(q)); m.arms = (M.arms || []).map((q) => put(q)); m.wings = (M.wings || []).map((q) => put(q));
     m.hat = m.head && M.hat ? put(M.hat, m.head) : null;
@@ -292,10 +293,26 @@ const MobModels = {
     m.mesh = g;
   },
 
+  // De lejos, de una sola pieza (la figura de pie, sin mover brazos ni piernas): una llamada de dibujo en vez de nueve.
+  far(m, on) {
+    if (on === !m.parts.visible) return;
+    if (on && !m.whole) {
+      const M = m.model;
+      if (!M.whole) { const l = [], add = (q, at = [0, 0, 0]) => { if (q) for (const b of q.b) l.push([0, 1, 2, 3, 4, 5].map((i) => b[i] + q.at[i % 3] + at[i % 3]).concat([b[6]])); }; add(M.body); add(M.head); add(M.hat, M.head && M.head.at); add(M.tail); for (const k of ['legs', 'arms', 'wings']) for (const q of M[k] || []) add(q); M.whole = this.geometry(l); }
+      m.whole = new THREE.Mesh(M.whole, m.mats[0]); m.mesh.add(m.whole);
+    }
+    m.parts.visible = !on;
+    if (m.whole) m.whole.visible = on;
+  },
+
   // La postura: speed, a qué velocidad anda; t, los segundos que lleva el juego; idle: parado.
-  pose(m, dt, speed, idle) {
+  // dist: a qué distancia está de quien mira.
+  pose(m, dt, speed, idle, dist = 0) {
     const M = m.model;
     if (!M) return;
+    const far = dist > (m.parts.visible ? 46 : 43) && !((m.stance | 0) & 3);
+    this.far(m, far);
+    if (far) { m.mesh.rotation.x = 0; return; }
     m.legPhase += speed * dt * 6; m.animT = (m.animT === undefined ? Math.random() * 20 : m.animT) + dt;
     const t = m.animT, w = Math.sin(m.legPhase) * Math.min(0.7, speed * 0.5), swing = w * (M.swing || 1);
     m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });

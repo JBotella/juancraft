@@ -5361,7 +5361,7 @@ class Game {
     // Con el mapa abierto en multijugador, los demás se mueven: se redibuja dos veces por segundo.
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
-    else if (this.playing || this.net.isHost) { if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
+    else if (this.playing || this.net.isHost) { this.mobs.eyes = this.net.active ? this.net.bodies() : null; if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.catenary.update(dt);
     Towns.update(this, dt);
