@@ -47,12 +47,8 @@ class Weather {
     this.flash = 0;            // fogonazo del rayo (0-1)
     this.flash2 = 0;           // segundo destello, un instante después
     this.boltTimer = 4;
-    this.boltLife = 0;
-    const bg = new THREE.BufferGeometry();
-    bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 6), 3));
-    this.bolt = new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: 0xf4f6ff, transparent: true, opacity: 1, fog: false, depthWrite: false }));
-    this.bolt.frustumCulled = false; this.bolt.visible = false; this.bolt.renderOrder = 5;
-    scene.add(this.bolt);
+    this.bolt = null;          // el rayo que se ve (SkyBolt, de decor.js); decor lo pone game.js
+    this.decor = null;
     // Charcos: manchas de agua en el suelo al aire libre que crecen mientras llueve.
     this.wetness = 0;
     this.puddleTimer = 0;
@@ -106,7 +102,7 @@ class Weather {
     if (this.dry) this.raining = false;   // (un modo de decoración sin lluvia: game.js)
     const st = this.storm && this.raining ? 1 : 0;
     this.stormLevel += Math.sign(st - this.stormLevel) * Math.min(Math.abs(st - this.stormLevel), dt / 8);
-    this.updateLightning(dt, world, cam);
+    this.updateLightning(dt, cam);
     this.updatePuddles(dt, world, cam, daylight);
     const target = this.raining ? 1 : 0;
     this.intensity += Math.sign(target - this.intensity) * Math.min(Math.abs(target - this.intensity), dt / 6);
@@ -159,38 +155,25 @@ class Weather {
   }
 
   // Rayos: cada pocos segundos con la tormenta en marcha cae uno cerca; el trueno llega después.
-  updateLightning(dt, world, cam) {
+  updateLightning(dt, cam) {
     this.flash = Math.max(0, this.flash - dt * 4);
     if (this.flash2 > 0) { this.flash2 -= dt; if (this.flash2 <= 0) this.flash = Math.max(this.flash, 0.8); }
-    if (this.boltLife > 0) { this.boltLife -= dt; this.bolt.material.opacity = Math.max(0, this.boltLife / 0.3); if (this.boltLife <= 0) this.bolt.visible = false; }
+    if (this.bolt) {
+      const b = this.bolt, t = (b.t += dt);
+      if (t > 0.6) this.clearBolt(); else b.grow(t / 0.06, this.flash + 0.5 * (1 - t / 0.6));   // (parpadea con los dos destellos)
+    }
     if (this.stormLevel < 0.6) return;
     this.boltTimer -= dt;
     if (this.boltTimer > 0) return;
     this.boltTimer = 3 + Math.random() * 12;
     const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 100;
     const x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d;
-    const gx = Math.floor(x), gz = Math.floor(z);
-    const ground = gx >= 0 && gz >= 0 && gx < world.sx && gz < world.sz ? world.heightMap[gz * world.sx + gx] + 1 : world.waterLevel;
-    // Línea quebrada desde las nubes hasta el suelo, con alguna rama.
-    const pos = this.bolt.geometry.attributes.position.array;
-    let n = 0, px = x, pz = z, py = Math.max(ground + 70, cam.y + 50);
-    const seg = (x0, y0, z0, x1, y1, z1) => { if (n < 64) { pos.set([x0, y0, z0, x1, y1, z1], n * 6); n++; } };
-    const steps = 14, dy = (py - ground) / steps;
-    for (let s = 0; s < steps; s++) {
-      const nx = px + (Math.random() - 0.5) * 5, nz = pz + (Math.random() - 0.5) * 5, ny = py - dy;
-      seg(px, py, pz, nx, ny, nz);
-      if (Math.random() < 0.25) { let bx = nx, by = ny, bz = nz; for (let b = 0; b < 3; b++) { const ex = bx + (Math.random() - 0.5) * 6, ez = bz + (Math.random() - 0.5) * 6, ey = by - dy * 0.7; seg(bx, by, bz, ex, ey, ez); bx = ex; by = ey; bz = ez; } }
-      px = nx; py = ny; pz = nz;
-    }
-    seg(px, py, pz, x, ground, z);
-    this.bolt.geometry.setDrawRange(0, n * 2);
-    this.bolt.geometry.attributes.position.needsUpdate = true;
-    this.bolt.material.color.setHex(this.boltColor || 0xf4f6ff);   // (la decoración puede cambiarlo: game.js)
-    this.bolt.visible = true; this.bolt.material.opacity = 1; this.boltLife = 0.3;
+    this.clearBolt();
+    if (this.decor) this.bolt = new SkyBolt(this.decor, 'lluvia', x, z, cam.y, d, this.boltColor || 0x6f9cff);   // (la decoración puede cambiar el color: game.js)
     this.flash = 1; this.flash2 = 0.12;
-    const dist = Math.hypot(x - cam.x, z - cam.z);
-    Sound.thunder(dist);
+    Sound.thunder(d);
   }
+  clearBolt() { if (this.bolt) { this.bolt.remove(); this.bolt = null; } }
 
   // Charcos en el suelo al aire libre (no en desiertos ni donde nieva); se secan poco a poco.
   updatePuddles(dt, world, cam, daylight) {
@@ -229,6 +212,7 @@ class Weather {
   }
 
   reset() {
+    this.clearBolt();
     this.kind.fill(2);
     this.storm = this.mode === 'tormenta';
     this.stormLevel = this.storm ? 1 : 0;

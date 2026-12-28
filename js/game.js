@@ -380,6 +380,7 @@ class Game {
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
+    this.weather.decor = this.decor;      // (para sus rayos)
     this.sleigh = new Sleigh(this);       // trineo de Papá Noel (sleigh.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)

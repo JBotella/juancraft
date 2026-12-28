@@ -8,7 +8,7 @@
 
 const ENVES = {
   seam: [1, 0.58, 0.16], root: [0.62, 0.07, 0.05], cord: [0.72, 0.56, 0.34], wine: [0.5, 0.13, 0.22], moss: [0.36, 0.4, 0.16], bone: [0.8, 0.72, 0.56], dark: [0.13, 0.08, 0.07], tin: [0.66, 0.6, 0.5],
-  sky: new THREE.Color(0.2, 0.115, 0.075), light: new THREE.Color(0.56, 0.35, 0.31), rip: new THREE.Color(0.85, 0.16, 0.1), blaze: new THREE.Color(1.25, 0.62, 0.52), red: [1, 0.06, 0.04], flash: 0, open: 0,
+  sky: new THREE.Color(0.2, 0.115, 0.075), light: new THREE.Color(0.56, 0.35, 0.31), rip: new THREE.Color(0.85, 0.16, 0.1), blaze: new THREE.Color(1.25, 0.62, 0.52), flash: 0, open: 0,
 
   *tile(D, P, cx, cz) {
     const w = D.g.world, x1 = Math.min(w.sx, cx + DECOR_CFG.tile), z1 = Math.min(w.sz, cz + DECOR_CFG.tile);
@@ -182,8 +182,8 @@ const ENVES = {
     st.fogFar += ENVES.open * 420;
   },
 
-  // Tormenta: cada pocos segundos el cielo se descose. Un rayo rojo, en zigzag y con sus puntadas, que se abre
-  // de arriba abajo, alumbra un momento y se apaga; luego, el trueno.
+  // Tormenta: cada pocos segundos el cielo se descose. Un rayo rojo, quebrado y con ramas, que baja de lo más alto hasta el
+  // suelo, alumbra, parpadea con cada descarga y se apaga; luego, el trueno.
   storm(D, dt) {
     const g = D.g, R = Math.random;
     // La luz: cada descarga sube casi de golpe y cae deprisa; debajo, un resplandor que tarda en apagarse. La niebla la sigue,
@@ -197,33 +197,17 @@ const ENVES = {
     }
     this.open += (this.flash - this.open) * (1 - Math.exp(-dt * (this.flash > this.open ? 25 : 3)));
     if (!this.strokes && this.open < 0.002) this.open = 0;
-    if (this.bolt) { this.bolt.t += dt; this.bolt.mesh.visible = this.flash > 0.1; const m = this.bolt.mesh, n = m.geometry.index.count; m.geometry.setDrawRange(0, Math.ceil(n / 36 * Math.min(1, this.bolt.t / 0.12)) * 36); if (this.bolt.t > 1.1) this.stop(D, true); return; }
+    if (this.bolt) { this.bolt.t += dt; this.bolt.grow(this.bolt.t / 0.12, (this.flash - 0.06) * 2); if (this.bolt.t > 1.1) this.stop(D, true); return; }
     this.wait = (this.wait === undefined ? 4 : this.wait) - dt;
     if (this.wait > 0) return;
     this.wait = 7 + R() * 14;
-    const P = new DecorPad(), v = g.camera.getWorldDirection(new THREE.Vector3()), d = 70 + R() * 80, p = g.player.pos,
-      a = R() < 0.7 ? Math.atan2(v.z, v.x) + (R() - 0.5) * 1.4 : R() * Math.PI * 2,   // (casi siempre, hacia donde se mira)
-      side = [-Math.sin(a), Math.cos(a)];
-    this.rend(P, 0, 75, 9, 1);
-    const mesh = P.mesh(D);
-    if (!this.halo) { this.halo = D.skyGlow.clone(); this.halo.size = 16; this.halo.onBeforeCompile = D.skyGlow.onBeforeCompile; this.halo.customProgramCacheKey = D.skyGlow.customProgramCacheKey; }
-    mesh.material = D.skyMat; mesh.children.forEach((q) => { q.material = this.halo; }); mesh.position.set(p.x + Math.cos(a) * d, Math.max(p.y, g.world.sy * 0.5) + 5, p.z + Math.sin(a) * d); mesh.rotation.y = Math.atan2(-side[1], side[0]);
-    g.scene.add(mesh); this.bolt = { mesh, t: 0 }; this.age = 0;
+    const v = g.camera.getWorldDirection(new THREE.Vector3()), d = 80 + R() * 90, p = g.player.pos,
+      a = R() < 0.7 ? Math.atan2(v.z, v.x) + (R() - 0.5) * 1.4 : R() * Math.PI * 2;   // (casi siempre, hacia donde se mira)
+    this.bolt = new SkyBolt(D, 'enves', p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, p.y, d, DECOR_MODES.enves.bolt); this.age = 0;
     this.strokes = [[0, 1], [0.14 + R() * 0.1, 0.55 + R() * 0.3]]; if (R() < 0.5) this.strokes.push([0.36 + R() * 0.14, 0.4 + R() * 0.3]);   // (cuándo y con qué fuerza)
     Sound.thunder(d);
   },
-  // Un trozo de desgarrón (en el plano x-y), de arriba abajo desde (x, y), con n tramos; de él salen otros más finos.
-  rend(P, x, y, n, k) {
-    const R = Math.random;
-    for (let i = 0; i < n; i++) {
-      const X = x + (R() - 0.5) * 13 * k, Y = y - (4 + R() * 6) * k;
-      P.bar([x, y, 0], [X, Y, 0], 0.6 * k, this.red, 1); P.gp.push((x + X) / 2, (y + Y) / 2, 0); P.gc.push(...this.red, 1);
-      const c = [(x + X) / 2, (y + Y) / 2]; P.bar([c[0] - 1.8 * k, c[1] - 0.5, 0.3], [c[0] + 1.8 * k, c[1] + 0.5, 0.3], 0.16 * k, [1, 0.5, 0.42], 1);
-      if (k === 1 && R() < 0.4) this.rend(P, X, Y, 3, 0.55);
-      x = X; y = Y;
-    }
-  },
-  stop(D, keep) { if (this.bolt) { D.g.scene.remove(this.bolt.mesh); D.free(this.bolt.mesh); this.bolt = null; } if (!keep) { this.flash = this.open = 0; this.strokes = null; this.wait = undefined; } },
+  stop(D, keep) { if (this.bolt) { this.bolt.remove(); this.bolt = null; } if (!keep) { this.flash = this.open = 0; this.strokes = null; this.wait = undefined; } },
 
   // Ceniza que flota meciéndose y alguna hilacha que sube, alrededor del jugador, también bajo techo.
   drift(D, dt) {

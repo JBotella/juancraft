@@ -490,7 +490,7 @@ Cuatro modos, con el botón *Clima* del menú de pausa o la tecla **Y** (se guar
 - **Despejado**, **Lluvia** y **Tormenta** fijos.
 
 **Tormenta:** llueve más fuerte e inclinado, el cielo se pone muy oscuro y caen **rayos** cada pocos
-segundos: un fogonazo que ilumina todo y el **trueno**, que llega más tarde y más flojo cuanto más lejos
+segundos, quebrados y con ramas, desde lo más alto hasta el suelo: un fogonazo que ilumina todo y el **trueno**, que llega más tarde y más flojo cuanto más lejos
 cae. Los rayos no queman nada.
 
 **Charcos:** mientras llueve salen poco a poco charcos en el suelo al aire libre (siempre en los mismos
@@ -2433,8 +2433,9 @@ Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés 
 Tu mismo mundo visto por detrás, como un tapiz del revés:
 
 - **Penumbra ocre** a cualquier hora (de noche, más oscura), sin sol ni estrellas; se ve hasta unos 65 bloques.
-- **Tormenta:** cada 7 a 21 segundos el cielo se descose con un rayo rojo, con su trueno, casi siempre hacia donde miras. La luz
-  parpadea y se apaga poco a poco; mientras, la niebla se abre casi del todo y se ve lo lejano, siempre con algo de bruma. No cae en ningún sitio ni quema.
+- **Tormenta:** cada 7 a 21 segundos el cielo se descose con un rayo rojo, quebrado y con ramas, que baja desde lo más alto
+  hasta el suelo, con su trueno, casi siempre hacia donde miras. La luz
+  parpadea y se apaga poco a poco; mientras, la niebla se abre casi del todo y se ve lo lejano, siempre con algo de bruma. No quema nada.
 - **Ceniza** flotando por todas partes, también bajo techo (con las partículas activadas).
 - **Dentro de los edificios**, en todos los pisos: cordones trenzados que trepan por las paredes y cruzan los techos, hebras que
   cuelgan, nudos que brillan y enredaderas por el suelo. No estorban al andar.

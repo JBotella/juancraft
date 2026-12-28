@@ -83,6 +83,63 @@ class DecorPad {
   }
 }
 
+// Un rayo del cielo: el de Del Revés (decor-enves.js) y el de las tormentas de lluvia (weather.js). Cae en (x, z), a d bloques de
+// quien mira (con los ojos a la altura eye), y es de un color (0xrrggbb). who: de quién es; cada uno guarda sus materiales, que se
+// apagan aparte (y sin rehacerlos en cada rayo, que daría un tirón).
+class SkyBolt {
+  constructor(D, who, x, z, eye, d, hex) {
+    const w = D.g.world, X = Math.floor(x), Z = Math.floor(z), P = new DecorPad(), all = D.boltMats || (D.boltMats = {});
+    const y = X >= 0 && Z >= 0 && X < w.sx && Z < w.sz ? w.heightMap[Z * w.sx + X] + 1 : w.waterLevel;
+    if (!all[who]) {
+      const own = (m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; return c; };
+      all[who] = { core: own(D.skyMat), halo: own(D.skyGlow) };
+    }
+    this.D = D; this.t = 0; this.mats = all[who];
+    // (Tan alto que, mirando al frente, no se le ve el arranque; y más grueso cuanto más lejos, para que no quede en un hilo.)
+    this.build(P, Math.max(y, eye) - y + 60 + d * 1.1, Math.max(0.15, d * 0.0032), Math.min(4, Math.max(1.2, d * 0.04)), [16, 8, 0].map((b) => (hex >> b & 255) / 255));
+    const m = this.mesh = P.mesh(D);
+    this.mats.halo.size = d * 0.16; m.material = this.mats.core; m.children.forEach((q) => { q.material = this.mats.halo; }); m.position.set(x, y, z);
+    D.g.scene.add(m); this.grow(0, 0);
+  }
+  // Cuánto ha bajado ya (0-1) y cuánto brilla.
+  grow(k, light) {
+    const m = this.mesh, q = Math.min(1, k);
+    this.mats.core.opacity = this.mats.halo.opacity = Math.max(0, Math.min(1, light)); m.visible = light > 0;
+    m.geometry.setDrawRange(0, Math.ceil(m.geometry.index.count / 36 * q) * 36);
+    for (const h of m.children) h.geometry.setDrawRange(0, Math.ceil(h.geometry.attributes.position.count * q));
+  }
+  // De la altura H al suelo (0, 0, 0), con medio grueso r y tramos de fine bloques como mucho (de cerca, más cortos). Cada tramo se parte por la mitad y se desvía, una y otra vez, cada vez
+  // menos: así es quebrado de lejos y de cerca. Del tronco salen ramas hacia abajo y, de ellas, otras más finas.
+  build(P, H, r, fine, tint) {
+    const R = Math.random, segs = [];
+    const limb = (a, b, wide, t0, depth) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      let pts = [a, b];
+      for (let step = len, off = len * (depth ? 0.24 : 0.17); step > fine; step /= 2, off *= 0.56) {
+        const q = [pts[0]];
+        for (let i = 1; i < pts.length; i++) { const u = pts[i - 1], v = pts[i]; q.push([(u[0] + v[0]) / 2 + (R() - 0.5) * off, (u[1] + v[1]) / 2 + (R() - 0.5) * off * 0.5, (u[2] + v[2]) / 2 + (R() - 0.5) * off], v); }
+        pts = q;
+      }
+      const n = pts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const f = i / n, t = t0 + f * len / H, u = pts[i];
+        segs.push({ a: u, b: pts[i + 1], r: wide * (depth ? 1 - 0.75 * f : 1 - 0.3 * f), t, depth, i });
+        if (depth > 1 || f < 0.06 || f > 0.8 || R() > (depth ? 0.12 : 0.17) * Math.max(0.5, fine / 4)) continue;
+        const L = Math.min(len * (depth ? 0.5 : 0.36) * (0.35 + 0.65 * R()), u[1] * 0.9), g = R() * Math.PI * 2, s = 0.5 + 0.9 * R(), h = L / Math.hypot(s, 1);
+        if (L > 6) limb(u, [u[0] + Math.cos(g) * s * h, u[1] - h, u[2] + Math.sin(g) * s * h], wide * (depth ? 0.5 : 0.55), t, depth + 1);
+      }
+    };
+    limb([(R() - 0.5) * H * 0.35, H, (R() - 0.5) * H * 0.35], [0, 0, 0], r, 0, 0);
+    // (En el orden en que baja, para irlo descubriendo. El tronco, casi blanco; las ramas, cada vez más de su color.)
+    const cols = [0.25, 0.77, 1].map((k) => tint.map((v) => 1 + (v - 1) * k));
+    for (const s of segs.sort((p, q) => p.t - q.t)) {
+      P.bar(s.a, s.b, s.r, cols[s.depth], 1);
+      if (s.i % 2 === 0) { const k = [0.5, 0.2, 0.1][s.depth]; P.gp.push(...s.a); P.gc.push(...tint.map((v) => v * k), 1); }
+    }
+  }
+  remove() { this.D.g.scene.remove(this.mesh); this.D.free(this.mesh); }
+}
+
 // ---------- Navidad ----------
 const XMAS = {
   colors: [[1, 0.16, 0.12], [1, 0.75, 0.15], [0.2, 0.95, 0.3], [0.25, 0.5, 1], [1, 0.4, 0.85]],
