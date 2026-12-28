@@ -536,7 +536,7 @@ class Net {
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {
         this.timeTimer -= 0.1;
-        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', decor: g.time.decor || 'ninguna', rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
+        if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', decor: g.time.decor || 'ninguna', dif: g.survival.dif(), rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
         this.mobTimer -= 0.1;
         if (this.mobTimer <= 0 && g.mobs.enabled) {
           // Solo los que están cerca de algún invitado (a más de 96 bloques no se ven): con cientos de peces en el
@@ -655,13 +655,17 @@ class Net {
         g.time.t = ev.tt; g.time.mode = ev.mode;
         if (Number.isFinite(ev.day)) g.time.day = ev.day; if (ev.season in SEASON_NAMES && ev.season !== g.time.season) { g.time.season = ev.season; g.updateSeasonButton(); }
         if (typeof ev.decor === 'string' && ev.decor !== (g.time.decor || 'ninguna')) { g.time.decor = Decor.mode(ev) ? ev.decor : 'ninguna'; g.updateDecorButton(); }
+        if (ev.dif in DIFFICULTIES) g.survival.hostDif = ev.dif;
         g.liquidMode = ev.liq || g.liquidMode;
         g.weather.mode = 'variable'; g.weather.raining = !!ev.rain; g.weather.storm = !!ev.storm; g.weather.timer = 1e9;
         break;
+      case 'ca': case 'cr': case 'cs': case 'me': case 'me?': case 'yo': case 'kill': g.bag.remote(ev, ev.from); break;   // cofres e inventarios (inventory.js)
+      case 'sv': if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.survival.blast(ev.x, ev.y, ev.z, ev.r); break;   // una explosión (survival.js)
+      case 'mu': if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
       case 'carts': if (this.isClient) g.carts.applyRemote(ev.l); break;   // dónde van las vagonetas (carts.js)
       case 'cq': if (this.isHost) g.carts.handleRemote(ev); break;          // un invitado hace algo con una vagoneta
-      case 'ct': if (ev.to === this.id) g.carts.remoteSay(ev); break;       // el anfitrión le contesta a uno
+      case 'ct': if (ev.to === this.id) { g.carts.remoteSay(ev); g.bag.refund(); } break;       // el anfitrión le contesta a uno
       case 'lifts': if (this.isClient) g.lifts.applyRemote(ev.l); break;   // dónde están los ascensores (lifts.js)
       case 'lq': if (this.isHost) g.lifts.handleRemote(ev); break;          // un invitado hace algo con un ascensor
       case 'hit':

@@ -157,6 +157,11 @@ const CONFIG = {
   // ---- Vida: qué seres se ven (mobs.life: 'elegir') ----
   life: { villager: true, cow: true, pig: true, sheep: true, chicken: true, fish: true, tropicalFish: true },
 
+  // ---- Modo survival ----
+  survival: {
+    difficulty: 'normal',   // 'tranquila' (sin hambre y la mitad de daño), 'normal' o 'dificil'. En una partida compartida, la del anfitrión.
+  },
+
   // ---- Vida: animales y aldeanos ----
   mobs: {
     enabled: true,  // Vacas, cerdos, ovejas y gallinas.

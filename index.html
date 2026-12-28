@@ -17,6 +17,8 @@
     <div id="crosshair"></div>
     <div id="zoomInfo" class="hidden"></div>
     <div id="paintInfo" class="hidden"></div>
+    <div id="hurtFx"></div>
+    <canvas id="vitals" width="209" height="20"></canvas>
     <div id="hotbar"></div>
     <div id="blockName"></div>
     <div id="handHint"></div>
@@ -96,6 +98,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Survival: inventario, cofres y talleres (inventory.js). -->
+  <div id="bagWin" class="overlay hidden"><div class="panel inv bagPanel"><h2 id="bagTitle"></h2><div id="bagBody"></div></div></div>
 
   <canvas id="minimap" class="hidden" width="160" height="160"></canvas>
   <canvas id="compass" class="hidden" width="144" height="170"></canvas>
@@ -194,6 +199,10 @@
   <script src="js/decor-mar.js"></script>
   <script src="js/nature.js"></script>
   <script src="js/help.js"></script>
+  <script src="js/survival.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/craft-kits.js"></script>
+  <script src="js/crafting.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

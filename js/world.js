@@ -54,7 +54,8 @@ class World {
     this.tint = new Uint8Array(sx * sy * sz);
     this.getFn = (a, b, c) => this.get(a, b, c);
     // Texto de los carteles: índice de la celda -> 4 líneas. Se guarda con la partida.
-    this.signs = new Map();
+    this.signs = new Map(); this.chests = new Map(); this.guests = {};   // (chests, guests: survival, inventory.js)
+   
     // Agua dentro de losas, escaleras... : índice de la celda -> nivel (ver wetAt). Se guarda con la partida.
     this.wet = new Map();
     // Pintura, papel pintado y suelos de las caras de los bloques enteros (blocks-v11.js): índice de la celda * 6 + cara

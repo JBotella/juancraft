@@ -509,6 +509,10 @@ const Sound = (() => {
     }
   }
 
+  // Survival: un golpe que duele y un bocado.
+  function hurt() { if (!ctx || mode === 'silencio') return; tone(210, 0.16, 0.16, 'sawtooth'); tone(140, 0.22, 0.14, 'square'); burst({ type: 'lowpass', f: 900, q: 0.7 }, 0.2, 0.09); }
+  function eat() { if (!ctx || mode === 'silencio') return; burst({ type: 'bandpass', f: 1100 + Math.random() * 700, q: 1.2 }, 0.2, 0.07); }
+
   // Martillazo en un yunque. vol: 0 a 1.
   function clang(vol) {
     if (!ctx || mode === 'silencio' || vol <= 0) return;
@@ -630,7 +634,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, clang, nature,
+    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, clang, hurt, eat, nature,
     get mode() { return mode; },
   };
 })();

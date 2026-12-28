@@ -146,7 +146,7 @@ class BuildTools {
     const fill = o.fill !== undefined ? o.fill : hd.shape === 'cube' && hd.opaque && hd.solid && !hd.paint ? hand : 0;
     const wall = (x, z) => plan.has(x + ',' + z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !plan.has((x + dx) + ',' + (z + dz))) && !!BLOCKS[w.get(x, s.y1, z)].solid;
     let filled = 0;
-    const n = g.bulk((put) => {
+    const n = g.toolBulk((put) => {
       const set = (x, y, z, id) => { if (w.inBounds(x, y, z) && toolCanReplace(w.get(x, y, z))) put(x, y, z, id); };
       for (const c of cells.values()) {
         const ps = pieces(c);
@@ -321,7 +321,7 @@ class BuildTools {
     for (const [x, z] of inner) { if (busy.has(x + ',' + z)) continue; let d = Infinity; for (const [wx, wz] of walls) d = Math.min(d, Math.max(Math.abs(wx - x), Math.abs(wz - z))); if (d > cd) { cd = d; center = [x, z]; } }
     const free = (id) => toolCanReplace(id) || this.isTerrain(id);
     const ops = [g.undoStack.length];
-    const n = g.bulk((put) => {
+    const n = g.toolBulk((put) => {
       const set = (x, y, z, id) => { if (w.inBounds(x, y, z) && free(w.get(x, y, z))) put(x, y, z, id); };
       // Despejar (terreno y plantas) la planta y un bloque alrededor, hasta encima del tejado.
       const ext = Math.ceil(Math.max(s0.x1 - s0.x0, s0.z1 - s0.z0) / 2) + 6;
@@ -391,7 +391,7 @@ class BuildTools {
     if (fire) {
       const STACK = Nm('Chimenea de piedra'), CAP = Nm('Remate de chimenea con tapa (piedra)'), SPIRE = Nm('Aguja de torre'), FIRE = Nm('Hoguera');
       const [x, z] = fire, h = roofTop(x, z);
-      chim = g.bulk((put) => {
+      chim = g.toolBulk((put) => {
         put(x, y0 + 1, z, FIRE);
         for (let y = y0 + 3; y <= h + 1; y++) put(x, y, z, STACK);
         put(x, h + 2, z, CAP); put(x, h + 3, z, SPIRE);
@@ -462,6 +462,7 @@ class BuildTools {
   brushStep(dt) {
     const g = this.g, h = g.target, B0 = this.brush;
     if (!h) return;
+    if (g.survival.on) { g.toast('En survival no se puede usar el pincel de terreno'); return; }
     if (!this.stroke) { this.stroke = new Map(); B0.level = null; B0.acc = new Map(); }
     const R = B0.r, cx = h.x, cz = h.z, cols = [];
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
@@ -523,6 +524,7 @@ class BuildTools {
   // columnas vecinas quedan a distinta altura: el muro va en la más alta, desde el pie (la altura de la vecina) hasta
   // arriba, en vez de tierra. parapet: un bloque más de muro encima, como pretil.
   shapeGround(want, opts) {
+    if (this.g.survival.on) { this.g.toast('En survival no se puede mover el terreno de golpe'); return 0; }
     const g = this.g, w = this.w, mat = this.wallBlock(), cols = new Map();
     for (const k of want.keys()) { const [x, z] = k.split(',').map(Number); const c = this.surface(x, z); if (c) cols.set(k, c); }
     if (!cols.size) { g.toast('Ahí no hay terreno que mover (o tiene encima casas, árboles o vías)'); return 0; }
@@ -767,7 +769,7 @@ class BuildTools {
     const c = [[h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]], [h.x, h.y, h.z]].find(([x, y, z]) => { const want = this.guideWant(x, y, z); return want && !this.guideOk(g.world.get(x, y, z), want); });
     if (!c) return false;
     const id = this.guideWant(...c), item = itemOf(id), i = g.hotbar.indexOf(item);
-    if (i >= 0) g.selectSlot(i); else { g.hotbar[g.slot] = item; g.updateHotbar(); g.showBlockName(BLOCKS[item].name); }
+    if (g.survival.on) g.bag.pick(item); else if (i >= 0) g.selectSlot(i); else { g.hotbar[g.slot] = item; g.updateHotbar(); g.showBlockName(BLOCKS[item].name); }
     return true;
   }
 

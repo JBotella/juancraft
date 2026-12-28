@@ -105,7 +105,7 @@ class Sleigh {
     if (!a) return;
     this.drop();
     p.pos.set(a.x, a.y + 0.02, a.z); p.vel.set(0, 0, 0);
-    p.flying = !!CONFIG.player.allowFlying && !this.hits(a.x, a.y - 1.5, a.z);
+    p.flying = g.mayFly() && !this.hits(a.x, a.y - 1.5, a.z);
   }
 
   reset() { this.drop(); for (const s of this.others.values()) this.g.scene.remove(s.mesh); this.others.clear(); for (const q of this.gifts) this.g.scene.remove(q.mesh); this.gifts = []; }

@@ -95,6 +95,8 @@ const SETTINGS_DEF = [
   { key: 'aurora', path: ['graphics', 'aurora'], label: 'Auroras boreales en las noches de invierno', type: 'check' },
   { key: 'shootingStars', path: ['graphics', 'shootingStars'], label: 'Estrellas fugaces', type: 'check' },
   // when: la opción solo sale si se cumple. redraw: al cambiarla se redibuja la sección (otras dependen de ella).
+  { group: 'Survival' },
+  { key: 'difficulty', path: ['survival', 'difficulty'], label: 'Dificultad de los mundos en survival', type: 'select', options: [['tranquila', 'Tranquila (sin hambre)'], ['normal', 'Normal'], ['dificil', 'Difícil']] },
   { group: 'Vida' },
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Que haya vida (animales y aldeanos)', type: 'check', redraw: true },
   { key: 'life', path: ['mobs', 'life'], label: 'Qué vida quieres', type: 'select', redraw: true, when: () => CONFIG.mobs.enabled,

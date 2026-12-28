@@ -288,8 +288,8 @@ Object.assign(Villagers.prototype, {
     for (const [k, W] of this.work) { if (!W.p || W.p.job !== 'tabernero' || !W.seats || !W.seats.length) continue; const d = Math.hypot(W.p.x - m.home.x, W.p.z - m.home.z); if (d < bd && this.barOpen(k)) { bd = d; best = W; m.bar = k; } }
     return best;
   },
-  // (abierta: con el tabernero en faena por allí, aunque esté cambiando de sitio tras la barra)
-  barOpen(k) { const W = this.work.get(k); return !!W && !!W.p && this.g.mobs.list.some((o) => o.post === k && o.act === 'trabajo' && Math.hypot(o.pos.x - W.p.x, o.pos.z - W.p.z) < W.p.r + 3); },
+  // (abierta: con el tabernero en faena por allí, aunque esté cambiando de sitio tras la barra o le pille ahí la lluvia)
+  barOpen(k) { const W = this.work.get(k); return !!W && !!W.p && this.g.mobs.list.some((o) => o.post === k && /^(trabajo|lluvia|cielo)$/.test(o.act) && Math.hypot(o.pos.x - W.p.x, o.pos.z - W.p.z) < W.p.r + 3); },
   // Va, se sienta, bebe y charla con los de al lado.
   drinkUp(m, W) {
     if (!m.chair) { m.chair = this.pickSeat(m, W.seats); if (!m.chair) { m.noBar = this.time + 40; return; } }

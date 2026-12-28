@@ -49,6 +49,7 @@ const LIGHTNING = {
     return n;
   },
   sparks(g, hit) {
+    g.survival.bolt(hit.x, hit.y, hit.z);
     if (!CONFIG.graphics.particles) return;
     const R = Math.random, uv = Particles.wholeTile(T_SPARK);
     for (let i = 0; i < 45; i++) { const a = R() * Math.PI * 2, s = 2 + R() * 5; g.particles.spawn({ x: hit.x + 0.5, y: hit.y + 0.05, z: hit.z + 0.5, vx: Math.cos(a) * s, vy: 1 + R() * 6, vz: Math.sin(a) * s, life: 0.5 + R() * 0.9, size: 0.12 + R() * 0.12, grav: 12, uv, r: 0.85, g: 0.92, b: 1, kind: 2 }); }

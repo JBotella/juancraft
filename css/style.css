@@ -62,6 +62,41 @@ html, body {
 .slot.selected { border: 3px solid #fff; outline: 1px solid #000; }
 .slot img { width: 36px; height: 36px; image-rendering: pixelated; }
 
+/* Survival (survival.js): corazones, hambre y aire encima de la barra, y el rojo de los golpes. */
+#vitals { display: none; position: absolute; bottom: 66px; left: 50%; transform: translateX(-50%); width: 418px; height: 40px; image-rendering: pixelated; }
+body.survival #vitals { display: block; }
+body.survival #blockName { bottom: 108px; }
+body.survival #handHint { bottom: 134px; }
+body.survival:has(#menu:not(.hidden)) #vitals { display: none; }
+/* Inventario y talleres (inventory.js, crafting.js). */
+.slot { position: relative; }
+.bagN { font-family: 'VT323', monospace; position: absolute; right: 2px; bottom: 0; font-size: 19px; line-height: 18px; color: #fff; text-shadow: 2px 2px 0 #222; pointer-events: none; }
+.panel.inv.bagPanel { max-width: 1000px; }
+.panel.inv.bagPanel.onlyBag { max-width: 476px; }
+#bagBody { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.bagLeft { flex: 0 0 432px; overflow-y: auto; }
+.bagRight { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bagLabel { font-size: 19px; color: #c8c8c8; margin: 4px 0 2px; }
+.bagGrid { display: grid; grid-template-columns: repeat(9, 44px); gap: 3px; margin-bottom: 6px; }
+.bagSlot { position: relative; width: 44px; height: 44px; padding: 3px; background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737; font-family: inherit; }
+.bagSlot:hover { background: #b5b5b5; }
+.bagSlot.sel { outline: 3px solid #ffe14a; background: #a8a070; }
+.bagSlot img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.bagHead { display: flex; gap: 8px; }
+.bagHead .mc-input { flex: 1; min-width: 0; margin: 0 0 6px; }
+.craftInfo { min-height: 50px; padding: 4px 8px; margin: 4px 0; background: rgba(0, 0, 0, 0.45); border: 2px solid #000; font-size: 19px; }
+.craftInfo span { margin-right: 14px; }
+.craftInfo .yes { color: #9be08a; }
+.craftInfo .lack { color: #ff9a8a; }
+.craftGrid { flex: 1; min-height: 120px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; align-content: start; padding: 4px; background: rgba(0, 0, 0, 0.35); border: 2px solid #000; scrollbar-gutter: stable; }
+.craftGrid .invCell { position: relative; }
+.craftGrid .invCell.no { background: #4c4c4c; }
+.craftGrid .invCell.no img { opacity: 0.4; }
+.craftGrid .saveEmpty { grid-column: 1 / -1; }
+@media (max-width: 860px) { #bagBody { flex-direction: column; overflow-y: auto; } .bagLeft { flex: none; } }
+#hurtFx { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(180, 0, 0, 0.15) 30%, rgba(190, 0, 0, 0.75)); }
+body:not(.survival) #hurtFx { display: none; }
+
 #blockName {
   position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
   font-size: 24px; text-shadow: 2px 2px 0 var(--shadow);

@@ -4554,3 +4554,18 @@ const TOWN12 = {};
     'Yunque', 'Fragua', 'Horno de leña', 'Muela de afilar', 'Tonel con grifo', 'Mesa de taberna de roble', 'Banco de taberna', 'Banqueta de tres patas', 'Jarra de cerveza'])]);
   group('Muebles', 'Mostradores', TOWN12.desks.slice());
 }
+
+// ---------- Survival: materiales sueltos y talleres (inventory.js, crafting.js) ----------
+const SURV12 = {};
+{
+  const W = [140, 98, 58], bar = (c, c2) => [[2, 0, 3, 14, 3, 7, c], [2, 0, 9, 14, 3, 13, c], [3, 3, 6, 13, 6, 10, c2]], it = (name, parts, sound) => defineModel(name, parts, { round: true, solid: false, sound, noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  SURV12.stick = it('Palo', [[7, 0, 2, 9, 2, 14, W], [6, 2, 4, 8, 3, 6, [120, 82, 46]]], 'wood');
+  SURV12.coal = it('Carbón', [[4, 0, 4, 10, 5, 10, [38, 38, 42]], [8, 0, 7, 13, 4, 12, [54, 54, 60]], [6, 5, 5, 9, 7, 8, [62, 62, 68]]], 'stone');
+  SURV12.iron = it('Lingote de hierro', bar([196, 198, 204], [222, 224, 230]), 'metal');
+  SURV12.gold = it('Lingote de oro', bar([224, 176, 50], [250, 212, 88]), 'metal');
+  SURV12.meat = it('Carne cruda', [[3, 0, 4, 12, 3, 12, [196, 72, 70]], [4, 3, 5, 11, 4, 11, [220, 110, 104]], [12, 1, 7, 15, 3, 9, [238, 230, 214]]], 'cloth');
+  SURV12.mason = defineModel('Banco de cantero', [[0, 12, 0, 16, 14, 16, T.PLANKS], [1, 0, 1, 4, 12, 4, T.LOG_SIDE], [12, 0, 1, 15, 12, 4, T.LOG_SIDE], [1, 0, 12, 4, 12, 15, T.LOG_SIDE], [12, 0, 12, 15, 12, 15, T.LOG_SIDE], [2, 14, 3, 9, 16, 12, T.STONE], [11, 14, 5, 12, 15, 12, W], [10, 14, 3, 13, 16, 5, [110, 112, 120]]], { sound: 'wood' });
+  SURV12.loom = defineModel('Telar', [[0, 0, 2, 2, 16, 14, T.LOG_SIDE], [14, 0, 2, 16, 16, 14, T.LOG_SIDE], [2, 13, 3, 14, 15, 5, T.PLANKS], [2, 3, 10, 14, 5, 12, T.PLANKS], [3, 5, 5, 13, 13, 6, [236, 232, 220]], [3, 5, 6, 13, 7, 11, [190, 60, 56]], [3, 7, 6, 13, 8, 9, [236, 200, 90]]], { sound: 'wood' });
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  t.groups.push({ name: 'Survival', items: [SURV12.stick, SURV12.coal, SURV12.iron, SURV12.gold, SURV12.meat, SURV12.mason, SURV12.loom, B.CRAFTING_TABLE] }); t.items = [...new Set(t.groups.flatMap((g) => g.items))];
+}

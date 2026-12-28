@@ -370,6 +370,12 @@ y que el portón blanco se pone, se abre y se cierra.
 `abrirJuego({ partida: 'saves/mundotest.mcrf' })` y `juego.abrirPartida()`, para fotografiar construcciones de verdad
 con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.
 
+## probar-survival.js
+
+El modo survival (`js/survival.js`): `vida` (cada daño), `hambre` (hambre, curarse y comer), `mundos` (elegir modo, copia, guardar, morir y reaparecer),
+`juego` (con su bucle y su ratón) `precios` (talleres y precios
+de todos los bloques; con `--tabla` vuelve a escribir `js/craft-kits.js`), `bolsa` (inventario, cofres y fabricar) y `red` (dos jugadores). Sin parte, todas. `fotos --fotos=carpeta`: la pantalla y las ventanas.
+
 ## probar-aldeanos.js
 
 La vida de los pueblos (`js/villagers.js`) y los caminos (`js/pathfind.js`): encuentran las casas, pasean, duermen dentro con la puerta cerrada, se

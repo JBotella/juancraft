@@ -1375,6 +1375,59 @@ casas...), sin entrar en el modo construcción. Se ve medio transparente donde q
 
 ---
 
+## Modo survival
+
+Cada mundo es **creativo** (como siempre: sin peligros y volando) o **survival**. Se elige en *Nuevo mundo*. Para jugar en survival a un mundo que ya
+tienes: *Cargar mundo* → **Copia en survival**. Crea otra partida igual; la tuya no se toca y sigue en creativo.
+
+- **Vida:** 10 corazones. La quitan las caídas de más de 3 bloques (menos si caes en paja, lana o una cama; nada si caes en agua), quedarte sin aire
+  bajo el agua (15 segundos), el fuego, las hogueras encendidas, la lava, los cactus, las explosiones y los rayos. El agua y la lluvia te apagan. Un muro
+  protege bastante de una explosión.
+- **Hambre:** baja sola, más al andar y mucho más al correr. Con 7 muslos o más te curas poco a poco. Con 3 o menos no puedes correr. A cero, pierdes vida.
+- **Comer:** con comida en la mano, **mantén el clic derecho**. También puedes comerte la que ya esté puesta, apuntando a ella con otra cosa en la mano
+  (los platos quedan vacíos). Agachado y clic derecho, la comida se coloca como un bloque. Lo que más llena: el cochinillo, el estofado, el pastel de
+  carne, el jamón y los platos con carne. No se comen las cosas crudas ni los sacos.
+- **Morir:** reapareces en la última cama en la que hayas hecho clic o, si ya no está, en el punto de aparición del mundo. No pierdes nada, salvo
+  en *Difícil*.
+- **No se puede** volar, viajar por el mapa, volver al punto de aparición con R ni fijarlo con Intro.
+- **Dificultad** (*Opciones → Survival*, cuando quieras): *Tranquila* (sin hambre y la mitad de daño), *Normal* y *Difícil* (más daño y más hambre, y el
+  hambre puede matarte; en normal te deja con un corazón).
+- **Partidas compartidas:** el modo y la dificultad son los del anfitrión, y cada jugador tiene su vida, su hambre y sus cosas.
+
+### Recoger, fabricar y guardar
+
+En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, con un cofre de materiales básicos al lado.
+
+- **Recoger:** lo que rompes va al inventario: 36 huecos (los 9 de la barra y 27 más) de hasta 99. Casi todo se suelta a sí mismo, así que lo que
+  construyes lo recuperas. La hierba da tierra y el carbón, carbón. De las hojas a veces caen manzanas. Con el inventario lleno, no se rompe.
+- **Inventario** (B o E): clic en un montón y clic en otro hueco para moverlo; con clic derecho en el hueco, la mitad; Mayús + clic lo pasa a la barra o lo
+  saca de ella. El botón central coge lo que miras, si lo llevas.
+- **Fabricar:** no hay recetas que aprender. Cada taller enseña lo que sabe hacer, con su precio en materiales. Lo que no puedes pagar sale oscuro.
+  Clic: fabricar. Mayús + clic: todo lo que se pueda, hasta 99. Para usar un taller, colócalo y haz clic derecho en él:
+
+| Taller | Hace | Se fabrica con |
+|---|---|---|
+| **A mano** (en el inventario) | Tablones, palos, antorchas y la mesa de trabajo | — |
+| **Mesa de trabajo** | Madera, plantas y los demás talleres | 4 tablones |
+| **Banco de cantero** | Piedra, ladrillo, tierra y arena | 4 tablones y 4 piedras |
+| **Horno de leña** (o una fragua) | Cristal, ladrillos, lingotes y comida | 8 piedras |
+| **Yunque** | Hierro y oro: faroles, rejas, armas, vías y máquinas | 8 lingotes de hierro y 2 piedras |
+| **Telar** | Lana, telas, banderas y pinturas | 6 tablones y 4 palos |
+
+- **Materiales:** vale cualquier madera, piedra, lana o planta de su clase. *Para empezar:* tala un árbol, haz tablones y la mesa; después piedra, el
+  horno y el banco de cantero. El carbón sale de su mena o de quemar troncos en el horno. Los lingotes, de las menas con carbón.
+- **Animales:** clic derecho en una oveja da lana (cada 4 minutos). A golpes, los animales dan carne; con un arma, antes. **Se acaban:** haz más
+  con huevos (8 de trigo). A los aldeanos no les pasa nada.
+- **Cofres:** clic derecho en un *Cofre* o un *Cofre con herrajes* guarda 27 montones. Lleno no se puede romper, pero una explosión se lleva lo de dentro.
+- **Modo construcción:** rellenar, pegar y deshacer **gastan** lo que ponen y devuelven lo que quitan; si no te alcanza, dice qué falta y no hace nada. El
+  pincel de terreno, las terrazas y la mezcla de bloques no funcionan en survival.
+- **Agua:** el bloque de agua se fabrica (3 de hierro) y no se gasta, como un cubo. La munición de las armas tampoco.
+- **Morir** en dificultad *Difícil* quita lo que no llevas en la barra. En las demás, nada.
+- **Partidas compartidas:** los cofres son de todos y cada uno lleva lo suyo. El anfitrión guarda lo de cada invitado por su **nombre**: para
+  encontrarlo, entra siempre con el mismo.
+
+Todavía no hay picos ni otras herramientas (todo se rompe a mano), y nadie te ataca.
+
 ## Multijugador en casa
 
 Varias personas pueden jugar a la vez en el mismo mundo desde distintos PC **conectados a la misma
@@ -1649,6 +1702,12 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera. |
 | `shootingStars` | true | Estrellas fugaces en las noches despejadas. |
 | `aurora` | true | Auroras boreales en las noches despejadas de invierno. |
+
+### 5.6f Modo survival — `survival`
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `difficulty` | `'normal'` | `'tranquila'`, `'normal'` o `'dificil'` (*Opciones → Survival*). Solo cuenta en los mundos en survival. |
 
 ### 5.6e Vida: animales y aldeanos — `mobs`
 

@@ -145,6 +145,10 @@ js/towns.js       pueblos: hasta dónde llega cada uno, su gente y de qué époc
 js/villagers.js   vida de los pueblos: casas, horarios y qué hace cada aldeano
 js/jobs.js        oficios: el cartel, soldados, granjeros, tenderos, herreros y taberneros
 js/leisure.js     camas, bancos, charlas y saludos de los aldeanos
+js/survival.js    modo survival: vida, hambre, aire, daños, comer, morir y reaparecer
+js/inventory.js   survival: inventario, lo que suelta cada bloque, lo que gasta colocar y los cofres
+js/crafting.js    survival: talleres, materiales y el precio de cada bloque
+js/craft-kits.js  survival: precio de las piezas grandes (lo escribe tools/probar-survival.js precios --tabla)
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
 js/decor.js       modos de decoración (Navidad)
