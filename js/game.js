@@ -6617,8 +6617,8 @@ class Game {
         for (const end = performance.now() + 6; performance.now() < end;) {
           const q = job.next();
           if (!q.done) continue;
-          const { homes, room } = q.value, left = room - n;
-          info.textContent = people + ' · ' + homes + (homes === 1 ? ' casa' : ' casas') + ' · ' + (left >= 0 ? 'sitio para ' + left + ' más' : 'faltan casas para ' + -left);
+          const { homes, room, beds } = q.value, left = room - n;
+          info.textContent = people + ' · ' + homes + (homes === 1 ? ' casa' : ' casas') + (beds ? ' · ' + beds + (beds === 1 ? ' cama' : ' camas') : '') + ' · ' + (left >= 0 ? 'sitio para ' + left + ' más' : 'faltan casas para ' + -left);
           return;
         }
         requestAnimationFrame(step);
@@ -6669,7 +6669,7 @@ class Game {
     if (t) body.appendChild(el('p', 'dlgText', 'Vive en ' + (t.name || 'un pueblo sin nombre')));
     const far = h && Math.round(Math.hypot(h.door.x - this.player.pos.x, h.door.z - this.player.pos.z)), others = h ? h.who.filter((o) => o !== m && o.casa === h.key).length : 0;
     body.appendChild(el('p', 'dlgText', h ? 'Su casa está a ' + far + ' bloques de ti (X ' + h.door.x + ', Z ' + h.door.z + ')' + (others ? ', con ' + others + (others === 1 ? ' vecino' : ' vecinos') : '') : ready ? 'No tiene casa: no hay ninguna libre cerca' : 'Todavía está buscando casa'));
-    if (h) body.appendChild(el('p', 'dlgNote', (m.fija ? 'Se la has asignado tú.' : 'La ha elegido por su cuenta: la libre más cercana de su pueblo.') + (m.lost > V.time ? ' Ahora no encuentra el camino hasta ella.' : '') + ' Caben ' + h.inside.length + '.'));
+    if (h) body.appendChild(el('p', 'dlgNote', (m.fija ? 'Se la has asignado tú.' : 'La ha elegido por su cuenta: la libre más cercana de su pueblo.') + (m.lost > V.time ? ' Ahora no encuentra el camino hasta ella.' : '') + ' Caben ' + h.inside.length + (h.beds ? ', con ' + h.beds + (h.beds === 1 ? ' cama.' : ' camas.') : '; no hay camas: duermen en el suelo.')));
     Jobs.row(this, m, body);
     const row = body.appendChild(el('div', 'row')), button = (text, run) => { row.appendChild(el('button', 'mc-btn', text)).onclick = () => { close(); run(); }; };
     button(h ? 'Asignarle otra casa' : 'Asignarle casa', () => { this.housing = { m, until: performance.now() + 120000 }; this.toast('Ve a su nueva casa y haz clic derecho en la puerta (en otra cosa, se cancela)'); });

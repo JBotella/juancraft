@@ -144,6 +144,7 @@ js/pathfind.js    caminos: por dónde se puede ir andando (puertas, escaleras, c
 js/towns.js       pueblos: hasta dónde llega cada uno, su gente y de qué época viste
 js/villagers.js   vida de los pueblos: casas, horarios y qué hace cada aldeano
 js/jobs.js        oficios: el cartel, soldados, granjeros y tenderos
+js/leisure.js     camas, bancos, charlas y saludos de los aldeanos
 js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
 js/decor.js       modos de decoración (Navidad)

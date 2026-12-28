@@ -97,9 +97,10 @@ const Jobs = {
     while (now.length > n) { this.give(g, now.pop(), null); r.left++; }
     const idle = this.idle(g, p).slice(0, n - now.length);
     for (const m of idle) { this.give(g, m, p); r.joined++; }
-    const V = g.villagers, free = [];
-    V.attach();
-    for (let d = 1; d <= 4; d++) for (let x = -d; x <= d; x++) for (let z = -d; z <= d; z++) if (Math.max(Math.abs(x), Math.abs(z)) === d) for (const y of [0, -1, 1]) { const s = V.finder.stand(p.x + x, p.y + y, p.z + z); if (s && !s.door) { free.push([p.x + x + 0.5, p.y + y + s.h + 0.01, p.z + z + 0.5]); break; } }
+    // Los nuevos aparecen junto al cartel, donde se llega andando desde él (no al otro lado de un muro).
+    const free = [], F = new PathFinder(g.world);
+    F.find({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }, (x, y, z, n) => { if (!n.st.door) free.push([x + 0.5, y + n.st.h + 0.01, z + 0.5]); return free.length >= 40; }, () => {}, { nodes: 200 });
+    while (F.queue.length) F.update(20);
     for (let i = now.length + r.joined; i < n && free.length; i++, r.born++) { const m = g.mobs.add('villager', ...free[(r.born * 3) % free.length]); m.home = { x: p.x + 0.5, z: p.z + 0.5 }; this.give(g, m, p); }
     return r;
   },
@@ -250,5 +251,5 @@ Object.assign(Villagers.prototype, {
   const i = Villagers.acts.findIndex((a) => a.name === 'casa');
   Villagers.acts.splice(i, 0,
     { name: 'trabajo', when: (V, m, E) => V.duty(m, E) === 'work', run: (V, m, dt, E) => V.labour(m, dt, E) },
-    { name: 'siesta', when: (V, m, E) => V.duty(m, E) === 'sleep', run(V, m) { if (V.goHome(m) === 'fail') V.goCover(m); return 1.1; } });   // (el turno de noche)
+    { name: 'siesta', when: (V, m, E) => V.duty(m, E) === 'sleep', run(V, m) { V.sleep(m); return 1.1; } });   // (el turno de noche)
 }

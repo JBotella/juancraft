@@ -90,7 +90,7 @@ class Mobs {
     return m;
   }
 
-  serialize() { return this.list.map((m) => Object.assign({ t: m.type, x: +m.pos.x.toFixed(2), y: +m.pos.y.toFixed(2), z: +m.pos.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {})); }
+  serialize() { return this.list.map((m) => { const p = m.perch ? m.perch.exit : m.pos; return Object.assign({ t: m.type, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {}); }); }
 
   load(arr) {
     this.clear();
@@ -192,6 +192,7 @@ class Mobs {
 
   // Golpe: empujón, se pone rojo un momento y huye.
   hit(m, dir) {
+    if (m.perch) this.minds.rise(m);
     m.vel.x += dir.x * 6; m.vel.z += dir.z * 6; m.vel.y = 4;
     m.hurt = 0.3;
     m.panic = 4;
@@ -301,6 +302,8 @@ class Mobs {
       if (d.aquatic) { this.swim(dt, world, m, relight, brightnessAt); continue; }
       // Los aldeanos deciden solos adónde van (villagers.js), salvo si huyen de un golpe.
       const mind = m.type === 'villager' && m.panic <= 0 && this.minds && CONFIG.mobs.villageLife !== false ? this.minds.drive(m, dt) : null;
+      if (!mind && m.perch) { this.minds.rise(m); m.stance = 0; }   // (sentado o tumbado: leisure.js)
+      if (!mind) m.stance = 0;
       if (mind) { m.state = mind.walk ? 'walk' : 'idle'; m.timer = 1; }
       // Decisiones: quieto o paseando; si huye, corre cambiando de rumbo.
       if (!mind) m.timer -= dt;
@@ -331,7 +334,7 @@ class Mobs {
       m.inWater = !!inside.liquid;
       if (m.inWater) m.vel.y = Math.min(m.vel.y + 18 * dt, 1.5);
       else { m.vel.y -= 25 * dt; if (d.flutter && m.vel.y < -2) m.vel.y = -2; }
-      const vx = m.vel.x, vz = m.vel.z, blocked = this.move(world, m, vx * dt, m.vel.y * dt, vz * dt);
+      const vx = m.vel.x, vz = m.vel.z, blocked = !m.perch && this.move(world, m, vx * dt, m.vel.y * dt, vz * dt);
       if (blocked && mind && m.onGround && speed && this.stepUp(world, m, vx * dt, vz * dt)) { m.vel.x = vx; m.vel.z = vz; }   // (losas y escaleras, sin saltar)
       else if (blocked && m.onGround && speed) m.vel.y = mind ? 7.6 + 12.5 * dt : 7.2; // saltar un bloque (los aldeanos, seguro: con 7.2 y pocos fotogramas no se llega)
       if (m.pos.y < -10) m.pos.y = world.sy; // por si cae fuera del mundo
@@ -342,7 +345,7 @@ class Mobs {
       // Luz y golpe (rojo).
       if (m.hurt > 0) m.hurt -= dt;
       if (relight || m.hurt > -0.1) {
-        const l = brightnessAt(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z));
+        const l = brightnessAt(Math.floor(m.pos.x), Math.floor(m.pos.y + (d.h > 1.5 ? 1 : 0.5)), Math.floor(m.pos.z));
         for (const mat of m.mats) mat.color.setRGB(l, m.hurt > 0 ? l * 0.4 : l, m.hurt > 0 ? l * 0.4 : l);
       }
       // Sonidos de vez en cuando si están cerca.

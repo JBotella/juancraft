@@ -373,5 +373,5 @@ con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.
 ## probar-aldeanos.js
 
 La vida de los pueblos (`js/villagers.js`) y los caminos (`js/pathfind.js`): encuentran las casas, pasean, duermen dentro con la puerta cerrada, se
-refugian de la lluvia, miran los fuegos y se asustan de los rayos; y los pueblos (`js/towns.js`): frontera, campanas, épocas y quitar aldeanos; y los oficios (`js/jobs.js`). Con `partida --partida=saves/x.mcrf`, en una copia de esa partida: cuántas casas
+refugian de la lluvia, miran los fuegos y se asustan de los rayos; y los pueblos (`js/towns.js`): frontera, campanas, épocas y quitar aldeanos; los oficios (`js/jobs.js`); y las camas, los bancos y las charlas (`js/leisure.js`). Con `partida --partida=saves/x.mcrf`, en una copia de esa partida: cuántas casas
 reconoce, cuántos llegan a dormir y cuánto tarda.

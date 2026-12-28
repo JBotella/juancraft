@@ -39,10 +39,11 @@ class Villagers {
   *scan(t, R = VILLAGE_CFG.range, is = null) {
     const w = this.world, found = new Map(), C = { rooms: new Map(), done: new Map() }, x0 = Math.max(2, Math.floor(t.x - R)), x1 = Math.min(w.sx - 3, Math.floor(t.x + R)), z0 = Math.max(2, Math.floor(t.z - R)), z1 = Math.min(w.sz - 3, Math.floor(t.z + R));
     if (!this.isDoor || this.doorCount !== BLOCKS.length) { this.isDoor = new Uint8Array(MAX_BLOCK_IDS); this.doorCount = BLOCKS.length; BLOCKS.forEach((d, i) => { if (d && PathFinder.isDoor(d) && !d.door.upper) this.isDoor[i] = 1; }); }
+    found.seats = [];
     for (let z = z0; z <= z1; z++, yield) for (let x = x0; x <= x1; x++) {
       if (is && !is(x, z)) continue;
       const top = Math.min(w.sy - 4, Math.max(w.heightMap[z * w.sx + x], w.rainTop(x, z)) + 1);
-      for (let y = 1, i = (w.sz + z) * w.sx + x; y <= top; y++, i += w.sx * w.sz) if (this.isDoor[w.data[i]]) {
+      for (let y = 1, i = (w.sz + z) * w.sx + x; y <= top; y++, i += w.sx * w.sz) if (SEAT[w.data[i]]) { if (w.openSky(x, y + 1, z)) found.seats.push({ x, y, z }); } else if (this.isDoor[w.data[i]]) {
         const h = yield* this.building(x, y, z, C);
         yield;
         if (h && !found.has(h.key)) found.set(h.key, h);
@@ -95,13 +96,17 @@ class Villagers {
       }
     }
     let h = null;
+    const w_ = this.world;
     if (street.size && size >= 3) {
       const out = [...street.entries()].sort((p, q) => p[0] - q[0]).map((e) => e[1]), name = (d) => d.x + ',' + d.y + ',' + d.z, { door, front } = out[0], cells = new Map();
       for (const R of rooms) for (const c of R.cells) cells.set(c.join(), c);
       // Dónde dormir: lejos de las puertas de la calle y sin amontonarse. Hasta 4 en una casa normal; en un edificio grande, uno más cada 20 celdas.
       const far = [...cells.values()].map((c) => [Math.min(...out.map((o) => Math.hypot(c[0] - o.door.x, (c[1] - o.door.y) * 2, c[2] - o.door.z))), c]).sort((p, q) => q[0] - p[0]), n = Math.min(VILLAGE_CFG.beds, Math.max(1, Math.min(4, Math.floor(cells.size / 5))) + Math.max(0, Math.floor((cells.size - 60) / 20))), inside = [];
-      for (const gap of n > 4 ? [5, 3, 1.3] : [1.3]) for (const [r, c] of far) { if (inside.length >= n || (r < 1.5 && inside.length)) break; if (inside.every((s) => Math.hypot(s.x - c[0], (s.y - c[1]) * 2, s.z - c[2]) > gap)) inside.push({ x: c[0], y: c[1], z: c[2] }); }
-      h = { key: name(door), door, front, doors: out.map((o) => name(o.door)), inside, size: cells.size, who: [] };
+      // Primero las camas; el resto duerme en el suelo.
+      for (const c of cells.values()) if (inside.length < VILLAGE_CFG.beds && this.bedAt(c[0], c[1], c[2])) inside.push({ x: c[0], y: c[1], z: c[2], bed: true });
+      const beds = inside.length;
+      for (const gap of n > 4 ? [5, 3, 1.3] : [1.3]) for (const [r, c] of far) { if (inside.length >= n || (r < 1.5 && inside.length)) break; if (BLOCKS[w_.get(c[0], c[1], c[2])].bed) continue; if (inside.every((s) => Math.hypot(s.x - c[0], (s.y - c[1]) * 2, s.z - c[2]) > gap)) inside.push({ x: c[0], y: c[1], z: c[2] }); }
+      h = { key: name(door), door, front, doors: out.map((o) => name(o.door)), inside, beds, size: cells.size, who: [] };
     }
     for (const R of rooms) C.done.set(R, h);
     return h;
@@ -129,7 +134,7 @@ class Villagers {
         const now = h.doors.map((d) => this.alias.get(d)).find((q) => q !== k && r.value.has(q));
         for (const d of h.doors) if (this.alias.get(d) === k) { if (now) this.alias.set(d, now); else this.alias.delete(d); }
       }
-      t.houses = r.value; t.scan = null; t.wait = VILLAGE_CFG.rescan * (0.8 + 0.4 * Math.random()); t.ready = true;
+      t.houses = r.value; t.seats = r.value.seats; t.scan = null; t.wait = VILLAGE_CFG.rescan * (0.8 + 0.4 * Math.random()); t.ready = true;
     }
   }
 
@@ -140,7 +145,7 @@ class Villagers {
   *census(list, key) {
     const seen = new Map(), town = Towns.group(list, key), is = (x, z) => { const v = Towns.at(list, x + 0.5, z + 0.5); return !!v && Towns.key(v) === key; };
     for (const v of town) for (const [k, h] of yield* this.scan(v, Towns.radius(v), is)) if (this.townKey(list, h) === key) seen.set(k, h);
-    return { homes: seen.size, room: [...seen.values()].reduce((n, h) => n + h.inside.length, 0) };
+    return { homes: seen.size, beds: [...seen.values()].reduce((n, h) => n + h.beds, 0), room: [...seen.values()].reduce((n, h) => n + h.inside.length, 0) };
   }
 
   // La casa de m: la suya si sigue ahí; si no, la libre más cercana de su pueblo (menos las que no ha podido alcanzar). Una que le hayan
@@ -151,7 +156,7 @@ class Villagers {
     const list = this.world.villages, v = Towns.at(list, m.home.x, m.home.z), mine = v && Towns.key(v), ok = (q) => !mine || this.townKey(list, q) === mine;
     if (m.casa && this.alias.has(m.casa)) m.casa = this.alias.get(m.casa);
     let h = m.casa && (t.houses.get(m.casa) || this.houses.get(m.casa));   // (la zona de al lado puede haberla visto antes)
-    if (h && (m.fija || (!(m.bad && m.bad.has(h.key)) && ok(h)))) { if (!h.who.includes(m)) h.who.push(m); return h; }
+    if (h && (m.fija || (!(m.bad && m.bad.has(h.key)) && ok(h)))) { if (!h.who.includes(m)) { h.who = h.who.filter((o) => o.mesh && o.casa === h.key); h.who.push(m); } return h; }
     m.fija = false;
     if (m.noHouse > this.time) return null;
     const used = (q) => (q.who = q.who.filter((o) => o.mesh && o.casa === q.key)).length;
@@ -205,14 +210,14 @@ class Villagers {
     if (E.party && E.fixed) return false;
     return E.t > d || E.t < late * 0.02;
   }
-  covered(m) { return !this.world.openSky(Math.floor(m.pos.x), Math.floor(m.pos.y + 1.2), Math.floor(m.pos.z)); }
+  covered(m) { return !this.world.openSky(Math.floor(m.pos.x), Math.floor(m.pos.y + 1.4), Math.floor(m.pos.z)); }
 
   // ---------- Andar ----------
   // Que vaya a goal (una celda o una función, como PathFinder.find). Devuelve 'busy' (pensando o andando), 'here' o 'fail'.
   go(m, goal, key, o) {
     const T = m.trip;
     if (T && T.key === key) { if (T.state === 'think' || T.state === 'walk') return 'busy'; return T.state; }
-    this.stop(m);
+    this.stop(m); this.rise(m);
     const trip = (m.trip = { key, state: 'think', path: null, i: 0, stuck: 0, best: Infinity, tries: T && T.key === key ? T.tries : 0, goal, o });
     this.ask(m, trip);
     return 'busy';
@@ -286,12 +291,13 @@ class Villagers {
     if (m.away > 15) this.catchUp(m, E);
     m.away = 0;
     if (m.fear > 0) m.fear -= dt;
-    m.look = 0; m.hold = false;
+    m.look = 0; m.hold = m.talk = m.wave = false;
     let act = null;
     for (const a of Villagers.acts) if (a.when(this, m, E)) { act = a; break; }
-    if (m.act !== act.name) { m.act = act.name; m.actT = 0; this.stop(m); m.rest = 0; m.spot = null; m.work = 0; }
+    if (m.act !== act.name) { m.act = act.name; m.actT = 0; this.townOf(m); this.stop(m); m.rest = 0; m.spot = null; m.work = 0; this.rise(m); m.chair = null; m.chat = null; m.hailT = 0; }
     m.actT += dt;
     const run = act.run(this, m, dt, E) || 1, walk = !m.hold && this.follow(m, dt);
+    this.settle(m, dt);
     return { walk, run };
   }
   catchUp(m, E) {
@@ -299,7 +305,7 @@ class Villagers {
     if (!h) return;
     const duty = this.duty(m, E), W = duty === 'work' && this.work.get(m.post), post = W && W.spots && this.spotFor(m, W), night = duty === 'sleep' || (duty !== 'work' && this.bedtime(m, E)), s = post || (night ? this.spotOf(m, h) : Math.abs(m.pos.x - h.door.x) + Math.abs(m.pos.z - h.door.z) < 14 && this.covered(m) ? h.front : null);
     if (!s) return;
-    this.stop(m); m.pos.set(s.x + 0.5, s.y + (this.finder.stand(s.x, s.y, s.z) || { h: 0 }).h + 0.01, s.z + 0.5); m.vel.set(0, 0, 0);
+    this.stop(m); this.rise(m); m.pos.set(s.x + 0.5, s.y + (this.finder.stand(s.x, s.y, s.z) || { h: 0 }).h + 0.01, s.z + 0.5); m.vel.set(0, 0, 0);
   }
 
   // A su casa. 'busy', 'here' o 'fail' (no tiene, o no llega).
@@ -313,6 +319,8 @@ class Villagers {
     if (r === 'fail') { (m.bad = m.bad || new Set()).add(h.key); m.casa = null; this.stop(m); }
     return r === 'fail' ? 'busy' : r;
   }
+  // A dormir: en su cama, si la tiene.
+  sleep(m) { const r = this.goHome(m); if (r === 'here') this.lie(m, this.spotOf(m, this.houseOf(m))); else if (r === 'fail') this.goCover(m); }
   // Al sitio cubierto más cercano (un soportal, un portal...).
   goCover(m) {
     const w = this.world;
@@ -343,17 +351,21 @@ Villagers.acts = [
     } },
   { name: 'casa',     // de noche
     when: (V, m, E) => V.bedtime(m, E),
-    run(V, m) { if (V.goHome(m) === 'fail') V.goCover(m); return 1.15; } },
+    run(V, m) { V.sleep(m); return 1.15; } },
   { name: 'paseo',    // a un sitio del pueblo, un rato parado, y a otro
     when: () => true,
     run(V, m, dt) {
       const s = m.trip && m.trip.state;
       m.dryUp = false;
-      if (s === 'think' || s === 'walk') return 1;
+      if (V.hail(m, dt) || V.gossip(m, dt) || s === 'think' || s === 'walk') return 1;
+      if (s === 'here' && m.chair && !m.perch) V.sit(m);
+      if (s === 'here' && m.counter && m.rest > 0) { m.talk = true; V.turnTo(m, m.counter.fx, m.counter.fz, dt); }   // (comprando)
       if (!(m.rest > 0)) m.rest = s === 'fail' ? 1 + Math.random() * 2 : 3 + Math.random() * 9;
       if ((m.rest -= dt) > 0) return 1;
       const t = V.townOf(m), w = V.world, R = Math.random, a = R() * Math.PI * 2, d = Math.sqrt(R()) * VILLAGE_CFG.stroll, x = Math.floor(m.home.x + Math.cos(a) * d), z = Math.floor(m.home.z + Math.sin(a) * d);
       let c = R() < 0.25 ? V.shopNear(m) : null;   // (de compras)
+      m.counter = c; m.chair = !c && R() < LEISURE.bench ? V.seatNear(m) : null;
+      if (m.chair) c = m.chair.front; else if (!c && R() < LEISURE.visit) c = V.visit(m);
       if (!c && R() < 0.35 && t.houses.size) { const l = [...t.houses.values()].filter((h) => Math.hypot(h.front.x - m.home.x, h.front.z - m.home.z) < VILLAGE_CFG.stroll * 1.7); if (l.length) c = l[R() * l.length | 0].front; }   // (a la puerta de alguien)
       if (!c && x > 1 && z > 1 && x < w.sx - 2 && z < w.sz - 2) for (let y = Math.min(w.sy - 5, Math.floor(m.pos.y) + 4); y > m.pos.y - 8; y--) if (V.finder.stand(x, y, z) && w.openSky(x, y + 1, z)) { c = { x, y, z }; break; }
       m.rest = 0; V.stop(m);

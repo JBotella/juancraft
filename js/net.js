@@ -395,13 +395,13 @@ class Avatar {
 const MOB_KINDS = Object.keys(MOB_TYPES);
 // Cada animal llega con el número fijo que tiene en el anfitrión (rid): solo se crean los nuevos y se quitan los que
 // ya no llegan (antes, si cambiaba un solo animal, se rehacían todos: un tirón cada vez que salía un banco de peces).
-// Mensaje: [número, tipo, x, y, z, ángulo, herido, cuánto mira hacia arriba, aspecto, época de la ropa, oficio, trabajando].
+// Mensaje: [número, tipo, x, y, z, ángulo, herido, cuánto mira hacia arriba, aspecto, época de la ropa, oficio, trabajando, postura].
 Mobs.prototype.applyRemote = function (list) {
   const byRid = new Map();
   for (const m of this.list) if (m.rid !== undefined) byRid.set(m.rid, m);
   const seen = new Set(), now = netNow();
   for (const e of list) {
-    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work] = e, type = MOB_KINDS[kind];
+    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work, stance] = e, type = MOB_KINDS[kind];
     if (!type) continue;
     seen.add(rid);
     let mob = byRid.get(rid);
@@ -411,7 +411,7 @@ Mobs.prototype.applyRemote = function (list) {
     if (hurt) mob.hurt = 0.3;
     mob.look = +look || 0;
     if (type === 'villager' && TOWN_ERAS[era]) this.wear(mob, TOWN_ERAS[era][0], JOB_KEYS[job]);
-    mob.work = work;
+    mob.work = work; mob.stance = stance | 0;
   }
   for (const m of this.list.slice()) if (m.rid === undefined || !seen.has(m.rid)) this.remove(m);
 };
@@ -430,7 +430,7 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
     m.mesh.position.copy(m.pos);
     m.mesh.rotation.y = m.yaw;
     if (m.hurt > 0) m.hurt -= dt;
-    const l = brightnessAt(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z));
+    const l = brightnessAt(Math.floor(m.pos.x), Math.floor(m.pos.y + (m.def.h > 1.5 ? 1 : 0.5)), Math.floor(m.pos.z));
     for (const mat of m.mats) mat.color.setRGB(l, m.hurt > 0 ? l * 0.4 : l, m.hurt > 0 ? l * 0.4 : l);
   }
 };
@@ -545,7 +545,7 @@ class Net {
           const eyes = this.bodies();
           if (eyes.length) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
-            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work ? 1 : 0]) });
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work ? 1 : 0, m.stance || 0]) });
           }
         }
       }

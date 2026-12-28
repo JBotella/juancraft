@@ -645,6 +645,14 @@ generado le pone nombre a ese pueblo. En una partida compartida, los pueblos los
 - **Se asustan** de los rayos y las explosiones cercanas, y corren a esconderse.
 - Con el modo **Año Nuevo** no se acuestan hasta después de las campanadas.
 
+- **Se sientan** un rato en los bancos, sillas, taburetes y sofás que haya al aire libre, uno en cada sitio.
+- **Charlan** cuando se cruzan o coinciden en la plaza: se paran, se miran y gesticulan. También se acercan a otro que esté parado.
+- **Te saludan** con la mano la primera vez que pasas cerca, y luego de tarde en tarde.
+
+**Dónde duermen:** primero se llenan las **camas** de la casa (la normal y la de paja; dos de paja juntas hacen una larga), tumbados y con su manta. Los que
+no tienen cama duermen sentados en el suelo. Las camas cuentan como sitio: una casa con seis camas aloja al menos a seis. La ventana de la campana y la
+del aldeano dicen cuántas hay.
+
 **Qué es una casa:** cualquier sitio con techo y paredes y una **puerta que dé a la calle**, de las que se abren a mano (las de hierro y los
 portones grandes no cuentan). No hay que marcar nada: las busca el juego hasta a 40 bloques del centro del pueblo (la campana, o donde
 soltaste al aldeano), y tarda menos de un minuto en ver las nuevas. Un edificio cuenta una sola vez, tenga las puertas y los cuartos que tenga. En una casa

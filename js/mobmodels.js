@@ -90,6 +90,9 @@ const MOB_MODELS = {
     if (beard) h.push([-0.215, -0.24, -0.226, 0.215, -0.15, -0.05, hair], [-0.215, -0.17, -0.226, -0.09, -0.08, -0.05, hair], [0.09, -0.17, -0.226, 0.215, -0.08, -0.05, hair], [-0.12, -0.32, -0.215, 0.12, -0.22, -0.08, hair]);
     return {
       body: { at: [0, 0, 0], b: body }, head: { at: [0, 1.75, 0], b: h }, hat: C.hat && { at: [0, 0, 0], b: C.hat },
+      // Los párpados (parpadean, y dormidos los cierran) y la manta de la cama.
+      lids: { at: [0, 0, 0], b: [-1, 1].map((k) => [k < 0 ? -0.145 : 0.045, -0.025, -0.2235, k < 0 ? -0.045 : 0.145, 0.055, -0.2, dim(skin, 0.93)]) },
+      quilt: { at: [0, 0, 0], b: [[-0.44, 0.02, -0.21, 0.44, 1.3, 0.17, [176, 44, 44]], [-0.445, 1.22, -0.22, 0.445, 1.5, 0.17, [236, 232, 222]]] },
       legs: [-0.12, 0.12].map((x) => ({ at: [x, 0.76, 0], b: [[-0.105, -0.62, -0.11, 0.105, 0, 0.11, C.legs], [-0.115, -0.76, -0.16, 0.115, C.boot || -0.52, 0.12, C.shoes], ...(C.sole ? [[-0.12, -0.765, -0.165, 0.12, -0.715, 0.125, C.sole]] : [])] })),
       arms: [-1, 1].map((k) => ({ at: [k * 0.335, 1.43, 0], b: C.short ? [[-0.08, -0.17, -0.09, 0.08, 0.07, 0.09, C.sleeve], [-0.06, -0.62, -0.07, 0.06, -0.15, 0.07, skin]] : [[-0.075, -0.4, -0.085, 0.075, 0.07, 0.085, C.sleeve], [-0.08, -0.42, -0.09, 0.08, -0.36, 0.09, C.cuff || dim(C.sleeve, 0.8)], [-0.06, -0.62, -0.07, 0.06, -0.4, 0.07, C.gloves || skin]].concat((k > 0 ? C.tool : C.shield) || []) })),
       swing: C.swing || 1, stiff: !!C.stiff, job,
@@ -251,7 +254,7 @@ const MobModels = {
     if (this.cache.has(key)) return this.cache.get(key);
     const r = mulberry32(n * 2654435761 + 97); r();
     const M = MOB_MODELS[type]((l) => (typeof l === 'number' ? (r() * l) | 0 : l[(r() * l.length) | 0]), era, job), one = (q) => { if (q) q.geo = this.geometry(q.b); };
-    for (const k of ['body', 'head', 'tail', 'hat']) one(M[k]);
+    for (const k of ['body', 'head', 'tail', 'hat', 'lids', 'quilt']) one(M[k]);
     for (const k of ['legs', 'arms', 'wings']) (M[k] || []).forEach(one);
     this.cache.set(key, M);
     return M;
@@ -262,9 +265,13 @@ const MobModels = {
     // (Los animales, pocos aspectos distintos, para compartir geometría; los aldeanos, muchos más.)
     const M = (m.model = m.type === 'villager' ? this.get(m.type, m.variant % 512, m.era || CONFIG.mobs.era, m.worn) : this.get(m.type, m.variant % 24)), mat = new THREE.MeshBasicMaterial({ map: this.texture(), vertexColors: true }), g = new THREE.Group();
     const put = (q, to = g) => { if (!q) return null; const o = new THREE.Mesh(q.geo, mat); o.position.set(...q.at); to.add(o); return o; };
-    m.mats = [mat]; put(M.body); m.head = put(M.head); m.tail = put(M.tail);
+    m.mats = [mat]; m.torso = put(M.body); m.head = put(M.head); m.tail = put(M.tail);
     m.legs = (M.legs || []).map((q) => put(q)); m.arms = (M.arms || []).map((q) => put(q)); m.wings = (M.wings || []).map((q) => put(q));
     m.hat = m.head && M.hat ? put(M.hat, m.head) : null;
+    m.lids = m.head && M.lids ? put(M.lids, m.head) : null; m.quilt = put(M.quilt);
+    if (m.lids) { m.lids.visible = m.quilt.visible = false; }
+    m.kids = m.head ? m.head.children.length : 0;   // (si luego tiene más, lleva el gorro de un modo de decoración)
+    g.rotation.order = 'YXZ';
     m.mesh = g;
   },
 
@@ -281,6 +288,18 @@ const MobModels = {
     const hoeing = m.work && M.job === 'granjero';
     if (hoeing) { const q = Math.sin(t * 3.4); m.arms[0].rotation.x = 0.75 + q * 0.35; m.arms[1].rotation.x = 0.8 + q * 0.4; }
     if (m.work && M.job === 'tendero') { const q = Math.max(0, Math.sin(t * 0.7)); m.arms[0].rotation.x = 0.55; m.arms[1].rotation.x = 0.55 + q * (0.6 + 0.2 * Math.sin(t * 8)); }
+    // Sentado, en la cama, hablando o saludando (leisure.js).
+    const st = m.stance | 0, base = st & 3, bed = base === 2, asleep = base > 1;
+    if (m.lids) {
+      m.mesh.rotation.x = bed ? Math.PI / 2 : 0;
+      m.lids.visible = asleep || (t + m.variant) % 4.3 < 0.13; m.quilt.visible = bed; m.torso.visible = !bed;
+      for (const l of m.legs) { l.visible = !bed; if (base) l.rotation.x = 1.45; }
+      for (const a of m.arms) a.visible = !bed;
+      if (base) { m.arms[0].rotation.x = 0.55; m.arms[1].rotation.x = M.stiff ? 0.1 : 0.55; }
+      const says = (st & 4) && Math.sin(t * 0.8 + m.variant) > -0.2;
+      if (says) { m.arms[0].rotation.x = 0.7 + Math.sin(t * 5) * 0.3; if (!M.stiff) m.arms[1].rotation.x = 0.5 + Math.sin(t * 3.7 + 1) * 0.35; }
+      if (st & 8) { m.arms[0].rotation.x = 2.75; m.arms[0].rotation.z = -0.25 + Math.sin(t * 11) * 0.28; }
+    }
     if (m.tail) m.tail.rotation.y = Math.sin(t * 2.1) * 0.25 + (idle ? 0 : Math.sin(m.legPhase) * 0.15);
     // Las alas: pegadas, con algún aleteo; al caer, a toda velocidad.
     const fly = m.onGround === false && m.vel.y < -0.5, flap = fly ? 0.9 + 0.7 * Math.sin(t * 38) : t % 9 < 0.5 && idle ? 0.35 + 0.35 * Math.sin(t * 30) : 0;
@@ -292,7 +311,8 @@ const MobModels = {
       m.head.rotation.x = look || (M.graze ? -M.graze * m.nod + (m.nod > 0.8 ? Math.sin(t * 9) * 0.06 : 0) : 0) + (idle ? Math.sin(t * 1.1) * 0.05 : 0);
       if (hoeing) m.head.rotation.x = -0.4;
       m.head.rotation.y = hoeing || look || m.nod > 0.3 ? 0 : idle ? Math.sin(t * 0.45) * Math.max(0, Math.sin(t * 0.17)) * 0.6 : 0;
-      if (m.hat) m.hat.visible = m.head.children.length < 2;   // (con el gorro de un modo de decoración, el suyo se lo quita)
+      if (asleep) { m.head.rotation.x = bed ? 0 : -0.45; m.head.rotation.y = 0; } else if (st & 12) { m.head.rotation.x = Math.sin(t * 4.2) * 0.05; m.head.rotation.y = 0; }
+      if (m.hat) m.hat.visible = m.head.children.length <= m.kids && (m.stance & 3) !== 2;   // (con el gorro de un modo de decoración, el suyo se lo quita)
     }
   },
 };
