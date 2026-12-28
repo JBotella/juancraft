@@ -18,8 +18,11 @@ const TOOLS = {
   ores: new Map([[B.COAL_ORE, 0], [SURV12.copperOre, 1], [B.IRON_ORE, 1], [B.GOLD_ORE, 2], [SURV12.diamondOre, 2]]),
   // La herramienta de un bloque, o null (plantas, hojas, cristal, tela...: a mano se rompen igual).
   kindFor(id) { const d = BLOCKS[id]; return d.plant || d.shape === 'cross' || /^(Hojas|Seto)/.test(d.name) ? null : this.by[soundMaterial(d)] || null; },
-  worn(id, w) { const T = BLOCKS[id].tool; return T && Number.isInteger(w) && w > 0 ? Math.min(w, this.uses[T.tier] - 1) : 0; },
-  left(s) { return this.uses[BLOCKS[s.id].tool.tier] - (s.w || 0); },
+  // Cuánto aguanta y de qué es (las armaduras lo dicen ellas).
+  life(id) { const T = BLOCKS[id].tool; return T.uses || this.uses[T.tier]; },
+  mat(id) { const T = BLOCKS[id].tool; return T.mat || this.mats[T.tier]; },
+  worn(id, w) { const T = BLOCKS[id].tool; return T && Number.isInteger(w) && w > 0 ? Math.min(w, this.life(id) - 1) : 0; },
+  left(s) { return this.life(s.id) - (s.w || 0); },
 };
 let chestIds = null;
 const isChest = (id) => { if (!chestIds) { chestIds = new Set(); BLOCKS.forEach((d, i) => { if (d && /^Cofre( con herrajes)?$/.test(d.name)) chestIds.add(i); }); } return chestIds.has(id); };
@@ -99,13 +102,33 @@ class Bag {
     s.w = (s.w || 0) + 1;
     const left = TOOLS.left(s), name = BLOCKS[s.id].name;
     if (left <= 0) { this.slots[this.g.slot] = null; Sound.block('break', 'wood'); this.say('Se te ha roto: ' + name); }
-    else if (left === Math.ceil(TOOLS.uses[BLOCKS[s.id].tool.tier] / 10)) this.say(name + ': le quedan ' + left + ' bloques. Se repara en un yunque');
+    else if (left === Math.ceil(TOOLS.life(s.id) / 10)) this.say(name + ': le quedan ' + left + ' bloques. Se repara en un yunque');
     this.changed();
   }
-  // Lo que cuesta dejarla como nueva: uno de su material si está a medias; si no, dos.
-  repairCost(s) { return [TOOLS.mats[BLOCKS[s.id].tool.tier], s.w * 2 > TOOLS.uses[BLOCKS[s.id].tool.tier] && BLOCKS[s.id].tool.kind !== 'pala' ? 2 : 1]; }
-  repair(i) {
+  // ---------- La armadura puesta (this.armor: un montón o null) y las monedas (this.coins) ----------
+  // Se pone la del hueco i; la que llevaba, a ese hueco.
+  wearArmor(i) {
     const s = this.slots[i];
+    if (!s || !BLOCKS[s.id].tool || BLOCKS[s.id].tool.kind !== 'armadura') return false;
+    this.slots[i] = this.armor || null; this.armor = s; Sound.block('place', BLOCKS[s.id].tool.tier ? 'metal' : 'cloth');
+    this.g.toast(BLOCKS[s.id].name + ' puesta: quita el ' + Math.round(BLOCKS[s.id].tool.cut * 100) + ' % del daño de los golpes'); Guide.mark('armadura', this); this.changed(); this.g.survival.key = null; this.g.survival.draw();
+    return true;
+  }
+  strip() { const s = this.armor; if (!s) return; if (!this.fits([[s.id, 1]])) { this.full(); return; } this.armor = null; this.add(s.id, 1, s.w); this.g.survival.key = null; this.g.survival.draw(); }
+  get cut() { return this.armor ? BLOCKS[this.armor.id].tool.cut : 0; }
+  scratch() {
+    const s = this.armor;
+    if (!s) return;
+    s.w = (s.w || 0) + 1;
+    if (TOOLS.left(s) <= 0) { this.armor = null; Sound.block('break', 'metal'); this.say('Se te ha roto: ' + BLOCKS[s.id].name); this.g.survival.key = null; } else if (TOOLS.left(s) === Math.ceil(TOOLS.life(s.id) / 10)) this.say(BLOCKS[s.id].name + ' muy gastada. Se repara en un yunque');
+    if (this.open) this.refresh();
+  }
+  earn(n) { this.coins = Math.max(0, (this.coins || 0) + n); if (this.open) this.refresh(); }
+
+  // Lo que cuesta dejarla como nueva: uno de su material si está a medias; si no, dos. (Las armaduras, hasta cinco.)
+  repairCost(s) { const f = s.w / TOOLS.life(s.id), k = BLOCKS[s.id].tool.kind; return [TOOLS.mat(s.id), k === 'armadura' ? Math.ceil(f * 5) : f > 0.5 && k !== 'pala' ? 2 : 1]; }
+  repair(i) {
+    const s = i < 0 ? this.armor : this.slots[i];
     if (!s || !s.w) return false;
     const [m, n] = this.repairCost(s);
     if (Craft.have(this, m) < n) { this.g.toast('Te falta ' + CRAFT_MATS[m].name.toLowerCase()); return false; }
@@ -113,7 +136,7 @@ class Bag {
     return true;
   }
   // La rayita de lo que le queda a una herramienta gastada.
-  static bar(e, s) { e.style.display = s && s.w ? 'block' : 'none'; if (s && s.w) { const f = TOOLS.left(s) / TOOLS.uses[BLOCKS[s.id].tool.tier]; e.style.width = Math.max(6, Math.round(f * 84)) + '%'; e.style.background = f > 0.5 ? '#5fd35f' : f > 0.2 ? '#e8c040' : '#e05040'; } }
+  static bar(e, s) { e.style.display = s && s.w ? 'block' : 'none'; if (s && s.w) { const f = TOOLS.left(s) / TOOLS.life(s.id); e.style.width = Math.max(6, Math.round(f * 84)) + '%'; e.style.background = f > 0.5 ? '#5fd35f' : f > 0.2 ? '#e8c040' : '#e05040'; } }
 
   // ---------- Qué suelta cada bloque ----------
   // sure: sin azar (para las herramientas de construcción).
@@ -128,7 +151,7 @@ class Bag {
     if (!sure && /^Hojas/.test(d.name)) { if (Math.random() < 0.06) out.push([Bag.named('Montón de manzanas'), 1]); }
     return out;
   }
-  static named(n) { const c = Bag.names || (Bag.names = new Map()); if (!c.has(n)) c.set(n, BLOCKS.findIndex((d) => d && d.name === n)); return itemOf(c.get(n)); }
+  static named(n) { const c = Bag.names || (Bag.names = new Map()); if (!c.has(n)) c.set(n, BLOCKS.findIndex((d) => d && d.name === n)); return c.get(n) < 0 ? -1 : itemOf(c.get(n)); }
 
   // Cuántos objetos vale una celda con el bloque id: 0 si es la otra mitad de una pieza de varios (puerta, cama...).
   static weight(id) {
@@ -160,6 +183,7 @@ class Bag {
   break(fn) {
     if (!this.on) return fn();
     const g = this.g, w = g.world;
+    if (g.targetMob && g.targetMob.monster) { g.monsters.punch(g.targetMob); return undefined; }
     if (g.targetLift || g.targetCart) {
       const L = g.targetLift, c = g.targetCart, list = L ? g.lifts.list : g.carts.list, n = list.length, give = [];
       if (!g.player.sneaking) return fn();
@@ -267,8 +291,9 @@ class Bag {
     if (m.blows < need) return;
     const give = [[SURV12.meat, BAG.meat[m.type]]];
     if (m.type === 'sheep') give.push([Bag.named('Lana blanca'), 1]);
+    if (m.type === 'cow') give.push([SURV12.hide, 1 + Math.floor(Math.random() * 2)]); else if (m.type === 'pig' || m.type === 'sheep') give.push([SURV12.hide, 1]);
     for (const [id, n] of give) this.add(id, n);
-    g.toast('+' + give[0][1] + ' ' + BLOCKS[SURV12.meat].name);
+    g.toast(give.map(([id, n]) => '+' + n + ' ' + BLOCKS[id].name).join('  ·  '));
     if (g.net.isClient) g.net.queue({ t: 'kill', i: m.rid }); else g.mobs.remove(m);
     g.targetMob = null;
   }
@@ -383,7 +408,7 @@ class Bag {
     return null;
   }
   // Al morir en difícil: se pierde lo que no va en la barra.
-  lose() { for (let i = BAG.bar; i < BAG.size; i++) this.slots[i] = null; this.changed(); }
+  lose() { this.coins = Math.ceil((this.coins || 0) / 2); for (let i = BAG.bar; i < BAG.size; i++) this.slots[i] = null; this.changed(); }
 
   // ---------- Ventana: inventario, cofre y taller ----------
   usable(id) { return isChest(id) || !!Craft.stationOf(id); }
@@ -421,10 +446,11 @@ class Bag {
         this.cells[kind][i] = c;
       }
     };
-    this.cells = { bag: [], chest: [] };
+    this.cells = { bag: [], chest: [], armor: [] };
     if (this.chest !== null) grid('Dentro del cofre', BAG.chest, 'chest');
     grid('Lo que llevas', BAG.size - BAG.bar, 'bag', BAG.bar);
     grid('La barra', BAG.bar, 'bag');
+    if (this.chest === null) { grid('Armadura puesta', 1, 'armor'); const q = left.lastChild; this.armorNote = q.appendChild(el('span', 'armorNote')); }
     const row = left.appendChild(el('div', 'row')), drop = row.appendChild(el('button', 'mc-btn small', 'Tirar lo elegido'));
     drop.id = 'bagDrop';
     drop.onclick = () => { if (!this.sel || this.sel[0] !== 'bag') { this.g.toast('Elige antes un montón de los que llevas'); return; } this.slots[this.sel[1]] = null; this.sel = null; this.changed(); };
@@ -496,6 +522,8 @@ class Bag {
   }
 
   click(kind, i, shift, half) {
+    if (kind === 'armor') { const j = this.sel ? this.sel[1] : -1; this.sel = null; if (j >= 0 && this.wearArmor(j)) return; if (this.armor) this.strip(); else this.g.toast('Elige una armadura de las que llevas y haz clic aquí'); this.refresh(); return; }
+    if (shift && kind === 'bag' && this.chest === null && this.wearArmor(i)) return;
     const l = kind === 'bag' ? this.slots : this.chestAt(this.chest), s = l[i], take = (q) => (half ? Math.ceil(q.n / 2) : q.n);
     if (this.chest !== null) { if (s) { if (kind === 'bag') this.toChest(i, take(s)); else this.fromChest(i, take(s)); } return; }
     if (shift) {   // (de la barra a lo demás, y al revés)
@@ -518,19 +546,20 @@ class Bag {
   refresh() {
     const draw = (cells, l, kind) => cells.forEach((c, i) => {
       const s = l[i], img = c.firstChild, key = s ? s.id + ':' + (s.w || 0) : 0;
-      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') + (BLOCKS[s.id].tool ? '\nLe quedan ' + TOOLS.left(s) + ' bloques' : '') : ''; Bag.bar(c.children[2], s); }
+      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') + (BLOCKS[s.id].tool ? '\nLe quedan ' + TOOLS.left(s) + (BLOCKS[s.id].tool.uses ? ' golpes' : ' bloques') : '') : ''; Bag.bar(c.children[2], s); }
       c.children[1].textContent = s && s.n > 1 ? s.n : '';
       c.classList.toggle('sel', !!this.sel && this.sel[0] === kind && this.sel[1] === i);
     });
     draw(this.cells.bag, this.slots, 'bag');
+    if (this.cells.armor.length) { draw(this.cells.armor, [this.armor], 'armor'); this.armorNote.textContent = (this.armor ? 'Quita el ' + Math.round(this.cut * 100) + ' % de los golpes' : 'Ninguna') + '  ·  Monedas: ' + (this.coins || 0); }
     // En el yunque: las herramientas gastadas que llevas, para repararlas.
     if (this.fixBox) {
-      const list = this.slots.map((s, i) => [s, i]).filter(([s]) => s && s.w), key = JSON.stringify(list.map(([s, i]) => [i, s.id, s.w, Craft.have(this, this.repairCost(s)[0])]));
+      const list = [...this.slots.map((s, i) => [s, i]), [this.armor, -1]].filter(([s]) => s && s.w), key = JSON.stringify(list.map(([s, i]) => [i, s.id, s.w, Craft.have(this, this.repairCost(s)[0])]));
       if (key !== this.fixKey) {
         this.fixKey = key; this.fixBox.innerHTML = '';
         this.fixBox.appendChild(el('div', 'bagLabel', list.length ? 'Reparar' : 'Reparar: no llevas herramientas gastadas'));
         for (const [s, i] of list) {
-          const [m, n] = this.repairCost(s), b = this.fixBox.appendChild(el('button', 'mc-btn small', BLOCKS[s.id].name + ' (' + Math.round(TOOLS.left(s) / TOOLS.uses[BLOCKS[s.id].tool.tier] * 100) + ' %): ' + n + ' × ' + CRAFT_MATS[m].name.toLowerCase()));
+          const [m, n] = this.repairCost(s), b = this.fixBox.appendChild(el('button', 'mc-btn small', BLOCKS[s.id].name + ' (' + Math.round(TOOLS.left(s) / TOOLS.life(s.id) * 100) + ' %): ' + n + ' × ' + CRAFT_MATS[m].name.toLowerCase()));
           b.disabled = Craft.have(this, m) < n; b.onclick = () => this.repair(i);
         }
       }

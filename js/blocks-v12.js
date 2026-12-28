@@ -4593,3 +4593,23 @@ const SURV12 = {};
   t.groups.find((q) => q.name === 'Survival').items.push(SURV12.copper, SURV12.diamond, ...SURV12.tools); t.items = [...new Set(t.groups.flatMap((g) => g.items))];
   G.items.push(SURV12.copperOre, SURV12.diamondOre); n.items = [...new Set(n.groups.flatMap((g) => g.items))];
 }
+
+// ---------- Survival: botín de los monstruos, armaduras y el tablón de encargos (monsters.js, trade.js) ----------
+{
+  const it = (name, parts, sound) => defineModel(name, parts, { round: true, solid: false, sound, noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  SURV12.hide = it('Cuero', [[2, 0, 3, 14, 1.2, 13, [142, 90, 52]], [4, 0, 1, 12, 1.1, 3, [142, 90, 52]], [4, 0, 13, 12, 1.1, 15, [142, 90, 52]], [5, 1.2, 5, 11, 1.6, 11, [166, 110, 66]]], 'cloth');
+  SURV12.bone = it('Hueso', [[4, 0.5, 7, 12, 2.5, 9, [228, 224, 206]], [2, 0, 5, 5, 3, 7.6, [238, 234, 218]], [2, 0, 8.4, 5, 3, 11, [238, 234, 218]], [11, 0, 5, 14, 3, 7.6, [238, 234, 218]], [11, 0, 8.4, 14, 3, 11, [238, 234, 218]]], 'stone');
+  SURV12.thread = it('Hilo', [[5, 0, 5, 11, 5, 11, [240, 238, 230]], [4.6, 1, 4.6, 11.4, 1.8, 11.4, [212, 208, 196]], [4.6, 3, 4.6, 11.4, 3.8, 11.4, [212, 208, 196]], [11, 0, 7, 15, 0.5, 7.6, [240, 238, 230]]], 'cloth');
+  SURV12.cloth = it('Tela', [[2, 0, 3, 14, 1.6, 13, [104, 124, 146]], [3, 1.6, 4, 13, 3, 12, [122, 144, 166]], [9, 3, 4, 11, 3.2, 12, [92, 110, 130]]], 'cloth');
+  // tool.kind 'armadura': se lleva puesta. cut: cuánto daño quita; uses: golpes que aguanta; mat: de qué es.
+  const suit = (name, c, l, d) => [[4, 5, 6, 12, 15, 10, c], [1, 10, 5.8, 4, 15.5, 10.2, l], [12, 10, 5.8, 15, 15.5, 10.2, l], [5, 13.5, 5.6, 11, 15.2, 6, d], [4.6, 7, 5.5, 11.4, 12.5, 6, l], [7.6, 7, 5.3, 8.4, 12.5, 5.6, d], [3.8, 4, 5.8, 12.2, 5.4, 10.2, d], [4.4, 1, 6, 7.6, 4, 10, c], [8.4, 1, 6, 11.6, 4, 10, c]];
+  SURV12.armor = [['cuero', 0.25, 120, [142, 90, 52], [166, 110, 66], [98, 62, 38]], ['hierro', 0.45, 300, [176, 180, 188], [214, 218, 224], [120, 124, 132]], ['diamante', 0.6, 900, [74, 200, 192], [140, 238, 230], [44, 140, 136]]].map(([mat, cut, uses, c, l, d], tier) => {
+    const name = 'Armadura de ' + mat, id = defineModel(name, suit(name, c, l, d), { round: true, solid: false, noWet: true, place: () => null, sound: tier ? 'metal' : 'cloth' });
+    BLOCKS[id].tool = { kind: 'armadura', tier, name, cut, uses, mat };
+    return id;
+  });
+  SURV12.board = defineModel('Tablón de encargos', [[1, 0, 7, 3, 16, 9, T.LOG_SIDE], [13, 0, 7, 15, 16, 9, T.LOG_SIDE], [1, 5, 6.6, 15, 15, 8.6, T.PLANKS], [0, 15, 6, 16, 16.5, 10, [96, 62, 38]], [3, 8, 6.2, 7.5, 14, 6.7, [240, 232, 206]], [8.6, 9.5, 6.2, 13, 13.8, 6.7, [232, 220, 186]], [8.8, 5.8, 6.2, 12.4, 8.8, 6.7, [244, 238, 218]], [4.8, 13.2, 5.9, 5.6, 13.9, 6.3, [190, 50, 44]], [10.4, 13, 5.9, 11.2, 13.7, 6.3, [60, 100, 170]], ...[12, 11, 10].map((y) => [3.6, y, 6.1, 6.9, y + 0.35, 6.3, [96, 84, 66]]), [8.5, 8, 8.5, 13, 14, 9, [240, 232, 206]], [3.2, 9, 8.5, 7.4, 13.6, 9, [232, 220, 186]], [10.4, 13.2, 8.9, 11.2, 13.9, 9.3, [190, 50, 44]], ...[12, 11, 10].map((y) => [9.1, y, 8.9, 12.4, y + 0.35, 9.1, [96, 84, 66]])], { sound: 'wood', interact: 'quest', canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  t.groups.find((q) => q.name === 'Survival').items.push(SURV12.hide, SURV12.bone, SURV12.thread, SURV12.cloth, ...SURV12.armor, SURV12.board); t.groups.find((q) => q.name === 'Oficios').items.push(SURV12.board);
+  t.items = [...new Set(t.groups.flatMap((g) => g.items))];
+}

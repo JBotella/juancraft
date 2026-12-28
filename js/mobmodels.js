@@ -334,6 +334,7 @@ const MobModels = {
       if (says) { m.arms[0].rotation.x = 0.7 + Math.sin(t * 5) * 0.3; if (!M.stiff) m.arms[1].rotation.x = 0.5 + Math.sin(t * 3.7 + 1) * 0.35; }
       if (st & 8) { m.arms[0].rotation.x = 2.75; m.arms[0].rotation.z = -0.25 + Math.sin(t * 11) * 0.28; }
     }
+    if (m.lunge > 0) { m.lunge -= dt * 3; if (m.arms[1]) m.arms[1].rotation.x = 0.4 + Math.sin(Math.max(0, m.lunge) * Math.PI) * 1.4; }   // (un soldado, golpeando: monsters.js)
     // El herrero: al yunque (1), sube el martillo despacio y lo deja caer; en la fragua (2), se inclina hacia el fuego.
     const smith = m.work && M.job === 'herrero' ? m.work : 0;
     if (smith === 1) { const q = (t * 0.95) % 1, hit = q > 0.8; m.arms[1].rotation.x = q < 0.68 ? 0.75 + q / 0.68 * 1.35 : hit ? 0.75 : 2.1 - (q - 0.68) / 0.12 * 1.35; m.arms[0].rotation.x = 0.8; if (hit && !m.struck && this.hit) this.hit(m); m.struck = hit; }

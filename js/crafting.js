@@ -12,7 +12,7 @@ const CRAFT_STATIONS = {
   cantero: { name: 'Banco de cantero', about: 'Piedra, ladrillo, tierra y arena.', test: /^Banco de cantero$/ },
   horno: { name: 'Horno', about: 'Cristal, ladrillo, metales y comida.', test: /^(Horno de leña|Fragua)$/ },
   yunque: { name: 'Yunque', about: 'Metal: faroles, rejas, armas, vías, máquinas y las mejores herramientas, que aquí también se reparan.', test: /^Yunque$/ },
-  telar: { name: 'Telar', about: 'Lana, telas, alfombras, banderas y pinturas.', test: /^Telar$/ },
+  telar: { name: 'Telar', about: 'Lana, telas, alfombras, banderas, pinturas y la armadura de cuero.', test: /^Telar$/ },
 };
 
 // Los materiales: worth, cuánto vale una unidad (solo para comprobar que no se gana nada); test: qué bloques sirven.
@@ -33,7 +33,8 @@ const CRAFT_MATS = {
   diamante: { name: 'Diamante', worth: 20, test: /^Diamante$/ },
   hierro: { name: 'Lingote de hierro', worth: 5, test: /^Lingote de hierro$/ },
   oro: { name: 'Lingote de oro', worth: 9, test: /^Lingote de oro$/ },
-  lana: { name: 'Lana', worth: 4, test: /^Lana / },
+  lana: { name: 'Lana, hilo o tela', worth: 4, test: /^(Lana |Hilo$|Tela$)/ },
+  cuero: { name: 'Cuero', worth: 4, test: /^Cuero$/ },
   planta: { name: 'Plantas u hojas', worth: 1, test: null },   // (las flores, hojas, brotes y enredaderas de la pestaña Naturaleza)
   trigo: { name: 'Trigo', worth: 2, test: /^Trigo$/ },
   carne: { name: 'Carne cruda', worth: 6, test: /^Carne cruda$/ },
@@ -41,12 +42,12 @@ const CRAFT_MATS = {
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
   [/^Tablones /, 'mano', 4, { tronco: 1 }], [/^Palo$/, 'mano', 4, { madera: 2 }], [/^Mesa de trabajo$/, 'mano', 1, { madera: 4 }], [/^Antorcha$/, 'mano', 4, { palo: 4, carbon: 1 }],
-  [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }],
+  [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }], [/^Tablón de encargos$/, 'mesa', 1, { madera: 6 }],
   [/^Trigo$/, 'mesa', 1, { planta: 2 }], [/^Arcilla$/, 'cantero', 1, { tierra: 2 }], [/^Arena$/, 'cantero', 1, { piedra: 1 }], [/^Bloque de hierba$/, 'mesa', 1, { tierra: 1, planta: 1 }],
   [/^Ladrillos$/, 'horno', 4, { arcilla: 4, carbon: 1 }], [/^Cristal$/, 'horno', 4, { arena: 4, carbon: 1 }], [/^Carbón$/, 'horno', 1, { tronco: 1 }],
   [/^Lingote de hierro$/, 'horno', 2, { mineralHierro: 1, carbon: 1 }], [/^Lingote de cobre$/, 'horno', 2, { mineralCobre: 1, carbon: 1 }], [/^Lingote de oro$/, 'horno', 2, { mineralOro: 1, carbon: 1 }],
@@ -126,6 +127,7 @@ const Craft = {
     const d = BLOCKS[id], name = d.name;
     if (d.kit && !live && CRAFT_KITS[name]) return { st: CRAFT_KITS[name][0], n: 1, cost: CRAFT_KITS[name][1] };
     if (CRAFT_NEVER.test(name)) return null;
+    if (d.tool && d.tool.kind === 'armadura') return { st: d.tool.tier ? 'yunque' : 'telar', n: 1, cost: { [d.tool.mat]: d.tool.tier ? 8 : 6 } };
     if (d.tool) return { st: d.tool.tier < 2 ? 'mesa' : 'yunque', n: 1, cost: { [TOOLS.mats[d.tool.tier]]: d.tool.kind === 'pala' ? 1 : 3, palo: 2 } };
     const S = CRAFT_SPECIAL.find(([re]) => re.test(name));
     if (S) return { st: S[1], n: S[2], cost: S[3] };

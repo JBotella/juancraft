@@ -96,7 +96,8 @@ const SETTINGS_DEF = [
   { key: 'shootingStars', path: ['graphics', 'shootingStars'], label: 'Estrellas fugaces', type: 'check' },
   // when: la opción solo sale si se cumple. redraw: al cambiarla se redibuja la sección (otras dependen de ella).
   { group: 'Survival' },
-  { key: 'difficulty', path: ['survival', 'difficulty'], label: 'Dificultad de los mundos en survival', type: 'select', options: [['tranquila', 'Tranquila (sin hambre)'], ['normal', 'Normal'], ['dificil', 'Difícil']] },
+  { key: 'difficulty', path: ['survival', 'difficulty'], label: 'Dificultad de los mundos en survival', type: 'select', options: [['tranquila', 'Tranquila (sin hambre ni monstruos)'], ['normal', 'Normal'], ['dificil', 'Difícil']] },
+  { key: 'monsters', path: ['survival', 'monsters'], label: 'Monstruos de noche y en las cuevas', type: 'check' },
   { key: 'guide', path: ['survival', 'guide'], label: 'Guía «Qué hago ahora» en el inventario', type: 'check' },
   { group: 'Vida' },
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Que haya vida (animales y aldeanos)', type: 'check', redraw: true },

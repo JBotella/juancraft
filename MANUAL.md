@@ -1432,17 +1432,53 @@ En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, co
 - **Carne:** cruda no se come. Cocínala en un horno, en la pestaña *Comida*: con 1 sale un conejo colgado, con 2 un filete y con 3 un cochinillo.
 - **Materiales:** vale cualquier madera, piedra, lana o planta de su clase. *Para empezar:* tala un árbol, haz tablones y la mesa; después piedra, el
   horno y el banco de cantero. El carbón sale de su mena o de quemar troncos en el horno. Los lingotes, de las menas con carbón.
-- **Animales:** clic derecho en una oveja da lana (cada 4 minutos). A golpes, los animales dan carne; con un arma, antes. **Se acaban:** haz más
+- **Animales:** clic derecho en una oveja da lana (cada 4 minutos). A golpes, los animales dan carne, y las vacas, los cerdos y las ovejas, cuero; con un arma, antes. **Se acaban:** haz más
   con huevos (8 de trigo). A los aldeanos no les pasa nada.
 - **Cofres:** clic derecho en un *Cofre* o un *Cofre con herrajes* guarda 27 montones. Lleno no se puede romper, pero una explosión se lleva lo de dentro.
 - **Modo construcción:** rellenar, pegar y deshacer **gastan** lo que ponen y devuelven lo que quitan (para vaciar menas, lleva su pico); si no te alcanza, dice qué falta y no hace nada. El
   pincel de terreno, las terrazas y la mezcla de bloques no funcionan en survival.
 - **Agua:** el bloque de agua se fabrica (3 de hierro) y no se gasta, como un cubo. La munición de las armas tampoco.
-- **Morir** en dificultad *Difícil* quita lo que no llevas en la barra. En las demás, nada.
+- **Morir** en dificultad *Difícil* quita lo que no llevas en la barra ni puesto. En las demás, nada.
 - **Partidas compartidas:** los cofres son de todos y cada uno lleva lo suyo. El anfitrión guarda lo de cada invitado por su **nombre**: para
   encontrarlo, entra siempre con el mismo.
 
-Todavía nadie te ataca.
+### Monstruos
+
+Salen **de noche** y en las **cuevas**, en suelo natural y lejos de ti. **Nunca donde llegue la luz** de una antorcha o una farola (hasta unos 13 bloques): ilumina
+lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fuera se van. No rompen nada ni abren puertas.
+
+| Monstruo | Cómo es | Corazones | Suelta |
+|---|---|---|---|
+| **Zombi** | Lento, pega de cerca | 10 | Tela |
+| **Esqueleto** | Dispara flechas y guarda las distancias | 8 | Huesos |
+| **Araña** | Rápida, salta y trepa muros de hasta 4 bloques. Más en bosques y cuevas | 7 | Hilo (vale como lana) |
+| **Bandido** | En grupos de 2 o 3, sobre todo cerca de los pueblos | 10 | Monedas |
+
+- **Defenderte:** clic izquierdo. Con una espada, un arco o un mosquete caen antes; un hacha también ayuda; a puñetazos cuestan 10 golpes. En survival las armas
+  tardan siempre lo suyo entre golpe y golpe, aunque en Opciones estén sin recarga.
+- **Agachado** te ven desde la mitad de lejos.
+- **Armaduras:** de cuero (25 % menos de daño), de hierro (45 %) y de diamante (60 %). Póntela con clic derecho, o con Mayús + clic en el inventario. No sirve contra
+  las caídas, el fuego ni el hambre. Se gasta, y se repara en un yunque.
+- **Los pueblos:** los **soldados** luchan; los demás corren a casa. Si tocas la **campana** con monstruos cerca, se refugian todos. Nadie muere: al malherido lo
+  verás de vuelta al día siguiente.
+- **Dificultad:** en *Tranquila* no hay; en *Difícil* salen más y aguantan más. Se quitan en *Opciones → Survival*. No puedes dormir con uno cerca.
+
+### Comerciar y encargos
+
+- **Monedas:** se ven en el inventario y no ocupan hueco. Al morir en *Difícil* pierdes la mitad.
+- **Comerciar:** clic derecho en un aldeano **que esté trabajando** (con un *Cartel de oficio*). Si no, sale su ficha de siempre.
+
+| Oficio | Te compra | Te vende |
+|---|---|---|
+| **Granjero** | Trigo, plantas, manzanas | Comida, brotes y huevos de animales |
+| **Tendero** | Madera, piedra, lana, cuero, arcilla, cristal | Materiales y algún mueble |
+| **Herrero** | Carbón, metales y diamantes | Herramientas, armas y armaduras. También **repara** |
+| **Tabernero** (por la tarde) | Carne, pan, trigo, manzanas | Platos preparados |
+| **Soldado** | Huesos, hilo y tela, a buen precio | — |
+
+- Venden al doble de lo que compran. Cada puesto tiene sus monedas y tres tandas de cada cosa; **cada mañana** se repone y cambia el género.
+- **Encargos:** haz un *Tablón de encargos* (6 tablones, en la mesa de trabajo), ponlo en el pueblo y haz clic derecho en él. Cada día pide una cosa, o acabar
+  con unos monstruos, y paga mejor que vender. Uno por pueblo y día para cada jugador.
 
 ## Multijugador en casa
 
@@ -1725,6 +1761,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 |---|---|---|
 | `difficulty` | `'normal'` | `'tranquila'`, `'normal'` o `'dificil'` (*Opciones → Survival*). Solo cuenta en los mundos en survival. |
 | `guide` | `true` | La guía *Qué hago ahora* del inventario. |
+| `monsters` | `true` | Monstruos de noche y en las cuevas. En una partida compartida, lo que diga el anfitrión. |
 
 ### 5.6e Vida: animales y aldeanos — `mobs`
 

@@ -11,10 +11,11 @@ const MAT_USES = {
   tierra: 'Con 2 haces arcilla en el banco de cantero.', arena: 'En el horno, con carbón, se hace cristal.', arcilla: 'En el horno, con carbón, se hacen ladrillos.', ladrillo: 'Para tejas, terracota y macetas, en el banco de cantero.',
   cristal: 'Para ventanas, lámparas e invernaderos, en el horno.', carbon: 'Para antorchas, y para el horno: ladrillos, cristal y lingotes.', mineralHierro: 'En el horno, con 1 de carbón, da 2 lingotes de hierro.', mineralOro: 'En el horno, con 1 de carbón, da 2 lingotes de oro.',
   mineralCobre: 'En el horno, con 1 de carbón, da 2 lingotes de cobre.', cobre: 'Para lo de cobre, bronce y zinc, en el yunque.', diamante: 'Para las herramientas que más duran, en el yunque.',
+  cuero: 'Con 6 haces una armadura de cuero en el telar.',
   hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Con 2 haces trigo en la mesa de trabajo; también sirve para pinturas y setos.',
   trigo: 'No se come así: en el horno, con 2 haces pan.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
 };
-const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
+const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Cuero$/, 'Golpeando vacas, cerdos u ovejas.'], [/^Hueso$/, 'De los esqueletos. Un soldado te lo cambia por monedas.'], [/^Hilo$/, 'De las arañas, o de lana en el telar.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
 
 // La guía: [clave, qué, cómo, qué hay que llevar para darlo por hecho (o null: lo dice otra parte)].
 const GUIDE_STEPS = [
@@ -35,6 +36,9 @@ const GUIDE_STEPS = [
   ['hierro', 'Consigue hierro', 'Busca menas de hierro bajo tierra, sácalas con un pico de piedra y fúndelas en el horno con carbón: cada una da 2 lingotes.', /^Lingote de hierro$/],
   ['yunque', 'Haz un yunque', 'En la mesa de trabajo: 8 lingotes de hierro y 2 piedras. Hace todo lo de metal.', /^Yunque$/],
   ['pico3', 'Haz un pico de hierro', 'En el yunque, con 3 lingotes de hierro y 2 palos. Saca oro y diamante. Ahí también se reparan las herramientas.', /^Pico de (hierro|diamante)$/],
+  ['armadura', 'Ponte una armadura', 'La de cuero, en el telar, con 6 de cuero (lo dan vacas, cerdos y ovejas). Clic derecho con ella en la mano.', null],
+  ['comercio', 'Comercia con un aldeano', 'Clic derecho en uno que esté trabajando. Si ninguno tiene oficio, pon un Cartel de oficio cerca de su pueblo.', null],
+  ['encargo', 'Mira un encargo', 'Haz un Tablón de encargos (6 tablones, en la mesa de trabajo) y clic derecho en él: cada día pide una cosa y la paga bien.', null],
   ['diamante', 'Encuentra un diamante', 'Está en lo más hondo, cerca del lecho de roca. Con 3 y 2 palos tienes el mejor pico.', /^Diamante$/],
 ];
 
@@ -50,9 +54,14 @@ const Guide = {
     let hint = '';
     if (f) { L.push('Se come: mantén pulsado el clic derecho. Llena ' + this.muslos(id) + '. Agachado, se coloca.'); hint = 'Mantén clic derecho: comer (llena ' + this.muslos(id) + ')'; }
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
+    if (id === SURV12.board) { L.push('Colócalo en un pueblo y haz clic derecho en él: cada día, un encargo bien pagado.'); hint = 'Colócalo y clic derecho en él: el encargo de hoy'; }
+    if (/^Cartel de oficio$/.test(BLOCKS[id].name)) L.push('Con un oficio, los aldeanos te compran y te venden: clic derecho en uno mientras trabaja.');
     if (isChest(id)) { L.push('Colócalo y haz clic derecho en él: guarda 27 montones.'); hint = 'Colócalo y clic derecho en él: guardar cosas'; }
     const T = BLOCKS[id].tool;
-    if (T) {
+    if (T && T.kind === 'armadura') {
+      hint = 'Clic derecho: ponértela (quita el ' + Math.round(T.cut * 100) + ' % de los golpes)';
+      L.push('Póntela con clic derecho, o Mayús + clic en el inventario. Quita el ' + Math.round(T.cut * 100) + ' % del daño de monstruos y explosiones. Aguanta ' + T.uses + ' golpes y se repara en un yunque.');
+    } else if (T) {
       hint = 'En la mano, rompe antes ' + TOOLS.what[T.kind];
       L.push('Herramienta: ' + hint.charAt(0).toLowerCase() + hint.slice(1) + '. Aguanta ' + TOOLS.uses[T.tier] + ' bloques; gastada, se repara en un yunque.');
       if (T.kind === 'pico') L.push('Saca estas menas: ' + [...TOOLS.ores].filter(([, n]) => n <= T.tier).map(([k]) => BLOCKS[k].name.replace('Mena de ', '')).join(', ') + '.');

@@ -178,11 +178,11 @@ class Mobs {
   }
 
   // Rayo contra los animales: devuelve el más cercano {mob, t}.
+  // (También los monstruos: this.foes, monsters.js.)
   raycast(o, dir, maxDist) {
-    if (!this.enabled) return null;
     let best = null;
-    for (const m of this.list) {
-      if (!Mobs.allows(m.type)) continue;
+    for (const m of this.foes && this.foes.list.length ? [...this.list, ...this.foes.list] : this.list) {
+      if (!m.monster && (!this.enabled || !Mobs.allows(m.type))) continue;
       const hw = m.def.w / 2;
       const hit = rayBox(o, dir, [m.pos.x - hw, m.pos.y, m.pos.z - hw, m.pos.x + hw, m.pos.y + m.def.h, m.pos.z + hw]);
       if (hit && hit.t <= maxDist && (!best || hit.t < best.t)) best = { mob: m, t: hit.t };

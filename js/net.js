@@ -436,7 +436,7 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
 };
 
 // Mensajes que cambian el mundo (o lo que hay en él): el invitado no puede aplicarlos hasta tenerlo cargado.
-const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'ry', 'bell', 'vil']);
+const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'ry', 'bell', 'vil', 'mz']);
 
 class Net {
   constructor(game) {
@@ -538,12 +538,13 @@ class Net {
         this.timeTimer -= 0.1;
         if (this.timeTimer <= 0) { this.timeTimer = 3; this.out.push({ t: 'time', tt: g.time.t, mode: g.time.mode, day: g.time.day || 0, season: g.time.season || 'auto', decor: g.time.decor || 'ninguna', dif: g.survival.dif(), rain: g.weather.raining ? 1 : 0, storm: g.weather.storm ? 1 : 0, liq: g.liquidMode }); }
         this.mobTimer -= 0.1;
-        if (this.mobTimer <= 0 && g.mobs.enabled) {
+        if (this.mobTimer <= 0 && (g.mobs.enabled || g.survival.on)) {
           // Solo los que están cerca de algún invitado (a más de 96 bloques no se ven): con cientos de peces en el
           // mundo, mandarlos todos era mucho mensaje para nada.
           this.mobTimer = 0.15;
           const eyes = this.bodies();
-          if (eyes.length) {
+          if (eyes.length && (g.monsters.list.length || this.sentMz)) { this.sentMz = g.monsters.list.length > 0; this.out.push({ t: 'mz', l: g.monsters.pack(eyes) }); }
+          if (eyes.length && g.mobs.enabled) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
             this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0]) });
           }
@@ -661,8 +662,10 @@ class Net {
         break;
       case 'ca': case 'cr': case 'cs': case 'me': case 'me?': case 'yo': case 'kill': g.bag.remote(ev, ev.from); break;   // cofres e inventarios (inventory.js)
       case 'sv': if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.survival.blast(ev.x, ev.y, ev.z, ev.r); break;   // una explosión (survival.js)
-      case 'mu': if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
+      case 'mu': { const a = this.avatars.get(ev.from); if (a) a.deadT = performance.now() + 4000; } if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
+      case 'tq': case 'tr': g.trade.remote(ev); break;   // comercio y encargos (trade.js)
+      case 'mz': case 'mh': case 'mg': case 'mn': g.monsters.remote(ev); break;   // monstruos (monsters.js)
       case 'carts': if (this.isClient) g.carts.applyRemote(ev.l); break;   // dónde van las vagonetas (carts.js)
       case 'cq': if (this.isHost) g.carts.handleRemote(ev); break;          // un invitado hace algo con una vagoneta
       case 'ct': if (ev.to === this.id) { g.carts.remoteSay(ev); g.bag.refund(); } break;       // el anfitrión le contesta a uno

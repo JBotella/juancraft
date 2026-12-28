@@ -382,6 +382,8 @@ class Game {
     MobModels.hit = (m) => Jobs.strike(this, m);
     this.survival = new Survival(this);   // vida, hambre y morir (survival.js)
     this.bag = new Bag(this);   // inventario y cofres del survival (inventory.js)
+    this.monsters = this.mobs.foes = new Monsters(this);   // monstruos del survival (monsters.js)
+    this.trade = new Trade(this);   // comerciar y encargos (trade.js)
     this.villagers = this.mobs.minds = new Villagers(this);   // vida de los pueblos (villagers.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)
@@ -1128,7 +1130,7 @@ class Game {
       mode: this.survival.on ? 'survival' : 'creativo', survival: this.survival.on ? this.survival.save() : undefined,
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, market: w.market || undefined, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1182,7 +1184,7 @@ class Game {
     w.villages = meta.villages || [];
     w.jobs = Array.isArray(meta.jobs) ? meta.jobs.filter((p) => JOBS[p.job]) : [];
     w.markers = meta.markers || [];
-    w.chests = Bag.loadChests(meta.chests); w.guests = meta.guests && typeof meta.guests === 'object' ? meta.guests : {};
+    w.market = Trade.clean(meta.market); w.chests = Bag.loadChests(meta.chests); w.guests = meta.guests && typeof meta.guests === 'object' ? meta.guests : {};
     w.signs = new Map(meta.signs || []);
     // Pintura de las caras: [cara (índice de la celda * 6 + cara), bloque de la pintura, ...] (desde la versión 11).
     w.paint = new Map();
@@ -3599,7 +3601,7 @@ class Game {
       else if (this.player.sneaking) this.carts.coupleClick(this.targetCart); else this.carts.mount(this.targetCart);
       return;
     }
-    if (this.targetMob) { if (this.targetMob.type === 'villager') this.openVillager(this.targetMob); else if (this.survival.on && this.targetMob.type === 'sheep') this.bag.shear(this.targetMob); return; }
+    if (this.targetMob) { if (this.targetMob.type === 'villager') { if (this.survival.on) this.trade.talk(this.targetMob); else this.openVillager(this.targetMob); } else if (this.survival.on && this.targetMob.type === 'sheep') this.bag.shear(this.targetMob); return; }
     const h = this.target;
     if (!h) return;
     if (this.housing) { this.pickHouse(h); return; }
@@ -4170,6 +4172,8 @@ class Game {
     } else if (def.interact === 'ringBell') {
       this.movers.ring(h.x, h.y, h.z);
       if (this.net.active) this.net.queue({ t: 'bell', x: h.x, y: h.y, z: h.z });   // que la oigan los demás
+    } else if (def.interact === 'quest') {
+      this.trade.board(h.x, h.y, h.z);
     } else if (def.interact === 'job') {
       Jobs.open(this, h.x, h.y, h.z);
     } else if (def.interact === 'bell') {
@@ -4740,6 +4744,7 @@ class Game {
     if (this.survival.on) { this.survival.bed = [h.x, h.y, h.z]; Guide.done.add('cama'); } else this.world.spawn = { x: h.x + 0.5, y: h.y + 0.6, z: h.z + 0.5 };
     if (this.time.mode === 'noche') { this.toast('En modo "siempre de noche" no se puede dormir. Punto de aparición fijado.'); return; }
     if (this.time.mode === 'dia' || t < 0.52 || t > 0.97) { this.toast('Solo se puede dormir de noche. Punto de aparición fijado.'); return; }
+    if (this.survival.on && this.monsters.near(this.player.pos, 12)) { this.toast('No puedes dormir: hay monstruos cerca'); return; }
     this.time.t = 0.0;
     this.toast('Has dormido hasta el amanecer');
   }
@@ -5426,6 +5431,7 @@ class Game {
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) { this.mobs.eyes = this.net.active ? this.net.bodies() : null; if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
+    if (this.net.isClient) this.monsters.updateRemote(dt); else if (this.playing || this.net.isHost) this.monsters.update(dt);
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.catenary.update(dt);
     Towns.update(this, dt);

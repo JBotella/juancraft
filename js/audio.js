@@ -505,6 +505,10 @@ const Sound = (() => {
       case 'pig': sweep(420 * r, 260 * r, 0.18, 0.25 * vol, 'square'); sweep(380 * r, 240 * r, 0.16, 0.2 * vol, 'square', 0.2); break;
       case 'sheep': for (let i = 0; i < 4; i++) sweep(340 * r, 300 * r, 0.12, 0.18 * vol, 'sawtooth', i * 0.1); break;
       case 'villager': sweep(230 * r, 170 * r, 0.22, 0.25 * vol, 'sawtooth'); sweep(200 * r, 250 * r, 0.2, 0.2 * vol, 'sawtooth', 0.22); break;
+      case 'zombi': sweep(120 * r, 78 * r, 0.9, 0.32 * vol, 'sawtooth'); sweep(90 * r, 70 * r, 0.7, 0.2 * vol, 'square', 0.15); break;
+      case 'esqueleto': for (let i = 0; i < 5; i++) burst({ type: 'bandpass', f: 1500 + Math.random() * 900, q: 6 }, 0.35 * vol, 0.04, 1, sfx, i * 0.07); break;
+      case 'arana': burst({ type: 'highpass', f: 3200, q: 0.8 }, 0.2 * vol, 0.35); sweep(700 * r, 420 * r, 0.25, 0.1 * vol, 'square'); break;
+      case 'bandido': sweep(170 * r, 120 * r, 0.2, 0.28 * vol, 'sawtooth'); sweep(150 * r, 180 * r, 0.16, 0.22 * vol, 'sawtooth', 0.2); break;
       case 'chicken': sweep(900 * r, 1300 * r, 0.08, 0.15 * vol, 'triangle'); sweep(1100 * r, 800 * r, 0.1, 0.12 * vol, 'triangle', 0.12); break;
     }
   }

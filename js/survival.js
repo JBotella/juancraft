@@ -18,7 +18,7 @@ const SURVIVAL = {
 };
 // damage: por cuánto se multiplica el daño; hunger: el hambre (0 = no hay); heal: segundos por punto curado; floor: hasta dónde baja la vida por hambre.
 const DIFFICULTIES = {
-  tranquila: { name: 'Tranquila (sin hambre)', damage: 0.5, hunger: 0, heal: 2, floor: 20 },
+  tranquila: { name: 'Tranquila (sin hambre ni monstruos)', damage: 0.5, hunger: 0, heal: 2, floor: 20 },
   normal: { name: 'Normal', damage: 1, hunger: 1, heal: 4, floor: 2 },
   dificil: { name: 'Difícil', damage: 1.5, hunger: 1.5, heal: 6, floor: 0 },
 };
@@ -47,9 +47,10 @@ const SOFT_LANDING = /^(Fardo de paja|Paja$|Cama|Lana|Bloque de miel)/;   // (ca
 const VITAL_ART = {
   heart: ['.oo...oo.', 'oaao.oaao', 'oawaoaaao', 'oaaaaaaao', 'oaaaaaaao', '.oaaaaao.', '..oaaao..', '...oao...', '....o....'],
   food: ['....ooo..', '...oaaao.', '..oawaaao', '..oaaaaao', '..oaaaao.', '..ooaao..', '.obooo...', 'obbo.....', '.oo......'],
+  shield: ['.........', '.ooooooo.', '.oaawaao.', '.oaawaao.', '.oaaaaao.', '.oaaaaao.', '..oaaao..', '...ooo...', '.........'],
   bubble: ['.........', '..ooooo..', '.oaaaaao.', '.oawaaao.', '.oaaaaao.', '.oaaaaao.', '..ooooo..', '.........', '.........'],
 };
-const VITAL_INK = { heart: { o: '#1a0606', a: '#d81f26', w: '#ffb3b3', off: '#3a1a1a' }, food: { o: '#1f1208', a: '#b5672c', w: '#e6a765', b: '#efe6d2', off: '#33261b' }, bubble: { o: '#123a66', a: '#6fb6f2', w: '#ffffff', off: '#16283a' } };
+const VITAL_INK = { heart: { o: '#1a0606', a: '#d81f26', w: '#ffb3b3', off: '#3a1a1a' }, food: { o: '#1f1208', a: '#b5672c', w: '#e6a765', b: '#efe6d2', off: '#33261b' }, shield: { o: '#20242c', a: '#9aa4b4', w: '#e6ebf2', off: '#333' }, bubble: { o: '#123a66', a: '#6fb6f2', w: '#ffffff', off: '#16283a' } };
 
 class Survival {
   constructor(game) { this.g = game; this.on = false; this.hostDif = null; this.fill(); }
@@ -66,6 +67,10 @@ class Survival {
     if (on) this.g.player.flying = false;
     this.on = !!on; this.bed = null; this.hostDif = null; this.fill();
     Guide.start(this.on && s ? s.guide : null);
+    this.g.monsters.clear();
+    this.g.bag.coins = this.on && s && Number.isInteger(s.coins) && s.coins > 0 ? s.coins : 0;
+    this.g.bag.armor = this.on && s ? Bag.clean([s.armor], 1)[0] : null;
+    if (this.g.bag.armor && !BLOCKS[this.g.bag.armor.id].tool) this.g.bag.armor = null;
     this.g.bag.load(this.on && s ? s.bag : null);
     if (this.on && s && typeof s === 'object') {
       const num = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : b);
@@ -75,7 +80,7 @@ class Survival {
     }
     this.draw();
   }
-  save() { return { guide: [...Guide.done], bag: this.g.bag.save(), hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
+  save() { return { guide: [...Guide.done], bag: this.g.bag.save(), armor: Bag.pack([this.g.bag.armor])[0], coins: this.g.bag.coins || 0, hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
 
   dif() { const k = this.hostDif || CONFIG.survival.difficulty; return k in DIFFICULTIES ? k : 'normal'; }
   get rules() { return DIFFICULTIES[this.dif()]; }
@@ -86,12 +91,22 @@ class Survival {
     if (!this.on || this.dead || n <= 0) return false;
     if (this.cool[cause] > 0) return false;
     if (every) this.cool[cause] = every;
-    this.hp = Math.max(0, this.hp - (exact ? n : Math.max(1, Math.round(n * this.rules.damage))));
+    // La armadura quita parte de los golpes: monstruos y explosiones (no de las caídas, el fuego o el hambre).
+    const hit = cause === 6 || cause >= MONSTER_DEATH, cut = hit ? this.g.bag.cut : 0;
+    this.hp = Math.max(0, this.hp - (exact ? n : Math.max(1, Math.round(n * this.rules.damage * (1 - cut)))));
+    if (cut) this.g.bag.scratch();
     this.flash = 1; this.healT = 0;
     Sound.hurt();
     if (this.hp <= 0) this.die(cause);
     this.draw();
     return true;
+  }
+
+  // Un golpe de un monstruo, desde dir: duele y empuja.
+  struck(n, cause, dir) {
+    if (!this.hurt(n, cause, 0.4)) return;
+    const v = this.g.player.vel;
+    if (!this.g.seat && !this.g.carts.riding) { v.x += dir.x * 6; v.z += dir.z * 6; if (this.g.player.onGround) v.y = 3.5; }
   }
 
   // Daño por una caída de d bloques.
@@ -105,6 +120,7 @@ class Survival {
   blast(x, y, z, r) {
     const g = this.g;
     if (g.net.isHost) g.net.queue({ t: 'sv', x, y, z, r });
+    if (!g.net.isClient) g.monsters.blast(x, y, z, r);
     if (!this.on || this.dead) return;
     const p = g.player.pos, dx = p.x - x, dy = p.y + 0.9 - y, dz = p.z - z, d = Math.hypot(dx, dy, dz), f = 1 - d / (r * 2 + 1);
     if (f <= 0) return;
@@ -210,6 +226,7 @@ class Survival {
     if (!this.on || this.dead) return false;
     if (this.eating) return true;
     if (g.player.sneaking || g.targetMob || g.targetCart || g.targetLift) return false;
+    if (BLOCKS[hand].tool && BLOCKS[hand].tool.kind === 'armadura' && !(h && (BLOCKS[h.id].interact || g.bag.usable(h.id)))) { if (g.mouseTimer <= 0 || !this.told) { this.told = true; g.bag.wearArmor(g.slot); } return true; }
     if (hand === SURV12.meat && !(h && (BLOCKS[h.id].interact || g.bag.usable(h.id) || foodOf(h.id)))) {
       if (g.mouseTimer <= 0 || !this.told) { this.told = true; g.toast('Está cruda: cocínala en un horno, en la pestaña Comida (agachado: ponerla)'); }
       return true;
@@ -260,7 +277,7 @@ class Survival {
     this.draw();
     const body = g.openDialog('Has muerto');
     body.appendChild(el('p', 'dlgLabel', DEATHS[cause] || DEATHS[0]));
-    body.appendChild(el('p', 'dlgNote', (this.bedOk() ? 'Reaparecerás en tu cama.' : 'Reaparecerás en el punto de aparición del mundo: duerme en una cama para reaparecer allí.') + (lost ? ' Has perdido lo que llevabas, menos lo de la barra.' : ' No pierdes nada de lo que llevas.')));
+    body.appendChild(el('p', 'dlgNote', (this.bedOk() ? 'Reaparecerás en tu cama.' : 'Reaparecerás en el punto de aparición del mundo: duerme en una cama para reaparecer allí.') + (lost ? ' Has perdido lo que llevabas, menos lo de la barra y la armadura, y la mitad de las monedas.' : ' No pierdes nada de lo que llevas.')));
     const b = body.appendChild(el('div', 'row')).appendChild(el('button', 'mc-btn', 'Reaparecer'));
     b.id = 'btnRevive';
     b.onclick = () => { this.revive(); g.lock(); };
@@ -276,6 +293,7 @@ class Survival {
     if (!this.dead) return;
     this.fill();
     if (atBed) { g.player.pos.set(this.bed[0] + 0.5, this.bed[1] + 0.6, this.bed[2] + 0.5); g.player.vel.set(0, 0, 0); } else { if (this.bed) g.toast('Tu cama ya no está: reapareces en el punto de aparición'); this.bed = null; g.respawn(); }
+    if (!g.net.isClient) g.monsters.away(g.player.pos, 30);
     g.player.flying = false; g.player.landSpeed = 0; this.lastY = undefined;
     $('dialog').classList.add('hidden');
     this.draw();
@@ -289,13 +307,13 @@ class Survival {
     if (!this.on) return;
     const low = this.hp <= 4 ? 0.22 : 0, op = Math.max(this.flash * 0.6, low).toFixed(2);
     if (red && this.redOp !== op) { this.redOp = op; red.style.opacity = op; }
-    const hp = Math.ceil(this.hp), food = Math.ceil(this.food), air = this.air < SURVIVAL.air ? Math.ceil(this.air / SURVIVAL.air * 10) : -1, key = hp + ',' + food + ',' + air;
+    const hp = Math.ceil(this.hp), food = Math.ceil(this.food), air = this.air < SURVIVAL.air ? Math.ceil(this.air / SURVIVAL.air * 10) : -1, armor = Math.round(this.g.bag.cut * 10), key = hp + ',' + food + ',' + air + ',' + armor;
     if (key === this.key) return;
     this.key = key;
     const c = box.getContext('2d');
     c.clearRect(0, 0, box.width, box.height);
     // half: de qué lado se pinta la mitad (0, izquierda; 1, derecha).
     const icon = (kind, x, y, n, half) => VITAL_ART[kind].forEach((row, j) => { for (let i = 0; i < 9; i++) { const ch = row[i]; if (ch === '.') continue; const I = VITAL_INK[kind], full = n >= 2 || (n === 1 && (half ? i >= 5 : i <= 4)); c.fillStyle = ch === 'o' ? I.o : full ? I[ch] : I.off; c.fillRect(x + i, y + j, 1, 1); } });
-    for (let i = 0; i < 10; i++) { icon('heart', i * 8, 11, hp - i * 2, 0); if (this.rules.hunger) icon('food', box.width - 9 - i * 8, 11, food - i * 2, 1); if (air > i) icon('bubble', box.width - 9 - i * 8, 0, 2, 0); }
+    for (let i = 0; i < 10; i++) { icon('heart', i * 8, 11, hp - i * 2, 0); if (this.rules.hunger) icon('food', box.width - 9 - i * 8, 11, food - i * 2, 1); if (air > i) icon('bubble', box.width - 9 - i * 8, 0, 2, 0); if (armor > i) icon('shield', i * 8, 0, 2, 0); }
   }
 }

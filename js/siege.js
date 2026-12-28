@@ -414,6 +414,7 @@ class Siege {
         if (BLOCKS[id].liquidKind === 'water') { g.bubbles && g.bubbles(s.x, cy + 0.9, s.z, 12, 0.8); Sound.splash && Sound.splash(); }
         return true;
       }
+      if (s.foe && g.monsters.arrow(s)) return true;   // (la flecha de un esqueleto)
       if (s.mine && this.hitMobs(s)) { if (!s.pierce) return true; }
       if (!this.stops(s.x, s.y, s.z, s.t < 0.5 ? s.own : null)) continue;
       if (s.mine) { if (this.impact(s, cx, cy, cz, am)) return true; } else if (!s.pierce) return true;
@@ -433,6 +434,13 @@ class Siege {
 
   hitMobs(s) {
     const g = this.g, list = g.mobs.list, far = SIEGE_AMMO[s.ammoId].small ? 0.85 : 1.1;
+    for (const m of g.monsters.list) {
+      const r = m.def.w / 2 + 0.25;
+      if (Math.abs(m.pos.x - s.x) > r || Math.abs(m.pos.z - s.z) > r || s.y < m.pos.y - 0.2 || s.y > m.pos.y + m.def.h + 0.2) continue;
+      const v = Math.max(1, Math.hypot(s.vx, s.vz));
+      this.hurtMob(m, s.dmg || 10, { x: s.vx / v, z: s.vz / v });
+      return true;
+    }
     for (const m of list.slice()) {
       if (Math.hypot(m.pos.x - s.x, m.pos.y + 0.5 - s.y, m.pos.z - s.z) > far) continue;
       const v = Math.max(1, Math.hypot(s.vx, s.vz));
@@ -443,8 +451,14 @@ class Siege {
   }
 
   // Herida a un animal: los pequeños aguantan menos. En red manda el anfitrión.
+  // En survival, los monstruos tienen su vida (monsters.js), los animales dan carne y a los aldeanos no se les mata.
   hurtMob(m, dmg, dir) {
     const g = this.g;
+    if (m.monster) { g.monsters.hurt(m, dmg * 2, dir, 0); return; }
+    if (g.survival.on && (m.type === 'villager' || BAG.blows[m.type])) {
+      if (g.net.isClient) g.net.queue({ t: 'hit', i: m.rid, dx: dir.x, dz: dir.z }); else g.mobs.hit(m, dir);
+      g.bag.strike(m); return;
+    }
     if (g.net.isClient) { g.net.queue({ t: 'hm', i: m.rid, d: dmg, dx: dir.x, dz: dir.z }); return; }
     m.wounds = (m.wounds || 0) + dmg;
     if (m.wounds >= (m.def.h > 1 ? 8 : 4)) {
@@ -481,9 +495,9 @@ class Siege {
     const g = this.g, now = performance.now();
     if (now < (this.weaponReady || 0)) return;
     if (w.danger && g.guestBlocked('danger')) { this.weaponReady = now + 500; return; }
-    // Sin recarga (Opciones → Reglas del mundo), seguido; aun así, no más de un disparo cada 0,12 s (con el clic
+    // Sin recarga (Opciones → Reglas del mundo; en survival no cuenta), seguido; aun así, no más de un disparo cada 0,12 s (con el clic
     // pulsado se dispara en cada fotograma: si no, serían 60 por segundo).
-    this.weaponReady = now + (CONFIG.physics.weaponReload === false ? Math.min(w.wait, 0.12) : w.wait) * 1000;
+    this.weaponReady = now + (CONFIG.physics.weaponReload === false && !g.survival.on ? Math.min(w.wait, 0.12) : w.wait) * 1000;
     g.swingT = 1;
     const dir = g.lastDir, eye = g.lastEye;
     if (!dir || !eye) return;

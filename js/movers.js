@@ -357,6 +357,8 @@ class Movers {
 
   // Clic derecho en una campana: se pone a tocar.
   ring(x, y, z) {
+    // Con monstruos cerca, la campana manda a los vecinos a casa.
+    if (!this.g.net.isClient && this.g.monsters.near({ x, y, z }, 90)) this.g.villagers.alarm(x, z, 90);
     const m = this.items.get(this.g.cellKey(x, y, z));
     if (!m) { Sound.bell(BLOCKS[this.g.world.get(x, y, z)].mover.size > 1.5, 1); return; }
     m.big = m.size * (m.scale || 1) > 1.5;
