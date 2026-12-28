@@ -131,7 +131,7 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
-| F10 | **Modo de decoración:** ninguna → Navidad → Halloween → Del Revés → Bajo el mar |
+| F10 | **Modo de decoración:** ninguna → Navidad → Año Nuevo → Halloween → Del Revés → Bajo el mar |
 | X | **Trineo de Papá Noel** (con el modo Navidad) o **submarino** (con Bajo el mar): subir o bajar (en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
@@ -491,7 +491,16 @@ Cuatro modos, con el botón *Clima* del menú de pausa o la tecla **Y** (se guar
 
 **Tormenta:** llueve más fuerte e inclinado, el cielo se pone muy oscuro y caen **rayos** cada pocos
 segundos, quebrados y con ramas, desde lo más alto hasta el suelo: un fogonazo que ilumina todo y el **trueno**, que llega más tarde y más flojo cuanto más lejos
-cae. Los rayos no queman nada.
+cae. De serie, los rayos no queman nada.
+
+**Rayos con consecuencias** (*Opciones → Reglas del mundo → Los rayos prenden árboles*; apagado al principio): un rayo que cae a
+menos de 6 bloques de un árbol se va a él y, uno de cada tres, más o menos, lo prende. La lluvia apaga el fuego a cielo abierto,
+pero antes puede propagarse a lo que arda al lado, **también a tus casas de madera**. Para protegerlas, pon una **punta de remate**
+(*Tejados → remates*, de cualquier metal) en lo alto: hace de **pararrayos** y se lleva, con unas chispas, los que caigan a 24 bloques o
+menos. Si el fuego no se propaga (*El fuego se propaga*, quitado), los rayos no prenden nada. En red, manda la opción del anfitrión.
+
+**Auroras boreales:** en las noches despejadas de **invierno**, cortinas de luz verde, turquesa y violeta ondean por el norte.
+También con los modos Navidad y Año Nuevo, que traen su invierno. Se quitan en *Opciones → Gráficos*.
 
 **Charcos:** mientras llueve salen poco a poco charcos en el suelo al aire libre (siempre en los mismos
 sitios); cuando para, se secan despacio.
@@ -1529,6 +1538,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `mode` | `'variable'` | Modo de los **mundos nuevos**: `'variable'`, `'despejado'` o `'lluvia'`. En cada partida se cambia con Y o desde el menú. |
 | `avgClearMinutes` | 10 | En modo variable, minutos de media sin lluvia. |
 | `avgRainMinutes` | 3 | En modo variable, minutos de media de lluvia. |
+| `lightningHits` | false | Los rayos prenden árboles, y las puntas de remate hacen de pararrayos. |
 
 ### 5.6c Sonido — `audio`
 
@@ -1554,6 +1564,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `winterDetails` | true | Huellas en la nieve y vaho al respirar con frío. |
 | `autoResolution` | `'no'` | Resolución automática: `'no'`, `'nitida'` (baja poco) o `'fluida'` (baja lo que haga falta). |
 | `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera. |
+| `aurora` | true | Auroras boreales en las noches despejadas de invierno. |
 
 ### 5.6e Animales — `mobs`
 
@@ -2378,7 +2389,7 @@ lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la 
 
 Visten el mundo entero. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
 vez); F10 pasa de uno a otro sin abrirla. **No cambian ni un bloque:** al quitar el modo, todo queda como estaba. El modo se
-guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay cuatro:
+guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay cinco:
 
 **Navidad**
 
@@ -2413,6 +2424,19 @@ Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés 
 - **Los regalos** no son bloques: si caen desde alto abren un paracaídas, se quedan en el suelo cinco minutos (120 a la vez,
   como mucho) y se abren, con confeti, cuando se acerca un jugador a pie o un aldeano. No se guardan con el mundo.
 - **En red**, cualquiera puede ir en su trineo, también los invitados, y todos ven los trineos y los regalos de los demás.
+
+**Año Nuevo**
+
+- **Fuegos artificiales** toda la noche, cada pocos segundos, casi siempre hacia donde miras. Alumbran un momento con su color.
+  Cada jugador ve los suyos y no gastan ni rompen nada.
+- **A medianoche**, doce campanadas (con su uva), el año escrito en el cielo y medio minuto de traca y confeti. Con la hora fija en
+  *Noche*, se repite cada cuatro minutos. Y si estás jugando en el cambio de año **de verdad**, también suena, sea la hora que sea en el juego.
+- **Tejados y árboles:** luces doradas y plateadas; los abetos, con bolas y estrella.
+- **Puertas** de la calle y morro de los trenes: un reloj casi en las doce.
+- **Césped** cerca de las casas: ramos de globos, mesas con uvas y champán y cajas de cohetes. Se atraviesan.
+- **Dentro de los edificios:** guirnaldas de papel, relojes, globos en el techo, bolas de espejos, mesas y confeti por el suelo.
+- **Aldeanos y jugadores:** gorro de cucurucho.
+- **Es siempre invierno** mientras dura, con auroras en el cielo.
 
 **Halloween**
 

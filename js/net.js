@@ -435,7 +435,7 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
 };
 
 // Mensajes que cambian el mundo (o lo que hay en él): el invitado no puede aplicarlos hasta tenerlo cargado.
-const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'bell']);
+const WORLD_EVENTS = new Set(['b', 'w', 'bb', 'pt', 'sp', 's', 'sg', 'sh', 'cd', 'sb', 'mobs', 'carts', 'lifts', 'fw', 'ry', 'bell']);
 
 class Net {
   constructor(game) {
@@ -591,6 +591,9 @@ class Net {
         break;
       case 'fw': // alguien ha lanzado un fuego artificial (game.js: fireworkFx)
         if (Number.isFinite(ev.x) && Number.isFinite(ev.y) && Number.isFinite(ev.z) && ['sphere', 'willow', 'ring', 'crackle'].includes(ev.b)) g.fireworkFx(ev.x, ev.y, ev.z, ev.b, ev.s | 0, Math.min(40, Math.max(5, +ev.h || 20)));
+        break;
+      case 'ry': // un rayo que ha dado en un árbol o en un pararrayos (lightning.js)
+        if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z].every(Number.isInteger)) { g.weather.strike(ev.x + 0.5, ev.z + 0.5, g.camera.position, ev.y); LIGHTNING.sparks(g, ev); }
         break;
       case 'gf': if (w && !g.netLoading) g.sleigh.add(ev); break;   // un regalo lanzado desde el trineo (sleigh.js)
       case 'bell': // alguien ha tocado una campana (movers.js)

@@ -149,6 +149,7 @@ const CONFIG = {
     fireflies: true,         // Luciérnagas de noche en pantanos, bosques, llanuras, jungla y cerezales.
     fallingLeaves: true,     // Hojas que caen de los árboles (pétalos en el cerezal); más con viento y tormenta. Necesita las partículas.
     rainbow: true,           // Arcoíris al acabar de llover, si el sol está fuera.
+    aurora: true,            // Auroras boreales en las noches despejadas de invierno (aurora.js).
   },
 
   // ---- Animales ----
@@ -163,6 +164,7 @@ const CONFIG = {
     avgClearMinutes: 10,  // En modo variable: minutos que dura, de media, el tiempo despejado.
     avgRainMinutes: 3,    // En modo variable: minutos que dura, de media, la lluvia.
     stormChance: 0.3,     // En modo variable: probabilidad de que una lluvia sea tormenta (rayos y truenos).
+    lightningHits: false, // Los rayos caen en los árboles (y a veces los prenden) y en las puntas de remate, que hacen de pararrayos (lightning.js).
   },
 
   // ---- Partida ----

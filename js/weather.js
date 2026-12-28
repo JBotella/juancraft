@@ -167,9 +167,18 @@ class Weather {
     if (this.boltTimer > 0) return;
     this.boltTimer = 3 + Math.random() * 12;
     const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 100;
-    const x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d;
+    const x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d, g = this.decor && this.decor.g;
+    // Con consecuencias (lightning.js): puede ir a un pararrayos o a un árbol. Lo decide el anfitrión.
+    const hit = g && LIGHTNING.on && !g.net.isClient ? LIGHTNING.aim(g, x, z) : null;
+    if (!hit) { this.strike(x, z, cam); return; }
+    this.strike(hit.x + 0.5, hit.z + 0.5, cam, hit.y); LIGHTNING.land(g, hit);
+    if (g.net.active) g.net.queue({ t: 'ry', x: hit.x, y: hit.y, z: hit.z });
+  }
+  // El rayo en (x, z), a la altura y (o en el suelo), con su fogonazo y su trueno.
+  strike(x, z, cam, y) {
+    const d = Math.hypot(x - cam.x, z - cam.z);
     this.clearBolt();
-    if (this.decor) this.bolt = new SkyBolt(this.decor, 'lluvia', x, z, cam.y, d, this.boltColor || 0x6f9cff);   // (la decoración puede cambiar el color: game.js)
+    if (this.decor) this.bolt = new SkyBolt(this.decor, 'lluvia', x, z, cam.y, d, this.boltColor || 0x6f9cff, y);   // (la decoración puede cambiar el color: game.js)
     this.flash = 1; this.flash2 = 0.12;
     Sound.thunder(d);
   }

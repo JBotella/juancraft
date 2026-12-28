@@ -381,6 +381,7 @@ class Game {
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)
+    this.aurora = new Aurora(this);       // auroras boreales de las noches de invierno (aurora.js)
     this.sleigh = new Sleigh(this);       // trineo de Papá Noel (sleigh.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
     this.debris = new Debris(this);   // cascotes que vuelan (debris.js)
@@ -4883,19 +4884,22 @@ class Game {
     }, i * 380 + Math.random() * 200);
     Sound.fizz();
   }
-  fireworkFx(x, y, z, burst, seed, h) {
+  // big: cuánto más grande que uno normal. Devuelve el cohete; si se le pone done, se llama al estallar.
+  fireworkFx(x, y, z, burst, seed, h, big = 1) {
     this.rockets = this.rockets || [];
     let s = seed || 1;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const pal = [[1, 0.25, 0.25], [0.3, 1, 0.4], [0.35, 0.55, 1], [1, 0.9, 0.3], [1, 0.4, 1], [0.4, 1, 1], [1, 0.6, 0.2], [1, 1, 1]];
     const c1 = pal[(rnd() * pal.length) | 0], c2 = pal[(rnd() * pal.length) | 0];
-    this.rockets.push({ x: x + 0.5, y: y + 0.6, z: z + 0.5, vx: (rnd() - 0.5) * 1.2, vz: (rnd() - 0.5) * 1.2, top: y + h, burst, c1, c2, rnd, trail: 0 });
+    this.rockets.push({ x: x + 0.5, y: y + 0.6, z: z + 0.5, vx: (rnd() - 0.5) * 1.2, vz: (rnd() - 0.5) * 1.2, top: y + h, burst, c1, c2, rnd, big, trail: 0 });
     const p = this.player.pos;
     if (Math.hypot(p.x - x, p.y - y, p.z - z) < 60) Sound.fizz();
+    return this.rockets[this.rockets.length - 1];
   }
   updateFireworks(dt) {
     if (!this.rockets || !this.rockets.length) return;
     const P = this.particles, spark = Particles.wholeTile(T_FLAME), smoke = Particles.wholeTile(T_SMOKE), on = CONFIG.graphics.particles;
+    const dot = Particles.tileBit(BLOCKS[B.SNOW].tex[2], 2);   // (blanca: con la de la llama, los azules y los verdes salían naranjas)
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i];
       r.x += r.vx * dt; r.z += r.vz * dt; r.y += 24 * dt;
@@ -4909,8 +4913,9 @@ class Game {
       this.rockets.splice(i, 1);
       const p = this.player.pos, dist = Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z);
       Sound.explosion(dist + 14, 3);
+      if (r.done) r.done();
       if (!on) continue;
-      const add = (vx, vy, vz, c, life, size, grav, drag) => P.spawn({ x: r.x, y: r.y, z: r.z, vx, vy, vz, life, size, grav, drag, uv: spark, r: c[0], g: c[1], b: c[2], kind: 2 });
+      const add = (vx, vy, vz, c, life, size, grav, drag) => P.spawn({ x: r.x, y: r.y, z: r.z, vx: vx * r.big, vy: vy * r.big, vz: vz * r.big, life, size: size * r.big * 0.62, grav, drag, uv: dot, r: c[0], g: c[1], b: c[2], kind: 2 });
       const dirs = (n, f) => { for (let k = 0; k < n; k++) { const u = r.rnd() * 2 - 1, a = r.rnd() * Math.PI * 2, q = Math.sqrt(1 - u * u); f(Math.cos(a) * q, u, Math.sin(a) * q, k); } };
       if (r.burst === 'sphere') dirs(150, (a, b, c, k) => { const s = 9 + r.rnd() * 2; add(a * s, b * s, c * s, k % 2 ? r.c1 : r.c2, 2.4 + r.rnd() * 0.9, 0.42, 1.6, 1.1); });
       else if (r.burst === 'willow') dirs(130, (a, b, c) => { const s = 6 + r.rnd() * 2; add(a * s, b * s + 1, c * s, [1, 0.78 + r.rnd() * 0.15, 0.35], 4.5 + r.rnd() * 1.5, 0.34, 2.2, 1.5); });
@@ -5665,6 +5670,7 @@ class Game {
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
     const M = Decor.mode(this.time) || {}; this.weather.boltColor = M.bolt; this.weather.dry = !!M.dry;
     this.weather.update(dt, this.world, eye, st.daylight);
+    this.aurora.update(tdt, st, eye, sw[3]);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();
     const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);

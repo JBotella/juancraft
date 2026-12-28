@@ -17,7 +17,7 @@
 //    con craft, otra cosa: SUBMARINE, en decor-mar.js), dry (true: ni lluvia ni nieve ni pájaros),
 //    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
 //    haga falta en cada fotograma), ground (true: sus adornos siguen el suelo, también la piedra), bolt (color de los rayos de la lluvia) y stop(D) (recogerlo al quitar el modo).
-//  Halloween, Del Revés y Bajo el mar van en su archivo: decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
+//  Año Nuevo, Halloween, Del Revés y Bajo el mar van en su archivo: decor-nochevieja.js, decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
 // =====================================================================
 
 const DECOR_CFG = {
@@ -84,12 +84,12 @@ class DecorPad {
 }
 
 // Un rayo del cielo: el de Del Revés (decor-enves.js) y el de las tormentas de lluvia (weather.js). Cae en (x, z), a d bloques de
-// quien mira (con los ojos a la altura eye), y es de un color (0xrrggbb). who: de quién es; cada uno guarda sus materiales, que se
+// quien mira (con los ojos a la altura eye), a la altura ground (o en el suelo), y es de un color (0xrrggbb). who: de quién es; cada uno guarda sus materiales, que se
 // apagan aparte (y sin rehacerlos en cada rayo, que daría un tirón).
 class SkyBolt {
-  constructor(D, who, x, z, eye, d, hex) {
+  constructor(D, who, x, z, eye, d, hex, ground) {
     const w = D.g.world, X = Math.floor(x), Z = Math.floor(z), P = new DecorPad(), all = D.boltMats || (D.boltMats = {});
-    const y = X >= 0 && Z >= 0 && X < w.sx && Z < w.sz ? w.heightMap[Z * w.sx + X] + 1 : w.waterLevel;
+    const y = ground !== undefined ? ground : X >= 0 && Z >= 0 && X < w.sx && Z < w.sz ? w.heightMap[Z * w.sx + X] + 1 : w.waterLevel;
     if (!all[who]) {
       const own = (m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; return c; };
       all[who] = { core: own(D.skyMat), halo: own(D.skyGlow) };
