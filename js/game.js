@@ -381,6 +381,7 @@ class Game {
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
     this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)
+    this.shooting = new ShootingStars(this);   // estrellas fugaces (firmament.js)
     this.aurora = new Aurora(this);       // auroras boreales de las noches de invierno (aurora.js)
     this.sleigh = new Sleigh(this);       // trineo de Papá Noel (sleigh.js)
     this.lifts = new Lifts(this);     // ascensores (lifts.js)
@@ -5594,6 +5595,7 @@ class Game {
     const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.78, 0.6), Math.max(sunset * 0.4, fixedGold * 0.75))
       .lerp(new THREE.Color(0.72, 0.8, 1), (1 - day) * (1 - fixedGold));
     const st = { t, sunAngle: a, fog: this.weather ? this.weather.fogLevel || 0 : 0, daylight: bright, starAlpha: (1 - smoothstep(-0.3, 0.1, sunH)) * (1 - rain), skyColor, light: tint.multiplyScalar(bright), rain };
+    Firmament.apply(st, this.time);   // (fases de la luna y eclipses: firmament.js)
     const M = Decor.mode(this.time);
     if (M && M.air) M.air(st);   // (algunos modos de decoración cambian el aire: decor.js)
     return st;
@@ -5670,7 +5672,7 @@ class Game {
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
     const M = Decor.mode(this.time) || {}; this.weather.boltColor = M.bolt; this.weather.dry = !!M.dry;
     this.weather.update(dt, this.world, eye, st.daylight);
-    this.aurora.update(tdt, st, eye, sw[3]);
+    this.aurora.update(tdt, st, eye, sw[3]); this.shooting.update(tdt, st, eye);
     this.updateMirrors(dt, eye);
     const SKY_HEX = st.skyColor.getHex();
     const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);
@@ -5681,7 +5683,7 @@ class Game {
     const wet = BLOCKS[id].liquidKind ? 0 : this.world.wetAt(ex, ey, ez);
     const wetUnder = wet && (BLOCKS[this.world.get(ex, ey + 1, ez)].liquidKind === 'water' || eye.y - ey < 0.88);
     const kind = BLOCKS[id].liquidKind || (wetUnder ? 'water' : null);
-    this.eyeLiquid = kind;
+    this.eyeLiquid = kind; this.env.sky.visible = !kind;   // (bajo el agua no se ven el sol ni las estrellas)
     if (kind === 'water') {
       this.bubbleT = (this.bubbleT || 0) - dt;
       if (this.bubbleT <= 0 && this.lastDir) {

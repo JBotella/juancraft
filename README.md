@@ -133,6 +133,7 @@ js/particles.js   partículas
 js/weather.js     lluvia, nieve y tormentas
 js/lightning.js   rayos con consecuencias: árboles que se prenden y pararrayos
 js/aurora.js      auroras boreales de las noches de invierno
+js/firmament.js   fases de la luna, eclipses y estrellas fugaces
 js/winter.js      invierno: hielo de los estanques, huellas en la nieve y vaho
 js/keys.js        teclas configurables (ventana Controles)
 js/autores.js     resolución automática
@@ -142,6 +143,7 @@ js/map.js         mapa del mundo y minimapa
 js/trains.js      trenes y tranvía de tamaño realista, por las mismas vías que las vagonetas
 js/decor.js       modos de decoración (Navidad)
 js/decor-nochevieja.js modo Año Nuevo: fuegos artificiales y campanadas
+js/decor-carnaval.js   modo Carnaval: máscaras, cabezudos y la sardina
 js/decor-halloween.js  modo Halloween
 js/decor-enves.js      modo Del Revés: el mundo visto por detrás
 js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos (y la base del submarino)

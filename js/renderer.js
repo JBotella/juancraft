@@ -922,10 +922,16 @@ function createEnvironment(world) {
     g.fillStyle = '#fff6c8'; g.fillRect(6, 6, 20, 20);
     g.fillStyle = '#ffffff'; g.fillRect(10, 10, 12, 12);
   }), 60);
-  const moon = skyQuad(spriteTex((g) => {
-    g.fillStyle = '#e8ecf4'; g.fillRect(6, 6, 20, 20);
-    g.fillStyle = '#b8bfcc'; g.fillRect(10, 9, 5, 4); g.fillRect(17, 15, 6, 5); g.fillRect(9, 19, 4, 3);
-  }), 45);
+  // La luna, con sus ocho fases (firmament.js), y para los eclipses: el disco que tapa el sol y su corona (van con él).
+  const moonTex = [0, 1, 2, 3, 4, 5, 6, 7].map((p) => spriteTex((g) => Firmament.drawMoon(g, p)));
+  const moon = skyQuad(moonTex[0], 45);
+  const corona = skyQuad(spriteTex((g) => {
+    const r = g.createRadialGradient(16, 16, 5, 16, 16, 16);
+    r.addColorStop(0, 'rgba(235,242,255,1)'); r.addColorStop(0.25, 'rgba(200,218,255,0.5)'); r.addColorStop(1, 'rgba(170,195,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+  }), 150);
+  const shade = skyQuad(spriteTex((g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 32, 32); }), 39);
+  corona.renderOrder = -0.95; shade.renderOrder = -0.9; sun.add(corona, shade); corona.position.z = 1; shade.position.z = 2;
   {
     const pos = [];
     const r = mulberry32(12345);
@@ -942,6 +948,8 @@ function createEnvironment(world) {
     skyGroup.add(stars);
   }
   group.add(clouds);
+  // (A escala: más lejos que el horizonte lejano, para que las montañas los tapen. Hasta la versión 12 no se añadían a la escena: no se veían.)
+  skyGroup.scale.setScalar(3); group.add(skyGroup);
 
   return {
     group,
@@ -992,6 +1000,12 @@ function createEnvironment(world) {
       stars.material.opacity = st.starAlpha;
       stars.visible = st.starAlpha > 0.01 && see > 0.3;
       sun.visible = moon.visible = see > 0.3;
+      // Fases y eclipses (Firmament.apply): el disco cruza el sol, del color del cielo hasta que lo tapa; la luna se pone roja.
+      moon.material.map = moonTex[st.phase || 0];
+      const E = st.eclipse, on = !!E && E.sun !== null, dark = st.cover || 0, red = st.red || 0;
+      shade.visible = corona.visible = on;
+      if (on) { shade.position.x = E.sun * 48; shade.material.color.copy(st.skyColor).multiplyScalar(1 - 0.95 * dark ** 8); corona.material.opacity = Math.max(0, dark - 0.8) * 5; sun.material.opacity = 1 - 0.75 * Math.max(0, dark - 0.8) * 5; } else sun.material.opacity = 1;
+      moon.material.color.setRGB(1 - 0.18 * red, 1 - 0.68 * red, 1 - 0.8 * red);
     },
     dispose() { for (const d of disposables) d.dispose(); },
   };

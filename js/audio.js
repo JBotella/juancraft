@@ -537,6 +537,14 @@ const Sound = (() => {
     for (let i = 0; i < 3; i++) { const f = 2600 + Math.random() * 900; sweep(f, f * 0.7, 0.07, 0.05 * v, 'triangle', i * 0.11 + Math.random() * 0.05); }
     for (let i = 0; i < 4; i++) burst({ type: 'bandpass', f: 500, q: 0.8 }, 0.05 * v, 0.07, 1, sfx, i * 0.09);
   }
+  // Los tambores de la sardina (decor-carnaval.js): una batucada, un golpe por llamada (v: de 0 a 1).
+  let sambaN = 0;
+  function samba(v) {
+    const i = sambaN++ % 16;
+    if (i % 8 === 0 || i % 8 === 6) tone(i % 8 ? 82 : 62, 0.28, 0.4 * v);
+    if ('1011011010110110'[i] === '1') burst({ type: 'bandpass', f: 1900, q: 1.2 }, (i % 4 ? 0.12 : 0.2) * v, 0.07);
+    if ('1001001000101000'[i] === '1') tone(i % 3 ? 880 : 660, 0.09, 0.09 * v, 'triangle');
+  }
   // Bajo el mar (decor-mar.js): el canto de la ballena, la hélice, un torpedo y su estallido de burbujas.
   function whale(v) { const f = 150 + Math.random() * 60; sweep(f, f * 2.1, 1.4, 0.16 * v, 'sine'); sweep(f * 2.1, f * 1.2, 1.8, 0.16 * v, 'sine', 1.3); sweep(f * 0.6, f * 0.45, 2.2, 0.14 * v, 'sine', 3); }
   function propeller(v) { burst({ type: 'lowpass', f: 220, q: 1 }, 0.3 * v, 0.14); }
@@ -614,7 +622,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, whale, propeller, torpedo, bubbleBurst, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
+    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, nature,
     get mode() { return mode; },
   };
 })();

@@ -75,6 +75,7 @@ const CONFIG = {
     mode: 'ciclo',          // Modo de los mundos nuevos: 'ciclo', 'dia' o 'noche'.
     dayLengthMinutes: 20,   // Duración de un día completo en el modo ciclo (minutos reales).
     nightBrightness: 0.16,  // Luz del cielo por la noche (0 = negro total, 1 = como de día).
+    eclipses: 'veces',      // Eclipses de sol y de luna: 'veces' (uno de cada clase cada 16 días), 'diario' o 'nunca' (firmament.js).
     seasonDays: 3,          // Días de juego que dura cada estación (con la estación «Automática»: seasons.js).
   },
 
@@ -150,6 +151,7 @@ const CONFIG = {
     fallingLeaves: true,     // Hojas que caen de los árboles (pétalos en el cerezal); más con viento y tormenta. Necesita las partículas.
     rainbow: true,           // Arcoíris al acabar de llover, si el sol está fuera.
     aurora: true,            // Auroras boreales en las noches despejadas de invierno (aurora.js).
+    shootingStars: true,     // Estrellas fugaces en las noches despejadas (firmament.js).
   },
 
   // ---- Animales ----

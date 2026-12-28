@@ -17,7 +17,7 @@
 //    con craft, otra cosa: SUBMARINE, en decor-mar.js), dry (true: ni lluvia ni nieve ni pájaros),
 //    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
 //    haga falta en cada fotograma), ground (true: sus adornos siguen el suelo, también la piedra), bolt (color de los rayos de la lluvia) y stop(D) (recogerlo al quitar el modo).
-//  Año Nuevo, Halloween, Del Revés y Bajo el mar van en su archivo: decor-nochevieja.js, decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
+//  Año Nuevo, Carnaval, Halloween, Del Revés y Bajo el mar van en su archivo: decor-nochevieja.js, decor-carnaval.js, decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
 // =====================================================================
 
 const DECOR_CFG = {

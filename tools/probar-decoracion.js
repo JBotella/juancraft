@@ -1,6 +1,6 @@
 'use strict';
 // Prueba de los modos de decoración (js/decor.js): Navidad, Halloween, Del Revés y Bajo el mar en el juego de verdad: adornos, que no toca el mundo, guardar y red.
-// Uso: node tools/probar-decoracion.js [adornos|mods|modos|nochevieja|cielo|trineo|submarino|red|redSubmarino|fotos|fotosTrineo|fotosNavidad|fotosHalloween|fotosEnves|fotosTormenta|fotosNochevieja|fotosAurora|fotosMar|fotosSubmarino] [--fotos=carpeta]   (sin nada: todas menos las fotos, a la vez)
+// Uso: node tools/probar-decoracion.js [adornos|mods|modos|nochevieja|carnaval|cielo|astros|trineo|submarino|red|redSubmarino|fotos|fotosTrineo|fotosNavidad|fotosHalloween|fotosEnves|fotosTormenta|fotosNochevieja|fotosAurora|fotosCarnaval|fotosAstros|fotosMar|fotosSubmarino] [--fotos=carpeta]   (sin nada: todas menos las fotos, a la vez)
 const path = require('path'), fs = require('fs');
 const { abrirJuego, esperar } = require('./navegador.js');
 let fallos = 0;
@@ -65,7 +65,7 @@ const partes = {
     const r = await J.ev(`(async () => { await escena(); const out = {}, q = () => document.querySelector('#dlgBody [data-mod=navidad]'), hoja = () => { Seasons.update(g.time); return Seasons.uniforms.uSeaLeaf.value; };
       document.getElementById('btnMods').click(); out.abre = document.getElementById('dlgTitle').textContent; out.tarjetas = document.querySelectorAll('.modCard').length; out.boton = q().textContent; g.time.season = 'invierno'; out.hoja0 = hoja(); q().click(); out.modo = g.time.decor; out.luego = q().textContent; out.marcada = !!document.querySelector('.modCard.on'); out.hoja = hoja();
       q().click(); out.quitado = g.time.decor; out.menu = document.getElementById('btnMods').textContent; out.hoja2 = hoja(); return out; })()`);
-    comp('ventana Mods: una tarjeta por modo, que lo activa y lo quita; con Navidad los árboles conservan las hojas, en invierno normal no', r.abre === 'Mods' && r.tarjetas === 5 && r.boton === 'Activar' && r.hoja0 === 0 && r.modo === 'navidad' && r.luego === 'Quitar' && r.marcada && r.hoja === 1 && r.quitado === 'ninguna' && r.menu === 'Mods...' && r.hoja2 === 0, r);
+    comp('ventana Mods: una tarjeta por modo, que lo activa y lo quita; con Navidad los árboles conservan las hojas, en invierno normal no', r.abre === 'Mods' && r.tarjetas === 6 && r.boton === 'Activar' && r.hoja0 === 0 && r.modo === 'navidad' && r.luego === 'Quitar' && r.marcada && r.hoja === 1 && r.quitado === 'ninguna' && r.menu === 'Mods...' && r.hoja2 === 0, r);
   },
 
   // Halloween y Del Revés: lo mismo que Navidad, y el aire (cielo y niebla), que tiene que volver a ser el de antes.
@@ -85,14 +85,14 @@ const partes = {
         g.setDecor('ninguna'); K.update(0.02); out.vuelve = aire() === a0; out.quita = !K.tiles.size && !K.extra.size && !K.sleigh && !ENVES.bolt && !ENVES.flash && !HALLOWEEN.bats && !MAR.life && !MAR.rays; return out; })()`);
       comp(nombre + ': adorna, cambia el aire, lo del cielo, no toca ni un bloque, se guarda y se quita del todo', r.aire && r.piezas > 1500 && r.puerta > 60 && r.gorro && r.tren && r.guarda === k && r.estacion === (k === 'mar' ? 'verano' : 'otono') && r.dentro > 500 && r.pasa === (k !== 'enves') && r.seVa && (k === 'enves' ? r.apaga.salto < 0.05 && r.apaga.al1s > r.apaga.al2s && r.apaga.al2s < 0.1 && r.apaga.niebla <= 490 && Math.abs(r.alto[0]) < 5 && r.alto[1] > 140 && r.rayo.every(Boolean) : k === 'mar' ? r.mar.every(Boolean) : r.bichos && r.luces === 2) && r.finito && r.igual && r.vuelve && r.quita, r);
     }
-    const r = await J.ev(`(() => { g.time.decor = 'ninguna'; const l = []; for (let i = 0; i < 6; i++) { g.cycleDecor(); l.push(g.time.decor); } return l; })()`);
+    const r = await J.ev(`(() => { g.time.decor = 'ninguna'; const l = []; for (let i = 0; i < 7; i++) { g.cycleDecor(); l.push(g.time.decor); } return l; })()`);
     const e = await J.ev(`(async () => { await escena(); g.time.decor = 'enves'; const w = g.world; for (let x = -31; x < 32; x++) for (let z = -31; z < -8; z++) for (let y = 1; y <= (z < -20 ? 3 : 1); y++) w.set(o.ox + x, o.oy + y, o.oz + z, x < 0 ? B.STONE : B.GRASS); K.update(0.02);
       const hay = new Set(), cortes = []; for (let x = -30; x < 31; x++) for (let z = -30; z < 31; z++) for (const [n, l] of [[26, true], [34, false]]) { const P = new DecorPad(); ENVES.vine(K, P, o.ox + x, o.oz + z, n, l, (a, c) => ENVES.street(K, a, c)); if (P.idx.length) hay.add([n, x, z].join()); }
       for (const k of hay) { const [n, x, z] = k.split(',').map(Number); if (Math.abs(x) < 30 && Math.abs(z) < 30 && DIR_XZ.filter(([a, b]) => hay.has([n, x + a, z + b].join())).length < 2) cortes.push(k); }
       g.weather.stormLevel = 1; g.weather.boltTimer = 0; g.updateEnvironment(0.01, g.camera.position); const W = g.weather, mira = () => { const q = W.bolt.mesh.geometry.attributes, c = q.color.array; let a = 0, r = 9, v = 9; for (let i = 0; i < c.length; i += 3) { r = Math.min(r, c[i]); v = Math.min(v, c[i + 1]); a = Math.max(a, q.position.array[i + 1]); } return [+r.toFixed(2), +v.toFixed(2), Math.round(a)]; };
       const rojo = mira(); g.time.decor = 'ninguna'; W.boltTimer = 0; g.updateEnvironment(0.01, g.camera.position); const azul = mira(), n = g.scene.children.length; W.stormLevel = 0; for (let i = 0; i < 70; i++) g.updateEnvironment(0.01, g.camera.position); return { celdas: hay.size, cortes, rojo, azul, quita: !W.bolt && g.scene.children.length === n - 1 }; })()`);
     comp('Del Revés: las enredaderas del suelo no se cortan (desniveles, piedra, árboles y aleros) y los rayos de la lluvia son rojos (sin él, azulados), altos y se quitan', e.celdas > 200 && !e.cortes.length && e.rojo[0] > 0.9 && e.rojo[1] < 0.3 && e.rojo[2] > 80 && e.azul[0] < 0.6 && e.azul[1] > 0.5 && e.azul[2] > 80 && e.quita, e);
-    comp('F10 pasa por todos', r.join() === 'navidad,nochevieja,halloween,enves,mar,ninguna', r);
+    comp('F10 pasa por todos', r.join() === 'navidad,nochevieja,carnaval,halloween,enves,mar,ninguna', r);
   },
 
   fotosNavidad: (J) => fotosModo(J, 'navidad'),
@@ -205,6 +205,38 @@ const partes = {
     comp('Año Nuevo: adorna, fuegos solo de noche, doce campanadas y el año en el cielo, no toca ni un bloque y se quita', r.piezas > 1500 && r.dentro > 500 && r.gorro && r.tren && r.finito && r.estacion === 'invierno' && r.noche >= 3 && r.noche < 15 && r.dia === 0 && r.empieza && r.camp === 12 && r.anyo > 150 && r.traca > 15 && /^¡Feliz 20/.test(r.dice) && r.acaba && r.deVerdad && r.igual && r.quita, r);
   },
 
+  // Carnaval: adornos, la sardina (también de día), y que no toca nada y se quita.
+  async carnaval(J) {
+    const r = await J.ev(`(async () => { await escena(); const w = g.world, suma = () => { let h = 0; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }, out = {}, antes = suma(); g.mobs.add('villager', o.ox + 3, o.oy + 1, o.oz + 9); g.carts.placeOn({ x: o.ox - 2, y: o.oy + 1, z: o.oz + 14 }, 'tranvia', { x: 1, z: 0 }); g.carts.update(0.02);
+      g.setDecor('carnaval'); llena(); out.piezas = [...K.tiles.values()].reduce((q, t) => q + (t.mesh ? t.mesh.geometry.attributes.position.count : 0), 0); out.dentro = dentro(); out.gorro = g.mobs.list.some((m) => m.head && K.extra.has(m.head)); out.tren = K.extra.has(g.carts.list[0].mesh); out.finito = [...K.tiles.values()].every((t) => !t.mesh || t.mesh.geometry.attributes.position.array.every(Number.isFinite)); out.estacion = Seasons.current(g.time);
+      g.playing = true; let toca = 0; const S = Sound.samba; Sound.samba = () => toca++; const n0 = g.particles.n; K.skyT = 0.01; K.update(0.02); K.update(0.02); out.pasa = !!K.sleigh; for (let i = 0; i < 750; i++) K.update(0.05); out.seVa = !K.sleigh; out.toca = toca; out.confeti = g.particles.n > n0; Sound.samba = S; Sound.samba(1); g.playing = false;
+      out.igual = suma() === antes; g.setDecor('ninguna'); K.update(0.02); out.quita = !K.tiles.size && !K.extra.size && !K.sleigh; return out; })()`);
+    comp('Carnaval: adorna, pasa la sardina con sus tambores (también de día), no toca ni un bloque y se quita', r.piezas > 1500 && r.dentro > 500 && r.gorro && r.tren && r.finito && r.estacion === 'primavera' && r.pasa && r.seVa && r.toca > 50 && r.confeti && r.igual && r.quita, r);
+  },
+
+  // Fases de la luna, eclipses y estrellas fugaces.
+  async astros(J) {
+    const r = await J.ev(`(async () => { await escena('noche'); g.setDecor('ninguna'); g.weather.mode = 'despejado'; g.weather.intensity = 0; const T = g.time, out = {}, dichos = [], toast = g.toast; g.toast = (m) => dichos.push(m); const ve = (day, t) => { T.mode = 'ciclo'; T.day = day; T.t = t; g.updateEnvironment(0.02, g.camera.position); return g.skyState(); };
+      out.fases = [0, 1, 4, 7, 8, 12].map((d) => ve(d, 0.8).phase); g.playing = true; g.player.pos.y += 20; const alto = { x: g.camera.position.x, y: o.oy + 40, z: g.camera.position.z };
+      const normal = ve(3, 0.15), tapa = ve(4, 0.15); g.updateEnvironment(0.02, alto); out.sol = [+normal.light.g.toFixed(2), +tapa.light.g.toFixed(2), +tapa.starAlpha.toFixed(2)]; out.antes = ve(4, 0.11).cover; out.luego = ve(4, 0.19).cover; out.parte = +ve(4, 0.133).cover.toFixed(2); out.otro = ve(12, 0.15).cover; const L = ve(8, 0.65); out.luna = [L.red, L.phase, ve(0, 0.65).red]; ve(8, 0.65); g.updateEnvironment(0.02, alto); out.avisa = dichos.filter((m) => /eclipse/.test(m)).length;
+      CONFIG.time.eclipses = 'diario'; out.diario = [ve(1, 0.15).cover, ve(1, 0.65).red]; CONFIG.time.eclipses = 'nunca'; out.nunca = [ve(4, 0.15).cover, ve(8, 0.65).red]; CONFIG.time.eclipses = 'veces'; T.day = 4; T.mode = 'dia'; out.fijo = g.skyState().cover; let raiz = g.env.sky; while (raiz.parent) raiz = raiz.parent; out.cielo = raiz === g.scene && g.env.sky.visible;
+      const S = g.shooting, cuenta = (t, dia) => { ve(dia, t); const st = g.skyState(), f = S.launch; let n = 0; S.launch = function () { n++; return f.call(this); }; S.wait = 0; for (let i = 0; i < 1200; i++) S.update(0.05, st, alto); delete S.launch; return n; }; let si = 0, no = 0; while (!ShootingStars.shower(si)) si++; while (ShootingStars.shower(no) || no % 16 === 8) no++;
+      out.fugaces = cuenta(0.8, no); out.lluvia = cuenta(0.8, si); out.dia = cuenta(0.3, no); let c = 0; for (let i = 0; i < 600; i++) if (ShootingStars.shower(i)) c++; out.noches = c; g.toast = toast; g.playing = false; return out; })()`);
+    comp('luna: ocho fases; eclipses: el de sol oscurece y saca las estrellas, el de luna la pone roja, en su día y a su hora, y se avisan', r.fases.join() === '0,1,4,7,0,4' && r.sol[1] < r.sol[0] * 0.4 && r.sol[2] > 0.7 && !r.antes && !r.luego && r.parte > 0.3 && r.parte < 0.8 && !r.otro && r.luna[0] === 1 && r.luna[1] === 0 && !r.luna[2] && r.avisa === 2 && r.cielo && r.diario.join() === '1,1' && r.nunca.join() === '0,0' && !r.fijo, r);
+    comp('estrellas fugaces: alguna por minuto de noche, muchas en la lluvia de estrellas, de día ninguna', r.fugaces >= 1 && r.fugaces < 9 && r.lluvia > 15 && r.dia === 0 && r.noches > 60 && r.noches < 140, r);
+  },
+
+  fotosCarnaval: (J) => fotosModo(J, 'carnaval'),
+  async fotosAstros(J) {
+    if (!fotos) return;
+    fs.mkdirSync(fotos, { recursive: true });
+    await J.ev("(async () => { await escena('noche'); CONFIG.graphics.clouds = 'ninguna'; g.time.season = 'verano'; g.time.decor = 'ninguna'; g.weather.mode = 'despejado'; g.time.mode = 'ciclo'; return 0; })()");
+    const foto = async (n, day, t, extra = '') => { await J.ev(`(() => { g.time.day = ${day}; g.time.t = ${t}; const a = ${t} * Math.PI * 2, s = Math.sin(a) < 0 ? -1 : 1, e = [o.ox + 2, o.oy + 3, o.oz + 24], v = [Math.cos(a) * s, Math.sin(a) * s - 0.12, -0.12]; g.captureView(e, [e[0] + v[0] * 50, e[1] + v[1] * 50, e[2] + v[2] * 50]); ${extra} return 0; })()`); await J.fotogramas(4); await J.captura(path.join(fotos, 'astros-' + n + '.png')); };
+    await foto('sol-parcial', 4, 0.138); await foto('sol-total', 4, 0.15); await foto('luna-roja', 8, 0.65); for (const d of [0, 1, 2, 3, 4, 6]) await foto('fase' + d, d, 0.6);
+    await J.ev('(g.time.t = 0.75, g.captureView([o.ox + 9, o.oy + 3, o.oz + 24], [o.ox, o.oy + 14, o.oz]), 0)'); await J.fotogramas(4);
+    await foto('fugaces', 4, 0.75, 'g.captureView([o.ox + 9, o.oy + 3, o.oz + 24], [o.ox, o.oy + 14, o.oz]); g.updateEnvironment(0.01, g.camera.position); for (let i = 0; i < 4; i++) { const s = g.shooting.launch(true); s.t = s.life * 0.45; g.shooting.draw(s); } g.shooting.update = () => {};');
+  },
+
   // Auroras (solo en las noches despejadas de invierno) y rayos con consecuencias (apagados, no tocan nada).
   async cielo(J) {
     const a = await J.ev(`(async () => { await escena('noche'); g.setDecor('ninguna'); const ve = (s, m, f) => { g.time.season = s; g.time.mode = m; if (f) f(); g.updateEnvironment(0.02, g.camera.position); return +g.aurora.k.toFixed(2); }, W = g.weather; W.mode = 'despejado'; W.intensity = 0; const out = { invierno: ve('invierno', 'noche'), verano: ve('verano', 'noche'), dia: ve('invierno', 'dia') }; W.mode = 'lluvia'; W.raining = true; out.nieva = ve('invierno', 'noche', () => { W.intensity = 1; }); W.mode = 'despejado'; W.raining = false; CONFIG.graphics.aurora = false; out.quitada = ve('invierno', 'noche', () => { W.intensity = 0; }); out.oculta = !g.aurora.group.visible; CONFIG.graphics.aurora = true; g.time.season = 'verano'; return out; })()`);
@@ -264,7 +296,7 @@ const partes = {
 };
 
 (async () => {
-  await Promise.all((parte ? [parte] : ['adornos', 'mods', 'modos', 'nochevieja', 'cielo', 'trineo', 'submarino', 'red', 'redSubmarino']).map(async (p) => {
+  await Promise.all((parte ? [parte] : ['adornos', 'mods', 'modos', 'nochevieja', 'carnaval', 'cielo', 'astros', 'trineo', 'submarino', 'red', 'redSubmarino']).map(async (p) => {
     let J;
     try { J = await abrirJuego({ ancho: /^fotos/.test(p) ? 1000 : 480, alto: /^fotos/.test(p) ? 640 : 300 }); await J.ev(AYUDA); await partes[p](J); if (J.errores.length) comp('sin errores en el juego (' + p + ')', false, J.errores.slice(0, 3)); }
     catch (e) { comp(p, false, String(e && e.message || e).slice(0, 900)); } finally { if (J) await J.cerrar(); }

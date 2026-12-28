@@ -131,7 +131,7 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
-| F10 | **Modo de decoración:** ninguna → Navidad → Año Nuevo → Halloween → Del Revés → Bajo el mar |
+| F10 | **Modo de decoración:** ninguna → Navidad → Año Nuevo → Carnaval → Halloween → Del Revés → Bajo el mar |
 | X | **Trineo de Papá Noel** (con el modo Navidad) o **submarino** (con Bajo el mar): subir o bajar (en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
@@ -501,6 +501,19 @@ menos. Si el fuego no se propaga (*El fuego se propaga*, quitado), los rayos no 
 
 **Auroras boreales:** en las noches despejadas de **invierno**, cortinas de luz verde, turquesa y violeta ondean por el norte.
 También con los modos Navidad y Año Nuevo, que traen su invierno. Se quitan en *Opciones → Gráficos*.
+
+**La luna y sus fases:** da la vuelta en ocho noches: llena, menguante, nueva, creciente y otra vez llena. Con la hora fija no cambia.
+
+**Eclipses** (solo con el ciclo de día y noche; un aviso dice cuándo empiezan, si estás a cielo abierto):
+
+- **De sol**, a media mañana de un día con luna nueva: la luna lo va tapando, oscurece, salen las estrellas y se ve la corona.
+- **De luna**, a media noche con luna llena: se pone roja.
+
+Hay uno de cada clase cada 16 días de juego: en un mundo nuevo, el de sol, el quinto día, y el de luna, la novena noche. En *Opciones →
+Día y noche → Eclipses* se pueden poner **todos los días** (para verlos ya) o nunca.
+
+**Estrellas fugaces:** en las noches despejadas pasa una cada poco. Una noche de cada seis, más o menos, hay **lluvia de estrellas**.
+Se quitan en *Opciones → Gráficos*.
 
 **Charcos:** mientras llueve salen poco a poco charcos en el suelo al aire libre (siempre en los mismos
 sitios); cuando para, se secan despacio.
@@ -1564,6 +1577,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `winterDetails` | true | Huellas en la nieve y vaho al respirar con frío. |
 | `autoResolution` | `'no'` | Resolución automática: `'no'`, `'nitida'` (baja poco) o `'fluida'` (baja lo que haga falta). |
 | `rainbow` | true | Arcoíris al acabar de llover, si el sol está fuera. |
+| `shootingStars` | true | Estrellas fugaces en las noches despejadas. |
 | `aurora` | true | Auroras boreales en las noches despejadas de invierno. |
 
 ### 5.6e Animales — `mobs`
@@ -2389,7 +2403,7 @@ lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la 
 
 Visten el mundo entero. En la ventana *Mods* hay una tarjeta por modo, para activarlo o quitarlo (uno a la
 vez); F10 pasa de uno a otro sin abrirla. **No cambian ni un bloque:** al quitar el modo, todo queda como estaba. El modo se
-guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay cinco:
+guarda con el mundo y, en red, todos ven el del anfitrión (solo lo cambia él). Hay seis:
 
 **Navidad**
 
@@ -2437,6 +2451,16 @@ Con el modo Navidad puesto, de día o de noche, te subes al trineo donde estés 
 - **Dentro de los edificios:** guirnaldas de papel, relojes, globos en el techo, bolas de espejos, mesas y confeti por el suelo.
 - **Aldeanos y jugadores:** gorro de cucurucho.
 - **Es siempre invierno** mientras dura, con auroras en el cielo.
+
+**Carnaval**
+
+- **Tejados:** banderines y bombillas de colores. **Árboles** junto a las casas: serpentinas.
+- **Puertas** de la calle y morro de los trenes: una máscara veneciana con plumas.
+- **Césped** cerca de las casas: cabezudos, tambores, globos y palos de cintas. Se atraviesan.
+- **Dentro de los edificios:** banderines, máscaras, serpentinas, globos, tambores, algún cabezudo y confeti por el suelo.
+- **Cada par de minutos**, de día y de noche, una **sardina gigante** cruza el cielo a ritmo de tambores.
+- **Aldeanos y jugadores:** gorro de arlequín con cascabeles. **Confeti** que cae a tu alrededor.
+- **Es siempre primavera** mientras dura.
 
 **Halloween**
 
