@@ -642,6 +642,8 @@ class Game {
       slots[i].firstChild.style.visibility = this.bag && this.bag.on && !s ? 'hidden' : '';
       if (!slots[i].children[1]) slots[i].appendChild(el('span', 'bagN'));
       slots[i].children[1].textContent = s && s.n > 1 ? s.n : '';
+      if (!slots[i].children[2]) slots[i].appendChild(el('span', 'bagW'));
+      Bag.bar(slots[i].children[2], s);
     }
   }
 
@@ -1126,7 +1128,7 @@ class Game {
       mode: this.survival.on ? 'survival' : 'creativo', survival: this.survival.on ? this.survival.save() : undefined,
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1202,6 +1204,10 @@ class Game {
     if (Array.isArray(meta.wet)) for (let i = 0; i + 1 < meta.wet.length; i += 2) { if (WETTABLE[w.data[meta.wet[i]]]) w.wet.set(meta.wet[i], meta.wet[i + 1]); }
     else w.inferWet();
     w.genVersion = meta.genVersion || 1;
+    // Los mundos en survival de antes del cobre y el diamante los reciben una vez, enterrados donde no se ve nada.
+    w.ores = meta.ores || 0;
+    const newOres = meta.mode === 'survival' && !w.ores && !this.net.isClient;
+    if (newOres) w.addOres(true);
     w.forcedBiome = meta.forcedBiome >= 0 ? meta.forcedBiome : -1;
     w.computeHeightMap();
     w.computeBlockLight();
@@ -1231,6 +1237,7 @@ class Game {
     if (!meta.mobsV8 && !this.mobs.has(['fish', 'tropicalFish', 'villager'])) this.mobs.spawnExtras(w, w.seed);
     // La copia en survival de un mundo ya hecho (o uno de antes del inventario) empieza con un cofre de materiales.
     if (this.survival.on && !this.net.isClient && !(meta.survival && meta.survival.bag)) this.bag.starter();
+    if (newOres) setTimeout(() => this.toast('Ahora hay cobre y diamante bajo tierra'), 3500);
     // Una partida de la versión anterior no tiene nombre: se pedirá al guardar.
     this.saveId = id === '__legacy' ? null : id;
     this.saveName = id === '__legacy' ? 'Mundo recuperado' : meta.name;
@@ -3477,7 +3484,7 @@ class Game {
   // Segundos que cuesta romper el bloque apuntado (0 = al momento).
   breakTime(h) {
     const C = CONFIG.building, def = BLOCKS[h.id];
-    if (C.instantBreak || def.shape === 'cross' || def.plant) return 0;
+    if ((C.instantBreak && !this.survival.on) || def.shape === 'cross' || def.plant) return 0;
     let t = def.breakTime !== undefined ? def.breakTime : /obsidiana/i.test(def.name) ? 2.5 : (BREAK_TIMES[soundMaterial(def)] || 0.6);
     // Las piezas pequeñas (antorchas, botones, losas...) cuestan menos que un bloque entero.
     const boxes = this.world.pickBoxes(h.x, h.y, h.z, h.id);
@@ -3486,7 +3493,7 @@ class Game {
       for (const { b } of boxes) vol += (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
       t *= Math.min(1, 0.3 + vol);
     }
-    return t / C.breakSpeed;
+    return t * this.bag.slow(h.id) / C.breakSpeed;
   }
 
   // Con el botón izquierdo pulsado: golpea el bloque apuntado hasta romperlo y pasa al siguiente.
@@ -3498,9 +3505,10 @@ class Game {
     const h = this.target;
     if (!h || (h.id === B.BEDROCK && !CONFIG.building.bedrockBreakable)) { this.breaking = null; this.showCrack(null); return; }
     let b = this.breaking;
-    if (!b || b.x !== h.x || b.y !== h.y || b.z !== h.z || b.id !== h.id) {
+    if (!b || b.x !== h.x || b.y !== h.y || b.z !== h.z || b.id !== h.id || b.hand !== this.hotbar[this.slot]) {
       if (this.guestBlocked('build')) { this.mouse[0] = false; return; }
-      b = this.breaking = { x: h.x, y: h.y, z: h.z, id: h.id, t: 0, total: this.breakTime(h), tap: 0 };
+      if (this.bag.hard(h.id)) { this.breaking = null; this.showCrack(null); return; }
+      b = this.breaking = { x: h.x, y: h.y, z: h.z, id: h.id, t: 0, total: this.breakTime(h), tap: 0, hand: this.hotbar[this.slot] };
     }
     b.t += dt;
     if (b.t >= b.total) {
@@ -5644,7 +5652,7 @@ class Game {
     this.handSway = (this.handSway || 0) + dt;
     const sw = under ? Math.sin(this.handSway * 1.6) * 0.03 : 0, sw2 = under ? Math.cos(this.handSway * 1.1) * 0.02 : 0;
     const cross = BLOCKS[id].shape === 'cross';
-    const weapon = BLOCKS[id].weapon, ranged = weapon && weapon.ammo && !weapon.throwIt;
+    const weapon = BLOCKS[id].weapon || BLOCKS[id].tool, ranged = weapon && weapon.ammo && !weapon.throwIt;
     const isBow = weapon && /^Arco/.test(weapon.name), low = weapon && !(ranged && !isBow) ? 0.3 : 0;
     this.hand.scale.setScalar(weapon ? (ranged && !isBow ? 0.75 : 0.55) : cross ? 0.4 : BLOCKS[id].flatIcon ? 0.55 : 0.3);
     this.hand.position.set(0.62 - low * 0.3 + Math.cos(bob) * 0.025 - s * 0.12 + sw, -0.6 + low - Math.abs(Math.sin(bob)) * 0.03 + s * 0.08 + sw2, -1.0 - s * 0.1);
@@ -5916,7 +5924,7 @@ class Game {
         const held = itemOf(this.hotbar[this.slot]), hd = BLOCKS[held];
         if (hd.paint || hd.scraper) { this.paintSelection(s, held, hd); break; }
         const id = this.toolBlock(held);
-        if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar para rellenar'); break; }
+        if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon || BLOCKS[id].tool) { this.toast('Eso no se puede usar para rellenar'); break; }
         this.bulkMix = this.mixOn();
         const n = this.toolBulk((put) => { for (let y = s.y0; y <= s.y1; y++) for (let z = s.z0; z <= s.z1; z++) for (let x = s.x0; x <= s.x1; x++) put(x, y, z, id); });
         this.toast(`Rellenado con ${this.mixOn() ? 'la mezcla' : BLOCKS[id].name}: ${n} bloques`);
@@ -6464,7 +6472,7 @@ class Game {
     const vol = (s.x1 - s.x0 + 1) * (s.y1 - s.y0 + 1) * (s.z1 - s.z0 + 1);
     if (vol > CONFIG.building.toolMaxBlocks) { this.toast(`Selección demasiado grande (${vol} bloques)`); return; }
     const id = this.toolBlock(itemOf(this.hotbar[this.slot])), w = this.world;
-    if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon) { this.toast('Eso no se puede usar con las herramientas'); return; }
+    if (BLOCKS[id].door || BLOCKS[id].bigItem || BLOCKS[id].siege || BLOCKS[id].weapon || BLOCKS[id].tool) { this.toast('Eso no se puede usar con las herramientas'); return; }
     if (kind === 'replace' && (target === null || target === undefined)) { this.toast('Apunta al bloque que quieres cambiar antes de pulsar Tab'); return; }
     this.bulkMix = this.mixOn();
     // Centro y radios de la selección (en medios bloques, para que las formas queden centradas).

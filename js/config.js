@@ -60,7 +60,7 @@ const CONFIG = {
     reach: 5,                // Distancia máxima (en bloques) para romper y colocar.
     firstRepeatDelay: 0.3,   // Segundos con el botón pulsado hasta empezar a repetir.
     repeatDelay: 0.22,       // Segundos entre repeticiones con el botón pulsado.
-    instantBreak: false,     // true = los bloques se rompen de un clic (como antes); false = según su dureza.
+    instantBreak: false,     // true = los bloques se rompen de un clic (como antes; en survival no cuenta); false = según su dureza.
     breakSpeed: 1,           // Rapidez al romper con dureza (2 = el doble de rápido, 0.5 = la mitad).
     bedrockBreakable: false, // Permitir romper el lecho de roca.
     toolMaxBlocks: 2000000,  // Máximo de bloques por operación de las herramientas (rellenar, pegar...).

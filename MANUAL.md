@@ -1399,7 +1399,7 @@ tienes: *Cargar mundo* → **Copia en survival**. Crea otra partida igual; la tu
 En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, con un cofre de materiales básicos al lado.
 
 - **Recoger:** lo que rompes va al inventario: 36 huecos (los 9 de la barra y 27 más) de hasta 99. Casi todo se suelta a sí mismo, así que lo que
-  construyes lo recuperas. La hierba da tierra y el carbón, carbón. De las hojas a veces caen manzanas. Con el inventario lleno, no se rompe.
+  construyes lo recuperas. La hierba da tierra; la mena de carbón, carbón, y la de diamante, un diamante. De las hojas a veces caen manzanas. Con el inventario lleno, no se rompe.
 - **Inventario** (B o E): clic en un montón y clic en otro hueco para moverlo; con clic derecho en el hueco, la mitad; Mayús + clic lo pasa a la barra o lo
   saca de ella. El botón central coge lo que miras, si lo llevas.
 - **Fabricar:** no hay recetas que aprender. Cada taller enseña lo que sabe hacer, con su precio en materiales. Lo que no puedes pagar sale oscuro.
@@ -1408,12 +1408,25 @@ En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, co
 | Taller | Hace | Se fabrica con |
 |---|---|---|
 | **A mano** (en el inventario) | Tablones, palos, antorchas y la mesa de trabajo | — |
-| **Mesa de trabajo** | Madera, plantas y los demás talleres | 4 tablones |
+| **Mesa de trabajo** | Madera, plantas, los demás talleres y herramientas de madera y piedra | 4 tablones |
 | **Banco de cantero** | Piedra, ladrillo, tierra y arena | 4 tablones y 4 piedras |
 | **Horno de leña** (o una fragua) | Cristal, ladrillos, lingotes y comida | 8 piedras |
-| **Yunque** | Hierro y oro: faroles, rejas, armas, vías y máquinas | 8 lingotes de hierro y 2 piedras |
+| **Yunque** | Hierro, cobre y oro: faroles, rejas, armas, vías, máquinas y herramientas de hierro y diamante. También las repara | 8 lingotes de hierro y 2 piedras |
 | **Telar** | Lana, telas, banderas y pinturas | 6 tablones y 4 palos |
 
+- **Herramientas:** el **pico** rompe antes la piedra y el metal; el **hacha**, la madera; la **pala**, la tierra, la arena y la nieve. Llévala en la mano. Sin
+  la suya, las cosas cuestan más (la piedra, unas dos veces y media), pero salen igual. Las menas no: piden su pico. La opción *Rotura instantánea* solo cuenta en creativo.
+
+| De | Rapidez | Aguanta | El pico saca | Se hace en |
+|---|---|---|---|---|
+| **Madera** | × 1 | 60 bloques | Carbón | Mesa de trabajo |
+| **Piedra** | × 1,4 | 130 | También cobre y hierro | Mesa de trabajo |
+| **Hierro** | × 2 | 350 | También oro y diamante | Yunque |
+| **Diamante** | × 3 | 1.500 | Lo mismo | Yunque |
+
+  Cada una cuesta 3 de su material (la pala, 1) y 2 palos. La rayita de debajo dice lo que le queda. Se **reparan** abriendo un yunque: 1 o 2 de su material.
+- **Cobre y diamante:** el cobre está a cualquier profundidad; el diamante, en lo más hondo. Salen en los mundos nuevos y, la primera vez que lo abres, en
+  los de survival que ya tenías: dentro de la roca, sin tocar lo construido. Lo de cobre, bronce y zinc cuesta cobre.
 - **Si no sabes qué hacer:** el inventario tiene una guía, *Qué hago ahora*, con el siguiente paso; se quita en *Opciones → Survival*. Al coger algo sale para
   qué sirve, y F6 lo cuenta entero: si se come, qué se hace con ello y de dónde sale. En un taller, clic derecho en una pieza.
 - **Carne:** cruda no se come. Cocínala en un horno, en la pestaña *Comida*: con 1 sale un conejo colgado, con 2 un filete y con 3 un cochinillo.
@@ -1422,14 +1435,14 @@ En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, co
 - **Animales:** clic derecho en una oveja da lana (cada 4 minutos). A golpes, los animales dan carne; con un arma, antes. **Se acaban:** haz más
   con huevos (8 de trigo). A los aldeanos no les pasa nada.
 - **Cofres:** clic derecho en un *Cofre* o un *Cofre con herrajes* guarda 27 montones. Lleno no se puede romper, pero una explosión se lleva lo de dentro.
-- **Modo construcción:** rellenar, pegar y deshacer **gastan** lo que ponen y devuelven lo que quitan; si no te alcanza, dice qué falta y no hace nada. El
+- **Modo construcción:** rellenar, pegar y deshacer **gastan** lo que ponen y devuelven lo que quitan (para vaciar menas, lleva su pico); si no te alcanza, dice qué falta y no hace nada. El
   pincel de terreno, las terrazas y la mezcla de bloques no funcionan en survival.
 - **Agua:** el bloque de agua se fabrica (3 de hierro) y no se gasta, como un cubo. La munición de las armas tampoco.
 - **Morir** en dificultad *Difícil* quita lo que no llevas en la barra. En las demás, nada.
 - **Partidas compartidas:** los cofres son de todos y cada uno lleva lo suyo. El anfitrión guarda lo de cada invitado por su **nombre**: para
   encontrarlo, entra siempre con el mismo.
 
-Todavía no hay picos ni otras herramientas (todo se rompe a mano), y nadie te ataca.
+Todavía nadie te ataca.
 
 ## Multijugador en casa
 

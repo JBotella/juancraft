@@ -4569,3 +4569,27 @@ const SURV12 = {};
   const t = INVENTORY_TABS.find((q) => q.name === 'Vida');
   t.groups.push({ name: 'Survival', items: [SURV12.stick, SURV12.coal, SURV12.iron, SURV12.gold, SURV12.meat, SURV12.mason, SURV12.loom, B.CRAFTING_TABLE] }); t.items = [...new Set(t.groups.flatMap((g) => g.items))];
 }
+
+// ---------- Survival: cobre, diamante y las herramientas (inventory.js) ----------
+{
+  const mena = (name, c) => cube(name, newTile((a, t) => a.ore(t, c)));
+  SURV12.copperOre = mena('Mena de cobre', [214, 120, 72]); SURV12.diamondOre = mena('Mena de diamante', [96, 224, 214]);
+  const it = (name, parts, sound) => defineModel(name, parts, { round: true, solid: false, sound, noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  SURV12.copper = it('Lingote de cobre', [[2, 0, 3, 14, 3, 7, [196, 108, 66]], [2, 0, 9, 14, 3, 13, [196, 108, 66]], [3, 3, 6, 13, 6, 10, [222, 136, 90]]], 'metal');
+  SURV12.diamond = it('Diamante', [[6, 0, 6, 10, 2, 10, [70, 190, 184]], [4, 2, 4, 12, 5, 12, [96, 224, 214]], [5, 5, 5, 11, 7, 11, [176, 246, 240]]], 'glass');
+  // tool: { kind: pico | hacha | pala, tier: 0 madera, 1 piedra, 2 hierro, 3 diamante }. Se llevan en la mano; no se colocan.
+  const M = [128, 90, 54], heads = [['madera', [164, 122, 74], [186, 144, 92]], ['piedra', [122, 122, 126], [148, 148, 152]], ['hierro', [186, 190, 198], [216, 220, 226]], ['diamante', [70, 196, 188], [130, 236, 228]]];
+  const shape = {
+    pico: (c, l) => [[7, -4, 7, 9, 17, 9, M], [5, 13, 6.5, 11, 16, 9.5, c], [1.5, 12.5, 7, 5, 15, 9, l], [11, 12.5, 7, 14.5, 15, 9, l], [-1, 10.5, 7.3, 1.5, 13.5, 8.7, c], [14.5, 10.5, 7.3, 17, 13.5, 8.7, c]],
+    hacha: (c, l) => [[7, -4, 7, 9, 17, 9, M], [6, 10.5, 6.5, 10, 15.5, 9.5, c], [10, 9.5, 7, 13, 16, 9, c], [13, 8.5, 7.4, 15, 17, 8.6, l]],
+    pala: (c, l) => [[7, -4, 7, 9, 13, 9, M], [5, 12, 7, 11, 18, 9, c], [6, 18, 7.3, 10, 20, 8.7, l]],
+  };
+  SURV12.tools = [];
+  for (const kind in shape) heads.forEach(([mat, c, l], tier) => {
+    const name = kind[0].toUpperCase() + kind.slice(1) + ' de ' + mat, id = defineModel(name, shape[kind](c, l), { round: true, solid: false, noWet: true, place: () => null, sound: tier ? 'metal' : 'wood' });
+    BLOCKS[id].tool = { kind, tier, name }; SURV12.tools.push(id);
+  });
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida'), n = INVENTORY_TABS.find((q) => q.name === 'Naturaleza'), G = n.groups.find((q) => q.name === 'Minerales');
+  t.groups.find((q) => q.name === 'Survival').items.push(SURV12.copper, SURV12.diamond, ...SURV12.tools); t.items = [...new Set(t.groups.flatMap((g) => g.items))];
+  G.items.push(SURV12.copperOre, SURV12.diamondOre); n.items = [...new Set(n.groups.flatMap((g) => g.items))];
+}

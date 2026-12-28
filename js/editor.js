@@ -305,7 +305,7 @@ class ElementEditor {
     if (d.door) { const base = d.door.base + f; this.apply([[x, y, z, base], [x, y + 1, z, base + 8]]); return; }
     if (d.siege) { this.apply(siegeCells(d.siege.base + f, x, y, z)); return; }
     const id = this.placedId({ n: h.n });
-    if (d.weapon) { this.g.toast('Las armas no se colocan'); return; }
+    if (d.weapon || d.tool) { this.g.toast((d.tool ? 'Las herramientas' : 'Las armas') + ' no se colocan'); return; }
     if (id === null) { this.g.toast('Esa pieza va pegada a una pared'); return; }
     this.apply([[x, y, z, id]]);
   }

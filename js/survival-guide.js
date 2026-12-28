@@ -10,18 +10,21 @@ const MAT_USES = {
   tronco: 'Haz 4 tablones con cada uno, en el inventario.', madera: 'Para casi todo lo de madera, en la mesa de trabajo.', piedra: 'Para lo de piedra, en el banco de cantero, y para el horno.',
   tierra: 'Con 2 haces arcilla en el banco de cantero.', arena: 'En el horno, con carbón, se hace cristal.', arcilla: 'En el horno, con carbón, se hacen ladrillos.', ladrillo: 'Para tejas, terracota y macetas, en el banco de cantero.',
   cristal: 'Para ventanas, lámparas e invernaderos, en el horno.', carbon: 'Para antorchas, y para el horno: ladrillos, cristal y lingotes.', mineralHierro: 'En el horno, con 1 de carbón, da 2 lingotes de hierro.', mineralOro: 'En el horno, con 1 de carbón, da 2 lingotes de oro.',
+  mineralCobre: 'En el horno, con 1 de carbón, da 2 lingotes de cobre.', cobre: 'Para lo de cobre, bronce y zinc, en el yunque.', diamante: 'Para las herramientas que más duran, en el yunque.',
   hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Con 2 haces trigo en la mesa de trabajo; también sirve para pinturas y setos.',
   trigo: 'No se come así: en el horno, con 2 haces pan.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
 };
-const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de/, 'Bajo tierra. Las de oro, en lo más hondo.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
+const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
 
 // La guía: [clave, qué, cómo, qué hay que llevar para darlo por hecho (o null: lo dice otra parte)].
 const GUIDE_STEPS = [
   ['tronco', 'Tala un árbol', 'Mantén el clic izquierdo en un tronco. Con uno basta para empezar.', /^Tronco/],
   ['tablones', 'Haz tablones', 'Aquí a la derecha: clic en Tablones. Cada tronco da 4.', /^Tablones/],
   ['mesa', 'Haz una mesa de trabajo', 'Cuesta 4 tablones. Colócala en el suelo y haz clic derecho en ella para usarla.', /^Mesa de trabajo$/],
+  ['pico', 'Haz un pico', 'En la mesa de trabajo, con 3 tablones y 2 palos (los palos, con tablones). Llévalo en la mano: sin él, la piedra cuesta mucho y el carbón no sale.', /^Pico de (madera|piedra|hierro|diamante)$/],
   ['piedra', 'Consigue piedra', 'Cava hacia abajo o busca una montaña. Necesitas unas 12.', /^(Piedra|Roca|Granito|Diorita|Andesita|Toba|Arenisca)$/],
   ['horno', 'Haz un horno de leña', 'En la mesa de trabajo, con 8 piedras. Sirve para cocinar y para fundir.', /^Horno de leña$/],
+  ['pico2', 'Haz un pico de piedra', 'En la mesa de trabajo, con 3 piedras y 2 palos. Va más rápido y saca cobre y hierro.', /^Pico de (piedra|hierro|diamante)$/],
   ['comer', 'Come algo', 'La carne cruda se cocina en el horno (pestaña Comida). También valen el pan y las manzanas de las hojas. Ponlo en la barra y mantén el clic derecho.', null],
   ['luz', 'Haz antorchas', 'A mano, con 4 palos y 1 de carbón. El carbón sale de su mena o de quemar un tronco en el horno.', /^Antorcha$/],
   ['cantero', 'Haz un banco de cantero', 'En la mesa de trabajo: 4 tablones y 4 piedras. Hace todo lo de piedra y ladrillo.', /^Banco de cantero$/],
@@ -29,8 +32,10 @@ const GUIDE_STEPS = [
   ['telar', 'Haz un telar', 'En la mesa de trabajo: 6 tablones y 4 palos.', /^Telar$/],
   ['cama', 'Haz una cama y duerme', 'En el telar, con lana. Haz clic derecho en ella: reaparecerás ahí si mueres.', null],
   ['cofre', 'Haz un cofre', 'En la mesa de trabajo, con 8 tablones. Clic derecho para guardar cosas.', /^Cofre$/],
-  ['hierro', 'Consigue hierro', 'Busca menas de hierro bajo tierra y fúndelas en el horno con carbón: cada una da 2 lingotes.', /^Lingote de hierro$/],
+  ['hierro', 'Consigue hierro', 'Busca menas de hierro bajo tierra, sácalas con un pico de piedra y fúndelas en el horno con carbón: cada una da 2 lingotes.', /^Lingote de hierro$/],
   ['yunque', 'Haz un yunque', 'En la mesa de trabajo: 8 lingotes de hierro y 2 piedras. Hace todo lo de metal.', /^Yunque$/],
+  ['pico3', 'Haz un pico de hierro', 'En el yunque, con 3 lingotes de hierro y 2 palos. Saca oro y diamante. Ahí también se reparan las herramientas.', /^Pico de (hierro|diamante)$/],
+  ['diamante', 'Encuentra un diamante', 'Está en lo más hondo, cerca del lecho de roca. Con 3 y 2 palos tienes el mejor pico.', /^Diamante$/],
 ];
 
 const Guide = {
@@ -46,6 +51,12 @@ const Guide = {
     if (f) { L.push('Se come: mantén pulsado el clic derecho. Llena ' + this.muslos(id) + '. Agachado, se coloca.'); hint = 'Mantén clic derecho: comer (llena ' + this.muslos(id) + ')'; }
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
     if (isChest(id)) { L.push('Colócalo y haz clic derecho en él: guarda 27 montones.'); hint = 'Colócalo y clic derecho en él: guardar cosas'; }
+    const T = BLOCKS[id].tool;
+    if (T) {
+      hint = 'En la mano, rompe antes ' + TOOLS.what[T.kind];
+      L.push('Herramienta: ' + hint.charAt(0).toLowerCase() + hint.slice(1) + '. Aguanta ' + TOOLS.uses[T.tier] + ' bloques; gastada, se repara en un yunque.');
+      if (T.kind === 'pico') L.push('Saca estas menas: ' + [...TOOLS.ores].filter(([, n]) => n <= T.tier).map(([k]) => BLOCKS[k].name.replace('Mena de ', '')).join(', ') + '.');
+    }
     if (m && !st) { L.push(MAT_USES[m]); hint = hint || MAT_USES[m]; }
     if (P) L.push('Se hace ' + (P.st === 'mano' ? 'a mano, en el inventario' : 'en: ' + CRAFT_STATIONS[P.st].name) + '. ' + (P.n > 1 ? P.n + ' cuestan ' : 'Cuesta ') + this.cost(P) + '.');
     else { const g = GET_FROM.find(([re]) => re.test(BLOCKS[id].name)); if (g) L.push('Se consigue: ' + g[1]); }

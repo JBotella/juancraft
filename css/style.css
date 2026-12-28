@@ -78,6 +78,10 @@ body.survival:has(#menu:not(.hidden)) #vitals { display: none; }
 .bagRight { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .bagLabel { font-size: 19px; color: #c8c8c8; margin: 4px 0 2px; }
 .bagGrid { display: grid; grid-template-columns: repeat(9, 44px); gap: 3px; margin-bottom: 6px; }
+.bagW { position: absolute; left: 8%; bottom: 2px; height: 4px; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.fixBox { max-height: 150px; overflow-y: auto; margin-top: 6px; }
+.fixBox .mc-btn { display: block; width: auto; margin: 4px 0; }
+.bagLeft { overflow-x: hidden; scrollbar-gutter: stable; min-width: 446px; }
 .bagSlot { position: relative; width: 44px; height: 44px; padding: 3px; background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737; font-family: inherit; }
 .bagSlot:hover { background: #b5b5b5; }
 .bagSlot.sel { outline: 3px solid #ffe14a; background: #a8a070; }

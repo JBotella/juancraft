@@ -9,6 +9,18 @@
 // =====================================================================
 
 const BAG = { size: 36, bar: 9, max: 99, chest: 27, shear: 240, blows: { cow: 4, pig: 4, sheep: 3, chicken: 2, fish: 1, tropicalFish: 1 }, meat: { cow: 3, pig: 3, sheep: 2, chicken: 1, fish: 1, tropicalFish: 1 } };
+// Herramientas: qué material rompe antes cada una, cuánto (por materiales: madera, piedra, hierro, diamante), cuántos bloques
+// aguantan y cuánto más se tarda sin la suya. ores: el pico que pide cada mena, como mínimo.
+const TOOLS = {
+  mats: ['madera', 'piedra', 'hierro', 'diamante'], speed: [1, 1.4, 2, 3], uses: [60, 130, 350, 1500], bare: { pico: 2.5, hacha: 1.8, pala: 1.5 },
+  by: { stone: 'pico', metal: 'pico', wood: 'hacha', grass: 'pala', sand: 'pala', gravel: 'pala', snow: 'pala' },
+  what: { pico: 'la piedra y el metal', hacha: 'la madera', pala: 'la tierra, la arena y la nieve' },
+  ores: new Map([[B.COAL_ORE, 0], [SURV12.copperOre, 1], [B.IRON_ORE, 1], [B.GOLD_ORE, 2], [SURV12.diamondOre, 2]]),
+  // La herramienta de un bloque, o null (plantas, hojas, cristal, tela...: a mano se rompen igual).
+  kindFor(id) { const d = BLOCKS[id]; return d.plant || d.shape === 'cross' || /^(Hojas|Seto)/.test(d.name) ? null : this.by[soundMaterial(d)] || null; },
+  worn(id, w) { const T = BLOCKS[id].tool; return T && Number.isInteger(w) && w > 0 ? Math.min(w, this.uses[T.tier] - 1) : 0; },
+  left(s) { return this.uses[BLOCKS[s.id].tool.tier] - (s.w || 0); },
+};
 let chestIds = null;
 const isChest = (id) => { if (!chestIds) { chestIds = new Set(); BLOCKS.forEach((d, i) => { if (d && /^Cofre( con herrajes)?$/.test(d.name)) chestIds.add(i); }); } return chestIds.has(id); };
 
@@ -19,24 +31,28 @@ class Bag {
   // ---------- Contar, meter y sacar ----------
   static clean(l, n) {
     const out = new Array(n).fill(null);
-    if (Array.isArray(l)) for (let i = 0; i < n; i++) { const s = l[i]; if (Array.isArray(s) && Number.isInteger(s[0]) && s[0] > 0 && BLOCKS[s[0]] && Number.isInteger(s[1]) && s[1] > 0) out[i] = { id: itemOf(s[0]), n: Math.min(BAG.max, s[1]) }; }
+    if (Array.isArray(l)) for (let i = 0; i < n; i++) { const s = l[i]; if (Array.isArray(s) && Number.isInteger(s[0]) && s[0] > 0 && BLOCKS[s[0]] && Number.isInteger(s[1]) && s[1] > 0) out[i] = Bag.heap(itemOf(s[0]), Math.min(Bag.max(itemOf(s[0])), s[1]), s[2]); }
     return out;
   }
-  static pack(l) { return l.map((s) => (s ? [s.id, s.n] : 0)); }
+  static pack(l) { return l.map((s) => (s ? (s.w ? [s.id, s.n, s.w] : [s.id, s.n]) : 0)); }
+  // Un montón. w: lo gastada que está, si es una herramienta (que van de una en una).
+  static heap(id, n, w) { const k = TOOLS.worn(id, w); return k ? { id, n, w: k } : { id, n }; }
+  static max(id) { return BLOCKS[id].tool ? 1 : BAG.max; }
   load(l) { this.slots = Bag.clean(l, BAG.size); this.sel = null; this.shorn.clear(); this.quiet = true; this.changed(); this.quiet = false; }
   save() { return Bag.pack(this.slots); }
 
   count(id) { let n = 0; for (const s of this.slots) if (s && s.id === id) n += s.n; return n; }
 
   // Mete n en la lista l (los montones empezados, y luego los huecos). Devuelve los que no caben.
-  static put(l, id, n, at = -1) {
-    const seat = (i) => { const s = l[i]; if (n <= 0 || (s && s.id !== id)) return; const k = Math.min(n, BAG.max - (s ? s.n : 0)); if (k <= 0) return; if (s) s.n += k; else l[i] = { id, n: k }; n -= k; };
+  static put(l, id, n, at = -1, w = 0) {
+    const max = Bag.max(id);
+    const seat = (i) => { const s = l[i]; if (n <= 0 || (s && s.id !== id)) return; const k = Math.min(n, max - (s ? s.n : 0)); if (k <= 0) return; if (s) s.n += k; else l[i] = Bag.heap(id, k, w); n -= k; };
     if (at >= 0) seat(at);
     for (let i = 0; i < l.length; i++) if (l[i]) seat(i);
     for (let i = 0; i < l.length; i++) if (!l[i]) seat(i);
     return n;
   }
-  add(id, n = 1) { const left = Bag.put(this.slots, itemOf(id), n); this.changed(); return left; }
+  add(id, n = 1, w = 0) { const left = Bag.put(this.slots, itemOf(id), n, -1, w); this.changed(); return left; }
   // Saca n (de la barra el último). Devuelve los que ha sacado.
   take(id, n = 1, first = -1) {
     let left = n;
@@ -60,6 +76,45 @@ class Bag {
   }
   say(t) { setTimeout(() => this.g.toast(t), 0); }   // (después de lo que diga la herramienta)
 
+  // ---------- Herramientas ----------
+  hand() { const s = this.slots[this.g.slot]; return s && BLOCKS[s.id].tool ? s : null; }
+  // Por cuánto se multiplica lo que cuesta romper id con lo que se lleva en la mano.
+  slow(id) {
+    const k = this.on && TOOLS.kindFor(id), s = k && this.hand();
+    return !k ? 1 : s && BLOCKS[s.id].tool.kind === k ? 1 / TOOLS.speed[BLOCKS[s.id].tool.tier] : TOOLS.bare[k];
+  }
+  // ¿Pide un pico mejor que el de la mano? (y lo dice)
+  hard(id) {
+    const need = this.on ? TOOLS.ores.get(id) : undefined, s = this.hand(), good = (q) => q && BLOCKS[q.id].tool && BLOCKS[q.id].tool.kind === 'pico' && BLOCKS[q.id].tool.tier >= need;
+    if (need === undefined || good(s)) return false;
+    const have = this.slots.find(good);
+    this.g.toast(have ? 'Para la ' + BLOCKS[id].name.toLowerCase() + ', ponte en la mano el ' + BLOCKS[have.id].name.toLowerCase() : 'La ' + BLOCKS[id].name.toLowerCase() + ' pide un pico de ' + TOOLS.mats[need] + (need < 3 ? ' o mejor' : ''));
+    this.g.mouse[0] = false;
+    return true;
+  }
+  // Un bloque roto con la herramienta de la mano, si era la suya.
+  wear(id) {
+    const s = this.hand();
+    if (!s || BLOCKS[s.id].tool.kind !== TOOLS.kindFor(id)) return;
+    s.w = (s.w || 0) + 1;
+    const left = TOOLS.left(s), name = BLOCKS[s.id].name;
+    if (left <= 0) { this.slots[this.g.slot] = null; Sound.block('break', 'wood'); this.say('Se te ha roto: ' + name); }
+    else if (left === Math.ceil(TOOLS.uses[BLOCKS[s.id].tool.tier] / 10)) this.say(name + ': le quedan ' + left + ' bloques. Se repara en un yunque');
+    this.changed();
+  }
+  // Lo que cuesta dejarla como nueva: uno de su material si está a medias; si no, dos.
+  repairCost(s) { return [TOOLS.mats[BLOCKS[s.id].tool.tier], s.w * 2 > TOOLS.uses[BLOCKS[s.id].tool.tier] && BLOCKS[s.id].tool.kind !== 'pala' ? 2 : 1]; }
+  repair(i) {
+    const s = this.slots[i];
+    if (!s || !s.w) return false;
+    const [m, n] = this.repairCost(s);
+    if (Craft.have(this, m) < n) { this.g.toast('Te falta ' + CRAFT_MATS[m].name.toLowerCase()); return false; }
+    Craft.pay(this, m, n); delete s.w; Sound.block('place', 'metal'); this.changed(); this.g.toast(BLOCKS[s.id].name + ': como nuevo');
+    return true;
+  }
+  // La rayita de lo que le queda a una herramienta gastada.
+  static bar(e, s) { e.style.display = s && s.w ? 'block' : 'none'; if (s && s.w) { const f = TOOLS.left(s) / TOOLS.uses[BLOCKS[s.id].tool.tier]; e.style.width = Math.max(6, Math.round(f * 84)) + '%'; e.style.background = f > 0.5 ? '#5fd35f' : f > 0.2 ? '#e8c040' : '#e05040'; } }
+
   // ---------- Qué suelta cada bloque ----------
   // sure: sin azar (para las herramientas de construcción).
   static drops(id, sure) {
@@ -68,6 +123,7 @@ class Bag {
     if (Bag.parts().has(id)) return [];
     if (id === B.GRASS) return [[B.DIRT, 1]];
     if (id === B.COAL_ORE) return [[SURV12.coal, 2]];
+    if (id === SURV12.diamondOre) return [[SURV12.diamond, 1]];
     const out = [[itemOf(id), 1]];
     if (!sure && /^Hojas/.test(d.name)) { if (Math.random() < 0.06) out.push([Bag.named('Montón de manzanas'), 1]); }
     return out;
@@ -121,9 +177,10 @@ class Bag {
     const key = g.cellKey(h.x, h.y, h.z), old = w.get(h.x, h.y, h.z);
     if (isChest(old) && this.chestAt(key).some(Boolean)) { g.toast('Vacía antes el cofre'); return undefined; }
     const main = BLOCKS[old].ghost ? siegeMainOf(w.getFn, h.x, h.y, h.z) : null, give = Bag.drops(main ? w.get(...main) : old);
+    if (this.hard(old)) return undefined;
     if (!this.fits(give)) return this.full();
     fn();
-    if (w.get(h.x, h.y, h.z) !== old) { for (const [id, n] of give) this.add(id, n); this.popAt = { id: itemOf(old), x: h.x, y: h.y, z: h.z, t: performance.now() }; }
+    if (w.get(h.x, h.y, h.z) !== old) { this.wear(old); for (const [id, n] of give) this.add(id, n); this.popAt = { id: itemOf(old), x: h.x, y: h.y, z: h.z, t: performance.now() }; }
     return undefined;
   }
   full() { this.g.toast('No te cabe: haz sitio en el inventario'); this.g.mouse[0] = false; }
@@ -206,7 +263,7 @@ class Bag {
   strike(m) {
     const g = this.g, need = BAG.blows[m.type];
     if (!need || !g.mobs.list.includes(m)) return;
-    m.blows = (m.blows || 0) + (BLOCKS[g.hotbar[g.slot]].weapon ? 3 : 1);
+    m.blows = (m.blows || 0) + (BLOCKS[g.hotbar[g.slot]].weapon ? 3 : BLOCKS[g.hotbar[g.slot]].tool ? 2 : 1);
     if (m.blows < need) return;
     const give = [[SURV12.meat, BAG.meat[m.type]]];
     if (m.type === 'sheep') give.push([Bag.named('Lana blanca'), 1]);
@@ -219,12 +276,13 @@ class Bag {
   // ---------- Herramientas de construcción ----------
   // cells: Map celda -> bloque nuevo. Devuelve { need, gain } o null (y dice por qué) si no se puede pagar.
   plan(cells) {
-    const w = this.g.world, sum = new Map(), add = (id, n) => sum.set(id, (sum.get(id) || 0) + n);
+    const w = this.g.world, pick = Math.max(-1, ...this.slots.map((s) => (s && BLOCKS[s.id].tool && BLOCKS[s.id].tool.kind === 'pico' ? BLOCKS[s.id].tool.tier : -1))), sum = new Map(), add = (id, n) => sum.set(id, (sum.get(id) || 0) + n);
     for (const [i, id] of cells) {
       const old = w.data[i];
       if (old === id) continue;
       if (itemOf(old) === itemOf(id) && !BLOCKS[id].liquid) continue;
       if (isChest(old) && this.chestAt(i).some(Boolean)) { this.say('Hay un cofre con cosas: vacíalo antes'); return null; }
+      if (TOOLS.ores.get(old) > pick) { this.say('Hay ' + BLOCKS[old].name.toLowerCase() + ': lleva un pico de ' + TOOLS.mats[TOOLS.ores.get(old)] + ' o mejor'); return null; }
       if (id !== B.AIR && !BLOCKS[id].liquid) { const k = Bag.whole(id) ? 1 : Bag.weight(id); if (k) add(itemOf(id), -k); }
       if (BLOCKS[id].liquidKind === 'lava') add(itemOf(id), -1);
       if (BLOCKS[id].liquidKind === 'water' && !BLOCKS[old].liquid && !this.count(itemOf(id))) { this.say('Te falta ' + BLOCKS[id].name); return null; }
@@ -243,13 +301,15 @@ class Bag {
   static packChests(m) { return [...m].filter(([, s]) => s.some(Boolean)).map(([k, s]) => [k, Bag.pack(s)]); }
 
   // Meter (put) o sacar (get) n de id en el cofre key. Lo hace el anfitrión; devuelve los que sobran o los que ha sacado.
-  chestDo(op, key, id, n, at) {
+  // w: lo gastada que está la herramienta que se mete; la que se saca lo deja en this.outW.
+  chestDo(op, key, id, n, at, wear = 0) {
     const g = this.g, w = g.world;
     if (!w.data[key] || !isChest(w.data[key])) return op === 'put' ? n : 0;
     const l = this.chestAt(key);
     let r = 0;
-    if (op === 'put') r = Bag.put(l, id, n, at);
-    else { const s = l[at]; if (s && s.id === id) { r = Math.min(n, s.n); s.n -= r; if (!s.n) l[at] = null; } }
+    this.outW = 0;
+    if (op === 'put') r = Bag.put(l, id, n, at, wear);
+    else { const s = l[at]; if (s && s.id === id) { r = Math.min(n, s.n); this.outW = s.w || 0; s.n -= r; if (!s.n) l[at] = null; } }
     w.chests.set(key, l);
     if (g.net.active) g.net.queue({ t: 'cs', l: [[key, Bag.pack(l)]] });
     if (this.open && this.chest === key) this.refresh();
@@ -258,9 +318,9 @@ class Bag {
   toChest(i, n, at = -1) {
     const s = this.slots[i], g = this.g;
     if (!s) return;
-    const id = s.id, k = this.takeSlot(i, n);
-    if (g.net.isClient) g.net.queue({ t: 'ca', a: 'put', k: this.chest, id, n: k, i: at });
-    else { const left = this.chestDo('put', this.chest, id, k, at); if (left) this.add(id, left); }
+    const id = s.id, wear = s.w || 0, k = this.takeSlot(i, n);
+    if (g.net.isClient) g.net.queue({ t: 'ca', a: 'put', k: this.chest, id, n: k, i: at, w: wear });
+    else { const left = this.chestDo('put', this.chest, id, k, at, wear); if (left) this.add(id, left, wear); }
     this.changed();
   }
   fromChest(i, n) {
@@ -270,7 +330,7 @@ class Bag {
     let k = Math.min(n, s.n);
     while (k > 0 && !this.fits([[id, k]])) k--;
     if (!k) { this.full(); return; }
-    if (g.net.isClient) g.net.queue({ t: 'ca', a: 'get', k: this.chest, id, n: k, i }); else this.add(id, this.chestDo('get', this.chest, id, k, i));
+    if (g.net.isClient) g.net.queue({ t: 'ca', a: 'get', k: this.chest, id, n: k, i }); else { const n2 = this.chestDo('get', this.chest, id, k, i); this.add(id, n2, this.outW); }
   }
   takeSlot(i, n) { const s = this.slots[i], k = Math.min(n, s.n); s.n -= k; if (!s.n) this.slots[i] = null; return k; }
 
@@ -279,9 +339,9 @@ class Bag {
     const g = this.g, w = g.world, ok = (id, n) => Number.isInteger(id) && id > 0 && !!BLOCKS[id] && Number.isInteger(n) && n > 0 && n <= BAG.max;
     if (!w) return;
     if (ev.t === 'ca' && g.net.isHost && this.on && ok(ev.id, ev.n) && Number.isInteger(ev.k)) {
-      const r = this.chestDo(ev.a === 'put' ? 'put' : 'get', ev.k, ev.id, ev.n, Number.isInteger(ev.i) && ev.i >= 0 && ev.i < BAG.chest ? ev.i : -1);
-      if (r) g.net.queue({ t: 'cr', to: from, id: ev.id, n: r });
-    } else if (ev.t === 'cr' && ev.to === g.net.id && ok(ev.id, ev.n)) { const left = this.add(ev.id, ev.n); if (left && this.chest !== null) g.net.queue({ t: 'ca', a: 'put', k: this.chest, id: ev.id, n: left, i: -1 }); }
+      const r = this.chestDo(ev.a === 'put' ? 'put' : 'get', ev.k, ev.id, ev.n, Number.isInteger(ev.i) && ev.i >= 0 && ev.i < BAG.chest ? ev.i : -1, ev.w);
+      if (r) g.net.queue({ t: 'cr', to: from, id: ev.id, n: r, w: ev.a === 'put' ? ev.w : this.outW });
+    } else if (ev.t === 'cr' && ev.to === g.net.id && ok(ev.id, ev.n)) { const left = this.add(ev.id, ev.n, ev.w); if (left && this.chest !== null) g.net.queue({ t: 'ca', a: 'put', k: this.chest, id: ev.id, n: left, i: -1, w: ev.w }); }
     else if (ev.t === 'cs' && g.net.isClient) { for (const [k, l] of Bag.loadChests(ev.l)) w.chests.set(k, l); if (this.open) this.refresh(); }
     else if (ev.t === 'me' && g.net.isHost && ev.s && JSON.stringify(ev.s).length < 20000) { const n = g.net.names.get(from); if (n) (w.guests || (w.guests = {}))[n] = ev.s; }
     else if (ev.t === 'me?' && g.net.isHost) g.net.queue({ t: 'yo', to: from, s: (w.guests || {})[g.net.names.get(from)] || null, c: Bag.packChests(w.chests) });
@@ -303,7 +363,7 @@ class Bag {
   // Lo que hay al empezar en la copia de un mundo ya hecho: un cofre con lo básico (o, si no hay sitio, encima).
   starter() {
     const g = this.g, w = g.world, p = g.player.pos, N = Bag.named, give = [[N('Mesa de trabajo'), 1], [SURV12.mason, 1], [N('Horno de leña'), 1], [N('Yunque'), 1], [SURV12.loom, 1], [N('Tablones de madera'), 99], [N('Tablones de madera'), 99], [N('Piedra'), 99], [N('Piedra'), 99], [N('Tierra'), 99],
-      [N('Ladrillos'), 64], [N('Cristal'), 64], [SURV12.iron, 64], [SURV12.gold, 16], [SURV12.coal, 64], [N('Lana blanca'), 64], [N('Hogaza de pan'), 20]].filter(([id]) => id > 0);
+      [N('Ladrillos'), 64], [N('Cristal'), 64], [SURV12.iron, 64], [SURV12.gold, 16], [SURV12.coal, 64], [SURV12.copper, 32], [N('Lana blanca'), 64], [N('Hogaza de pan'), 20], [N('Pico de hierro'), 1], [N('Hacha de hierro'), 1], [N('Pala de hierro'), 1]].filter(([id]) => id > 0);
     const X = Math.floor(p.x), Z = Math.floor(p.z);
     let Y = Math.floor(p.y + 0.01);
     while (Y > 1 && !BLOCKS[w.get(X, Y - 1, Z)].solid && !BLOCKS[w.get(X, Y - 1, Z)].liquid) Y--;   // (si se guardó volando: en el suelo de debajo)
@@ -355,7 +415,7 @@ class Bag {
       const q = left.appendChild(el('div', 'bagGrid'));
       for (let i = from; i < from + n; i++) {
         const c = q.appendChild(el('button', 'bagSlot'));
-        c.appendChild(el('img')); c.appendChild(el('span', 'bagN'));
+        c.appendChild(el('img')); c.appendChild(el('span', 'bagN')); c.appendChild(el('span', 'bagW'));
         c.onclick = (e) => this.click(kind, i, e.shiftKey, false);
         c.oncontextmenu = (e) => { e.preventDefault(); this.click(kind, i, false, true); };
         this.cells[kind][i] = c;
@@ -369,6 +429,7 @@ class Bag {
     drop.id = 'bagDrop';
     drop.onclick = () => { if (!this.sel || this.sel[0] !== 'bag') { this.g.toast('Elige antes un montón de los que llevas'); return; } this.slots[this.sel[1]] = null; this.sel = null; this.changed(); };
     row.appendChild(el('button', 'mc-btn small', 'Cerrar')).onclick = () => this.g.closeInventory();
+    this.fixBox = this.station === 'yunque' && this.chest === null ? left.appendChild(el('div', 'fixBox')) : null; this.fixKey = null;
     left.appendChild(el('p', 'dlgNote', this.chest !== null ? 'Clic: pasa el montón al otro lado. Clic derecho: solo la mitad.' : 'Clic en un montón y clic en otro hueco: lo mueve. Clic derecho en el hueco: solo la mitad. Mayús + clic: a la barra, o de vuelta.'));
     this.guideBox = null;
     if (this.chest === null) { this.guideBox = left.appendChild(el('div')); Guide.panel(this.guideBox); }
@@ -439,15 +500,16 @@ class Bag {
     if (this.chest !== null) { if (s) { if (kind === 'bag') this.toChest(i, take(s)); else this.fromChest(i, take(s)); } return; }
     if (shift) {   // (de la barra a lo demás, y al revés)
       if (!s) return;
-      const a = i < BAG.bar ? BAG.bar : 0, b = i < BAG.bar ? BAG.size : BAG.bar, part = this.slots.slice(a, b), left = Bag.put(part, s.id, s.n);
+      const a = i < BAG.bar ? BAG.bar : 0, b = i < BAG.bar ? BAG.size : BAG.bar, part = this.slots.slice(a, b), left = Bag.put(part, s.id, s.n, -1, s.w);
       part.forEach((q, k) => { this.slots[a + k] = q; });
-      this.slots[i] = left ? { id: s.id, n: left } : null; this.sel = null; this.changed(); return;
+      this.slots[i] = left ? Object.assign(s, { n: left }) : null; this.sel = null; this.changed(); return;
     }
     if (!this.sel) { if (s) { this.sel = ['bag', i]; this.refresh(); } return; }
     const j = this.sel[1], from = this.slots[j];
     this.sel = null;
     if (from && j !== i) {
-      if (!s || s.id === from.id) { const k = Math.min(take(from), BAG.max - (s ? s.n : 0)); if (s) s.n += k; else this.slots[i] = { id: from.id, n: k }; from.n -= k; if (!from.n) this.slots[j] = null; }
+      if (BLOCKS[from.id].tool) { this.slots[i] = from; this.slots[j] = s || null; }
+      else if (!s || s.id === from.id) { const k = Math.min(take(from), BAG.max - (s ? s.n : 0)); if (s) s.n += k; else this.slots[i] = { id: from.id, n: k }; from.n -= k; if (!from.n) this.slots[j] = null; }
       else if (!half) { this.slots[i] = from; this.slots[j] = s; }
     }
     this.changed();
@@ -455,12 +517,24 @@ class Bag {
 
   refresh() {
     const draw = (cells, l, kind) => cells.forEach((c, i) => {
-      const s = l[i], img = c.firstChild, key = s ? s.id : 0;
-      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') : ''; }
-      c.lastChild.textContent = s && s.n > 1 ? s.n : '';
+      const s = l[i], img = c.firstChild, key = s ? s.id + ':' + (s.w || 0) : 0;
+      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') + (BLOCKS[s.id].tool ? '\nLe quedan ' + TOOLS.left(s) + ' bloques' : '') : ''; Bag.bar(c.children[2], s); }
+      c.children[1].textContent = s && s.n > 1 ? s.n : '';
       c.classList.toggle('sel', !!this.sel && this.sel[0] === kind && this.sel[1] === i);
     });
     draw(this.cells.bag, this.slots, 'bag');
+    // En el yunque: las herramientas gastadas que llevas, para repararlas.
+    if (this.fixBox) {
+      const list = this.slots.map((s, i) => [s, i]).filter(([s]) => s && s.w), key = JSON.stringify(list.map(([s, i]) => [i, s.id, s.w, Craft.have(this, this.repairCost(s)[0])]));
+      if (key !== this.fixKey) {
+        this.fixKey = key; this.fixBox.innerHTML = '';
+        this.fixBox.appendChild(el('div', 'bagLabel', list.length ? 'Reparar' : 'Reparar: no llevas herramientas gastadas'));
+        for (const [s, i] of list) {
+          const [m, n] = this.repairCost(s), b = this.fixBox.appendChild(el('button', 'mc-btn small', BLOCKS[s.id].name + ' (' + Math.round(TOOLS.left(s) / TOOLS.uses[BLOCKS[s.id].tool.tier] * 100) + ' %): ' + n + ' × ' + CRAFT_MATS[m].name.toLowerCase()));
+          b.disabled = Craft.have(this, m) < n; b.onclick = () => this.repair(i);
+        }
+      }
+    }
     if (this.chest !== null) {
       if (!isChest(this.g.world.data[this.chest])) { this.g.closeInventory(); return; }
       draw(this.cells.chest, this.chestAt(this.chest), 'chest');

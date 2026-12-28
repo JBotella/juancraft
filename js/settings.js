@@ -34,7 +34,7 @@ const SETTINGS_DEF = [
   { key: 'allowFlying', path: ['player', 'allowFlying'], label: 'Permitir volar', type: 'check' },
   { group: 'Construir' },
   { key: 'reach', path: ['building', 'reach'], label: 'Alcance', type: 'range', min: 2, max: 32, step: 1, unit: ' bloques' },
-  { key: 'instantBreak', path: ['building', 'instantBreak'], label: 'Rotura instantánea (sin dureza)', type: 'check' },
+  { key: 'instantBreak', path: ['building', 'instantBreak'], label: 'Rotura instantánea (sin dureza; en survival no cuenta)', type: 'check' },
   { key: 'breakSpeed', path: ['building', 'breakSpeed'], label: 'Rapidez al romper', type: 'range', min: 0.25, max: 5, step: 0.25, unit: '×' },
   { key: 'repeatDelay', path: ['building', 'repeatDelay'], label: 'Pausa entre golpes (clic mantenido)', type: 'range', min: 0.02, max: 1, step: 0.01, unit: ' s' },
   { key: 'paintSameMaterial', path: ['building', 'paintSameMaterial'], label: 'Pintar toda la superficie (Mayús o Ctrl): solo el mismo material', type: 'select',

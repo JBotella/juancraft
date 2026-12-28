@@ -8,10 +8,10 @@
 
 const CRAFT_STATIONS = {
   mano: { name: 'A mano', about: 'Para lo demás necesitas un taller: haz una mesa de trabajo, colócala y haz clic derecho en ella.' },
-  mesa: { name: 'Mesa de trabajo', about: 'Madera, plantas y los demás talleres.', test: /^Mesa de trabajo$/ },
+  mesa: { name: 'Mesa de trabajo', about: 'Madera, plantas, los demás talleres y herramientas de madera y piedra.', test: /^Mesa de trabajo$/ },
   cantero: { name: 'Banco de cantero', about: 'Piedra, ladrillo, tierra y arena.', test: /^Banco de cantero$/ },
   horno: { name: 'Horno', about: 'Cristal, ladrillo, metales y comida.', test: /^(Horno de leña|Fragua)$/ },
-  yunque: { name: 'Yunque', about: 'Hierro y oro: faroles, rejas, armas, vías y máquinas.', test: /^Yunque$/ },
+  yunque: { name: 'Yunque', about: 'Metal: faroles, rejas, armas, vías, máquinas y las mejores herramientas, que aquí también se reparan.', test: /^Yunque$/ },
   telar: { name: 'Telar', about: 'Lana, telas, alfombras, banderas y pinturas.', test: /^Telar$/ },
 };
 
@@ -28,6 +28,9 @@ const CRAFT_MATS = {
   carbon: { name: 'Carbón', worth: 2, test: /^Carbón$/ },
   mineralHierro: { name: 'Mena de hierro', worth: 8, test: /^Mena de hierro$/ },
   mineralOro: { name: 'Mena de oro', worth: 16, test: /^Mena de oro$/ },
+  mineralCobre: { name: 'Mena de cobre', worth: 6, test: /^Mena de cobre$/ },
+  cobre: { name: 'Lingote de cobre', worth: 4, test: /^Lingote de cobre$/ },
+  diamante: { name: 'Diamante', worth: 20, test: /^Diamante$/ },
   hierro: { name: 'Lingote de hierro', worth: 5, test: /^Lingote de hierro$/ },
   oro: { name: 'Lingote de oro', worth: 9, test: /^Lingote de oro$/ },
   lana: { name: 'Lana', worth: 4, test: /^Lana / },
@@ -38,7 +41,7 @@ const CRAFT_MATS = {
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|hierro|oro)|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
@@ -46,10 +49,10 @@ const CRAFT_SPECIAL = [
   [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }],
   [/^Trigo$/, 'mesa', 1, { planta: 2 }], [/^Arcilla$/, 'cantero', 1, { tierra: 2 }], [/^Arena$/, 'cantero', 1, { piedra: 1 }], [/^Bloque de hierba$/, 'mesa', 1, { tierra: 1, planta: 1 }],
   [/^Ladrillos$/, 'horno', 4, { arcilla: 4, carbon: 1 }], [/^Cristal$/, 'horno', 4, { arena: 4, carbon: 1 }], [/^Carbón$/, 'horno', 1, { tronco: 1 }],
-  [/^Lingote de hierro$/, 'horno', 2, { mineralHierro: 1, carbon: 1 }], [/^Lingote de oro$/, 'horno', 2, { mineralOro: 1, carbon: 1 }],
+  [/^Lingote de hierro$/, 'horno', 2, { mineralHierro: 1, carbon: 1 }], [/^Lingote de cobre$/, 'horno', 2, { mineralCobre: 1, carbon: 1 }], [/^Lingote de oro$/, 'horno', 2, { mineralOro: 1, carbon: 1 }],
   [/^Lana blanca$/, 'telar', 1, { planta: 4 }],
   [/^Bloque de carbón$/, 'cantero', 1, { carbon: 9 }], [/^Bloque de oro$/, 'yunque', 1, { oro: 9 }], [/^Bloque de hierro$/, 'yunque', 1, { hierro: 9 }],
-  [/^Bloque de (diamante|esmeralda|lapislázuli|amatista|netherita)$/, 'yunque', 1, { oro: 6, cristal: 4 }], [/^Obsidiana$/, 'horno', 1, { piedra: 4, carbon: 2 }],
+  [/^Bloque de diamante$/, 'yunque', 1, { diamante: 9 }], [/^Bloque de (esmeralda|lapislázuli|amatista|netherita)$/, 'yunque', 1, { oro: 6, cristal: 4 }], [/^Obsidiana$/, 'horno', 1, { piedra: 4, carbon: 2 }],
   [/^Agua$/, 'yunque', 1, { hierro: 3 }], [/^Lava$/, 'yunque', 1, { hierro: 3, piedra: 8, carbon: 4 }], [/^Fuego$/, 'mesa', 1, { carbon: 1 }], [/^(Capa|Bloque) de nieve$|^Hielo/, 'cantero', 1, { arena: 1 }],
   [/^Huevo de aldeano$/, 'mesa', 1, { trigo: 16, oro: 4 }], [/^Huevo de /, 'mesa', 1, { trigo: 8 }],
   [/^Súper TNT$/, 'yunque', 1, { carbon: 24, arena: 24, hierro: 4 }], [/^(Cohete|Batería|Petardo)/, 'mesa', 2, { carbon: 1, planta: 1 }],
@@ -89,7 +92,7 @@ const Craft = {
     if (tab === 'Naturaleza' && /maceta|macet|jardinera|alcorque/i.test(n)) return 'ladrillo';
     if (tab === 'Naturaleza' && group !== 'Agua y líquidos' && s !== 'stone' && s !== 'metal' && s !== 'wood') return s === 'sand' || s === 'gravel' || group === 'Tierra y arena' ? 'tierra' : 'planta';
     if (s === 'glass') return 'cristal';
-    if (s === 'metal') return 'hierro';
+    if (s === 'metal') return /cobre|bronce|lat[oó]n|\bzinc\b/i.test(n) ? 'cobre' : 'hierro';
     if (s === 'wood') return 'madera';
     if (s === 'cloth') return 'lana';
     if (s === 'sand' || s === 'gravel') return 'arena';
@@ -98,7 +101,7 @@ const Craft = {
     if (/\btejas?\b|terracota|cerámica|azulejo|baldosa|barro|ladrillo viejo|ladrillo romano|ladrillos(?! de| del)/i.test(n)) return 'ladrillo';
     return 'piedra';
   },
-  at: { madera: 'mesa', planta: 'mesa', piedra: 'cantero', ladrillo: 'cantero', arena: 'cantero', tierra: 'cantero', cristal: 'horno', hierro: 'yunque', oro: 'yunque', lana: 'telar' },
+  at: { madera: 'mesa', planta: 'mesa', piedra: 'cantero', ladrillo: 'cantero', arena: 'cantero', tierra: 'cantero', cristal: 'horno', hierro: 'yunque', cobre: 'yunque', oro: 'yunque', lana: 'telar' },
 
   // Cuánto abulta, en bloques.
   volume(id) {
@@ -123,6 +126,7 @@ const Craft = {
     const d = BLOCKS[id], name = d.name;
     if (d.kit && !live && CRAFT_KITS[name]) return { st: CRAFT_KITS[name][0], n: 1, cost: CRAFT_KITS[name][1] };
     if (CRAFT_NEVER.test(name)) return null;
+    if (d.tool) return { st: d.tool.tier < 2 ? 'mesa' : 'yunque', n: 1, cost: { [TOOLS.mats[d.tool.tier]]: d.tool.kind === 'pala' ? 1 : 3, palo: 2 } };
     const S = CRAFT_SPECIAL.find(([re]) => re.test(name));
     if (S) return { st: S[1], n: S[2], cost: S[3] };
     const own = this.matOf.get(id);
@@ -138,14 +142,14 @@ const Craft = {
     if (d.liftItem) return { st: 'yunque', n: 1, cost: { hierro: d.liftItem === 2 ? 8 : 14, madera: 4 } };
     if (tab === 'Vías' && (d.kit || d.trackKit)) { const k = this.cells(d.kit).length || 4; return { st: 'yunque', n: 1, cost: { hierro: Math.ceil(k / 3), madera: Math.ceil(k / 3) } }; }
     // Lo normal: por lo que abulta. El metal, a 3 lingotes el bloque.
-    const v = this.volume(id) * (main === 'hierro' ? 3 : 1), most = /^(Muebles|Adornos|Carteles|Energía|Vida|Armas|Ciudad)$/.test(tab) ? 2 : tab === 'Luces' ? 4 : 8;
+    const v = this.volume(id) * (main === 'hierro' || main === 'cobre' ? 3 : 1), most = /^(Muebles|Adornos|Carteles|Energía|Vida|Armas|Ciudad)$/.test(tab) ? 2 : tab === 'Luces' ? 4 : 8;
     let n = 1;
     const units = (k) => Math.max(1, Math.ceil(v * k - 0.05));
     for (const k of [1, 2, 4, 8]) if (k <= most && units(k) / k < units(n) / n - 0.05 * v) n = k;
     const cost = { [main]: units(n) };
     if (/\boro\b|dorad/i.test(name) && main === 'hierro') cost.oro = 1;
     if (tab === 'Luces' || (d.light > 0 && tab !== 'Energía')) cost.carbon = 1;
-    if (tab === 'Energía' && main !== 'hierro') cost.hierro = 1;
+    if (tab === 'Energía' && main !== 'hierro' && main !== 'cobre') cost.hierro = 1;
     if (tab === 'Naturaleza' && main === 'ladrillo' && / con /.test(name)) cost.planta = 1;
     return { st: this.at[main], n, cost };
   },
@@ -162,7 +166,7 @@ const Craft = {
   },
 
   // Por su material y lo que abulta, sin mirar de qué piezas está hecha.
-  plain(id) { const m = this.main(id); return { st: this.at[m], n: 1, cost: { [m]: this.volume(id) * (m === 'hierro' ? 3 : 1) } }; },
+  plain(id) { const m = this.main(id); return { st: this.at[m], n: 1, cost: { [m]: this.volume(id) * (m === 'hierro' || m === 'cobre' ? 3 : 1) } }; },
 
   cells(kit) { try { return kit.cells(60, 60, 60, 0, kit.needsMat ? kit.needsMat(B.STONE_BRICK) : null) || []; } catch (e) { return []; } },
   // Una pieza de muchas (cúpulas, bóvedas): lo que cuestan todas las suyas, que luego se recogen de una en una.
@@ -185,7 +189,7 @@ const Craft = {
     const P = this.price(id);
     let k = this.can(bag, P);
     if (!k) return 0;
-    k = Math.min(k, all ? Math.max(1, Math.floor(BAG.max / P.n)) : 1);
+    k = Math.min(k, all && !BLOCKS[id].tool ? Math.max(1, Math.floor(BAG.max / P.n)) : 1);
     const back = bag.slots.map((s) => s && { ...s });
     for (; k > 0; k = all ? k >> 1 : 0) {
       for (const m in P.cost) this.pay(bag, m, P.cost[m] * k);

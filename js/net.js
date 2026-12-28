@@ -280,7 +280,7 @@ class Avatar {
     if (!id) return;
     if (!Avatar.heldMat) Avatar.heldMat = new THREE.MeshBasicMaterial({ map: Textures.texture, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
     if (!this.heldMatOwn) { this.heldMatOwn = Avatar.heldMat.clone(); this.mats.push([this.heldMatOwn, new THREE.Color(1, 1, 1)]); }
-    const d = BLOCKS[id], m = new THREE.Mesh(buildItemGeometry(id), this.heldMatOwn), w = d.weapon;
+    const d = BLOCKS[id], m = new THREE.Mesh(buildItemGeometry(id), this.heldMatOwn), w = d.weapon || d.tool;
     this.aim = 0;   // 1: arma de fuego de una mano (pistola); 2: de dos manos (arcabuz, mosquete, ballesta...)
     if (w) m.geometry.computeBoundingBox();
     const bb = w && m.geometry.boundingBox;

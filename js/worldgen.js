@@ -328,6 +328,7 @@ World.prototype.generate = function () {
   vein(B.COAL_ORE, (900 * vol) | 0, 1, Math.max(2, WL + 18), 6);
   vein(B.IRON_ORE, (450 * vol) | 0, 1, Math.max(2, WL + 4), 4);
   vein(B.GOLD_ORE, (160 * vol) | 0, 1, Math.max(2, WL - 12), 3);
+  this.addOres();
   vein(B.GRAVEL, (200 * vol) | 0, 1, Math.max(2, WL + 18), 10);
   vein(B.DIRT, (200 * vol) | 0, 1, Math.max(2, WL + 18), 10);
 
@@ -447,6 +448,20 @@ World.prototype.generate = function () {
 // ---------------------------------------------------------------------
 //  Pueblos: un pozo en el centro, casas alrededor y caminos de grava.
 // ---------------------------------------------------------------------
+// Cobre y diamante (survival). Con su propio azar: el resto del mundo de cada semilla sale como siempre.
+// buried: en un mundo ya hecho, solo donde no se vea nada: roca con roca por los seis lados.
+World.prototype.addOres = function (buried) {
+  const { sx, sy, sz, data } = this, WL = this.waterLevel, rnd = mulberry32((this.seed ^ 0x2f6e2b1) >>> 0), deep = Math.max(3, Math.floor(WL * 0.3)), vol = sx * sz / 65536 * CONFIG.terrain.ores;
+  const at = (x, y, z) => (y * sz + z) * sx + x, rock = new Set([B.STONE, B.DIRT, B.GRAVEL, B.BEDROCK, B.GRANITE, B.DIORITE, B.ANDESITE, B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, STONE2.deepslate, STONE2.tuff, STONE2.calcite, SURV12.copperOre, SURV12.diamondOre]);
+  const ok = (x, y, z) => x > 0 && y > 0 && z > 0 && x < sx - 1 && y < sy - 1 && z < sz - 1 && (data[at(x, y, z)] === B.STONE || data[at(x, y, z)] === STONE2.deepslate) &&
+    (!buried || [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].every(([a, b, c]) => rock.has(data[at(x + a, y + b, z + c)])));
+  for (const [ore, count, top, size] of [[SURV12.copperOre, 420, WL + 8, 5], [SURV12.diamondOre, 130, deep, 3]]) for (let i = Math.max(1, Math.round(count * vol)); i > 0; i--) {
+    const p = [(rnd() * sx) | 0, 1 + ((rnd() * Math.max(2, top - 1)) | 0), (rnd() * sz) | 0];
+    for (let k = size + ((rnd() * size) | 0); k > 0; k--) { if (ok(...p)) data[at(...p)] = ore; p[(rnd() * 3) | 0] += rnd() < 0.5 ? 1 : -1; }
+  }
+  this.ores = 1;
+};
+
 World.prototype.generateVillages = function (heights, rnd, set, get) {
   const { sx, sz } = this, WL = this.waterLevel;
   const allowed = [BIOME.PLAINS, BIOME.SAVANNA, BIOME.DESERT, BIOME.TAIGA, BIOME.SNOWY, BIOME.FOREST];

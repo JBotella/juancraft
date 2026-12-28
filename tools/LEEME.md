@@ -374,7 +374,8 @@ con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.
 
 El modo survival (`js/survival.js`): `vida` (cada daño), `hambre` (hambre, curarse y comer), `mundos` (elegir modo, copia, guardar, morir y reaparecer),
 `juego` (con su bucle y su ratón) `precios` (talleres y precios
-de todos los bloques; con `--tabla` vuelve a escribir `js/craft-kits.js`), `bolsa` (inventario, cofres y fabricar), `guia` (las ayudas) y `red` (dos jugadores). Sin parte, todas. `fotos --fotos=carpeta`: la pantalla y las ventanas.
+de todos los bloques; con `--tabla` vuelve a escribir `js/craft-kits.js`), `bolsa` (inventario, cofres y fabricar), `guia` (las ayudas), `picos` (herramientas, menas
+y reparar) y `red` (dos jugadores). Sin parte, todas. `fotos --fotos=carpeta`: la pantalla y las ventanas.
 
 ## probar-aldeanos.js
 
