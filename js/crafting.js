@@ -44,17 +44,19 @@ const CRAFT_MATS = {
   leche: { name: 'Cubo de leche', worth: 6, test: /^Cubo de leche$/ },   // (el cubo se recupera)
   huevo: { name: 'Huevo', worth: 3, test: /^Huevo$/ },
   trigo: { name: 'Trigo', worth: 2, test: /^Trigo$/ },
+  pescado: { name: 'Pescado', worth: 4, test: /^Pescado$/ },
   carne: { name: 'Carne cruda', worth: 6, test: /^Carne cruda$/ },
   palo: { name: 'Palo', worth: 0.5, test: /^Palo$/ },
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Trigo|Zanahoria|Patata|Calabaza|Sandía|Huevo|Huevo de (vaca|cerdo|oveja|gallina)|Cubo de leche|Semillas de trigo|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Trigo|Zanahoria|Patata|Calabaza|Sandía|Huevo|Huevo de (vaca|cerdo|oveja|gallina)|Cubo de leche|Semillas de trigo|Pescado|Pescado tropical|Mapa del tesoro|Bolsa de monedas|Espada del alba|Pico del minero|Cota ligera|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
   [/^Tablones /, 'mano', 4, { tronco: 1 }], [/^Palo$/, 'mano', 4, { madera: 2 }], [/^Mesa de trabajo$/, 'mano', 1, { madera: 4 }], [/^Antorcha$/, 'mano', 4, { palo: 4, carbon: 1 }],
   [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }], [/^Tablón de encargos$/, 'mesa', 1, { madera: 6 }],
+  [/^Pescado asado$/, 'horno', 1, { pescado: 1 }], [/^Plato con pescado$/, 'horno', 1, { pescado: 2 }], [/^Pescado seco colgado$/, 'mesa', 1, { pescado: 1, palo: 1 }], [/^Cest[ao] de pescado$/, 'mesa', 1, { pescado: 3 }],
   [/^Semillas de calabaza$/, 'mesa', 4, { calabaza: 1 }], [/^Semillas de sandía$/, 'mesa', 4, { sandia: 1 }], [/^Linterna de calabaza$/, 'mesa', 1, { calabaza: 1, carbon: 1 }], [/^Calabaza pequeña$/, 'mesa', 1, { calabaza: 1 }],
   [/^Montón de zanahorias$/, 'mesa', 1, { zanahoria: 3 }], [/^Saco de patatas$/, 'mesa', 1, { patata: 4 }], [/^Caja de verduras$/, 'mesa', 1, { zanahoria: 2, patata: 2 }], [/^Patata asada$/, 'horno', 1, { patata: 1 }],
   [/^(Rueda de queso|Queso en red)$/, 'horno', 1, { leche: 2 }], [/^Tabla de quesos$/, 'horno', 1, { leche: 2, madera: 1 }], [/^Plato con pan y queso$/, 'horno', 1, { trigo: 2, leche: 1 }], [/^Tarta de frutas$/, 'horno', 1, { trigo: 2, huevo: 1, planta: 2 }],
@@ -138,6 +140,7 @@ const Craft = {
     const d = BLOCKS[id], name = d.name;
     if (d.kit && !live && CRAFT_KITS[name]) return { st: CRAFT_KITS[name][0], n: 1, cost: CRAFT_KITS[name][1] };
     if (CRAFT_NEVER.test(name)) return null;
+    if (d.tool && d.tool.cost) return { st: 'mesa', n: 1, cost: d.tool.cost };
     if (d.tool && d.tool.kind === 'armadura') return { st: d.tool.tier ? 'yunque' : 'telar', n: 1, cost: { [d.tool.mat]: d.tool.tier ? 8 : 6 } };
     if (d.tool) return { st: d.tool.tier < 2 ? 'mesa' : 'yunque', n: 1, cost: { [TOOLS.mats[d.tool.tier]]: d.tool.kind === 'pala' ? 1 : d.tool.kind === 'azada' ? 2 : 3, palo: 2 } };
     const S = CRAFT_SPECIAL.find(([re]) => re.test(name));

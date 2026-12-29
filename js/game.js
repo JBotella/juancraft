@@ -382,6 +382,7 @@ class Game {
     MobModels.hit = (m) => Jobs.strike(this, m);
     this.survival = new Survival(this);   // vida, hambre y morir (survival.js)
     this.bag = new Bag(this);   // inventario y cofres del survival (inventory.js)
+    this.fishing = new Fishing(this); this.places = new Places(this);   // pesca (fishing.js) y sitios por descubrir (places.js)
     this.farm = new Farm(this); this.herd = this.mobs.herd = new Herd(this);   // huertos y cría (farm.js)
     this.monsters = this.mobs.foes = new Monsters(this);   // monstruos del survival (monsters.js)
     this.trade = new Trade(this);   // comerciar y encargos (trade.js)
@@ -1096,7 +1097,7 @@ class Game {
       if (t.type === 'flat') Object.assign(TC, { hills: 0, detail: 1, mountains: 0, baseOffset: TC.baseOffset + 3 });
       else if (t.type === 'mountains') Object.assign(TC, { hills: TC.hills * 1.4, mountains: TC.mountains * 2 });
       else if (t.type === 'islands') Object.assign(TC, { hills: TC.hills * 1.6, mountains: TC.mountains * 0.6, baseOffset: TC.baseOffset - 13 });
-      Object.assign(TC, { trees: t.trees, caves: t.caves, villages: t.villages });
+      Object.assign(TC, { trees: t.trees, caves: t.caves, villages: t.villages, sites: t.sites !== false });
     }
     try { w.generate(); } finally { Object.assign(TC, saved); }
     w.inferWet(); // escaleras, losas... que el generador haya puesto junto al agua
@@ -1131,7 +1132,7 @@ class Game {
       mode: this.survival.on ? 'survival' : 'creativo', survival: this.survival.on ? this.survival.save() : undefined,
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, market: w.market || undefined, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, market: w.market || undefined, sites: w.sites && w.sites.length ? w.sites : undefined, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1185,7 +1186,7 @@ class Game {
     w.villages = meta.villages || [];
     w.jobs = Array.isArray(meta.jobs) ? meta.jobs.filter((p) => JOBS[p.job]) : [];
     w.markers = meta.markers || [];
-    w.market = Trade.clean(meta.market); w.chests = Bag.loadChests(meta.chests); w.guests = meta.guests && typeof meta.guests === 'object' ? meta.guests : {};
+    w.sites = Places.clean(meta.sites); w.market = Trade.clean(meta.market); w.chests = Bag.loadChests(meta.chests); w.guests = meta.guests && typeof meta.guests === 'object' ? meta.guests : {};
     w.signs = new Map(meta.signs || []);
     // Pintura de las caras: [cara (índice de la celda * 6 + cara), bloque de la pintura, ...] (desde la versión 11).
     w.paint = new Map();
@@ -1689,7 +1690,7 @@ class Game {
       l.appendChild(document.createTextNode(' ' + label));
       return c;
     };
-    const caves = check('Cuevas', TC.caves), villages = check('Pueblos', TC.villages);
+    const caves = check('Cuevas', TC.caves), villages = check('Pueblos', TC.villages), sites = check('Ruinas y campamentos', TC.sites !== false);
 
     const row = body.appendChild(el('div', 'row'));
     const ok = row.appendChild(el('button', 'mc-btn', 'Crear mundo'));
@@ -1720,7 +1721,7 @@ class Game {
       this.closeDialog();
       await this.newWorld(parseSeed(seed.value), id, nm, {
         biome: parseInt(biomeSel.value, 10), size, mode: modeSel.value,
-        terrain: { type: typeSel.value, trees: parseFloat(treesSel.value), caves: caves.checked, villages: villages.checked },
+        terrain: { type: typeSel.value, trees: parseFloat(treesSel.value), caves: caves.checked, villages: villages.checked, sites: sites.checked },
       });
     };
     ok.onclick = submit;
@@ -2050,6 +2051,7 @@ class Game {
       g.font = 'bold 15px "VT323", monospace'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000';
       text.forEach((t, i) => { g.strokeText(t, x, y + 18 + i * 14); g.fillStyle = i || !vil.name ? '#fff' : '#ffe6a8'; g.fillText(t, x, y + 18 + i * 14); });
     }
+    Places.draw(g, w, toScreen);   // los sitios descubiertos o marcados (places.js)
     // Marcadores: chincheta azul con su nombre; el elegido, en amarillo.
     for (const mk of w.markers || []) {
       const [x, y] = toScreen(mk.x + 0.5, mk.z + 0.5), sel = this.mapSel === mk;
@@ -2141,7 +2143,8 @@ class Game {
   mapPlaces() {
     const w = this.world;
     return [...(w.markers || []).map((m) => ({ x: m.x + 0.5, z: m.z + 0.5, name: '📍 ' + m.name, ref: m })),
-      ...(w.villages || []).map((v, i) => ({ x: v.x, z: v.z, name: '🏠 ' + (v.name || 'Pueblo ' + (i + 1)), ref: v }))];
+      ...(w.villages || []).map((v, i) => ({ x: v.x, z: v.z, name: '🏠 ' + (v.name || 'Pueblo ' + (i + 1)), ref: v })),
+      ...Places.real(w).filter((s) => s.seen || s.mapped).map((s) => ({ x: s.x + 0.5, z: s.z + 0.5, name: s.seen ? '⚑ ' + SITES[s.kind].name + (s.clean ? ' (limpio)' : '') : '✕ ¿Tesoro?', ref: s }))];
   }
 
   fillMapList() {
@@ -3466,6 +3469,7 @@ class Game {
       if (button === 1 && this.tools.guidePick()) return;
       if (button === 0) this.bag.break(() => this.handAction(() => this.breakBlock()));
       else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { this.pasteAll(this.stamp.name); } }
+      else if (button === 2 && (this.fishing.click() || this.places.click())) { /* pescar, o usar un mapa o una bolsa de monedas */ }
       else if (button === 2 && this.farm.rightClick()) { /* labrar, sembrar, dar de comer... (farm.js) */ }
       else if (button === 2 && this.survival.rightClick()) { /* comiendo (survival.js) */ }
       else if (button === 2) this.bag.place(() => this.handAction(() => this.placeBlock()));
@@ -5317,7 +5321,7 @@ class Game {
         // fotograma, y a 144 fps todo crecía más del doble de rápido que a 60. Como mucho 4 por fotograma.
         this.tickAcc = Math.min(4, (this.tickAcc || 0) + dt * 60);
         while (this.tickAcc >= 1) { this.tickAcc--; this.randomTicks(); }
-        this.farm.update(dt);
+        this.farm.update(dt); this.places.update(dt);
         this.updatePlates(dt);
         this.updateSensors(dt);
         this.updateAutos(dt);
@@ -5435,6 +5439,7 @@ class Game {
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) { this.mobs.eyes = this.net.active ? this.net.bodies() : null; if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
+    if (this.playing) this.fishing.update(dt);
     if (this.playing || this.net.active) this.herd.update(dt);
     if (this.net.isClient) this.monsters.updateRemote(dt); else if (this.playing || this.net.isHost) this.monsters.update(dt);
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }

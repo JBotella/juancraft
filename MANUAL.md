@@ -1500,6 +1500,37 @@ lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fue
 
 En **creativo** también se puede labrar, sembrar y criar, sin gastar nada.
 
+### Pesca
+
+1. **Caña:** 3 palos y 2 de lana o hilo, en la mesa de trabajo.
+2. **Clic derecho hacia el agua:** cae el corcho. Hace falta al menos un charco de 3 × 3.
+3. A los 5–20 segundos **se hunde**: clic otra vez en un segundo y medio, o se escapa. Pican antes al amanecer, al anochecer y con lluvia.
+
+Casi siempre sale **pescado**: asado en el horno se come, y sirve para platos y cestas. El **pescado tropical** (sobre todo en desierto, sabana y jungla) se vende más caro
+al tabernero. A veces salen trastos, y a veces un tesoro: monedas, lingotes o un mapa.
+
+### Sitios por descubrir
+
+**Solo en los mundos nuevos**, a más de 60 bloques del centro y del pueblo donde apareces. En los de antes no los hay. En *Nuevo mundo* se quitan con *Ruinas y campamentos*.
+
+| Sitio | Dónde | Lo guardan |
+|---|---|---|
+| **Torre en ruinas** | Campo y bosque; el cofre está arriba | Esqueletos |
+| **Casa abandonada** | Bosque, pantano y jungla | Arañas |
+| **Campamento de bandidos** | Campo y bosque claro | De 3 a 5 bandidos |
+| **Cripta** | Bajo tierra; la entrada es un mausoleo | Zombis y esqueletos |
+| **Templo del desierto** | Desierto | Esqueletos |
+
+- **Guardianes:** salen al acercarte, también de día. Los que vences no vuelven, y al caer todos el sitio queda **limpio para siempre**. En *Tranquila* no hay.
+- **Cofres:** uno o dos por sitio, compartidos entre los jugadores. Una vez vaciados, no se rellenan. Los de las casas de los pueblos también tienen algo.
+- **Tres piezas únicas**, una de cada por mundo y que no se fabrican: la **Espada del alba** (pega casi el doble que la espada larga), el **Pico del minero** (el doble de cada mena) y
+  la **Cota ligera** (quita el 50 % de los golpes y la mitad de las caídas).
+- **Mapa del tesoro:** clic derecho y marca en tu mapa el sitio por descubrir más cercano, con un haz de luz durante medio minuto.
+- **Bolsa de monedas:** clic derecho, de 10 a 20 monedas.
+- **En el mapa**, los descubiertos salen con su nombre, y los marcados, con una cruz roja.
+- **Encargos:** algunos días el tablón pide limpiar un sitio, y lo marca en el mapa.
+- En **creativo** están los edificios, pero sin guardianes ni botín.
+
 ### Comerciar y encargos
 
 - **Monedas:** se ven en el inventario y no ocupan hueco. Al morir en *Difícil* pierdes la mitad.
@@ -1681,6 +1712,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `hills` | 26 | Altura de las colinas grandes. 0 = sin colinas. |
 | `detail` | 6 | Rugosidad pequeña del suelo. 0 = suelo suave. |
 | `mountains` | 85 | Altura de las montañas. 0 = sin montañas. Nunca pasan de `height - 10`. |
+| `sites` | true | Ruinas, campamentos, criptas y templos en los mundos nuevos. |
 | `caves` | true | `true` genera cuevas; `false`, no. |
 | `caveSize` | 1.0 | Grosor de las cuevas: 0.5 estrechas, 2 enormes (0 a 4). |
 | `lavaLevel` | 8 | Las cuevas por debajo de esta capa se llenan de lava. 0 = sin lava. |

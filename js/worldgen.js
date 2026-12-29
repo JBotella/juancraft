@@ -417,6 +417,7 @@ World.prototype.generate = function () {
   // 5. Pueblos.
   this.villages = [];
   if (CONFIG.terrain.villages) this.generateVillages(heights, rnd, set, get);
+  if (CONFIG.terrain.sites !== false) this.generateSites(heights, set, get);   // ruinas, campamentos... (places.js)
 
   this.computeHeightMap();
   this.computeBlockLight();
@@ -558,7 +559,7 @@ World.prototype.generateVillages = function (heights, rnd, set, get) {
       const ix0 = x0 + 1, iz0 = z0 + 1, ix1 = x1 - 1, iz1 = z1 - 1;
       set(ix0, hb + 1, iz0, B.CRAFTING_TABLE);
       set(ix1, hb + 1, iz1, B.TORCH);
-      set(ix1, hb + 1, iz0, DECOR2.chest + inward);
+      set(ix1, hb + 1, iz0, DECOR2.chest + inward); (this.homes || (this.homes = [])).push([ix1, hb + 1, iz0]);
       // Camino de grava desde la puerta hasta el pozo.
       let px = doorX + DIR_XZ[side][0], pz = doorZ + DIR_XZ[side][1];
       for (let k = 0; k < 40 && (Math.abs(px - cx) > 1 || Math.abs(pz - cz) > 1); k++) {

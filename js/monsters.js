@@ -179,7 +179,7 @@ class Monsters {
       for (const p of this.all) gap = Math.min(gap, Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z));
       if (this.all.length && gap > MONSTER_CFG.gone && this.auto) { this.remove(m); continue; }
       // De día, los de fuera se van; y los de las cuevas, si salen al sol.
-      if (day && this.auto && (m.out || w.openSky(Math.floor(m.pos.x), Math.floor(m.pos.y + 1), Math.floor(m.pos.z)))) { m.dawn = (m.dawn === undefined ? 1 + Math.random() * 7 : m.dawn) - dt; if (m.dawn <= 0) { this.puff(m); this.remove(m); continue; } } else m.dawn = undefined;
+      if (day && this.auto && m.site === undefined && (m.out || w.openSky(Math.floor(m.pos.x), Math.floor(m.pos.y + 1), Math.floor(m.pos.z)))) { m.dawn = (m.dawn === undefined ? 1 + Math.random() * 7 : m.dawn) - dt; if (m.dawn <= 0) { this.puff(m); this.remove(m); continue; } } else m.dawn = undefined;
       this.live(m, dt, w);
       this.show(m, dt, relight, Math.hypot(m.vel.x, m.vel.z));
     }
@@ -223,6 +223,7 @@ class Monsters {
       m.path = null;
       if ((m.timer -= dt) <= 0) { m.roam = Math.random() < 0.55; m.yaw += (Math.random() - 0.5) * 3; m.timer = 2 + Math.random() * 4; }
       go = m.roam ? 0.4 : 0;
+      if (m.post && Math.hypot(m.post.x - p.x, m.post.z - p.z) > 5) { m.yaw = Math.atan2(p.x - m.post.x, p.z - m.post.z); go = 0.6; }   // (un guardián vuelve a su sitio: places.js)
     }
     const s = d.speed * go * (m.inWater ? 0.5 : 1);
     let fx = -Math.sin(m.yaw) * s, fz = -Math.cos(m.yaw) * s;
@@ -289,6 +290,7 @@ class Monsters {
     const g = this.g, R = (a, b) => a + (Math.random() * (b - a + 1) | 0), d = m.def;
     Sound.animal(d.sound, this.vol(m)); this.puff(m); this.remove(m);
     if (g.targetMob === m) g.targetMob = null;
+    if (m.site !== undefined) g.places.fell(m);
     if (who === null) return;
     const got = [];
     for (const [n, a, b] of d.loot) { const k = R(a, b), id = Bag.named(n); if (k && id > 0) { got.push('+' + k + ' ' + n); if (who) g.net.queue({ t: 'cr', to: who, id, n: k }); else g.bag.add(id, k); } }

@@ -103,7 +103,7 @@ class Bag {
     s.w = (s.w || 0) + 1;
     const left = TOOLS.left(s), name = BLOCKS[s.id].name;
     if (left <= 0) { this.slots[this.g.slot] = null; Sound.block('break', 'wood'); this.say('Se te ha roto: ' + name); }
-    else if (left === Math.ceil(TOOLS.life(s.id) / 10)) this.say(name + ': le quedan ' + left + ' bloques. Se repara en un yunque');
+    else if (left === Math.ceil(TOOLS.life(s.id) / 10)) this.say(name + ': le quedan ' + left + ' usos. Se repara en un yunque');
     this.changed();
   }
   // ---------- La armadura puesta (this.armor: un montón o null) y las monedas (this.coins) ----------
@@ -224,6 +224,7 @@ class Bag {
     if (isChest(old) && this.chestAt(key).some(Boolean)) { g.toast('Vacía antes el cofre'); return undefined; }
     const main = BLOCKS[old].ghost ? siegeMainOf(w.getFn, h.x, h.y, h.z) : null, give = Bag.drops(main ? w.get(...main) : old);
     if (this.hard(old)) return undefined;
+    if (TOOLS.ores.has(old) && this.hand() && BLOCKS[this.hand().id].tool.double) for (const q of give) q[1] *= 2;   // (el pico del minero)
     if (!this.fits(give)) return this.full();
     fn();
     if (w.get(h.x, h.y, h.z) !== old) { this.wear(old); for (const [id, n] of give) this.add(id, n); this.popAt = { id: itemOf(old), x: h.x, y: h.y, z: h.z, t: performance.now() }; }
@@ -312,7 +313,7 @@ class Bag {
     if (!need || !g.mobs.list.includes(m)) return;
     m.blows = (m.blows || 0) + (BLOCKS[g.hotbar[g.slot]].weapon ? 3 : BLOCKS[g.hotbar[g.slot]].tool ? 2 : 1);
     if (m.blows < need) return;
-    const small = m.baby > 0, give = small ? [] : [[SURV12.meat, BAG.meat[m.type]]];   // (las crías no dan nada)
+    const small = m.baby > 0, give = small ? [] : [[m.type === 'fish' ? SURV12.fish : m.type === 'tropicalFish' ? SURV12.fish2 : SURV12.meat, BAG.meat[m.type]]];   // (las crías no dan nada)
     if (small) g.toast('Era una cría: no da nada'); else if (m.type === 'sheep') give.push([Bag.named('Lana blanca'), 1]);
     if (small) { /* nada */ } else if (m.type === 'cow') give.push([SURV12.hide, 1 + Math.floor(Math.random() * 2)]); else if (m.type === 'pig' || m.type === 'sheep') give.push([SURV12.hide, 1]);
     for (const [id, n] of give) this.add(id, n);
@@ -570,7 +571,7 @@ class Bag {
   refresh() {
     const draw = (cells, l, kind) => cells.forEach((c, i) => {
       const s = l[i], img = c.firstChild, key = s ? s.id + ':' + (s.w || 0) : 0;
-      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') + (BLOCKS[s.id].tool ? '\nLe quedan ' + TOOLS.left(s) + (BLOCKS[s.id].tool.uses ? ' golpes' : ' bloques') : '') : ''; Bag.bar(c.children[2], s); }
+      if (c._id !== key) { c._id = key; if (s) img.src = Textures.icon(s.id); img.style.visibility = s ? 'visible' : 'hidden'; c.title = s ? BLOCKS[s.id].name + '\n' + Guide.about(s.id).L.slice(0, 2).join('\n') + (BLOCKS[s.id].tool ? '\nLe quedan ' + TOOLS.left(s) + (BLOCKS[s.id].tool.kind === 'armadura' ? ' golpes' : ' usos') : '') : ''; Bag.bar(c.children[2], s); }
       c.children[1].textContent = s && s.n > 1 ? s.n : '';
       c.classList.toggle('sel', !!this.sel && this.sel[0] === kind && this.sel[1] === i);
     });

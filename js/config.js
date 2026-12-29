@@ -24,6 +24,7 @@ const CONFIG = {
     detail: 6,         // Rugosidad pequeña del suelo.
     mountains: 85,     // Altura de las montañas (0 = sin montañas).
     caves: true,       // Generar cuevas.
+    sites: true,       // Ruinas, campamentos, criptas y templos en los mundos nuevos.
     caveSize: 1.0,     // Grosor de las cuevas (0.5 = estrechas, 2 = enormes).
     lavaLevel: 8,      // Por debajo de esta altura las cuevas se llenan de lava (0 = sin lava).
     trees: 1.0,        // Multiplicador de cantidad de árboles (0 = ninguno).

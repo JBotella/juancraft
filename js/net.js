@@ -665,6 +665,7 @@ class Net {
       case 'sv': if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.survival.blast(ev.x, ev.y, ev.z, ev.r); break;   // una explosión (survival.js)
       case 'mu': { const a = this.avatars.get(ev.from); if (a) a.deadT = performance.now() + 4000; } if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
+      case 'sts': case 'mq': g.places.remote(ev); break;   // los sitios por descubrir (places.js)
       case 'fd': g.herd.remote(ev); break;   // dar de comer a un animal (farm.js)
       case 'tq': case 'tr': g.trade.remote(ev); break;   // comercio y encargos (trade.js)
       case 'mz': case 'mh': case 'mg': case 'mn': g.monsters.remote(ev); break;   // monstruos (monsters.js)

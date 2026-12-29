@@ -4651,3 +4651,26 @@ const SURV12 = {};
   t.groups.push({ name: 'Huerto y granja', items: [...SURV12.hoes, SURV12.wheatSeed, SURV12.carrot, SURV12.potato, SURV12.pumpkinSeed, SURV12.melonSeed, SURV12.baked, SURV12.egg, SURV12.bucket, SURV12.milk] });
   t.items = [...new Set(t.groups.flatMap((g) => g.items))];
 }
+
+// ---------- Pesca y tesoros (fishing.js, places.js) ----------
+{
+  const it = (name, parts, sound, o) => defineModel(name, parts, Object.assign({ round: true, solid: false, sound, noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) }, o)), hand = { place: () => null, canStay: undefined };
+  const fish = (c, l, f) => [[3, 0, 6.5, 11, 4, 9.5, c], [4, 4, 7, 10, 5, 9, f], [4, 0.4, 6.2, 10, 1.6, 9.8, l], [11, 0.5, 7.2, 13, 3.5, 8.8, c], [13, 0, 7.4, 15, 4.6, 8.6, f], [4, 2.4, 6.3, 5, 3.2, 9.7, [24, 26, 32]]];
+  SURV12.fish = it('Pescado', fish([120, 146, 168], [206, 216, 222], [86, 112, 138]), 'cloth');
+  SURV12.fish2 = it('Pescado tropical', fish([240, 140, 40], [250, 236, 214], [60, 110, 200]), 'cloth');
+  SURV12.fishCooked = it('Pescado asado', fish([176, 118, 62], [214, 164, 102], [136, 86, 44]), 'cloth');
+  SURV12.rod = it('Caña de pescar', [[7, -4, 7, 9, 6, 9, [96, 64, 40]], [7.3, 6, 7.3, 8.7, 16, 8.7, [150, 108, 64]], [7.6, 16, 7.6, 8.4, 24, 8.4, [176, 134, 84]], [6, 3, 6, 7, 5.5, 8, [120, 124, 132]], [7.9, 8, 6.2, 8.1, 24, 6.4, [236, 234, 226]]], 'wood', hand);
+  BLOCKS[SURV12.rod].tool = { kind: 'cana', tier: 0, name: 'Caña de pescar', uses: 80, mat: 'lana', cost: { palo: 3, lana: 2 } };
+  SURV12.map = it('Mapa del tesoro', [[2, 0, 3, 14, 0.6, 13, [226, 204, 150]], [1, 0, 3, 2.4, 1.6, 13, [198, 170, 112]], [13.6, 0, 3, 15, 1.6, 13, [198, 170, 112]], [4, 0.6, 5, 5, 0.8, 9, [120, 86, 50]], [5, 0.6, 9, 9, 0.8, 10, [120, 86, 50]], [10, 0.6, 6, 11, 0.9, 10, [206, 44, 40]], [8.5, 0.6, 7.5, 12.5, 0.9, 8.5, [206, 44, 40]]], 'cloth', hand);
+  SURV12.purse = it('Bolsa de monedas', [[4, 0, 4, 12, 6, 12, [146, 98, 54]], [5, 6, 5, 11, 8, 11, [126, 82, 44]], [4.8, 7, 4.8, 11.2, 8, 11.2, [222, 180, 64]], [5.5, 8, 5.5, 10.5, 10, 10.5, [156, 108, 62]], [12, 0, 6, 14, 1, 8, [240, 200, 76]], [2.4, 0, 9, 4, 1, 10.8, [240, 200, 76]]], 'cloth', hand);
+  // Las tres piezas únicas: no se fabrican.
+  SURV12.dawn = it('Espada del alba', [[6.3, 2, 6.9, 9.7, 19, 8.6, [255, 238, 176]], [7.4, 2, 6.7, 8.6, 21, 8.8, [255, 252, 232]], [2, 1, 6.3, 14, 3, 9.2, [230, 170, 50]], [6.8, 0.6, 6, 9.2, 3.4, 9.5, [220, 60, 50]], [7, -5, 7, 9, 1, 8.5, [120, 40, 50]], [6.3, -6.8, 6.3, 9.7, -5, 9.2, [230, 170, 50]]], 'metal', hand);
+  BLOCKS[SURV12.dawn].weapon = { name: 'Espada del alba', key: SURV12.dawn, dmg: 7, wait: 0.5, reach: 4.5 }; SIEGE_WEAPONS.set(SURV12.dawn, BLOCKS[SURV12.dawn].weapon);
+  SURV12.miner = it('Pico del minero', [[7, -4, 7, 9, 17, 9, [76, 52, 36]], [5, 13, 6.4, 11, 16.4, 9.6, [230, 170, 50]], [1, 12.5, 6.8, 5, 15.4, 9.2, [150, 96, 220]], [11, 12.5, 6.8, 15, 15.4, 9.2, [150, 96, 220]], [-1.6, 10, 7.2, 1, 13.5, 8.8, [196, 150, 250]], [15, 10, 7.2, 17.6, 13.5, 8.8, [196, 150, 250]]], 'metal', hand);
+  BLOCKS[SURV12.miner].tool = { kind: 'pico', tier: 3, name: 'Pico del minero', uses: 2000, double: true };
+  SURV12.mail = it('Cota ligera', [[4, 5, 6, 12, 15, 10, [186, 214, 226]], [1, 10, 5.8, 4, 15.5, 10.2, [214, 234, 242]], [12, 10, 5.8, 15, 15.5, 10.2, [214, 234, 242]], [5, 13.5, 5.6, 11, 15.2, 6, [230, 170, 50]], [7.4, 6, 5.4, 8.6, 13, 6, [80, 190, 200]], [3.8, 4, 5.8, 12.2, 5.4, 10.2, [230, 170, 50]], [4.4, 1, 6, 7.6, 4, 10, [186, 214, 226]], [8.4, 1, 6, 11.6, 4, 10, [186, 214, 226]]], 'metal', hand);
+  BLOCKS[SURV12.mail].tool = { kind: 'armadura', tier: 2, name: 'Cota ligera', cut: 0.5, uses: 1500, mat: 'hierro', light: true };
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  t.groups.push({ name: 'Pesca y tesoros', items: [SURV12.rod, SURV12.fish, SURV12.fish2, SURV12.fishCooked, SURV12.map, SURV12.purse, SURV12.dawn, SURV12.miner, SURV12.mail] });
+  t.items = [...new Set(t.groups.flatMap((g) => g.items))];
+}

@@ -14,17 +14,17 @@
 const SHOPS = {
   granjero: { purse: 50, pick: 9, buys: [['trigo', 10], ['zanahoria', 10], ['patata', 10], ['calabaza', 4], ['planta', 20], ['Montón de manzanas', 3]],
     sells: [['Semillas de trigo', 8], ['Semillas de calabaza', 3], ['Semillas de sandía', 3], ['Zanahoria', 4], ['Patata', 4], ['Azada de piedra', 1], ['Hogaza de pan', 2], ['Rueda de queso', 1], ['Huevo', 4], ['Trigo', 8], ['Brote', 2], ['Brote de abedul', 2], ['Huevo de vaca', 1], ['Huevo de oveja', 1], ['Huevo de gallina', 1], ['Huevo de cerdo', 1], ['Calabaza', 2], ['Sandía', 2], ['Girasol', 3]] },
-  tendero: { purse: 60, pick: 9, buys: [['tronco', 5], ['madera', 20], ['piedra', 20], ['lana', 4], ['cuero', 4], ['arcilla', 10], ['cristal', 10]],
-    sells: [['Tablones de madera', 16], ['Ladrillos', 8], ['Cristal', 8], ['Lana blanca', 4], ['Lana roja', 4], ['Antorcha', 8], ['Carbón', 4], ['Cuero', 3], ['Hilo', 3], ['Tela', 3], ['Cofre', 1], ['Palo', 16], ['Arcilla', 8], ['Farol', 1], ['Maceta', 2], ['Telar', 1]] },
+  tendero: { purse: 60, pick: 10, buys: [['tronco', 5], ['madera', 20], ['piedra', 20], ['lana', 4], ['cuero', 4], ['arcilla', 10], ['cristal', 10]],
+    sells: [['Caña de pescar', 1], ['Tablones de madera', 16], ['Ladrillos', 8], ['Cristal', 8], ['Lana blanca', 4], ['Lana roja', 4], ['Antorcha', 8], ['Carbón', 4], ['Cuero', 3], ['Hilo', 3], ['Tela', 3], ['Cofre', 1], ['Palo', 16], ['Arcilla', 8], ['Farol', 1], ['Maceta', 2], ['Telar', 1]] },
   herrero: { purse: 80, pick: 9, fixes: true, buys: [['carbon', 10], ['mineralHierro', 4], ['hierro', 5], ['cobre', 5], ['oro', 3], ['diamante', 1]],
     sells: [['Pico de hierro', 1], ['Hacha de hierro', 1], ['Pala de hierro', 1], ['Azada de hierro', 1], ['Cubo vacío', 1], ['Pico de piedra', 1], ['Espada de hierro', 1], ['Espada larga', 1], ['Hacha de guerra', 1], ['Armadura de cuero', 1], ['Armadura de hierro', 1], ['Lingote de hierro', 4], ['Arco', 1], ['Ballesta', 1], ['Pico de diamante', 1]] },
-  tabernero: { purse: 50, pick: 6, buys: [['carne', 5], ['leche', 2], ['huevo', 6], ['Hogaza de pan', 3], ['trigo', 10], ['Montón de manzanas', 3]],
+  tabernero: { purse: 50, pick: 6, buys: [['carne', 5], ['pescado', 5], ['Pescado tropical', 2], ['leche', 2], ['huevo', 6], ['Hogaza de pan', 3], ['trigo', 10], ['Montón de manzanas', 3]],
     sells: [['Plato con filete', 1], ['Plato con carne asada', 1], ['Cochinillo asado', 1], ['Cuenco de estofado', 1], ['Empanada', 1], ['Jarra de cerveza', 2], ['Hogaza de pan', 3], ['Rueda de queso', 1], ['Tarta de frutas', 1]] },
   soldado: { purse: 60, pick: 0, bounty: 2, buys: [['Hueso', 4], ['Hilo', 4], ['Tela', 4]], sells: [] },
 };
 // Los encargos: traer algo (como en buys) o acabar con monstruos. pay: monedas por cada monstruo.
 const QUESTS = {
-  bring: [['trigo', 20], ['madera', 40], ['piedra', 60], ['carne', 8], ['lana', 8], ['hierro', 8], ['carbon', 15], ['ladrillo', 16], ['cristal', 16], ['cuero', 6], ['zanahoria', 16], ['patata', 16], ['calabaza', 5], ['huevo', 8], ['Hogaza de pan', 6], ['Antorcha', 16]],
+  bring: [['pescado', 6], ['trigo', 20], ['madera', 40], ['piedra', 60], ['carne', 8], ['lana', 8], ['hierro', 8], ['carbon', 15], ['ladrillo', 16], ['cristal', 16], ['cuero', 6], ['zanahoria', 16], ['patata', 16], ['calabaza', 5], ['huevo', 8], ['Hogaza de pan', 6], ['Antorcha', 16]],
   kill: [['zombi', 5, 4], ['esqueleto', 4, 5], ['arana', 4, 4], ['bandido', 3, 8]],
 };
 const TRADE = { buy: 2, sell: 4, prize: 1.7, stock: 3 };   // (worth por moneda; cuánto mejor pagan los encargos; tandas de cada cosa al día)
@@ -41,6 +41,7 @@ class Trade {
     const m = Craft.matOf.get(id);
     if (m) return CRAFT_MATS[m].worth;
     if (id === SURV12.bone) return 3;
+    if (id === SURV12.fish2) return 10;
     if (/^Huevo de (vaca|cerdo|oveja|gallina)$/.test(BLOCKS[id].name)) return 16;   // (no se fabrican)
     const P = Craft.price(id);
     return P ? Object.entries(P.cost).reduce((a, [k, n]) => a + n * CRAFT_MATS[k].worth, 0) / P.n : 1;
@@ -54,7 +55,7 @@ class Trade {
   // En los modos de hora fija el día no pasa: cada veinte minutos.
   today() { const g = this.g; return (g.time.day || 0) + (g.time.mode in FIXED_HOURS ? '.' + Math.floor(g.ticker.time / 1200) : ''); }
   market() { const w = this.g.world, d = this.today(); if (!w.market || w.market.day !== d) w.market = { day: d, shops: {}, kills: {}, done: {} }; return w.market; }
-  static clean(m) { const ok = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}); return m && typeof m === 'object' && typeof m.day === 'string' ? { day: m.day, shops: ok(m.shops), kills: ok(m.kills), done: ok(m.done) } : null; }
+  static clean(m) { const ok = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}); return m && typeof m === 'object' && typeof m.day === 'string' ? { day: m.day, shops: ok(m.shops), kills: ok(m.kills), done: ok(m.done), site: ok(m.site) } : null; }
 
   // La tienda de un puesto hoy: { job, coins, buys: [[q, n, monedas]], sells: [[id, n, monedas, tandas]] }.
   shop(post, job) {
@@ -63,9 +64,24 @@ class Trade {
     return { job, post, coins: S.coins, fixes: !!J.fixes, buys: J.buys.filter(([q]) => CRAFT_MATS[q] || Bag.named(q) > 0).map(([q, n]) => [q, n, Trade.pays(q, n, J.bounty || 1)]), sells: l.slice(0, J.pick).map(([n, k]) => { const id = Bag.named(n); return [id, k, Trade.cost(id, k), Math.max(0, TRADE.stock - (S.sold[n] || 0))]; }) };
   }
   // El encargo de hoy en el tablón de (x, y, z): { key, town, kind, what, n, pay, have (monstruos que lleva who), done }.
+  // (kind 'site': limpiar un sitio que siga vigilado; se elige una vez al día y queda marcado en el mapa: places.js)
   quest(x, z, who) {
-    const M = this.market(), v = Towns.at(this.g.world.villages, x + 0.5, z + 0.5), key = v ? Towns.key(v) : x + ',' + z, r = Trade.rnd('encargo' + M.day + '|' + key), calm = !this.g.monsters.on, kill = !calm && r() < 0.45, l = kill ? QUESTS.kill : QUESTS.bring, q = l[(r() * l.length) | 0], name = this.name(who);
+    const M = this.market(), v = Towns.at(this.g.world.villages, x + 0.5, z + 0.5), key = v ? Towns.key(v) : x + ',' + z, r = Trade.rnd('encargo' + M.day + '|' + key), calm = !this.g.monsters.on, kill = !calm && r() < 0.45, l = kill ? QUESTS.kill : QUESTS.bring, q = l[(r() * l.length) | 0], name = this.name(who), site = this.siteQuest(M, key, x, z, calm);
+    if (site) return Object.assign(site, { key, town: (v && v.name) || '', done: !!(M.done[key] || {})[name], x, z });
     return { key, town: (v && v.name) || '', kind: kill ? 'kill' : 'bring', what: q[0], n: q[1], pay: kill ? q[1] * q[2] : Math.ceil(Trade.value(q[0]) * q[1] / TRADE.sell * TRADE.prize), have: kill ? Math.min(q[1], ((M.kills[name] || {})[q[0]]) || 0) : 0, done: !!(M.done[key] || {})[name], x, z };
+  }
+  siteQuest(M, key, x, z, calm) {
+    const w = this.g.world, all = M.site || (M.site = {});
+    if (all[key] === undefined) {
+      let best = -1, d = 500;
+      if (!calm && Trade.rnd('sitio' + M.day + '|' + key)() < 0.3) (w.sites || []).forEach((s, i) => { const q = Math.hypot(s.x - x, s.z - z); if (!SITES[s.kind].home && !s.clean && q < d) { d = q; best = i; } });
+      all[key] = best;
+      if (best >= 0 && !w.sites[best].mapped) { w.sites[best].mapped = 1; this.g.places.changed(); }
+    }
+    const s = w.sites && w.sites[all[key]];
+    if (!s) return null;
+    const dx = s.x - x, dz = s.z - z;
+    return { kind: 'site', what: all[key], n: 1, pay: PLACES.prize, have: s.clean ? 1 : 0, text: 'Limpia: ' + SITES[s.kind].name, where: 'Está al ' + Places.way(dx, dz) + ', a ' + Math.round(Math.hypot(dx, dz)) + ' bloques. Lo tienes en el mapa.' };
   }
   name(who) { const g = this.g; return who ? 'i:' + (g.net.names.get(who) || who) : 'yo'; }
   killed(type, who) {
@@ -84,7 +100,7 @@ class Trade {
       const Q = this.quest(o.x, o.z, who);
       if (o.op === 'board') return { ok: true, quest: Q };
       if (Q.done) return { ok: false, why: 'Ese encargo ya lo has cobrado', quest: Q };
-      if (Q.what !== o.what || (Q.kind === 'kill' && Q.have < Q.n)) return { ok: false, why: 'Todavía no está', quest: Q };
+      if (Q.what !== o.what || (Q.kind !== 'bring' && Q.have < Q.n)) return { ok: false, why: 'Todavía no está', quest: Q };
       const D = this.market().done; (D[Q.key] || (D[Q.key] = {}))[this.name(who)] = 1; Q.done = true;
       return { ok: true, quest: Q, coins: Q.pay };
     }
@@ -200,10 +216,10 @@ class Trade {
       Guide.mark('encargo', g.bag);
       const draw = (Q, said) => {
         body.innerHTML = '';
-        const kill = Q.kind === 'kill', have = kill ? Q.have : this.have(Q.what), b = body.appendChild(el('div', 'questBox')), what = kill ? MONSTERS[Q.what].name.toLowerCase() + 's' : Trade.title(Q.what);
+        const site = Q.kind === 'site', kill = site || Q.kind === 'kill', have = kill ? Q.have : this.have(Q.what), b = body.appendChild(el('div', 'questBox')), what = site ? '' : kill ? MONSTERS[Q.what].name.toLowerCase() + 's' : Trade.title(Q.what);
         b.appendChild(el('div', 'guideTop', 'El encargo de hoy' + (Q.town ? ' en ' + Q.town : '')));
-        b.appendChild(el('b', '', kill ? 'Acaba con ' + Q.n + ' ' + what : 'Trae ' + Q.n + ' × ' + what));
-        b.appendChild(el('p', '', Q.done ? 'Hecho y cobrado. Mañana habrá otro.' : (kill ? 'Llevas ' + have + ' de ' + Q.n + '. Vale en cualquier sitio.' : 'Tienes ' + have + '.') + ' Pagan ' + Q.pay + ' monedas.'));
+        b.appendChild(el('b', '', site ? Q.text : kill ? 'Acaba con ' + Q.n + ' ' + what : 'Trae ' + Q.n + ' × ' + what));
+        b.appendChild(el('p', '', Q.done ? 'Hecho y cobrado. Mañana habrá otro.' : (site ? (have ? 'Ya está limpio.' : Q.where) : kill ? 'Llevas ' + have + ' de ' + Q.n + '. Vale en cualquier sitio.' : 'Tienes ' + have + '.') + ' Pagan ' + Q.pay + ' monedas.'));
         if (said) body.appendChild(el('p', 'dlgNote', said));
         const row = body.appendChild(el('div', 'row')), ok = row.appendChild(el('button', 'mc-btn', kill ? 'Cobrar' : 'Entregar'));
         ok.id = 'questDo'; ok.disabled = Q.done || have < Q.n;
