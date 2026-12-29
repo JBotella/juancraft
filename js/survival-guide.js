@@ -13,9 +13,10 @@ const MAT_USES = {
   mineralCobre: 'En el horno, con 1 de carbón, da 2 lingotes de cobre.', cobre: 'Para lo de cobre, bronce y zinc, en el yunque.', diamante: 'Para las herramientas que más duran, en el yunque.',
   cuero: 'Con 6 haces una armadura de cuero en el telar.',
   hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Con 2 haces trigo en la mesa de trabajo; también sirve para pinturas y setos.',
+  manzana: 'Con unas y un tablón haces un cesto de manzanas en la mesa de trabajo.',
   trigo: 'No se come así: en el horno, con 2 haces pan.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
 };
-const GET_FROM = [[/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Cuero$/, 'Golpeando vacas, cerdos u ovejas.'], [/^Hueso$/, 'De los esqueletos. Un soldado te lo cambia por monedas.'], [/^Hilo$/, 'De las arañas, o de lana en el telar.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
+const GET_FROM = [[/^Montón de manzanas$/, 'De los robles y robles oscuros: a veces, al caer o al romper sus hojas.'], [/^Brote/, 'Talando su árbol (1 o 2 al caer) y, a veces, rompiendo sus hojas. El granjero también vende algunos.'], [/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Cuero$/, 'Golpeando vacas, cerdos u ovejas.'], [/^Hueso$/, 'De los esqueletos. Un soldado te lo cambia por monedas.'], [/^Hilo$/, 'De las arañas, o de lana en el telar.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
 
 // La guía: [clave, qué, cómo, qué hay que llevar para darlo por hecho (o null: lo dice otra parte)].
 const GUIDE_STEPS = [
@@ -26,7 +27,7 @@ const GUIDE_STEPS = [
   ['piedra', 'Consigue piedra', 'Cava hacia abajo o busca una montaña. Necesitas unas 12.', /^(Piedra|Roca|Granito|Diorita|Andesita|Toba|Arenisca)$/],
   ['horno', 'Haz un horno de leña', 'En la mesa de trabajo, con 8 piedras. Sirve para cocinar y para fundir.', /^Horno de leña$/],
   ['pico2', 'Haz un pico de piedra', 'En la mesa de trabajo, con 3 piedras y 2 palos. Va más rápido y saca cobre y hierro.', /^Pico de (piedra|hierro|diamante)$/],
-  ['comer', 'Come algo', 'La carne cruda se cocina en el horno (pestaña Comida). También valen el pan y las manzanas de las hojas. Ponlo en la barra y mantén el clic derecho.', null],
+  ['comer', 'Come algo', 'La carne cruda se cocina en el horno (pestaña Comida). También valen el pan y las manzanas, de las hojas de roble. Ponlo en la barra y mantén el clic derecho.', null],
   ['arbol', 'Planta un árbol', 'Al caer un árbol te da 1 o 2 brotes; las hojas, a veces, también. Clic derecho con uno en hierba o tierra, a cielo abierto.', null],
   ['luz', 'Haz antorchas', 'A mano, con 4 palos y 1 de carbón. El carbón sale de su mena o de quemar un tronco en el horno.', /^Antorcha$/],
   ['cantero', 'Haz un banco de cantero', 'En la mesa de trabajo: 4 tablones y 4 piedras. Hace todo lo de piedra y ladrillo.', /^Banco de cantero$/],
@@ -55,7 +56,7 @@ const Guide = {
     let hint = '';
     if (f) { L.push('Se come: mantén pulsado el clic derecho. Llena ' + this.muslos(id) + '. Agachado, se coloca.'); hint = 'Mantén clic derecho: comer (llena ' + this.muslos(id) + ')'; }
     else if (RAW_FOOD.test(BLOCKS[id].name)) { L.push('Está sin cocinar: no se come.'); hint = 'Sin cocinar: no se come'; }
-    if (id === B.SAPLING || BLOCKS[id].sapling) { L.push('Plántalo en hierba o tierra, a cielo abierto y con sitio para el tronco: se hace un árbol. Lo sueltan los árboles al caer y, a veces, sus hojas.'); hint = 'Clic derecho en hierba o tierra: plantar un árbol'; }
+    if (id === B.SAPLING || BLOCKS[id].sapling) { L.push('Plántalo en hierba o tierra, a cielo abierto y con sitio para el tronco: se hace un árbol.'); hint = 'Clic derecho en hierba o tierra: plantar un árbol'; }
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
     if (id === SURV12.board) { L.push('Colócalo en un pueblo y haz clic derecho en él: cada día, un encargo bien pagado.'); hint = 'Colócalo y clic derecho en él: el encargo de hoy'; }
     if (/^Cartel de oficio$/.test(BLOCKS[id].name)) L.push('Con un oficio, los aldeanos te compran y te venden: clic derecho en uno mientras trabaja.');
@@ -88,7 +89,7 @@ const Guide = {
     if (best) return 'Llevas ' + BLOCKS[best].name + ': en la mano, mantén el clic derecho';
     if (Craft.have(bag, 'carne')) return 'Cocina la carne cruda en un horno';
     if (Craft.have(bag, 'trigo') > 1) return 'Haz pan en un horno con el trigo';
-    return 'Caza un animal y cocina la carne, o rompe hojas: a veces dan manzanas';
+    return 'Caza un animal y cocina la carne, o rompe hojas de roble: a veces dan manzanas';
   },
 
   // ---------- Qué hago ahora ----------

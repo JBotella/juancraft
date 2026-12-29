@@ -36,13 +36,14 @@ const CRAFT_MATS = {
   lana: { name: 'Lana, hilo o tela', worth: 4, test: /^(Lana |Hilo$|Tela$)/ },
   cuero: { name: 'Cuero', worth: 4, test: /^Cuero$/ },
   planta: { name: 'Plantas u hojas', worth: 1, test: null },   // (las flores, hojas, brotes y enredaderas de la pestaña Naturaleza)
+  manzana: { name: 'Montón de manzanas', worth: 5, test: /^Montón de manzanas$/ },
   trigo: { name: 'Trigo', worth: 2, test: /^Trigo$/ },
   carne: { name: 'Carne cruda', worth: 6, test: /^Carne cruda$/ },
   palo: { name: 'Palo', worth: 0.5, test: /^Palo$/ },
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
@@ -158,6 +159,7 @@ const Craft = {
 
   food(id, name) {
     const f = foodOf(id);
+    if (name === 'Cesto de manzanas') return { st: 'mesa', n: 1, cost: { manzana: 1, madera: 1 } };   // (las manzanas no se fabrican)
     if (name === 'Mesa con comida') return { st: 'mesa', n: 1, cost: { madera: 1, carne: 1, trigo: 1, planta: 2 } };
     if (/carne|filete|pollo|salchicha|pescado|jamón|jamones|paleta|chorizo|conejo|cochinillo|embutido|estofado|huevos/i.test(name)) return { st: 'horno', n: 1, cost: { carne: Math.max(1, Math.ceil(f / 6)) } };
     if (/pan\b|panes|hogaza|empanada|tarta|gachas|harina|grano|queso/i.test(name)) return { st: 'horno', n: 1, cost: { trigo: Math.max(1, Math.ceil(f / 4)) } };

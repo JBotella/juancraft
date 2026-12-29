@@ -1400,7 +1400,7 @@ tienes: *Cargar mundo* → **Copia en survival**. Crea otra partida igual; la tu
 En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, con un cofre de materiales básicos al lado.
 
 - **Recoger:** lo que rompes va al inventario: 36 huecos (los 9 de la barra y 27 más) de hasta 99. Casi todo se suelta a sí mismo, así que lo que
-  construyes lo recuperas. La hierba da tierra; la mena de carbón, carbón, y la de diamante, un diamante. De las hojas a veces caen manzanas o un brote de su árbol. Con el inventario lleno, no se rompe.
+  construyes lo recuperas. La hierba da tierra; la mena de carbón, carbón, y la de diamante, un diamante. De las hojas a veces cae un brote de su árbol y, de las de roble y roble oscuro, manzanas (no se fabrican). Con el inventario lleno, no se rompe.
 - **Inventario** (B o E): clic en un montón y clic en otro hueco para moverlo; con clic derecho en el hueco, la mitad; Mayús + clic lo pasa a la barra o lo
   saca de ella. El botón central coge lo que miras, si lo llevas.
 - **Fabricar:** no hay recetas que aprender. Cada taller enseña lo que sabe hacer, con su precio en materiales. Lo que no puedes pagar sale oscuro.
@@ -2583,8 +2583,8 @@ No cae nada si el tronco es parte de una construcción (toca tablones, piedra, c
 lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la caída y el tronco tumbado). Se quita en
 *Opciones → Reglas del mundo → Los árboles caen al talarlos*.
 
-En **survival**, al caer te da 1 o 2 brotes de ese árbol y, a veces, manzanas. Para plantarlos: clic derecho en hierba o tierra, a cielo abierto
-(ver *Brotes de cada árbol*). También se hacen en la mesa de trabajo, con una hoja o una planta.
+En **survival**, al caer te da 1 o 2 brotes de ese árbol y, si es un roble, a veces manzanas. Para plantarlos: clic derecho en hierba o tierra, a cielo abierto
+(ver *Brotes de cada árbol*). No se fabrican: salen de los árboles, y el granjero vende algunos.
 
 ### Mods: modos de decoración (menú de pausa → *Mods...*, o tecla F10)
 
