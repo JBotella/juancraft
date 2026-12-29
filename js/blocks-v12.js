@@ -4613,3 +4613,41 @@ const SURV12 = {};
   t.groups.find((q) => q.name === 'Survival').items.push(SURV12.hide, SURV12.bone, SURV12.thread, SURV12.cloth, ...SURV12.armor, SURV12.board); t.groups.find((q) => q.name === 'Oficios').items.push(SURV12.board);
   t.items = [...new Set(t.groups.flatMap((g) => g.items))];
 }
+
+// ---------- Huertos y cría: tierra labrada, cultivos, azadas, semillas, leche y huevos (farm.js) ----------
+{
+  // tilled: 0 seca, 1 mojada. Al romperla da tierra.
+  const soil = (wet) => { const c = wet ? [84, 56, 38] : [138, 100, 68]; return newTile((a, t) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.px(t, x, y, a.vary(y % 4 === 0 ? c.map((v) => v * 0.68) : y % 4 === 2 ? c.map((v) => Math.min(255, v * 1.1)) : c, 0.08)); }); };
+  SURV12.tilled = [0, 1].map((w) => cube(w ? 'Tierra labrada mojada' : 'Tierra labrada', { top: soil(w), bottom: T.DIRT, side: T.DIRT }, { sound: 'gravel', item: B.DIRT, tilled: w }));
+  const it = (name, parts, sound, o) => defineModel(name, parts, Object.assign({ round: true, solid: false, sound, noWet: true, place: () => null }, o)), seeds = (name, c, c2) => it(name, [[3, 0, 4, 6, 1, 6, c], [8, 0, 3, 11, 1, 5, c2], [5, 0, 8, 8, 1, 10, c2], [10, 0, 8, 13, 1, 10, c], [7, 1, 5, 10, 2, 7, c], [4, 0, 11, 7, 1, 13, c], [9, 0, 11, 12, 1, 13, c2]], 'grass');
+  const CA = [232, 126, 38], LF = [84, 150, 56], PO = [196, 156, 96];
+  SURV12.wheatSeed = seeds('Semillas de trigo', [206, 178, 96], [178, 150, 74]);
+  SURV12.pumpkinSeed = seeds('Semillas de calabaza', [238, 226, 188], [220, 204, 160]);
+  SURV12.melonSeed = seeds('Semillas de sandía', [58, 44, 38], [82, 62, 50]);
+  SURV12.carrot = it('Zanahoria', [[3, 0, 6.5, 6, 3, 9.5, CA], [6, 0, 6, 11, 4, 10, CA], [1, 0.5, 7.3, 3, 2, 8.7, [214, 108, 30]], [11, 1, 6.5, 15, 3, 9.5, LF], [12, 3, 7, 15, 4.5, 9, [104, 172, 70]]], 'grass');
+  SURV12.potato = it('Patata', [[3, 0, 5, 13, 5, 11, PO], [4, 5, 6, 12, 6, 10, [212, 174, 114]], [5, 2, 4.7, 6, 3, 5.2, [140, 104, 60]], [10, 3, 4.7, 11, 4, 5.2, [140, 104, 60]]], 'grass');
+  SURV12.baked = it('Patata asada', [[3, 0, 5, 13, 5, 11, [158, 106, 52]], [4, 5, 6, 12, 6, 10, [178, 122, 62]], [5, 6, 7, 11, 6.6, 9, [250, 226, 140]]], 'grass', { place: undefined, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  SURV12.egg = it('Huevo', [[6, 0, 6, 10, 1, 10, [238, 220, 194]], [5.5, 1, 5.5, 10.5, 4, 10.5, [246, 230, 206]], [6.4, 4, 6.4, 9.6, 5.4, 9.6, [250, 238, 218]]], 'stone', { place: undefined, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  const pail = (milk) => [[4, 0, 4, 12, 1, 12, [150, 154, 162]], [3, 1, 3, 13, 9, 4, [186, 190, 198]], [3, 1, 12, 13, 9, 13, [186, 190, 198]], [3, 1, 4, 4, 9, 12, [172, 176, 184]], [12, 1, 4, 13, 9, 12, [172, 176, 184]], [2.4, 9, 7.4, 3.4, 13, 8.6, [120, 124, 132]], [12.6, 9, 7.4, 13.6, 13, 8.6, [120, 124, 132]], [2.4, 13, 7.4, 13.6, 14, 8.6, [120, 124, 132]], ...(milk ? [[4, 1, 4, 12, 7.6, 12, [248, 248, 244]]] : [])];
+  SURV12.bucket = it('Cubo vacío', pail(false), 'metal'); SURV12.milk = it('Cubo de leche', pail(true), 'metal');
+  // Los cultivos: farm = { kind (CROPS), stage: 0 recién sembrado ... 3 maduro }. Al romperlos, su semilla o la cosecha.
+  const on = (get, x, y, z) => BLOCKS[get(x, y - 1, z)].tilled !== undefined, sown = {
+    wheat: ['Trigo sembrado', SURV12.wheatSeed, (a, t, s) => { const h = [4, 7, 11, 14][s], c = [[96, 160, 60], [110, 168, 62], [164, 176, 72], [214, 182, 76]][s]; for (const x of [1, 4, 7, 10, 13]) for (let y = 16 - h; y < 16; y++) { a.px(t, x + (y < 18 - h ? 1 : 0), y, a.vary(c, 0.12)); if (s > 1 && y < 21 - h) a.px(t, x + 1, y, a.vary(s === 3 ? [236, 204, 96] : c, 0.12)); } }],
+    carrot: ['Zanahorias sembradas', SURV12.carrot, (a, t, s) => { const h = [3, 5, 8, 9][s]; for (const x of [2, 6, 10, 14]) { for (let y = 16 - h; y < 16; y++) { a.px(t, x, y, a.vary(LF, 0.12)); if (s && (y & 1)) { a.px(t, x - 1, y, a.vary([104, 172, 70], 0.12)); if (x < 15) a.px(t, x + 1, y, a.vary([104, 172, 70], 0.12)); } } if (s === 3) for (let y = 13; y < 16; y++) for (const k of [-1, 0]) a.px(t, x + k, y, a.vary(CA, 0.08)); } }],
+    potato: ['Patatas sembradas', SURV12.potato, (a, t, s) => { const h = [3, 5, 8, 10][s]; for (const x of [3, 8, 13]) { for (let y = 16 - h; y < 16; y++) for (let k = -Math.min(2, s); k <= Math.min(2, s); k++) if ((x + k + y) % 3 && x + k < 16) a.px(t, x + k, y, a.vary([62, 124, 50], 0.18)); if (s === 3) { a.px(t, x, 6, [240, 236, 246]); a.px(t, x - 1, 7, [240, 236, 246]); for (const k of [-1, 0, 1]) for (const y of [14, 15]) a.px(t, x + k, y, a.vary(PO, 0.08)); } } }],
+    pumpkin: ['Mata de calabaza', SURV12.pumpkinSeed, (a, t, s) => vine(a, t, s, [232, 150, 40])],
+    melon: ['Mata de sandía', SURV12.melonSeed, (a, t, s) => vine(a, t, s, [240, 214, 70])],
+  };
+  function vine(a, t, s, flower) { const h = [4, 7, 10, 12][s]; for (let y = 16 - h; y < 16; y++) { const x = 7 + ((y >> 1) & 1); a.px(t, x, y, a.vary([86, 140, 52], 0.1)); if (y % 3 === 0) for (const k of [-3, -2, -1, 1, 2, 3]) if (Math.abs(k) <= s + 1) a.px(t, x + k, y, a.vary([70, 132, 48], 0.15)); } if (s === 3) for (const [x, y] of [[4, 6], [5, 6], [11, 9], [10, 9]]) a.px(t, x, y, flower); }
+  SURV12.crops = {};
+  for (const kind in sown) { const [name, item, draw] = sown[kind]; SURV12.crops[kind] = [0, 1, 2, 3].map((stage) => cube(name, newTile((a, t) => { a.blank(t); draw(a, t, stage); }), Object.assign({}, PLANT, { sound: 'grass', item, farm: { kind, stage }, canStay: on }))); }
+  SURV12.hoes = [['madera', [164, 122, 74], [186, 144, 92]], ['piedra', [122, 122, 126], [148, 148, 152]], ['hierro', [186, 190, 198], [216, 220, 226]], ['diamante', [70, 196, 188], [130, 236, 228]]].map(([mat, c, l], tier) => {
+    const name = 'Azada de ' + mat, id = defineModel(name, [[7, -4, 7, 9, 17, 9, [128, 90, 54]], [3, 14, 6.6, 9.6, 17, 9.4, c], [1, 11.5, 7, 4, 15, 9, l]], { round: true, solid: false, noWet: true, place: () => null, sound: tier ? 'metal' : 'wood' });
+    BLOCKS[id].tool = { kind: 'azada', tier, name };
+    return id;
+  });
+  SURV12.heart = newTile((a, t) => { a.blank(t); ['..xx..xx..', '.xxxxxxxx.', '.xoxxxxxx.', '.xxxxxxxx.', '..xxxxxx..', '...xxxx...', '....xx....'].forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') a.px(t, x + 3, y + 4, c === 'o' ? [255, 200, 200] : [222, 40, 60]); })); });
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  t.groups.push({ name: 'Huerto y granja', items: [...SURV12.hoes, SURV12.wheatSeed, SURV12.carrot, SURV12.potato, SURV12.pumpkinSeed, SURV12.melonSeed, SURV12.baked, SURV12.egg, SURV12.bucket, SURV12.milk] });
+  t.items = [...new Set(t.groups.flatMap((g) => g.items))];
+}

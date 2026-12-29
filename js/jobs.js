@@ -37,7 +37,7 @@ const JOBS = {
   },
   granjero: {
     name: 'Granjero', many: 'granjeros', max: 12, r: 24, stay: [6, 12],
-    about: 'De día van de un cultivo a otro con la azada: trigo, lavanda, girasoles, calabazas, sandías, bayas, caña y frutales. No los gastan ni los cambian.',
+    about: 'De día van de un cultivo a otro con la azada: trigo, lavanda, girasoles, calabazas, sandías, bayas, caña y frutales. No los gastan ni los cambian; en survival, con un cofre a 8 bloques o menos del cartel, cosechan los huertos maduros, lo guardan ahí y vuelven a sembrar.',
     found: (n) => (n ? n + (n === 1 ? ' cultivo' : ' cultivos') : 'No hay cultivos a los que se llegue: solo pasearán'),
     duty: (t) => (t >= 0.03 && t < 0.42 ? 'work' : null),
     pick(V, p, cells) {
@@ -211,7 +211,7 @@ Object.assign(Villagers.prototype, {
     const forge = new Uint8Array(MAX_BLOCK_IDS), bar = new Uint8Array(MAX_BLOCK_IDS), crop = new Uint8Array(MAX_BLOCK_IDS), desk = new Uint8Array(MAX_BLOCK_IDS);
     BLOCKS.forEach((d, i) => {
       if (!d || !d.name) return;
-      if (/^(Trigo|Lavanda|Girasol( gigante)?|Mata de lavanda|Calabaza|Sandía|Arbusto de bayas|Caña de azúcar|Olivo|Limonero|Naranjo|Granado)$/.test(d.name)) crop[i] = 1;
+      if (/^(Trigo|Lavanda|Girasol( gigante)?|Mata de lavanda|Calabaza|Sandía|Arbusto de bayas|Caña de azúcar|Olivo|Limonero|Naranjo|Granado)$/.test(d.name) || d.farm) crop[i] = 1;
       if (/^(Mostrador|Encimera|Mesa )/.test(d.name) && d.name !== 'Mesa de trabajo') desk[i] = 1;
       if (/^(Mostrador|Encimera|Tonel con grifo)/.test(d.name)) desk[i] = bar[i] = 1;
       if (d.name === 'Yunque') forge[i] = 1; else if (/^(Fragua|Horno|Muela de afilar)/.test(d.name)) forge[i] = 2;

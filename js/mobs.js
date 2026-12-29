@@ -90,11 +90,11 @@ class Mobs {
     return m;
   }
 
-  serialize() { return this.list.map((m) => { const p = m.perch ? m.perch.exit : m.pos; return Object.assign({ t: m.type, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {}); }); }
+  serialize() { return this.list.map((m) => { const p = m.perch ? m.perch.exit : m.pos; return Object.assign({ t: m.type, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {}, m.baby > 0 ? { b: Math.ceil(m.baby) } : {}, m.rest > 0 ? { r: Math.ceil(m.rest) } : {}, m.tame ? { tm: 1 } : {}); }); }
 
   load(arr) {
     this.clear();
-    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw, o.v); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; if (typeof o.casa === 'string') { m.casa = o.casa; m.fija = !!o.fija; } if (typeof o.post === 'string' && JOB_KEYS.includes(o.job)) { m.post = o.post; m.job = o.job; } }
+    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw, o.v); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; if (typeof o.casa === 'string') { m.casa = o.casa; m.fija = !!o.fija; } if (typeof o.post === 'string' && JOB_KEYS.includes(o.job)) { m.post = o.post; m.job = o.job; } if (o.tm) m.tame = true; if (o.r > 0) m.rest = +o.r; if (o.b > 0) this.herd.baby(m, +o.b); }
   }
 
   // Peces en el agua honda y aldeanos en cada pueblo (mundos nuevos, y partidas de antes que no los tienen).
@@ -321,6 +321,9 @@ class Mobs {
         m.panic -= dt;
         if (m.timer <= 0) { m.yaw = Math.random() * Math.PI * 2; m.timer = 0.8; }
         m.state = 'walk';
+      } else if (m.lure && !mind) {   // va a por comida o a por su pareja (farm.js)
+        const dx = m.lure.x - m.pos.x, dz = m.lure.z - m.pos.z;
+        m.yaw = Math.atan2(-dx, -dz); m.state = Math.hypot(dx, dz) > m.lure.stop ? 'walk' : 'idle'; m.timer = 0.6;
       } else if (m.timer <= 0) {
         if (m.state === 'idle') { m.state = 'walk'; m.yaw += (Math.random() - 0.5) * 2.5; m.timer = 2 + Math.random() * 4; }
         else { m.state = 'idle'; m.timer = 2 + Math.random() * 6; }
@@ -328,7 +331,7 @@ class Mobs {
       // Aldeanos: si se alejan de su pueblo, vuelven hacia el centro.
       if (!mind && m.home && m.panic <= 0 && m.state === 'walk' && Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 14)
         m.yaw = Math.atan2(-(m.home.x - m.pos.x), -(m.home.z - m.pos.z));
-      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : mind ? mind.run : 1) * (m.inWater ? 0.5 : 1) : 0;
+      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : mind ? mind.run : m.lure ? 1.4 : 1) * (m.inWater ? 0.5 : 1) : 0;
       let fx = -Math.sin(m.yaw) * speed, fz = -Math.cos(m.yaw) * speed;
       // No tirarse por precipicios ni meterse en el agua.
       if (!mind && speed && m.onGround && !this.groundNear(world, m.pos.x + fx * 0.5 + Math.sign(fx) * d.w * 0.5, m.pos.y, m.pos.z + fz * 0.5 + Math.sign(fz) * d.w * 0.5)) {

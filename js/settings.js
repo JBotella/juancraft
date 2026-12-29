@@ -63,7 +63,8 @@ const SETTINGS_DEF = [
   { key: 'treeInstant', path: ['physics', 'treeInstant'], label: 'Crecimiento instantáneo de los árboles', type: 'check' },
   // disabledBy: esta opción no se puede tocar mientras la otra esté marcada (el instantáneo manda sobre la rapidez).
   { key: 'treeGrowth', path: ['physics', 'treeGrowth'], label: 'Rapidez de crecimiento de los árboles', type: 'range', min: 1, max: 10, step: 1, unit: '×', disabledBy: 'treeInstant' },
-  { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus y caña crecen', type: 'check' },
+  { key: 'plants', path: ['physics', 'plantsGrow'], label: 'Cactus, caña y cultivos crecen', type: 'check' },
+  { key: 'cropGrowth', path: ['physics', 'cropGrowth'], label: 'Rapidez de crecimiento de los cultivos', type: 'range', min: 1, max: 10, step: 1, unit: '×' },
   { key: 'ponds', path: ['physics', 'pondsFreeze'], label: 'En invierno, los estanques se hielan', type: 'check' },
   { key: 'copper', path: ['physics', 'copperOxidizes'], label: 'El cobre se oxida', type: 'check' },
   { group: 'Sonido' },

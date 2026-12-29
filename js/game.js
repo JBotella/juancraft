@@ -382,6 +382,7 @@ class Game {
     MobModels.hit = (m) => Jobs.strike(this, m);
     this.survival = new Survival(this);   // vida, hambre y morir (survival.js)
     this.bag = new Bag(this);   // inventario y cofres del survival (inventory.js)
+    this.farm = new Farm(this); this.herd = this.mobs.herd = new Herd(this);   // huertos y cría (farm.js)
     this.monsters = this.mobs.foes = new Monsters(this);   // monstruos del survival (monsters.js)
     this.trade = new Trade(this);   // comerciar y encargos (trade.js)
     this.villagers = this.mobs.minds = new Villagers(this);   // vida de los pueblos (villagers.js)
@@ -1756,7 +1757,7 @@ class Game {
     // Vías (blocks-v12.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
     // y las vagonetas vuelven a mirar por dónde van.
     if (TRACK12.isTrack(old) || TRACK12.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
-    this.catenary.touch(this.cellKey(x, y, z), old, id); this.decor.touch(this.cellKey(x, y, z), old, id);
+    this.catenary.touch(this.cellKey(x, y, z), old, id); this.decor.touch(this.cellKey(x, y, z), old, id); this.farm.touch(this.cellKey(x, y, z), old, id);
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -3465,6 +3466,7 @@ class Game {
       if (button === 1 && this.tools.guidePick()) return;
       if (button === 0) this.bag.break(() => this.handAction(() => this.breakBlock()));
       else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { this.pasteAll(this.stamp.name); } }
+      else if (button === 2 && this.farm.rightClick()) { /* labrar, sembrar, dar de comer... (farm.js) */ }
       else if (button === 2 && this.survival.rightClick()) { /* comiendo (survival.js) */ }
       else if (button === 2) this.bag.place(() => this.handAction(() => this.placeBlock()));
       else if (button === 1) this.pickBlock();
@@ -5315,6 +5317,7 @@ class Game {
         // fotograma, y a 144 fps todo crecía más del doble de rápido que a 60. Como mucho 4 por fotograma.
         this.tickAcc = Math.min(4, (this.tickAcc || 0) + dt * 60);
         while (this.tickAcc >= 1) { this.tickAcc--; this.randomTicks(); }
+        this.farm.update(dt);
         this.updatePlates(dt);
         this.updateSensors(dt);
         this.updateAutos(dt);
@@ -5432,6 +5435,7 @@ class Game {
     if (this.mapOpen && this.net.active) { this.mapTimer = (this.mapTimer || 0) - dt; if (this.mapTimer <= 0) { this.mapTimer = 0.5; this.drawMap(); } }
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) { this.mobs.eyes = this.net.active ? this.net.bodies() : null; if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
+    if (this.playing || this.net.active) this.herd.update(dt);
     if (this.net.isClient) this.monsters.updateRemote(dt); else if (this.playing || this.net.isHost) this.monsters.update(dt);
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
     this.catenary.update(dt);
@@ -6041,7 +6045,7 @@ class Game {
     if (this.tools && this.tools.guide) this.tools.guide.dirty = true;
     this.horizonDirty = true;
     if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
-    for (let k = 0; k < idx.length; k++) { this.catenary.touch(idx[k], old[k], w.data[idx[k]]); this.decor.touch(idx[k], old[k], w.data[idx[k]]); }
+    for (let k = 0; k < idx.length; k++) { this.catenary.touch(idx[k], old[k], w.data[idx[k]]); this.decor.touch(idx[k], old[k], w.data[idx[k]]); this.farm.touch(idx[k], old[k], w.data[idx[k]]); }
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {
@@ -6804,6 +6808,7 @@ class Game {
     if (MOB_TYPES[type].aquatic && !this.mobs.waterAt(w, x + 0.5, y + 0.5, z + 0.5)) { this.toast('Los peces hay que soltarlos en el agua'); return; }
     if (!MOB_TYPES[type].aquatic && BLOCKS[w.get(x, y, z)].solid) return;
     const m = this.mobs.add(type, x + 0.5, y + (MOB_TYPES[type].aquatic ? 0.3 : 0), z + 0.5, this.player.yaw + Math.PI);
+    m.tame = true;   // (criado por el jugador: farm.js)
     if (type === 'villager') m.home = { x: x + 0.5, z: z + 0.5 };
     Sound.pop();
   }

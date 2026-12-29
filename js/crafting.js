@@ -37,19 +37,29 @@ const CRAFT_MATS = {
   cuero: { name: 'Cuero', worth: 4, test: /^Cuero$/ },
   planta: { name: 'Plantas u hojas', worth: 1, test: null },   // (las flores, hojas, brotes y enredaderas de la pestaña Naturaleza)
   manzana: { name: 'Montón de manzanas', worth: 5, test: /^Montón de manzanas$/ },
+  zanahoria: { name: 'Zanahoria', worth: 2, test: /^Zanahoria$/ },
+  patata: { name: 'Patata', worth: 2, test: /^Patata$/ },
+  calabaza: { name: 'Calabaza', worth: 4, test: /^Calabaza$/ },
+  sandia: { name: 'Sandía', worth: 4, test: /^Sandía$/ },
+  leche: { name: 'Cubo de leche', worth: 6, test: /^Cubo de leche$/ },   // (el cubo se recupera)
+  huevo: { name: 'Huevo', worth: 3, test: /^Huevo$/ },
   trigo: { name: 'Trigo', worth: 2, test: /^Trigo$/ },
   carne: { name: 'Carne cruda', worth: 6, test: /^Carne cruda$/ },
   palo: { name: 'Palo', worth: 0.5, test: /^Palo$/ },
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Trigo|Zanahoria|Patata|Calabaza|Sandía|Huevo|Huevo de (vaca|cerdo|oveja|gallina)|Cubo de leche|Semillas de trigo|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
   [/^Tablones /, 'mano', 4, { tronco: 1 }], [/^Palo$/, 'mano', 4, { madera: 2 }], [/^Mesa de trabajo$/, 'mano', 1, { madera: 4 }], [/^Antorcha$/, 'mano', 4, { palo: 4, carbon: 1 }],
   [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }], [/^Tablón de encargos$/, 'mesa', 1, { madera: 6 }],
-  [/^Trigo$/, 'mesa', 1, { planta: 2 }], [/^Arcilla$/, 'cantero', 1, { tierra: 2 }], [/^Arena$/, 'cantero', 1, { piedra: 1 }], [/^Bloque de hierba$/, 'mesa', 1, { tierra: 1, planta: 1 }],
+  [/^Semillas de calabaza$/, 'mesa', 4, { calabaza: 1 }], [/^Semillas de sandía$/, 'mesa', 4, { sandia: 1 }], [/^Linterna de calabaza$/, 'mesa', 1, { calabaza: 1, carbon: 1 }], [/^Calabaza pequeña$/, 'mesa', 1, { calabaza: 1 }],
+  [/^Montón de zanahorias$/, 'mesa', 1, { zanahoria: 3 }], [/^Saco de patatas$/, 'mesa', 1, { patata: 4 }], [/^Caja de verduras$/, 'mesa', 1, { zanahoria: 2, patata: 2 }], [/^Patata asada$/, 'horno', 1, { patata: 1 }],
+  [/^(Rueda de queso|Queso en red)$/, 'horno', 1, { leche: 2 }], [/^Tabla de quesos$/, 'horno', 1, { leche: 2, madera: 1 }], [/^Plato con pan y queso$/, 'horno', 1, { trigo: 2, leche: 1 }], [/^Tarta de frutas$/, 'horno', 1, { trigo: 2, huevo: 1, planta: 2 }],
+  [/^Plato con huevos$/, 'horno', 1, { huevo: 3 }], [/^Cesta de huevos$/, 'mesa', 1, { huevo: 4 }], [/^Cubo vacío$/, 'yunque', 1, { hierro: 3 }],
+  [/^Arcilla$/, 'cantero', 1, { tierra: 2 }], [/^Arena$/, 'cantero', 1, { piedra: 1 }], [/^Bloque de hierba$/, 'mesa', 1, { tierra: 1, planta: 1 }],
   [/^Ladrillos$/, 'horno', 4, { arcilla: 4, carbon: 1 }], [/^Cristal$/, 'horno', 4, { arena: 4, carbon: 1 }], [/^Carbón$/, 'horno', 1, { tronco: 1 }],
   [/^Lingote de hierro$/, 'horno', 2, { mineralHierro: 1, carbon: 1 }], [/^Lingote de cobre$/, 'horno', 2, { mineralCobre: 1, carbon: 1 }], [/^Lingote de oro$/, 'horno', 2, { mineralOro: 1, carbon: 1 }],
   [/^Lana blanca$/, 'telar', 1, { planta: 4 }],
@@ -129,7 +139,7 @@ const Craft = {
     if (d.kit && !live && CRAFT_KITS[name]) return { st: CRAFT_KITS[name][0], n: 1, cost: CRAFT_KITS[name][1] };
     if (CRAFT_NEVER.test(name)) return null;
     if (d.tool && d.tool.kind === 'armadura') return { st: d.tool.tier ? 'yunque' : 'telar', n: 1, cost: { [d.tool.mat]: d.tool.tier ? 8 : 6 } };
-    if (d.tool) return { st: d.tool.tier < 2 ? 'mesa' : 'yunque', n: 1, cost: { [TOOLS.mats[d.tool.tier]]: d.tool.kind === 'pala' ? 1 : 3, palo: 2 } };
+    if (d.tool) return { st: d.tool.tier < 2 ? 'mesa' : 'yunque', n: 1, cost: { [TOOLS.mats[d.tool.tier]]: d.tool.kind === 'pala' ? 1 : d.tool.kind === 'azada' ? 2 : 3, palo: 2 } };
     const S = CRAFT_SPECIAL.find(([re]) => re.test(name));
     if (S) return { st: S[1], n: S[2], cost: S[3] };
     const own = this.matOf.get(id);
@@ -198,7 +208,8 @@ const Craft = {
     const back = bag.slots.map((s) => s && { ...s });
     for (; k > 0; k = all ? k >> 1 : 0) {
       for (const m in P.cost) this.pay(bag, m, P.cost[m] * k);
-      if (bag.fits([[id, P.n * k]])) { bag.add(id, P.n * k); return P.n * k; }
+      const pails = (P.cost.leche || 0) * k, out = pails ? [[id, P.n * k], [SURV12.bucket, pails]] : [[id, P.n * k]];   // (los cubos de la leche, de vuelta)
+      if (bag.fits(out)) { for (const [i, n] of out) bag.add(i, n); return P.n * k; }
       bag.slots = back.map((s) => s && { ...s });
     }
     bag.changed();

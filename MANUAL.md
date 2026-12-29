@@ -1464,6 +1464,42 @@ lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fue
   verás de vuelta al día siguiente.
 - **Dificultad:** en *Tranquila* no hay; en *Difícil* salen más y aguantan más. Se quitan en *Opciones → Survival*. No puedes dormir con uno cerca.
 
+### Huertos
+
+1. **Semillas:** salen a veces al romper **hierba alta** o helechos (casi siempre de trigo; de vez en cuando, una zanahoria, una patata o semillas de sandía o calabaza).
+   También las vende el granjero.
+2. **Azada:** 2 de madera, piedra, hierro o diamante y 2 palos. **Clic derecho en tierra o hierba** y queda labrada.
+3. **Sembrar:** clic derecho en la tierra labrada con las semillas, una zanahoria o una patata.
+4. **Agua a 4 bloques** o menos (al mismo nivel o uno más arriba): la tierra se moja y crece el doble de rápido. En seco también crece, así que no se pierde nada.
+5. **Madura en unos 15 minutos** con agua (30 en seco), en cuatro fases que se ven. Necesita cielo o luz de antorcha, y crece aunque estés lejos.
+6. **Cosechar:** clic derecho en lo maduro, y queda sembrado otra vez. Con el izquierdo se arranca.
+
+| Cultivo | Se siembra con | Da |
+|---|---|---|
+| Trigo | Semillas de trigo | 1–2 de trigo y 1–2 semillas |
+| Zanahorias | Una zanahoria | 2–4 |
+| Patatas | Una patata | 2–4. Asadas en el horno, se comen |
+| Calabaza y sandía | Sus semillas (4 por cada fruto, en la mesa de trabajo) | El fruto, al lado de la mata, que sigue dando. Deja un hueco libre |
+
+- Nada los estropea: ni pisarlos, ni los animales, ni los monstruos.
+- **Granjeros:** con un **cofre a 8 bloques o menos de su cartel**, cosechan los huertos maduros de su zona, guardan lo que sale en ese cofre y vuelven a sembrar.
+  Sin cofre, solo los cuidan.
+- El trigo, las zanahorias, las calabazas y las sandías ya no se fabrican con plantas. El trigo de adorno es el de siempre.
+- La rapidez se cambia en *Opciones → Reglas del mundo → Rapidez de crecimiento de los cultivos*.
+
+### Criar animales
+
+- **Te siguen** si llevas en la mano lo que comen: **trigo** las vacas y las ovejas, **zanahorias o patatas** los cerdos, **semillas** las gallinas. Así se llevan a un corral:
+  una valla los guarda.
+- **Clic derecho con esa comida en dos** de la misma especie: se buscan y nace una **cría**. Pueden repetir a los 5 minutos.
+- La cría tarda unos **10 minutos** en crecer, un minuto menos por cada comida que le des. Mientras tanto no da carne, lana ni leche.
+- Con 12 de una especie cerca, no crían más.
+- **Leche:** clic derecho en una vaca con un *Cubo vacío* (3 lingotes de hierro, en el yunque), cada 4 minutos. Sirve para el **queso**, y el cubo se recupera.
+- **Huevos:** las gallinas a las que has dado de comer los ponen en el suelo cada 5 o 10 minutos. Sirven para la **tarta** y los platos con huevos.
+- Los huevos de los que nacen animales ya no se fabrican: los vende el granjero.
+
+En **creativo** también se puede labrar, sembrar y criar, sin gastar nada.
+
 ### Comerciar y encargos
 
 - **Monedas:** se ven en el inventario y no ocupan hueco. Al morir en *Difícil* pierdes la mitad.
@@ -1471,10 +1507,10 @@ lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fue
 
 | Oficio | Te compra | Te vende |
 |---|---|---|
-| **Granjero** | Trigo, plantas, manzanas | Comida, brotes y huevos de animales |
+| **Granjero** | Trigo, zanahorias, patatas, calabazas, plantas, manzanas | Semillas, comida, brotes y huevos de animales |
 | **Tendero** | Madera, piedra, lana, cuero, arcilla, cristal | Materiales y algún mueble |
 | **Herrero** | Carbón, metales y diamantes | Herramientas, armas y armaduras. También **repara** |
-| **Tabernero** (por la tarde) | Carne, pan, trigo, manzanas | Platos preparados |
+| **Tabernero** (por la tarde) | Carne, leche, huevos, pan, trigo, manzanas | Platos preparados |
 | **Soldado** | Huesos, hilo y tela, a buen precio | — |
 
 - Venden al doble de lo que compran. Cada puesto tiene sus monedas y tres tandas de cada cosa; **cada mañana** se repone y cambia el género.
@@ -1703,6 +1739,7 @@ Para **construir más alto**, sube `height`. Para tener **más profundidad bajo 
 | `saplingsGrow` | true | Los brotes plantados al sol se convierten en árboles (ver *Brotes de cada árbol*). |
 | `pondsFreeze` | true | En invierno, los estanques se hielan y se puede andar por encima (ver *Estaciones del año*). |
 | `treeInstant` | false | Crecimiento instantáneo: el brote se hace árbol nada más plantarlo (si cabe y le da el cielo). Manda sobre `treeGrowth`: en *Opciones*, mientras está marcado, el deslizador de rapidez está desactivado. |
+| `cropGrowth` | 1 | Rapidez de crecimiento de los cultivos, de 1 (normal, unos 15 min con agua) a 10. También en *Opciones → Reglas del mundo*. |
 | `treeGrowth` | 1 | Rapidez de crecimiento de los brotes, de 1 (normal, unos 27 min de media) a 10 (diez veces más rápido). También en *Opciones → Reglas del mundo*. |
 | `plantsGrow` | true | El cactus y la caña de azúcar crecen hasta 3 bloques. |
 | `copperOxidizes` | true | El cobre se va oxidando con el tiempo. |

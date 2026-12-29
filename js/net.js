@@ -401,7 +401,7 @@ Mobs.prototype.applyRemote = function (list) {
   for (const m of this.list) if (m.rid !== undefined) byRid.set(m.rid, m);
   const seen = new Set(), now = netNow();
   for (const e of list) {
-    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work, stance] = e, type = MOB_KINDS[kind];
+    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work, stance, baby, love] = e, type = MOB_KINDS[kind];
     if (!type) continue;
     seen.add(rid);
     let mob = byRid.get(rid);
@@ -412,6 +412,7 @@ Mobs.prototype.applyRemote = function (list) {
     mob.look = +look || 0;
     if (type === 'villager' && TOWN_ERAS[era]) this.wear(mob, TOWN_ERAS[era][0], JOB_KEYS[job]);
     mob.work = work; mob.stance = stance | 0;
+    if (!!baby !== mob.baby > 0) this.herd.baby(mob, baby ? 1 : 0); mob.love = love ? 1 : 0;
   }
   for (const m of this.list.slice()) if (m.rid === undefined || !seen.has(m.rid)) this.remove(m);
 };
@@ -546,7 +547,7 @@ class Net {
           if (eyes.length && (g.monsters.list.length || this.sentMz)) { this.sentMz = g.monsters.list.length > 0; this.out.push({ t: 'mz', l: g.monsters.pack(eyes) }); }
           if (eyes.length && g.mobs.enabled) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
-            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0]) });
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0, m.baby > 0 ? 1 : 0, m.love > 0 ? 1 : 0]) });
           }
         }
       }
@@ -664,6 +665,7 @@ class Net {
       case 'sv': if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.survival.blast(ev.x, ev.y, ev.z, ev.r); break;   // una explosión (survival.js)
       case 'mu': { const a = this.avatars.get(ev.from); if (a) a.deadT = performance.now() + 4000; } if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
+      case 'fd': g.herd.remote(ev); break;   // dar de comer a un animal (farm.js)
       case 'tq': case 'tr': g.trade.remote(ev); break;   // comercio y encargos (trade.js)
       case 'mz': case 'mh': case 'mg': case 'mn': g.monsters.remote(ev); break;   // monstruos (monsters.js)
       case 'carts': if (this.isClient) g.carts.applyRemote(ev.l); break;   // dónde van las vagonetas (carts.js)

@@ -31,12 +31,12 @@ const FOODS = [
   [/^Cochinillo asado/, 14], [/^Plato con (carne|filete|pollo|pescado|salchichas)/, 10], [/^Plato con /, 8], [/^Plato de (fruta|verdura)/, 6],
   [/^Tabla de (quesos|embutidos)/, 7], [/^Bandeja de pan/, 8], [/^Cuenco de estofado/, 10], [/^Cuenco de sopa/, 6], [/^Cuenco de gachas/, 5],
   [/^(Hogaza|Barra) de pan/, 6], [/^Rueda de queso/, 8], [/^Tarta de frutas/, 8], [/^Empanada/, 8], [/^Pastel de carne/, 10], [/^Cesto de panes/, 8], [/^Cesto de manzanas/, 6],
-  [/^Montón de manzanas/, 5], [/^Montón de zanahorias/, 4], [/^Racimo de uvas/, 3], [/^Sandía$/, 4], [/^Jamón colgado/, 10], [/^(Ristra de salchichas|Chorizos colgados)/, 8],
+  [/^Zanahoria$/, 2], [/^Patata asada$/, 5], [/^Montón de manzanas/, 5], [/^Montón de zanahorias/, 4], [/^Racimo de uvas/, 3], [/^Sandía$/, 4], [/^Jamón colgado/, 10], [/^(Ristra de salchichas|Chorizos colgados)/, 8],
   [/^Barra con jamones/, 14], [/^Paleta curada/, 10], [/^Mesa con comida/, 14], [/^Caja de verduras/, 6], [/^Bloque de miel/, 4], [/^Arbusto de bayas/, 2],
   [/^(Pescado seco|Conejo) colgado/, 6], [/^Queso en red/, 6], [/^(Jarra (de|y)|Copa de|Botella de|Cuerno para beber)/, 1],
 ];
 // Parece comida, pero está crudo: si se intenta comer, se avisa. Se coloca como siempre. (La carne y el trigo lo dicen por su cuenta: MAT_USES.)
-const RAW_FOOD = /^(Calabaza$|Calabaza pequeña|Saco de (harina|grano|patatas)|Cest[ao] de (pescado|huevos)|Ristra de (ajos|cebollas|pimientos)|Barra con ristras|Champiñón )/;
+const RAW_FOOD = /^(Patata$|Huevo$|Calabaza$|Calabaza pequeña|Saco de (harina|grano|patatas)|Cest[ao] de (pescado|huevos)|Ristra de (ajos|cebollas|pimientos)|Barra con ristras|Champiñón )/;
 const rawFood = (id) => (SURV12.meat === id ? '' : BLOCKS[id].name === 'Trigo' ? MAT_USES.trigo : RAW_FOOD.test(BLOCKS[id].name || '') ? 'Está sin cocinar: no se come' : '');
 const foodCache = new Map();
 function foodOf(id) {

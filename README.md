@@ -147,6 +147,7 @@ js/jobs.js        oficios: el cartel, soldados, granjeros, tenderos, herreros y 
 js/leisure.js     camas, bancos, charlas y saludos de los aldeanos
 js/survival.js    modo survival: vida, hambre, aire, daños, comer, morir y reaparecer
 js/inventory.js   survival: inventario, lo que suelta cada bloque, lo que gasta colocar y los cofres
+js/farm.js        huertos (labrar, sembrar, crecer, cosechar) y cría de animales
 js/monsters.js    survival: monstruos (dónde salen, cómo atacan, su figura) y la defensa de los pueblos
 js/trade.js       survival: comprar y vender a los aldeanos, y los encargos del tablón
 js/survival-guide.js  survival: para qué sirve cada cosa, avisos de hambre y la guía del inventario

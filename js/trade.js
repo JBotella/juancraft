@@ -12,19 +12,19 @@
 
 // buys: lo que te compran, [material de CRAFT_MATS o nombre, cuántos de una vez]. sells: [nombre, cuántos]. pick: cuántas de sells cada día.
 const SHOPS = {
-  granjero: { purse: 40, pick: 7, buys: [['trigo', 10], ['planta', 20], ['Montón de manzanas', 3]],
-    sells: [['Hogaza de pan', 2], ['Montón de zanahorias', 3], ['Rueda de queso', 1], ['Trigo', 8], ['Brote', 2], ['Brote de abedul', 2], ['Huevo de vaca', 1], ['Huevo de oveja', 1], ['Huevo de gallina', 1], ['Huevo de cerdo', 1], ['Calabaza', 2], ['Sandía', 2], ['Girasol', 3]] },
+  granjero: { purse: 50, pick: 9, buys: [['trigo', 10], ['zanahoria', 10], ['patata', 10], ['calabaza', 4], ['planta', 20], ['Montón de manzanas', 3]],
+    sells: [['Semillas de trigo', 8], ['Semillas de calabaza', 3], ['Semillas de sandía', 3], ['Zanahoria', 4], ['Patata', 4], ['Azada de piedra', 1], ['Hogaza de pan', 2], ['Rueda de queso', 1], ['Huevo', 4], ['Trigo', 8], ['Brote', 2], ['Brote de abedul', 2], ['Huevo de vaca', 1], ['Huevo de oveja', 1], ['Huevo de gallina', 1], ['Huevo de cerdo', 1], ['Calabaza', 2], ['Sandía', 2], ['Girasol', 3]] },
   tendero: { purse: 60, pick: 9, buys: [['tronco', 5], ['madera', 20], ['piedra', 20], ['lana', 4], ['cuero', 4], ['arcilla', 10], ['cristal', 10]],
     sells: [['Tablones de madera', 16], ['Ladrillos', 8], ['Cristal', 8], ['Lana blanca', 4], ['Lana roja', 4], ['Antorcha', 8], ['Carbón', 4], ['Cuero', 3], ['Hilo', 3], ['Tela', 3], ['Cofre', 1], ['Palo', 16], ['Arcilla', 8], ['Farol', 1], ['Maceta', 2], ['Telar', 1]] },
   herrero: { purse: 80, pick: 9, fixes: true, buys: [['carbon', 10], ['mineralHierro', 4], ['hierro', 5], ['cobre', 5], ['oro', 3], ['diamante', 1]],
-    sells: [['Pico de hierro', 1], ['Hacha de hierro', 1], ['Pala de hierro', 1], ['Pico de piedra', 1], ['Espada de hierro', 1], ['Espada larga', 1], ['Hacha de guerra', 1], ['Armadura de cuero', 1], ['Armadura de hierro', 1], ['Lingote de hierro', 4], ['Arco', 1], ['Ballesta', 1], ['Pico de diamante', 1]] },
-  tabernero: { purse: 50, pick: 6, buys: [['carne', 5], ['Hogaza de pan', 3], ['trigo', 10], ['Montón de manzanas', 3]],
+    sells: [['Pico de hierro', 1], ['Hacha de hierro', 1], ['Pala de hierro', 1], ['Azada de hierro', 1], ['Cubo vacío', 1], ['Pico de piedra', 1], ['Espada de hierro', 1], ['Espada larga', 1], ['Hacha de guerra', 1], ['Armadura de cuero', 1], ['Armadura de hierro', 1], ['Lingote de hierro', 4], ['Arco', 1], ['Ballesta', 1], ['Pico de diamante', 1]] },
+  tabernero: { purse: 50, pick: 6, buys: [['carne', 5], ['leche', 2], ['huevo', 6], ['Hogaza de pan', 3], ['trigo', 10], ['Montón de manzanas', 3]],
     sells: [['Plato con filete', 1], ['Plato con carne asada', 1], ['Cochinillo asado', 1], ['Cuenco de estofado', 1], ['Empanada', 1], ['Jarra de cerveza', 2], ['Hogaza de pan', 3], ['Rueda de queso', 1], ['Tarta de frutas', 1]] },
   soldado: { purse: 60, pick: 0, bounty: 2, buys: [['Hueso', 4], ['Hilo', 4], ['Tela', 4]], sells: [] },
 };
 // Los encargos: traer algo (como en buys) o acabar con monstruos. pay: monedas por cada monstruo.
 const QUESTS = {
-  bring: [['trigo', 20], ['madera', 40], ['piedra', 60], ['carne', 8], ['lana', 8], ['hierro', 8], ['carbon', 15], ['ladrillo', 16], ['cristal', 16], ['cuero', 6], ['Hogaza de pan', 6], ['Antorcha', 16]],
+  bring: [['trigo', 20], ['madera', 40], ['piedra', 60], ['carne', 8], ['lana', 8], ['hierro', 8], ['carbon', 15], ['ladrillo', 16], ['cristal', 16], ['cuero', 6], ['zanahoria', 16], ['patata', 16], ['calabaza', 5], ['huevo', 8], ['Hogaza de pan', 6], ['Antorcha', 16]],
   kill: [['zombi', 5, 4], ['esqueleto', 4, 5], ['arana', 4, 4], ['bandido', 3, 8]],
 };
 const TRADE = { buy: 2, sell: 4, prize: 1.7, stock: 3 };   // (worth por moneda; cuánto mejor pagan los encargos; tandas de cada cosa al día)
@@ -41,6 +41,7 @@ class Trade {
     const m = Craft.matOf.get(id);
     if (m) return CRAFT_MATS[m].worth;
     if (id === SURV12.bone) return 3;
+    if (/^Huevo de (vaca|cerdo|oveja|gallina)$/.test(BLOCKS[id].name)) return 16;   // (no se fabrican)
     const P = Craft.price(id);
     return P ? Object.entries(P.cost).reduce((a, [k, n]) => a + n * CRAFT_MATS[k].worth, 0) / P.n : 1;
   }

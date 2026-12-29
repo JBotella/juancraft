@@ -95,10 +95,11 @@ class Bag {
     this.g.mouse[0] = false;
     return true;
   }
-  // Un bloque roto con la herramienta de la mano, si era la suya.
-  wear(id) {
-    const s = this.hand();
-    if (!s || BLOCKS[s.id].tool.kind !== TOOLS.kindFor(id)) return;
+  // Un bloque roto con la herramienta de la mano, si era la suya. (used: la azada, al labrar.)
+  wear(id) { const s = this.hand(); if (s && BLOCKS[s.id].tool.kind === TOOLS.kindFor(id)) this.used(); }
+  used() {
+    const s = this.on && this.hand();
+    if (!s) return;
     s.w = (s.w || 0) + 1;
     const left = TOOLS.left(s), name = BLOCKS[s.id].name;
     if (left <= 0) { this.slots[this.g.slot] = null; Sound.block('break', 'wood'); this.say('Se te ha roto: ' + name); }
@@ -126,7 +127,7 @@ class Bag {
   earn(n) { this.coins = Math.max(0, (this.coins || 0) + n); if (this.open) this.refresh(); }
 
   // Lo que cuesta dejarla como nueva: uno de su material si está a medias; si no, dos. (Las armaduras, hasta cinco.)
-  repairCost(s) { const f = s.w / TOOLS.life(s.id), k = BLOCKS[s.id].tool.kind; return [TOOLS.mat(s.id), k === 'armadura' ? Math.ceil(f * 5) : f > 0.5 && k !== 'pala' ? 2 : 1]; }
+  repairCost(s) { const f = s.w / TOOLS.life(s.id), k = BLOCKS[s.id].tool.kind; return [TOOLS.mat(s.id), k === 'armadura' ? Math.ceil(f * 5) : f > 0.5 && k !== 'pala' && k !== 'azada' ? 2 : 1]; }
   repair(i) {
     const s = i < 0 ? this.armor : this.slots[i];
     if (!s || !s.w) return false;
@@ -144,10 +145,12 @@ class Bag {
     const d = BLOCKS[id];
     if (!d || id === B.AIR || d.liquid || id === B.FIRE || id === B.TNT_LIT || id === B.BEDROCK) return [];
     if (Bag.parts().has(id)) return [];
+    if (BLOCKS[id].farm) return Farm.drops(id, sure);
     if (id === B.GRASS) return [[B.DIRT, 1]];
     if (id === B.COAL_ORE) return [[SURV12.coal, 2]];
     if (id === SURV12.diamondOre) return [[SURV12.diamond, 1]];
     const out = [[itemOf(id), 1]];
+    if (!sure && d.plant) out.push(...Farm.grass(id));
     if (!sure && /^Hojas/.test(d.name)) { if (Bag.apples(id) && Math.random() < 0.06) out.push([Bag.named('Montón de manzanas'), 1]); const s = Bag.sapling(id); if (s && Math.random() < 0.08) out.push([s, 1]); }
     return out;
   }
@@ -216,6 +219,7 @@ class Bag {
     if (g.targetMob) { const m = g.targetMob; if (g.player.sneaking) { g.mobs.hit(m, g.lastDir); g.swingT = 1; } else fn(); this.strike(m); return undefined; }
     const h = g.target;
     if (!h) return fn();
+    if (BLOCKS[h.id].farm) { g.farm.pull(h); return undefined; }
     const key = g.cellKey(h.x, h.y, h.z), old = w.get(h.x, h.y, h.z);
     if (isChest(old) && this.chestAt(key).some(Boolean)) { g.toast('Vacía antes el cofre'); return undefined; }
     const main = BLOCKS[old].ghost ? siegeMainOf(w.getFn, h.x, h.y, h.z) : null, give = Bag.drops(main ? w.get(...main) : old);
@@ -295,6 +299,7 @@ class Bag {
   // ---------- Animales ----------
   // Esquilar: lana, cada pocos minutos.
   shear(m) {
+    if (m.baby > 0) { this.g.toast('Es un cordero: aún no tiene lana'); return; }
     const k = m.rid === undefined ? m.uid : m.rid, now = this.g.ticker.time;
     if (this.shorn.get(k) > now) { this.g.toast('Aún no le ha crecido la lana'); return; }
     const wool = Bag.named('Lana blanca'), n = 2 + Math.floor(Math.random() * 2);
@@ -307,11 +312,11 @@ class Bag {
     if (!need || !g.mobs.list.includes(m)) return;
     m.blows = (m.blows || 0) + (BLOCKS[g.hotbar[g.slot]].weapon ? 3 : BLOCKS[g.hotbar[g.slot]].tool ? 2 : 1);
     if (m.blows < need) return;
-    const give = [[SURV12.meat, BAG.meat[m.type]]];
-    if (m.type === 'sheep') give.push([Bag.named('Lana blanca'), 1]);
-    if (m.type === 'cow') give.push([SURV12.hide, 1 + Math.floor(Math.random() * 2)]); else if (m.type === 'pig' || m.type === 'sheep') give.push([SURV12.hide, 1]);
+    const small = m.baby > 0, give = small ? [] : [[SURV12.meat, BAG.meat[m.type]]];   // (las crías no dan nada)
+    if (small) g.toast('Era una cría: no da nada'); else if (m.type === 'sheep') give.push([Bag.named('Lana blanca'), 1]);
+    if (small) { /* nada */ } else if (m.type === 'cow') give.push([SURV12.hide, 1 + Math.floor(Math.random() * 2)]); else if (m.type === 'pig' || m.type === 'sheep') give.push([SURV12.hide, 1]);
     for (const [id, n] of give) this.add(id, n);
-    g.toast(give.map(([id, n]) => '+' + n + ' ' + BLOCKS[id].name).join('  ·  '));
+    if (!small) g.toast(give.map(([id, n]) => '+' + n + ' ' + BLOCKS[id].name).join('  ·  '));
     if (g.net.isClient) g.net.queue({ t: 'kill', i: m.rid }); else g.mobs.remove(m);
     g.targetMob = null;
   }
@@ -323,6 +328,7 @@ class Bag {
     for (const [i, id] of cells) {
       const old = w.data[i];
       if (old === id) continue;
+      if (BLOCKS[id].farm && BLOCKS[id].farm.stage) { this.say('Los cultivos hay que sembrarlos y esperar a que crezcan'); return null; }
       if (itemOf(old) === itemOf(id) && !BLOCKS[id].liquid) continue;
       if (isChest(old) && this.chestAt(i).some(Boolean)) { this.say('Hay un cofre con cosas: vacíalo antes'); return null; }
       if (TOOLS.ores.get(old) > pick) { this.say('Hay ' + BLOCKS[old].name.toLowerCase() + ': lleva un pico de ' + TOOLS.mats[TOOLS.ores.get(old)] + ' o mejor'); return null; }

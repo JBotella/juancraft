@@ -12,11 +12,13 @@ const MAT_USES = {
   cristal: 'Para ventanas, lámparas e invernaderos, en el horno.', carbon: 'Para antorchas, y para el horno: ladrillos, cristal y lingotes.', mineralHierro: 'En el horno, con 1 de carbón, da 2 lingotes de hierro.', mineralOro: 'En el horno, con 1 de carbón, da 2 lingotes de oro.',
   mineralCobre: 'En el horno, con 1 de carbón, da 2 lingotes de cobre.', cobre: 'Para lo de cobre, bronce y zinc, en el yunque.', diamante: 'Para las herramientas que más duran, en el yunque.',
   cuero: 'Con 6 haces una armadura de cuero en el telar.',
-  hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Con 2 haces trigo en la mesa de trabajo; también sirve para pinturas y setos.',
+  hierro: 'Para lo de metal, en el yunque. El yunque se hace en la mesa de trabajo con 8.', oro: 'Para lo dorado, en el yunque.', lana: 'Para camas, alfombras, cortinas y banderas, en el telar.', planta: 'Para lana en el telar, pinturas y setos.',
   manzana: 'Con unas y un tablón haces un cesto de manzanas en la mesa de trabajo.',
-  trigo: 'No se come así: en el horno, con 2 haces pan.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
+  zanahoria: 'Se siembra en tierra labrada, se come, y a los cerdos les encanta.', patata: 'Se siembra en tierra labrada. Cruda no se come: ásala en el horno. También les gusta a los cerdos.',
+  calabaza: 'Con una haces 4 semillas en la mesa de trabajo.', sandia: 'Se come, o con una haces 4 semillas en la mesa de trabajo.', leche: 'Para hacer queso en el horno: el cubo se recupera.', huevo: 'Para tartas y platos con huevos, en el horno.',
+  trigo: 'No se come así: en el horno, con 2 haces pan. Vacas y ovejas te siguen si lo llevas, y crían si se lo das.', carne: 'Está cruda, no se come así: cocínala en un horno, en la pestaña Comida.', palo: 'Para antorchas, a mano, y para el telar.',
 };
-const GET_FROM = [[/^Montón de manzanas$/, 'De los robles y robles oscuros: a veces, al caer o al romper sus hojas.'], [/^Brote/, 'Talando su árbol (1 o 2 al caer) y, a veces, rompiendo sus hojas. El granjero también vende algunos.'], [/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Cuero$/, 'Golpeando vacas, cerdos u ovejas.'], [/^Hueso$/, 'De los esqueletos. Un soldado te lo cambia por monedas.'], [/^Hilo$/, 'De las arañas, o de lana en el telar.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
+const GET_FROM = [[/^Semillas de trigo$/, 'Rompiendo hierba alta. También las vende el granjero.'], [/^(Zanahoria|Patata)$/, 'De un huerto. La primera, rompiendo hierba alta o del granjero.'], [/^Trigo$/, 'Sembrando sus semillas en tierra labrada.'], [/^(Calabaza|Sandía)$/, 'Sembrando sus semillas: sale al lado de la mata. También las hay por el campo.'], [/^Huevo$/, 'Lo ponen en el suelo las gallinas a las que has dado de comer.'], [/^Cubo de leche$/, 'Clic derecho en una vaca con un cubo vacío.'], [/^Huevo de (vaca|cerdo|oveja|gallina)$/, 'Lo vende el granjero.'], [/^Montón de manzanas$/, 'De los robles y robles oscuros: a veces, al caer o al romper sus hojas.'], [/^Brote/, 'Talando su árbol (1 o 2 al caer) y, a veces, rompiendo sus hojas. El granjero también vende algunos.'], [/^Tronco/, 'Talando árboles.'], [/^Piedra$/, 'Cavando.'], [/^Tierra$/, 'Cavando (la hierba da tierra).'], [/^Mena de carbón/, 'Bajo tierra, con cualquier pico.'], [/^Mena de (cobre|hierro)/, 'Bajo tierra, con un pico de piedra o mejor.'], [/^Mena de oro/, 'Muy hondo, con un pico de hierro o de diamante.'], [/^(Mena de d|D)iamante/, 'En lo más hondo, con un pico de hierro o de diamante.'], [/^Cuero$/, 'Golpeando vacas, cerdos u ovejas.'], [/^Hueso$/, 'De los esqueletos. Un soldado te lo cambia por monedas.'], [/^Hilo$/, 'De las arañas, o de lana en el telar.'], [/^Carne cruda$/, 'Golpeando vacas, cerdos, ovejas, gallinas o peces.']];
 
 // La guía: [clave, qué, cómo, qué hay que llevar para darlo por hecho (o null: lo dice otra parte)].
 const GUIDE_STEPS = [
@@ -34,6 +36,8 @@ const GUIDE_STEPS = [
   ['lana', 'Consigue lana', 'Clic derecho en una oveja. O 4 plantas en el telar.', /^Lana /],
   ['telar', 'Haz un telar', 'En la mesa de trabajo: 6 tablones y 4 palos.', /^Telar$/],
   ['cama', 'Haz una cama y duerme', 'En el telar, con lana. Haz clic derecho en ella: reaparecerás ahí si mueres.', null],
+  ['huerto', 'Planta un huerto', 'Las semillas salen al romper hierba alta. Haz una azada (2 tablones y 2 palos), clic derecho en tierra o hierba, y otra vez con las semillas. Con agua a 4 bloques crece el doble de rápido.', null],
+  ['criar', 'Cría animales', 'Dale trigo a dos vacas u ovejas (zanahorias o patatas a los cerdos, semillas a las gallinas), con clic derecho: tendrán una cría.', null],
   ['cofre', 'Haz un cofre', 'En la mesa de trabajo, con 8 tablones. Clic derecho para guardar cosas.', /^Cofre$/],
   ['hierro', 'Consigue hierro', 'Busca menas de hierro bajo tierra, sácalas con un pico de piedra y fúndelas en el horno con carbón: cada una da 2 lingotes.', /^Lingote de hierro$/],
   ['yunque', 'Haz un yunque', 'En la mesa de trabajo: 8 lingotes de hierro y 2 piedras. Hace todo lo de metal.', /^Yunque$/],
@@ -58,6 +62,8 @@ const Guide = {
     else if (RAW_FOOD.test(BLOCKS[id].name)) { L.push('Está sin cocinar: no se come.'); hint = 'Sin cocinar: no se come'; }
     if (id === B.SAPLING || BLOCKS[id].sapling) { L.push('Plántalo en hierba o tierra, a cielo abierto y con sitio para el tronco: se hace un árbol.'); hint = 'Clic derecho en hierba o tierra: plantar un árbol'; }
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
+    { const k = Farm.kindOf(id); if (k) { L.push('Clic derecho en tierra labrada: sembrar. Madura en unos 15 minutos con agua a 4 bloques, y el doble en seco. Clic derecho en lo maduro: cosechar y volver a sembrar.' + (CROPS[k].fruit ? ' El fruto sale al lado y la mata sigue dando.' : '')); if (!f) hint = 'Clic derecho en tierra labrada: sembrar'; } }
+    if (id === SURV12.bucket) { L.push('Clic derecho en una vaca: ordeñarla.'); hint = 'Clic derecho en una vaca: leche'; }
     if (id === SURV12.board) { L.push('Colócalo en un pueblo y haz clic derecho en él: cada día, un encargo bien pagado.'); hint = 'Colócalo y clic derecho en él: el encargo de hoy'; }
     if (/^Cartel de oficio$/.test(BLOCKS[id].name)) L.push('Con un oficio, los aldeanos te compran y te venden: clic derecho en uno mientras trabaja.');
     if (isChest(id)) { L.push('Colócalo y haz clic derecho en él: guarda 27 montones.'); hint = 'Colócalo y clic derecho en él: guardar cosas'; }
@@ -65,6 +71,9 @@ const Guide = {
     if (T && T.kind === 'armadura') {
       hint = 'Clic derecho: ponértela (quita el ' + Math.round(T.cut * 100) + ' % de los golpes)';
       L.push('Póntela con clic derecho, o Mayús + clic en el inventario. Quita el ' + Math.round(T.cut * 100) + ' % del daño de monstruos y explosiones. Aguanta ' + T.uses + ' golpes y se repara en un yunque.');
+    } else if (T && T.kind === 'azada') {
+      hint = 'Clic derecho en tierra o hierba: labrarla para sembrar';
+      L.push('Labra la tierra con clic derecho, para sembrar. Aguanta ' + TOOLS.uses[T.tier] + ' bloques; gastada, se repara en un yunque.');
     } else if (T) {
       hint = 'En la mano, rompe antes ' + TOOLS.what[T.kind];
       L.push('Herramienta: ' + hint.charAt(0).toLowerCase() + hint.slice(1) + '. Aguanta ' + TOOLS.uses[T.tier] + ' bloques; gastada, se repara en un yunque.');
