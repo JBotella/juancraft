@@ -158,7 +158,8 @@ const Craft = {
 
   food(id, name) {
     const f = foodOf(id);
-    if (/carne|filete|pollo|salchicha|pescado|jamón|jamones|chorizo|conejo|cochinillo|embutido|estofado|huevos/i.test(name)) return { st: 'horno', n: 1, cost: { carne: Math.max(1, Math.ceil(f / 6)) } };
+    if (name === 'Mesa con comida') return { st: 'mesa', n: 1, cost: { madera: 1, carne: 1, trigo: 1, planta: 2 } };
+    if (/carne|filete|pollo|salchicha|pescado|jamón|jamones|paleta|chorizo|conejo|cochinillo|embutido|estofado|huevos/i.test(name)) return { st: 'horno', n: 1, cost: { carne: Math.max(1, Math.ceil(f / 6)) } };
     if (/pan\b|panes|hogaza|empanada|tarta|gachas|harina|grano|queso/i.test(name)) return { st: 'horno', n: 1, cost: { trigo: Math.max(1, Math.ceil(f / 4)) } };
     if (/cerveza|vino|aguardiente|copas|beber/i.test(name)) return { st: 'mesa', n: 1, cost: { planta: 2 } };
     if (/^Plato (vacío|de barro|de estaño)|^Olla/.test(name)) return { st: 'horno', n: 4, cost: { arcilla: 1 } };

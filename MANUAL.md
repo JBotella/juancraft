@@ -1386,7 +1386,8 @@ tienes: *Cargar mundo* → **Copia en survival**. Crea otra partida igual; la tu
 - **Hambre:** baja sola, más al andar y mucho más al correr. Con 7 muslos o más te curas poco a poco. Con 3 o menos no puedes correr. A cero, pierdes vida.
 - **Comer:** con comida en la mano, **mantén el clic derecho**. También puedes comerte la que ya esté puesta, apuntando a ella con otra cosa en la mano
   (los platos quedan vacíos). Agachado y clic derecho, la comida se coloca como un bloque. Lo que más llena: el cochinillo, el estofado, el pastel de
-  carne, el jamón y los platos con carne. No se comen las cosas crudas ni los sacos.
+  carne, el jamón y los platos con carne. También valen las bayas, y la miel en la mano. Lo que está sin cocinar (carne cruda,
+  sacos, ristras de ajos o cebollas, cestas de pescado...) no se come, y te lo dice.
 - **Morir:** reapareces en la última cama en la que hayas hecho clic o, si ya no está, en el punto de aparición del mundo. No pierdes nada, salvo
   en *Difícil*.
 - **No se puede** volar, viajar por el mapa, volver al punto de aparición con R ni fijarlo con Intro.
@@ -1399,7 +1400,7 @@ tienes: *Cargar mundo* → **Copia en survival**. Crea otra partida igual; la tu
 En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, con un cofre de materiales básicos al lado.
 
 - **Recoger:** lo que rompes va al inventario: 36 huecos (los 9 de la barra y 27 más) de hasta 99. Casi todo se suelta a sí mismo, así que lo que
-  construyes lo recuperas. La hierba da tierra; la mena de carbón, carbón, y la de diamante, un diamante. De las hojas a veces caen manzanas. Con el inventario lleno, no se rompe.
+  construyes lo recuperas. La hierba da tierra; la mena de carbón, carbón, y la de diamante, un diamante. De las hojas a veces caen manzanas o un brote de su árbol. Con el inventario lleno, no se rompe.
 - **Inventario** (B o E): clic en un montón y clic en otro hueco para moverlo; con clic derecho en el hueco, la mitad; Mayús + clic lo pasa a la barra o lo
   saca de ella. El botón central coge lo que miras, si lo llevas.
 - **Fabricar:** no hay recetas que aprender. Cada taller enseña lo que sabe hacer, con su precio en materiales. Lo que no puedes pagar sale oscuro.
@@ -2581,6 +2582,9 @@ barre el aire y el golpe es más fuerte cuanto más tronco y más deprisa llega.
 No cae nada si el tronco es parte de una construcción (toca tablones, piedra, cristal...) ni si sigue sujeto por otro
 lado (árboles de tronco doble). Se deshace con Deshacer (Ctrl+Z, dos veces: la caída y el tronco tumbado). Se quita en
 *Opciones → Reglas del mundo → Los árboles caen al talarlos*.
+
+En **survival**, al caer te da 1 o 2 brotes de ese árbol y, a veces, manzanas. Para plantarlos: clic derecho en hierba o tierra, a cielo abierto
+(ver *Brotes de cada árbol*). También se hacen en la mesa de trabajo, con una hoja o una planta.
 
 ### Mods: modos de decoración (menú de pausa → *Mods...*, o tecla F10)
 

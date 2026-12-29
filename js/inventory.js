@@ -148,8 +148,24 @@ class Bag {
     if (id === B.COAL_ORE) return [[SURV12.coal, 2]];
     if (id === SURV12.diamondOre) return [[SURV12.diamond, 1]];
     const out = [[itemOf(id), 1]];
-    if (!sure && /^Hojas/.test(d.name)) { if (Math.random() < 0.06) out.push([Bag.named('Montón de manzanas'), 1]); }
+    if (!sure && /^Hojas/.test(d.name)) { if (Math.random() < 0.06) out.push([Bag.named('Montón de manzanas'), 1]); const s = Bag.sapling(id); if (s && Math.random() < 0.08) out.push([s, 1]); }
     return out;
+  }
+  // El brote del árbol de unas hojas (0: ninguno, como los setos).
+  static sapling(id) {
+    if (!Bag.sprouts) { Bag.sprouts = new Map([[B.LEAVES, B.SAPLING]]); for (const k in SAPLINGS10) if (WOOD[k]) Bag.sprouts.set(WOOD[k].leaves, SAPLINGS10[k]); }
+    return Bag.sprouts.get(id) || 0;
+  }
+  // Ha caído entero un árbol que has talado (treefall.js), con esas hojas: 1 o 2 brotes suyos y, a veces, manzanas.
+  felled(leaves) {
+    if (!this.on || leaves.length < 8) return;
+    const n = new Map(), got = [];
+    for (const [, , , id] of leaves) { const s = Bag.sapling(id); if (s) n.set(s, (n.get(s) || 0) + 1); }
+    if (!n.size) return;
+    const give = [[[...n].sort((a, b) => b[1] - a[1])[0][0], 1 + (Math.random() < 0.5 ? 1 : 0)]];
+    if (Math.random() < 0.3) give.push([Bag.named('Montón de manzanas'), 1]);
+    for (const [id, k] of give) { const left = this.add(id, k); if (left < k) got.push('+' + (k - left) + ' ' + BLOCKS[id].name); }
+    this.g.toast(got.length ? got.join('  ·  ') : 'El árbol ha soltado brotes, pero no te caben');
   }
   static named(n) { const c = Bag.names || (Bag.names = new Map()); if (!c.has(n)) c.set(n, BLOCKS.findIndex((d) => d && d.name === n)); return c.get(n) < 0 ? -1 : itemOf(c.get(n)); }
 

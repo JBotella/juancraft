@@ -119,7 +119,7 @@ class TreeFall {
     let top = 1;
     for (const [, b] of logs) top = Math.max(top, b - y + 1);
     const axis = new THREE.Vector3(fz, 0, -fx);
-    this.list.push({ group, geo, mat, axis, px, py, pz, fx, fz, logs, leaves: bare ? [] : leaves, th: 0.04, om: 0, L: top, x, y, z });
+    this.list.push({ group, geo, mat, axis, px, py, pz, fx, fz, logs, leaves: bare ? [] : leaves, crop: leaves, th: 0.04, om: 0, L: top, x, y, z });
     // Cruje antes de irse abajo: más rato y más grave cuanto mayor es el árbol.
     const [far, pan] = g.debris.ear(px, py + 2, pz);
     Sound.giveWay('wood', logs.length * 3, far, pan);
@@ -198,6 +198,7 @@ class TreeFall {
     for (const [a, b, c, id] of f.logs) { const [qx, qy, qz] = this.where(f, a, b, c, f.th); D.knock(qx, qy, qz, id, 1, Math.min(22, 3 + f.om * (b - f.y + 1))); }
     for (let i = 0; i < f.leaves.length; i += 4) { const [a, b, c, id] = f.leaves[i], [qx, qy, qz] = this.where(f, a, b, c, f.th); D.knock(qx, qy, qz, id, 0.8, Math.min(16, f.om * (b - f.y + 1))); }
     { const P = g.player.pos, far = Math.hypot(f.px - P.x, f.py - P.y, f.pz - P.z); g.shake(Math.min(0.12, f.logs.length * 0.006) * Math.max(0, 1 - far / 30), 0.4); }
+    g.bag.felled(f.crop);   // (en survival, brotes: inventory.js)
     this.landed = (this.landed || 0) + 1;
   }
 }

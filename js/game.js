@@ -3862,6 +3862,7 @@ class Game {
     if (pdef.canStay && !pdef.canStay(w.getFn, x, y, z, place)) return;
     this.setBlock(x, y, z, place);
     if (pdef.shapeCarrier && this.pickShape && this.pickShape.id === place) this.setShapes([this.cellKey(x, y, z), this.pickShape.code]);
+    if (this.survival.on && (place === B.SAPLING || pdef.sapling)) Guide.mark('arbol', this.bag);
     // Crecimiento instantáneo (Opciones): el brote recién plantado se hace árbol en el acto, si cabe y le da el cielo.
     if (CONFIG.physics.treeInstant && (place === B.SAPLING || pdef.sapling) && !this.net.isClient) this.trySapling(x, y, z, place, true);
     // Simetría: el mismo bloque reflejado, orientado como si se hubiera puesto mirando en espejo.

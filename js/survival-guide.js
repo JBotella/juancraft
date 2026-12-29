@@ -27,6 +27,7 @@ const GUIDE_STEPS = [
   ['horno', 'Haz un horno de leña', 'En la mesa de trabajo, con 8 piedras. Sirve para cocinar y para fundir.', /^Horno de leña$/],
   ['pico2', 'Haz un pico de piedra', 'En la mesa de trabajo, con 3 piedras y 2 palos. Va más rápido y saca cobre y hierro.', /^Pico de (piedra|hierro|diamante)$/],
   ['comer', 'Come algo', 'La carne cruda se cocina en el horno (pestaña Comida). También valen el pan y las manzanas de las hojas. Ponlo en la barra y mantén el clic derecho.', null],
+  ['arbol', 'Planta un árbol', 'Al caer un árbol te da 1 o 2 brotes; las hojas, a veces, también. Clic derecho con uno en hierba o tierra, a cielo abierto.', null],
   ['luz', 'Haz antorchas', 'A mano, con 4 palos y 1 de carbón. El carbón sale de su mena o de quemar un tronco en el horno.', /^Antorcha$/],
   ['cantero', 'Haz un banco de cantero', 'En la mesa de trabajo: 4 tablones y 4 piedras. Hace todo lo de piedra y ladrillo.', /^Banco de cantero$/],
   ['lana', 'Consigue lana', 'Clic derecho en una oveja. O 4 plantas en el telar.', /^Lana /],
@@ -53,6 +54,8 @@ const Guide = {
     const L = [], P = Craft.price(id), st = Craft.stationOf(id), m = Craft.matOf.get(id), f = foodOf(id);
     let hint = '';
     if (f) { L.push('Se come: mantén pulsado el clic derecho. Llena ' + this.muslos(id) + '. Agachado, se coloca.'); hint = 'Mantén clic derecho: comer (llena ' + this.muslos(id) + ')'; }
+    else if (RAW_FOOD.test(BLOCKS[id].name)) { L.push('Está sin cocinar: no se come.'); hint = 'Sin cocinar: no se come'; }
+    if (id === B.SAPLING || BLOCKS[id].sapling) { L.push('Plántalo en hierba o tierra, a cielo abierto y con sitio para el tronco: se hace un árbol. Lo sueltan los árboles al caer y, a veces, sus hojas.'); hint = 'Clic derecho en hierba o tierra: plantar un árbol'; }
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
     if (id === SURV12.board) { L.push('Colócalo en un pueblo y haz clic derecho en él: cada día, un encargo bien pagado.'); hint = 'Colócalo y clic derecho en él: el encargo de hoy'; }
     if (/^Cartel de oficio$/.test(BLOCKS[id].name)) L.push('Con un oficio, los aldeanos te compran y te venden: clic derecho en uno mientras trabaja.');

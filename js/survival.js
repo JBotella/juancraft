@@ -32,8 +32,12 @@ const FOODS = [
   [/^Tabla de (quesos|embutidos)/, 7], [/^Bandeja de pan/, 8], [/^Cuenco de estofado/, 10], [/^Cuenco de sopa/, 6], [/^Cuenco de gachas/, 5],
   [/^(Hogaza|Barra) de pan/, 6], [/^Rueda de queso/, 8], [/^Tarta de frutas/, 8], [/^Empanada/, 8], [/^Pastel de carne/, 10], [/^Cesto de panes/, 8], [/^Cesto de manzanas/, 6],
   [/^Montón de manzanas/, 5], [/^Montón de zanahorias/, 4], [/^Racimo de uvas/, 3], [/^Sandía$/, 4], [/^Jamón colgado/, 10], [/^(Ristra de salchichas|Chorizos colgados)/, 8],
+  [/^Barra con jamones/, 14], [/^Paleta curada/, 10], [/^Mesa con comida/, 14], [/^Caja de verduras/, 6], [/^Bloque de miel/, 4], [/^Arbusto de bayas/, 2],
   [/^(Pescado seco|Conejo) colgado/, 6], [/^Queso en red/, 6], [/^(Jarra (de|y)|Copa de|Botella de|Cuerno para beber)/, 1],
 ];
+// Parece comida, pero está crudo: si se intenta comer, se avisa. Se coloca como siempre. (La carne y el trigo lo dicen por su cuenta: MAT_USES.)
+const RAW_FOOD = /^(Calabaza$|Calabaza pequeña|Saco de (harina|grano|patatas)|Cest[ao] de (pescado|huevos)|Ristra de (ajos|cebollas|pimientos)|Barra con ristras|Champiñón )/;
+const rawFood = (id) => (SURV12.meat === id ? '' : BLOCKS[id].name === 'Trigo' ? MAT_USES.trigo : RAW_FOOD.test(BLOCKS[id].name || '') ? 'Está sin cocinar: no se come' : '');
 const foodCache = new Map();
 function foodOf(id) {
   const d = BLOCKS[id];
@@ -231,7 +235,8 @@ class Survival {
       if (g.mouseTimer <= 0 || !this.told) { this.told = true; g.toast('Está cruda: cocínala en un horno, en la pestaña Comida (agachado: ponerla)'); }
       return true;
     }
-    const inHand = foodOf(hand) > 0, there = h && foodOf(h.id) > 0;
+    if (!h && rawFood(hand)) { if (g.mouseTimer <= 0 || !this.told) { this.told = true; g.toast(rawFood(hand)); } return true; }
+    const inHand = foodOf(hand) > 0, there = h && foodOf(h.id) > 0 && h.id !== NAT7.honey;   // (la miel puesta es de obra: solo en la mano)
     if (!inHand && !there) return false;
     if (h && !there && (BLOCKS[h.id].interact || SEAT[h.id] || g.bag.usable(h.id))) return false;   // (puertas, cofres, sillas...)
     if (this.food >= SURVIVAL.max - 0.5) {
@@ -257,7 +262,7 @@ class Survival {
     this.food = Math.min(SURVIVAL.max, this.food + foodOf(E.id));
     Guide.mark('comer', g.bag);
     if (!E.at) g.bag.take(E.id, 1, E.slot);
-    if (E.at) g.setBlock(...E.at, /^Plato (con|de) /.test(BLOCKS[E.id].name) ? Survival.emptyPlate() : B.AIR);
+    if (E.at) g.setBlock(...E.at, /^Plato (con|de) /.test(BLOCKS[E.id].name) ? Survival.emptyPlate() : BLOCKS[E.id].name === 'Mesa con comida' ? Bag.named('Mesa de roble oscuro') : B.AIR);
   }
   static emptyPlate() { if (this.plate === undefined) this.plate = Math.max(0, BLOCKS.findIndex((d) => d && d.name === 'Plato vacío')); return this.plate; }
 
