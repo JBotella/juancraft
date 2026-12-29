@@ -4674,3 +4674,14 @@ const SURV12 = {};
   t.groups.push({ name: 'Pesca y tesoros', items: [SURV12.rod, SURV12.fish, SURV12.fish2, SURV12.fishCooked, SURV12.map, SURV12.purse, SURV12.dawn, SURV12.miner, SURV12.mail] });
   t.items = [...new Set(t.groups.flatMap((g) => g.items))];
 }
+
+// ---------- Comidas de calabaza ----------
+{
+  const it = (name, parts) => defineModel(name, parts, { round: true, solid: false, sound: 'grass', noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) });
+  const skin = [196, 104, 34], flesh = [246, 170, 72], burnt = [140, 72, 28], crust = [196, 140, 78], edge = [170, 112, 58], cream = [252, 244, 226];
+  SURV12.pumpkinBaked = it('Calabaza asada', [[2, 0, 4, 14, 3, 12, skin], [1.4, 2, 5, 14.6, 5, 11, skin], [3, 3, 4.6, 13, 5.4, 11.4, flesh], [6, 5.4, 6.4, 10, 5.7, 9.6, [226, 142, 48]], [3.4, 5.4, 5, 5, 5.7, 11, burnt], [11, 5.4, 5, 12.6, 5.7, 11, burnt], [7.4, 1, 3, 8.6, 3, 4, [90, 110, 50]]]);
+  SURV12.pumpkinPie = it('Tarta de calabaza', [[2, 0, 2, 14, 2.6, 14, crust], [1.4, 2, 1.4, 14.6, 3.6, 2.8, edge], [1.4, 2, 13.2, 14.6, 3.6, 14.6, edge], [1.4, 2, 2.8, 2.8, 3.6, 13.2, edge], [13.2, 2, 2.8, 14.6, 3.6, 13.2, edge], [2.8, 2.6, 2.8, 13.2, 3.3, 13.2, [224, 126, 40]], [6.4, 3.3, 6.4, 9.6, 4.4, 9.6, cream], [7.2, 4.4, 7.2, 8.8, 5.2, 8.8, cream]]);
+  const t = INVENTORY_TABS.find((q) => q.name === 'Vida'), g = t.groups.find((q) => q.name === 'Huerto y granja');
+  g.items.splice(g.items.indexOf(SURV12.baked) + 1, 0, SURV12.pumpkinBaked, SURV12.pumpkinPie);
+  t.items = [...new Set(t.groups.flatMap((q) => q.items))];
+}

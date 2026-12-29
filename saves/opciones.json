@@ -10,7 +10,6 @@
   "sound": 0.35,
   "resolution": 1.25,
   "autoRes": "nitida",
-  "dynamic": false,
   "lightLevel": "normal",
   "mirror": false,
   "era": "medieval"

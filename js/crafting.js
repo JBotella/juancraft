@@ -59,6 +59,7 @@ const CRAFT_SPECIAL = [
   [/^Pescado asado$/, 'horno', 1, { pescado: 1 }], [/^Plato con pescado$/, 'horno', 1, { pescado: 2 }], [/^Pescado seco colgado$/, 'mesa', 1, { pescado: 1, palo: 1 }], [/^Cest[ao] de pescado$/, 'mesa', 1, { pescado: 3 }],
   [/^Semillas de calabaza$/, 'mesa', 4, { calabaza: 1 }], [/^Semillas de sandía$/, 'mesa', 4, { sandia: 1 }], [/^Linterna de calabaza$/, 'mesa', 1, { calabaza: 1, carbon: 1 }], [/^Calabaza pequeña$/, 'mesa', 1, { calabaza: 1 }],
   [/^Montón de zanahorias$/, 'mesa', 1, { zanahoria: 3 }], [/^Saco de patatas$/, 'mesa', 1, { patata: 4 }], [/^Caja de verduras$/, 'mesa', 1, { zanahoria: 2, patata: 2 }], [/^Patata asada$/, 'horno', 1, { patata: 1 }],
+  [/^Calabaza asada$/, 'horno', 1, { calabaza: 1 }], [/^Tarta de calabaza$/, 'horno', 1, { calabaza: 1, huevo: 1, trigo: 2 }],
   [/^(Rueda de queso|Queso en red)$/, 'horno', 1, { leche: 2 }], [/^Tabla de quesos$/, 'horno', 1, { leche: 2, madera: 1 }], [/^Plato con pan y queso$/, 'horno', 1, { trigo: 2, leche: 1 }], [/^Tarta de frutas$/, 'horno', 1, { trigo: 2, huevo: 1, planta: 2 }],
   [/^Plato con huevos$/, 'horno', 1, { huevo: 3 }], [/^Cesta de huevos$/, 'mesa', 1, { huevo: 4 }], [/^Cubo vacío$/, 'yunque', 1, { hierro: 3 }],
   [/^Arcilla$/, 'cantero', 1, { tierra: 2 }], [/^Arena$/, 'cantero', 1, { piedra: 1 }], [/^Bloque de hierba$/, 'mesa', 1, { tierra: 1, planta: 1 }],

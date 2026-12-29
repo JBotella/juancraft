@@ -1479,7 +1479,7 @@ lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fue
 | Trigo | Semillas de trigo | 1–2 de trigo y 1–2 semillas |
 | Zanahorias | Una zanahoria | 2–4 |
 | Patatas | Una patata | 2–4. Asadas en el horno, se comen |
-| Calabaza y sandía | Sus semillas (4 por cada fruto, en la mesa de trabajo) | El fruto, al lado de la mata, que sigue dando. Deja un hueco libre |
+| Calabaza y sandía (la sandía se come tal cual; la calabaza, asada o en tarta) | Sus semillas (4 por cada fruto, en la mesa de trabajo) | El fruto, al lado de la mata, que sigue dando. Deja un hueco libre |
 
 - Nada los estropea: ni pisarlos, ni los animales, ni los monstruos.
 - **Granjeros:** con un **cofre a 8 bloques o menos de su cartel**, cosechan los huertos maduros de su zona, guardan lo que sale en ese cofre y vuelven a sembrar.

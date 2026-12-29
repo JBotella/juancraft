@@ -1,6 +1,6 @@
 'use strict';
 // Prueba del modo survival (js/survival.js) en un navegador de verdad:
-//   node tools/probar-survival.js [vida|hambre|mundos|juego|precios|bolsa|guia|picos|brotes|huerto|cria|pesca|sitios|tesoros|monstruos|defensa|comercio|red|fotos] [--fotos=carpeta]
+//   node tools/probar-survival.js [vida|hambre|mundos|juego|precios|bolsa|guia|picos|brotes|huerto|cria|calabaza|pesca|sitios|tesoros|monstruos|defensa|comercio|red|fotos] [--fotos=carpeta]
 // Sin parte, todas menos las fotos, de dos en dos.
 const fs = require('fs'), path = require('path');
 const { abrirJuego } = require('./navegador');
@@ -236,6 +236,13 @@ const PARTES = {
     comp('una valla los guarda, y en creativo también crían', r.corral.every(Boolean) && r.creativo.join() === '3,true', [r.corral, r.creativo]);
   },
 
+  // Calabazas: cruda no se come y lo dice; asada y en tarta, sí.
+  async calabaza(J) {
+    const r = await J.ev(`(() => { const out = {}, A = g.bag, N = Bag.named; nuevo(); en(0, 1, 0); g.targetMob = g.targetCart = g.targetLift = g.target = null; A.load(null); A.add(N('Calabaza'), 2); A.add(N('Huevo'), 1); A.add(N('Trigo'), 2); g.slot = 0; g.mouseTimer = 0; S.food = 5; $('toast').textContent = ''; S.rightClick(); out.cruda = [foodOf(N('Calabaza')), $('toast').textContent, foodOf(N('Sandía'))]; out.hace = ['Calabaza asada', 'Tarta de calabaza'].map((n) => [Craft.price(N(n)).st, Craft.make(A, N(n)), A.count(N(n))].join()); out.gasta = ['Calabaza', 'Huevo', 'Trigo'].map((n) => A.count(N(n))); out.come = [N('Calabaza asada'), N('Tarta de calabaza')].map((id) => { S.food = 5; S.eating = null; g.slot = A.slots.findIndex((q) => q && q.id === id); g.hotbar[g.slot] = id; g.mouse[2] = true; g.target = null; S.rightClick(); for (let i = 0; i < 80 && A.count(id); i++) { S.rightClick(); S.update(0.02); } g.mouse[2] = false; return [Math.round(S.food), A.count(id)].join(); }); return out; })()`);
+    comp('la calabaza cruda no se come y dice que se ase; la sandía sí', r.cruda.join('|') === '0|Está cruda: ásala en un horno|4', r.cruda);
+    comp('calabaza asada y tarta: se hacen en el horno y se comen', r.hace.join('|') === 'horno,1,1|horno,1,1' && r.gasta.join() === '0,0,0' && r.come.join('|') === '10,0|13,0', r);
+  },
+
   // Pesca: lanzar, esperar, sacar, que se escape, charcos y lo que sale.
   async pesca(J) {
     const r = await J.ev(`(async () => { const out = {}, A = g.bag, N = Bag.named, F = g.fishing, agua = BLOCKS.findIndex((d) => d && d.name === 'Agua'), clic = () => { g.mouse[2] = true; g.mouseTimer = 0; g.target = null; g.targetMob = g.targetCart = g.targetLift = null; g.doMouseAction(2); g.mouse[2] = false; F.update(0.01); }, mira = (x, y, z) => { const e = P.eye; g.lastEye = e; g.lastDir = new THREE.Vector3(o.x + x + 0.5 - e.x, o.y + y - e.y, o.z + z + 0.5 - e.z).normalize(); }, tic = (seg) => { for (let t = 0; t < seg; t += 0.05) F.update(0.05); };
@@ -400,7 +407,7 @@ const PARTES = {
 };
 
 (async () => {
-  const cola = parte ? [parte] : ['vida', 'hambre', 'mundos', 'juego', 'precios', 'bolsa', 'guia', 'picos', 'brotes', 'huerto', 'cria', 'pesca', 'sitios', 'tesoros', 'monstruos', 'defensa', 'comercio', 'red'];
+  const cola = parte ? [parte] : ['vida', 'hambre', 'mundos', 'juego', 'precios', 'bolsa', 'guia', 'picos', 'brotes', 'huerto', 'cria', 'calabaza', 'pesca', 'sitios', 'tesoros', 'monstruos', 'defensa', 'comercio', 'red'];
   await Promise.all([0, 1].map(async () => {
     while (cola.length) {
       const p = cola.shift(); let J;
