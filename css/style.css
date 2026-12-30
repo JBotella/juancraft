@@ -683,3 +683,29 @@ body:has(#menu:not(.hidden)) #handHint { display: none; }
 .keysNote { margin: 0 0 4px; }
 .keysMsg { position: sticky; top: 0; z-index: 2; min-height: 24px; margin: 0 0 6px; background: #1d1611; color: #9fe8ff; }
 @media (max-width: 760px) { .keysList { columns: 1; } }
+
+/* Progreso, retos, museo y minijuegos (progress.js, works.js, museum.js, minigames.js) */
+#xpBar { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); width: 418px; height: 5px; background: rgba(0, 0, 0, 0.6); border: 1px solid #000; }
+#xpBar i { display: block; height: 100%; width: 0; background: #7fe03a; }
+#xpBar b { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); color: #a8ff60; font-size: 20px; line-height: 20px; text-shadow: 2px 2px 0 #000; }
+#fxBar { position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%); color: #cfe8ff; font-size: 20px; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+#gameHud { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 4px 14px; background: rgba(0, 0, 0, 0.6); border: 2px solid #000; color: #fff; font-size: 26px; white-space: nowrap; }
+.upRow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.upRow .upText { flex: 1; }
+.upRow p { margin: 0; color: #ccd; font-size: 18px; }
+.upRow b { color: #ffffa0; font-size: 22px; }
+.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 300px; overflow-y: auto; }
+.medal { position: relative; padding: 6px 8px 6px 40px; background: rgba(0, 0, 0, 0.45); border: 2px solid #000; opacity: 0.75; }
+.medal.won { background: rgba(110, 84, 20, 0.75); opacity: 1; }
+.medal b { font-size: 20px; color: #ffe9a0; }
+.medal p { margin: 0; font-size: 16px; line-height: 16px; color: #ddd; }
+.medalIcon { position: absolute; left: 10px; top: 10px; font-size: 22px; }
+.workOk { color: #9be08a; }
+.workNo { color: #ffb0a0; }
+.museumList { max-height: 260px; overflow-y: auto; }
+#museumFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; }
+#museumCap { position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 5; text-align: center; color: #fff; text-shadow: 3px 3px 0 #000; pointer-events: none; }
+#museumCap b { font-size: 52px; font-weight: normal; color: #ffe9a0; }
+#museumCap p { margin: 0; font-size: 24px; }
+#museumCap i { font-size: 18px; font-style: normal; color: #ccc; }
+body.museo #hud, body.museo #minimap, body.museo #compass { display: none; }

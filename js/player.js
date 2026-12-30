@@ -95,6 +95,7 @@ class Player {
     let speed = this.flying ? (this.sprinting ? PC.flySprintSpeed : PC.flySpeed)
       : (this.sprinting ? PC.sprintSpeed : PC.walkSpeed);
     if (this.sneaking) speed *= PC.sneakSpeedFactor;
+    if (this.haste && !this.flying) speed *= this.haste;   // (una poción: progress.js)
     if (!this.flying && this.inWater) speed *= PC.swimSpeedFactor;
     if (!this.flying && this.inLava) speed *= PC.swimSpeedFactor * 0.7;
 

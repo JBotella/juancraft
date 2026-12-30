@@ -4685,3 +4685,46 @@ const SURV12 = {};
   g.items.splice(g.items.indexOf(SURV12.baked) + 1, 0, SURV12.pumpkinBaked, SURV12.pumpkinPie);
   t.items = [...new Set(t.groups.flatMap((q) => q.items))];
 }
+
+// ---------- Caballos (horses.js) ----------
+{
+  const it = (name, parts) => defineModel(name, parts, { round: true, solid: false, sound: 'cloth', noWet: true, place: () => null });
+  const L = [112, 66, 36], D = [86, 48, 26], R = [168, 44, 48], G = [226, 186, 84], S = [170, 174, 182];
+  SURV12.saddle = it('Silla de montar', [[3, 4, 2, 13, 5.4, 14, R], [2.6, 0.6, 5, 3.4, 5, 11, R], [12.6, 0.6, 5, 13.4, 5, 11, R], [4, 5.4, 3, 12, 6.8, 13, L], [5, 6.8, 3, 11, 9.6, 4.6, D], [4.6, 6.8, 11, 11.4, 10.4, 12.8, D], [2.4, 0.4, 4.6, 3.6, 1.2, 11.4, G], [12.4, 0.4, 4.6, 13.6, 1.2, 11.4, G], [1.6, 0, 7, 2.6, 1.6, 9, S], [13.4, 0, 7, 14.4, 1.6, 9, S]]);
+  SURV12.bags = it('Alforjas', [[1, 0, 4, 6, 8, 12, [146, 98, 54]], [10, 0, 4, 15, 8, 12, [146, 98, 54]], [0.8, 5.6, 3.8, 6.2, 8.6, 12.2, L], [9.8, 5.6, 3.8, 15.2, 8.6, 12.2, L], [6, 7.4, 6, 10, 8.4, 10, D], [3, 4.6, 3.4, 4, 6.4, 4, G], [12, 4.6, 3.4, 13, 6.4, 4, G]]);
+  const t = newTile((a, tt) => { a.blank(tt); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const dx = (x - 7.5) / 5.2, dy = (y - 8.5) / 6.8 + (y < 8.5 ? 0.12 * (8.5 - y) / 6.8 : 0); if (dx * dx + dy * dy <= 1) a.px(tt, x, y, (x * 7 + y * 13) % 11 === 0 || (x * 5 + y * 3) % 17 === 0 ? [44, 32, 28] : a.sh([150, 92, 52], 1 - 0.25 * Math.max(0, dx + dy * 0.5))); } });
+  SURV12.horseEgg = newIds(1);
+  defBlock(SURV12.horseEgg, 'Huevo de caballo', t, { shape: 'cross', solid: false, opaque: false, blocksLight: false, flatIcon: true, spawnMob: 'horse', sound: 'cloth' });
+  EGG8.push(SURV12.horseEgg);
+  const V = INVENTORY_TABS.find((q) => q.name === 'Vida'), an = V.groups.find((q) => q.items.includes(EGG8[0]));
+  if (an) an.items.splice(an.items.indexOf(EGG8[3]) + 1, 0, SURV12.horseEgg);
+  V.groups.push({ name: 'Moverse', items: [SURV12.saddle, SURV12.bags] });
+  V.items = [...new Set(V.groups.flatMap((q) => q.items))];
+}
+
+// ---------- Tirolinas, ala delta y globos (airways.js) ----------
+{
+  const W = [118, 82, 50], W2 = [92, 62, 38], I = [70, 72, 80], solidAt = (get, x, y, z) => solidBelow(get, x, y, z);
+  SURV12.zip = defineModel('Poste de tirolina', [[6.5, 0, 6.5, 9.5, 38, 9.5, W], [5, 0, 5, 11, 2, 11, W2], [6, 13, 6, 10, 14.5, 10, I], [6, 34, 6, 10, 36, 10, I], [7, 36, 4, 9, 38.6, 12, I], [7.4, 35.6, 7.4, 8.6, 39.4, 8.6, [210, 170, 60]], [5.5, 24, 5.5, 10.5, 25.5, 10.5, [200, 60, 50]]], { round: true, solid: true, sound: 'wood', noWet: true, interact: 'zip', canStay: solidAt });
+  SURV12.glider = defineModel('Ala delta', [[0, 8, 7, 16, 9, 12, [226, 70, 54]], [2, 8.6, 4, 14, 9.6, 8, [246, 236, 216]], [5, 9, 1, 11, 10, 5, [226, 70, 54]], [7.5, 7, 0, 8.5, 8, 14, I], [4, 1, 6, 4.8, 8, 6.8, I], [11.2, 1, 6, 12, 8, 6.8, I], [4, 1, 6, 12, 1.8, 6.8, I]], { round: true, solid: false, sound: 'cloth', noWet: true, place: () => null });
+  // La cesta; la vela la dibuja Balloons.
+  SURV12.balloons = [['rojo', [206, 54, 48]], ['azul', [52, 100, 200]], ['amarillo', [240, 186, 48]], ['arcoíris', [110, 180, 90]]].map(([n, c]) => defineModel('Globo aerostático ' + n, [[1, 0, 1, 15, 1.5, 15, W2], [0.5, 1, 0.5, 15.5, 13, 2, [176, 130, 78]], [0.5, 1, 14, 15.5, 13, 15.5, [176, 130, 78]], [0.5, 1, 2, 2, 13, 14, [164, 118, 70]], [14, 1, 2, 15.5, 13, 14, [164, 118, 70]], [0, 13, 0, 16, 14.6, 2.4, c], [0, 13, 13.6, 16, 14.6, 16, c], [0, 13, 2.4, 2.4, 14.6, 13.6, c], [13.6, 13, 2.4, 16, 14.6, 13.6, c], [0.2, 6, 0.2, 15.8, 7.4, 15.8, [120, 80, 46]]], { round: true, solid: true, sound: 'wood', noWet: true, interact: 'balloon', canStay: solidAt }));
+  const V = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  V.groups.find((q) => q.name === 'Moverse').items.push(SURV12.zip, SURV12.glider, ...SURV12.balloons);
+  V.items = [...new Set(V.groups.flatMap((q) => q.items))];
+}
+
+// ---------- Pociones, carreras y equipos (progress.js, minigames.js) ----------
+{
+  const flat = { round: true, noWet: true, canStay: (get, x, y, z) => solidBelow(get, x, y, z) }, glass = [206, 226, 234];
+  const potion = (name, c) => defineModel(name, [[5, 0, 5, 11, 1, 11, glass], [4.4, 1, 4.4, 11.6, 7, 11.6, c], [4, 2, 5.4, 12, 6, 10.6, c], [5.4, 2, 4, 10.6, 6, 12, c.map((v) => Math.min(255, v + 26))], [5.6, 7, 5.6, 10.4, 8.4, 10.4, glass], [6.6, 8.4, 6.6, 9.4, 11, 9.4, glass], [6.2, 10.4, 6.2, 9.8, 11.4, 9.8, glass], [6.9, 11, 6.9, 9.1, 13, 9.1, [150, 104, 62]], [4.2, 5, 4.2, 5.2, 6.4, 5.2, [250, 252, 255]]], Object.assign({ solid: false, sound: 'glass' }, flat));
+  SURV12.potions = { cura: potion('Poción de curación', [220, 40, 60]), prisa: potion('Poción de rapidez', [70, 170, 240]), vista: potion('Poción de visión nocturna', [90, 80, 200]), aire: potion('Poción de agua', [60, 200, 170]) };
+  const W = [118, 82, 50], K = [28, 28, 32], H = [244, 244, 240], check = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) check.push([8 + i * 3, 22 + j * 3, 7.3, 11 + i * 3, 25 + j * 3, 8.7, (i + j) % 2 ? K : H]);
+  SURV12.gate = defineModel('Baliza de carrera', [[7, 0, 7, 9, 32, 9, W], [5, 0, 5, 11, 2, 11, [70, 72, 80]], [6.6, 31, 6.6, 9.4, 33, 9.4, [240, 186, 48]], ...check], Object.assign({ solid: false, sound: 'wood', interact: 'game' }, flat));
+  const flag = (name, c) => defineModel(name, [[7, 0, 7, 9, 40, 9, W], [4, 0, 4, 12, 3, 12, [120, 120, 126]], [5, 3, 5, 11, 5, 11, [150, 150, 156]], [6.6, 39, 6.6, 9.4, 41.5, 9.4, [240, 186, 48]], [9, 24, 7.4, 22, 38, 8.6, c], [22, 24, 7.4, 24, 28, 8.6, c], [22, 34, 7.4, 24, 38, 8.6, c], [13, 29, 7, 17, 33, 9, H]], Object.assign({ solid: true, sound: 'wood', interact: 'game' }, flat));
+  SURV12.teams = [flag('Estandarte del equipo rojo', [208, 48, 44]), flag('Estandarte del equipo azul', [52, 96, 208])];
+  const V = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  V.groups.push({ name: 'Pociones y juegos', items: [...Object.values(SURV12.potions), SURV12.gate, ...SURV12.teams] });
+  V.items = [...new Set(V.groups.flatMap((q) => q.items))];
+}

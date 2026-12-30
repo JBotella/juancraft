@@ -187,8 +187,8 @@ class Places {
     this.changed();
   }
   changed() { const g = this.g; if (g.net.isHost) g.net.queue({ t: 'sts', l: g.world.sites }); if (g.mapOpen) { g.fillMapList(); g.drawMap(); } }
-  tellSeen(s) { const g = this.g, P = g.player.pos; if (Math.hypot(P.x - s.x, P.z - s.z) > PLACES.see + 12) return; g.toast('Has descubierto: ' + SITES[s.kind].name + (s.clean || !g.monsters.on ? '' : '. Está vigilado')); if (g.survival.on) Guide.mark('explorar', g.bag); }
-  tellClean(s) { const P = this.g.player.pos; if (Math.hypot(P.x - s.x, P.z - s.z) < 60) { Sound.pop(); this.g.bag.say(SITES[s.kind].name + ': limpio. Ya no volverá nadie'); } }
+  tellSeen(s) { const g = this.g, P = g.player.pos; if (Math.hypot(P.x - s.x, P.z - s.z) > PLACES.see + 12) return; g.prog.count('vistos'); g.toast('Has descubierto: ' + SITES[s.kind].name + (s.clean || !g.monsters.on ? '' : '. Está vigilado')); if (g.survival.on) Guide.mark('explorar', g.bag); }
+  tellClean(s) { const P = this.g.player.pos; if (Math.hypot(P.x - s.x, P.z - s.z) < 60) { Sound.pop(); this.g.prog.count('limpios'); this.g.bag.say(SITES[s.kind].name + ': limpio. Ya no volverá nadie'); } }
 
   // ---------- El mapa del tesoro y la bolsa de monedas ----------
   click() {

@@ -56,7 +56,7 @@ class Fishing {
   }
   reel() {
     const L = this.line, g = this.g;
-    if (L.bite > 0) { this.catch(L); g.bag.used(); this.splash(10); if (g.survival.on) Guide.mark('pescar', g.bag); } else Sound.splash(0.3);
+    if (L.bite > 0) { this.catch(L); g.prog.count('peces'); g.bag.used(); this.splash(10); if (g.survival.on) Guide.mark('pescar', g.bag); } else Sound.splash(0.3);
     this.drop();
   }
   drop() { if (!this.line) return; this.g.scene.remove(this.line.mesh); this.line.mesh.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); this.line = null; }

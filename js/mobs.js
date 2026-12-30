@@ -18,6 +18,7 @@ const MOB_TYPES = {
   tropicalFish: { name: 'Pez tropical', w: 0.3, h: 0.3, speed: 1.9, aquatic: true },
   // Aldeano. home = centro de su pueblo.
   villager: { name: 'Aldeano', w: 0.6, h: 1.9, speed: 0.9, sound: 'villager' },
+  horse: { name: 'Caballo', w: 0.9, h: 1.9, speed: 1.4, sound: 'horse' },   // (horses.js)
 };
 const AQUATIC_TYPES = ['fish', 'tropicalFish'];
 
@@ -90,11 +91,11 @@ class Mobs {
     return m;
   }
 
-  serialize() { return this.list.map((m) => { const p = m.perch ? m.perch.exit : m.pos; return Object.assign({ t: m.type, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {}, m.baby > 0 ? { b: Math.ceil(m.baby) } : {}, m.rest > 0 ? { r: Math.ceil(m.rest) } : {}, m.tame ? { tm: 1 } : {}); }); }
+  serialize() { return this.list.map((m) => { const p = m.perch ? m.perch.exit : m.pos; return Object.assign({ t: m.type, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +m.yaw.toFixed(2), v: m.variant }, m.home ? { hx: m.home.x, hz: m.home.z } : {}, m.h ? { hs: Horses.pack(m.h) } : {}, m.casa ? { casa: m.casa } : {}, m.fija ? { fija: 1 } : {}, m.post ? { post: m.post, job: m.job } : {}, m.baby > 0 ? { b: Math.ceil(m.baby) } : {}, m.rest > 0 ? { r: Math.ceil(m.rest) } : {}, m.tame ? { tm: 1 } : {}); }); }
 
   load(arr) {
     this.clear();
-    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw, o.v); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; if (typeof o.casa === 'string') { m.casa = o.casa; m.fija = !!o.fija; } if (typeof o.post === 'string' && JOB_KEYS.includes(o.job)) { m.post = o.post; m.job = o.job; } if (o.tm) m.tame = true; if (o.r > 0) m.rest = +o.r; if (o.b > 0) this.herd.baby(m, +o.b); }
+    for (const o of arr || []) if (MOB_TYPES[o.t]) { const m = this.add(o.t, o.x, o.y, o.z, o.yaw, o.v); if (o.t === 'horse') Horses.load(m, o.hs); if (o.hx !== undefined) m.home = { x: o.hx, z: o.hz }; if (typeof o.casa === 'string') { m.casa = o.casa; m.fija = !!o.fija; } if (typeof o.post === 'string' && JOB_KEYS.includes(o.job)) { m.post = o.post; m.job = o.job; } if (o.tm) m.tame = true; if (o.r > 0) m.rest = +o.r; if (o.b > 0) this.herd.baby(m, +o.b); }
   }
 
   // Peces en el agua honda y aldeanos en cada pueblo (mundos nuevos, y partidas de antes que no los tienen).
@@ -183,6 +184,7 @@ class Mobs {
     let best = null;
     for (const m of this.foes && this.foes.list.length ? [...this.list, ...this.foes.list] : this.list) {
       if (!m.monster && (!this.enabled || !Mobs.allows(m.type))) continue;
+      if (this.horses.on && this.horses.on.m === m) continue;   // (el que montas no te tapa)
       const hw = m.def.w / 2;
       const hit = rayBox(o, dir, [m.pos.x - hw, m.pos.y, m.pos.z - hw, m.pos.x + hw, m.pos.y + m.def.h, m.pos.z + hw]);
       if (hit && hit.t <= maxDist && (!best || hit.t < best.t)) best = { mob: m, t: hit.t };
@@ -197,6 +199,7 @@ class Mobs {
     m.hurt = 0.3;
     m.panic = 4;
     Sound.animal(m.def.sound, 1);
+    if (m.type === 'horse') this.horses.struck(m);
   }
 
   collides(world, m, x, y, z) {
@@ -309,6 +312,11 @@ class Mobs {
       const relight = m.dim;
       m.lag = 0; m.dim = false;
       const d = m.def;
+      if (m.type === 'horse' && this.horses.steer(m)) {   // (lo lleva su jinete: horses.js)
+        MobModels.pose(m, dt, this.horses.gait(m, dt), false, dist); m.mesh.position.copy(m.pos); m.mesh.rotation.y = m.yaw;
+        if (relight) { const l = brightnessAt(Math.floor(m.pos.x), Math.floor(m.pos.y + 1), Math.floor(m.pos.z)); for (const mat of m.mats) mat.color.setRGB(l, l, l); }
+        continue;
+      }
       if (d.aquatic) { this.swim(dt, world, m, relight, brightnessAt); continue; }
       // Los aldeanos deciden solos adónde van (villagers.js), salvo si huyen de un golpe.
       const mind = m.type === 'villager' && m.panic <= 0 && this.minds && CONFIG.mobs.villageLife !== false ? this.minds.drive(m, dt) : null;
@@ -331,7 +339,7 @@ class Mobs {
       // Aldeanos: si se alejan de su pueblo, vuelven hacia el centro.
       if (!mind && m.home && m.panic <= 0 && m.state === 'walk' && Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 14)
         m.yaw = Math.atan2(-(m.home.x - m.pos.x), -(m.home.z - m.pos.z));
-      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : mind ? mind.run : m.lure ? 1.4 : 1) * (m.inWater ? 0.5 : 1) : 0;
+      const speed = m.state === 'walk' ? d.speed * (m.panic > 0 ? 2.3 : mind ? mind.run : m.lure ? (m.call ? 4.5 : 1.4) : 1) * (m.inWater ? 0.5 : 1) : 0;
       let fx = -Math.sin(m.yaw) * speed, fz = -Math.cos(m.yaw) * speed;
       // No tirarse por precipicios ni meterse en el agua.
       if (!mind && speed && m.onGround && !this.groundNear(world, m.pos.x + fx * 0.5 + Math.sign(fx) * d.w * 0.5, m.pos.y, m.pos.z + fz * 0.5 + Math.sign(fz) * d.w * 0.5)) {

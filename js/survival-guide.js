@@ -46,6 +46,8 @@ const GUIDE_STEPS = [
   ['armadura', 'Ponte una armadura', 'La de cuero, en el telar, con 6 de cuero (lo dan vacas, cerdos y ovejas). Clic derecho con ella en la mano.', null],
   ['comercio', 'Comercia con un aldeano', 'Clic derecho en uno que esté trabajando. Si ninguno tiene oficio, pon un Cartel de oficio cerca de su pueblo.', null],
   ['encargo', 'Mira un encargo', 'Haz un Tablón de encargos (6 tablones, en la mesa de trabajo) y clic derecho en él: cada día pide una cosa y la paga bien.', null],
+  ['caballo', 'Doma un caballo', 'Los hay en llanuras y sabanas. Dale manzanas o zanahorias hasta que confíe en ti. Con una silla (4 de cuero y 1 lingote de hierro) galopa; silba con H para llamarlo.', null],
+  ['pocion', 'Haz una poción', 'En un caldero (4 lingotes de hierro, en el yunque), con flores, cristal y algo más: curarte, correr, ver de noche o respirar bajo el agua.', /^Poción /],
   ['explorar', 'Descubre un sitio', 'En los mundos nuevos hay torres, criptas, campamentos y templos con cofres, lejos de donde apareces. Están vigilados: ve armado. En un mundo de antes no los hay.', null],
   ['diamante', 'Encuentra un diamante', 'Está en lo más hondo, cerca del lecho de roca. Con 3 y 2 palos tienes el mejor pico.', /^Diamante$/],
 ];
@@ -66,6 +68,14 @@ const Guide = {
     if (st) { L.push('Taller: colócalo y haz clic derecho en él. ' + CRAFT_STATIONS[st].about); hint = hint || 'Colócalo y clic derecho en él: fabricar'; }
     { const k = Farm.kindOf(id); if (k) { L.push('Clic derecho en tierra labrada: sembrar. Madura en unos 15 minutos con agua a 4 bloques, y el doble en seco. Clic derecho en lo maduro: cosechar y volver a sembrar.' + (CROPS[k].fruit ? ' El fruto sale al lado y la mata sigue dando.' : '')); if (!f) hint = 'Clic derecho en tierra labrada: sembrar'; } }
     if (id === SURV12.map) { L.push('Clic derecho: marca en tu mapa el sitio por descubrir más cercano.'); hint = 'Clic derecho: ver qué sitio marca'; }
+    { const k = Object.keys(SURV12.potions).find((q) => SURV12.potions[q] === id); if (k) { L.push('Clic derecho: beberla. ' + POTIONS[k].text.charAt(0).toUpperCase() + POTIONS[k].text.slice(1) + '. Agachado, se coloca.'); hint = 'Clic derecho: beberla (' + POTIONS[k].text + ')'; } }
+    if (id === SURV12.gate) { L.push('Pon varias por donde quieras que pase la carrera, en orden. Clic derecho en una: empezar.'); hint = 'Coloca varias y clic derecho en una: correr'; }
+    if (SURV12.teams.includes(id)) { L.push('Pon el rojo y el azul, cada uno en su base. Clic derecho: jugar por equipos (dos jugadores o más).'); hint = 'Pon los dos y clic derecho en uno: jugar'; }
+    if (id === SURV12.zip) { L.push('Pon dos, a distinta altura. Clic derecho en uno y luego en el otro: se unen con un cable (hasta 80 bloques). Después, clic derecho en el más alto: te deslizas. Agachado, para unirlo con más postes.'); hint = 'Pon dos postes y clic derecho en cada uno'; }
+    if (id === SURV12.glider) { L.push('Salta desde un sitio alto y haz clic derecho en el aire. Mirando abajo coge velocidad; mirando arriba, sube un poco. Aterrizas sin daño.'); hint = 'En el aire, clic derecho: abrirla'; }
+    if (SURV12.balloons.includes(id)) { L.push('Colócalo a cielo abierto y clic derecho en la cesta: a volar. Espacio, subir; Mayús, bajar. El viento cambia de dirección con la altura. Caben dos.'); hint = 'Colócalo al aire libre y clic derecho: volar'; }
+    if (id === SURV12.saddle) { L.push('Clic derecho en un caballo tuyo: con ella puede galopar.'); hint = 'Clic derecho en tu caballo: ensillarlo'; }
+    if (id === SURV12.bags) { L.push('Clic derecho en un caballo tuyo: lleva 27 montones, como un cofre. Se abren agachado y con clic derecho.'); hint = 'Clic derecho en tu caballo: ponérselas'; }
     if (id === SURV12.purse) { L.push('Clic derecho: de 10 a 20 monedas.'); hint = 'Clic derecho: coger las monedas'; }
     if (BLOCKS[id].tool && BLOCKS[id].tool.light) L.push('Además, quita la mitad del daño de las caídas.');
     if (id === SURV12.bucket) { L.push('Clic derecho en una vaca: ordeñarla.'); hint = 'Clic derecho en una vaca: leche'; }

@@ -218,8 +218,8 @@ async function handleMp(req, res, pathname, query) {
     const ok = list.filter((ev) => {
       if (!ev || typeof ev.t !== 'string') return false;
       if (!guest) return true;
-      if (ev.t === 'time' || ev.t === 'mobs' || ev.t === 'carts' || ev.t === 'lifts' || ev.t === 'ct' || ev.t === 'sv' || ev.t === 'cr' || ev.t === 'cs' || ev.t === 'yo' || ev.t === 'mz' || ev.t === 'mh' || ev.t === 'mn' || ev.t === 'tr' || ev.t === 'sts') return false; // solo los manda el anfitrión
-      if ((ev.t === 'ca' || ev.t === 'kill' || ev.t === 'fd') && !MP.perms.build) return false; // cofres y animales, en survival
+      if (ev.t === 'time' || ev.t === 'mobs' || ev.t === 'carts' || ev.t === 'lifts' || ev.t === 'ct' || ev.t === 'sv' || ev.t === 'cr' || ev.t === 'cs' || ev.t === 'yo' || ev.t === 'mz' || ev.t === 'mh' || ev.t === 'mn' || ev.t === 'tr' || ev.t === 'sts' || ev.t === 'ha' || ev.t === 'zs' || ev.t === 'xp' || ev.t === 'obs' || ev.t === 'gm') return false; // solo los manda el anfitrión
+      if ((ev.t === 'ca' || ev.t === 'kill' || ev.t === 'fd' || ev.t === 'zq' || ev.t === 'ob') && !MP.perms.build) return false; // cofres y animales, en survival
       if (ev.t === 'cq' && ['place', 'remove', 'cargo'].includes(ev.a) && !MP.perms.build) return false; // vagonetas: poner, quitar, cargar
       if (ev.t === 'lq' && ['place', 'remove'].includes(ev.a) && !MP.perms.build) return false; // ascensores: poner, quitar
       if (ev.t === 'b' || ev.t === 's' || ev.t === 'bb') {

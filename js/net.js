@@ -260,7 +260,7 @@ class Avatar {
   setLook(look) { const l = cleanLook(look); if (l) this.buildBody(Object.assign(defaultLook(this.name), l)); }
 
   set(ev) {
-    this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn; this.sitting = !!ev.si;
+    this.target.set(ev.x, ev.y, ev.z); this.targetYaw = ev.yaw; this.pitch = ev.pitch || 0; this.sneak = !!ev.sn; this.sitting = ev.si === 1 || ev.si === 2; this.hang = ev.si === 3; this.gl = ev.gl ? 1 : 0; this.ba = Number.isInteger(ev.ba) && ev.ba >= 0 && ev.ba < BALLOON_COLORS.length ? ev.ba : undefined; this.astride = ev.si === 2; this.ho = Number.isInteger(ev.ho) ? ev.ho : undefined; this.hy = Number.isFinite(ev.hy) ? ev.hy : undefined;   // (a caballo: horses.js)
     this.flying = !!ev.fl;
     this.sled = Number.isFinite(ev.tr) ? ev.tr : undefined;   // (va en el trineo: sleigh.js)
     if (Number.isFinite(ev.h)) this.setHeld(ev.h);
@@ -325,7 +325,7 @@ class Avatar {
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     this.time = (this.time || 0) + dt;
     // Amplitud del paso: sube y baja suave (no a saltos con cada paquete de red).
-    const amtT = this.sitting || this.flying ? 0 : Math.min(1, speed / 4.3);
+    const amtT = this.sitting || this.flying || this.hang || this.ba !== undefined ? 0 : Math.min(1, speed / 4.3);
     this.amt = (this.amt || 0) + (amtT - (this.amt || 0)) * Math.min(1, dt * 8);
     this.phase += Math.min(speed, 9) * dt * 2.6;
     const amt = this.amt, sw = Math.sin(this.phase);
@@ -340,7 +340,8 @@ class Avatar {
     if (Math.abs(rel) > lim) this.bodyYaw = wrap(this.yaw - Math.sign(rel) * lim);
     else if (speed <= 0.6 && Math.abs(rel) > 0.85) this.bodyYaw += wrap(this.yaw - this.bodyYaw) * Math.min(1, dt * 3);
     if (this.sled !== undefined) this.bodyYaw += wrap(this.sled - this.bodyYaw) * (snap ? 1 : Math.min(1, dt * 10));   // (sentado, de frente al trineo)
-    this.head.rotation.y = this.sled === undefined ? wrap(this.yaw - this.bodyYaw) : Math.max(-1.3, Math.min(1.3, wrap(this.yaw - this.bodyYaw)));
+    else if (this.hy !== undefined) this.bodyYaw += wrap(this.hy - this.bodyYaw) * (snap ? 1 : Math.min(1, dt * 10));
+    this.head.rotation.y = this.sled === undefined && this.hy === undefined ? wrap(this.yaw - this.bodyYaw) : Math.max(-1.3, Math.min(1.3, wrap(this.yaw - this.bodyYaw)));
     // Mismo signo que la cámara (game.js: camera.rotation.set(pitch, ...)): mirar arriba es pitch positivo.
     const lean = this.sneak && !this.sitting ? 0.45 : 0;
     this.upper.rotation.x = -lean;
@@ -362,6 +363,8 @@ class Avatar {
     if (this.flying) { this.legL.rotation.x = 0.15; this.legR.rotation.x = 0.05; this.armL.rotation.x = 0.1; if (!this.aim) this.armR.rotation.x = holding ? 0.4 : 0.1; }
     // Sentado: las piernas, hacia delante (girar +90° en x las lleva hacia delante); los brazos, un poco.
     if (this.sitting) { this.legL.rotation.x = this.legR.rotation.x = Math.PI / 2; this.armL.rotation.x = 0.45; this.armR.rotation.x = holding ? 0.75 : 0.45; this.legL.position.z = this.legR.position.z = 0; }
+    if (this.hang) { this.armL.rotation.set(2.9, 0, -0.12); this.armR.rotation.set(2.9, 0, 0.12); this.legL.rotation.x = -0.3; this.legR.rotation.x = -0.15; }   // (colgado: airways.js)
+    this.legL.rotation.z = this.astride && this.sitting ? -0.45 : 0; this.legR.rotation.z = this.astride && this.sitting ? 0.45 : 0; if (this.astride && this.sitting) this.legL.rotation.x = this.legR.rotation.x = 0.55;
     // El golpe: el brazo sube por delante y baja cruzando, y el cuerpo acompaña un poco el giro.
     let twist = 0;
     if (this.swingP !== undefined && this.swingP < 1) {
@@ -401,13 +404,14 @@ Mobs.prototype.applyRemote = function (list) {
   for (const m of this.list) if (m.rid !== undefined) byRid.set(m.rid, m);
   const seen = new Set(), now = netNow();
   for (const e of list) {
-    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work, stance, baby, love] = e, type = MOB_KINDS[kind];
+    const [rid, kind, x, y, z, yaw, hurt, look, variant, era, job, work, stance, baby, love, hs] = e, type = MOB_KINDS[kind];
     if (!type) continue;
     seen.add(rid);
     let mob = byRid.get(rid);
     if (mob && mob.type !== type) { this.remove(mob); mob = null; }
     if (!mob) { mob = this.add(type, x, y, z, yaw, variant); mob.rid = rid; mob.follow = new NetFollow(); }
     mob.follow.push(mob.pos, mob.yaw, x, y, z, yaw, now);
+    if (type === 'horse') { const by = mob.h && mob.h.by; Horses.unwire(mob, hs); if (this.horses.on && this.horses.on.m === mob && by !== undefined && mob.h.by === undefined) mob.h.by = by; }
     if (hurt) mob.hurt = 0.3;
     mob.look = +look || 0;
     if (type === 'villager' && TOWN_ERAS[era]) this.wear(mob, TOWN_ERAS[era][0], JOB_KEYS[job]);
@@ -422,7 +426,8 @@ Mobs.prototype.updateRemote = function (dt, player, brightnessAt) {
   for (const m of this.list) {
     if (!m.mesh || !m.follow) continue;
     const bx = m.pos.x, bz = m.pos.z;
-    m.yaw = m.follow.step(dt, m.pos);
+    const led = m.type === 'horse' && this.horses.steer(m);   // (horses.js)
+    if (!led) m.yaw = m.follow.step(dt, m.pos);
     const near = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) < 80 && Mobs.allows(m.type);
     m.mesh.visible = near;
     if (!near) continue;
@@ -532,7 +537,12 @@ class Net {
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
       const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding || g.sleigh.on ? 1 : 0, h: itemOf(g.hotbar[g.slot] || 0), sw: g.swingN || 0, fl: p.flying ? 1 : 0 };
-      if (g.sleigh.on) pos.tr = +g.sleigh.on.yaw.toFixed(2);   // (en el trineo: hacia dónde va)
+      if (g.sleigh.on) pos.tr = +g.sleigh.on.yaw.toFixed(2);
+      if (g.horses.on) { const q = g.horses.on; pos.ho = q.m.rid === undefined ? q.m.uid : q.m.rid; pos.hy = +q.yaw.toFixed(2); pos.si = 2; }
+      if (g.zips.on) pos.si = 3;
+      if (g.glider.on) { pos.gl = 1; pos.si = 3; pos.h = 0; }
+      if (g.balloons.on) pos.ba = g.balloons.on.c;   // (en el trineo: hacia dónde va)
+      if (g.museum.tour) { const q = g.museum.tour.home; Object.assign(pos, { x: +q.x.toFixed(2), y: +q.y.toFixed(2), z: +q.z.toFixed(2), yaw: q.yaw, pitch: 0 }); }   // (viendo el museo, sigue donde estaba)
       const key = JSON.stringify(pos);
       if (key !== this.lastPos) { this.lastPos = key; this.out.push(pos); }
       if (this.isHost) {
@@ -547,7 +557,7 @@ class Net {
           if (eyes.length && (g.monsters.list.length || this.sentMz)) { this.sentMz = g.monsters.list.length > 0; this.out.push({ t: 'mz', l: g.monsters.pack(eyes) }); }
           if (eyes.length && g.mobs.enabled) {
             const near = (m) => eyes.some((e) => Math.abs(m.pos.x - e.x) < 96 && Math.abs(m.pos.z - e.z) < 96);
-            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && near(m)).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0, m.baby > 0 ? 1 : 0, m.love > 0 ? 1 : 0]) });
+            this.out.push({ t: 'mobs', l: g.mobs.list.filter((m) => Mobs.allows(m.type) && (near(m) || (m.h && m.h.tame))).map((m) => [m.uid, MOB_KINDS.indexOf(m.type), +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), +m.yaw.toFixed(2), m.hurt > 0 ? 1 : 0, +(m.look || 0).toFixed(1), m.variant, TOWN_ERAS.findIndex((q) => q[0] === m.era), JOB_KEYS.indexOf(m.job), m.work || 0, m.stance || 0, m.baby > 0 ? 1 : 0, m.love > 0 ? 1 : 0].concat(m.h ? [Horses.wire(m)] : [])) });
           }
         }
       }
@@ -665,6 +675,11 @@ class Net {
       case 'sv': if (this.isClient && w && !g.netLoading && [ev.x, ev.y, ev.z, ev.r].every(Number.isFinite)) g.survival.blast(ev.x, ev.y, ev.z, ev.r); break;   // una explosión (survival.js)
       case 'mu': { const a = this.avatars.get(ev.from); if (a) a.deadT = performance.now() + 4000; } if (DEATHS_OTHER[ev.c]) g.toast((this.names.get(ev.from) || 'Un jugador') + ' ' + DEATHS_OTHER[ev.c]); break;   // ha muerto otro jugador
       case 'mobs': if (this.isClient) g.mobs.applyRemote(ev.l); break;
+      case 'xp': g.prog.remote(ev); break;   // experiencia (progress.js)
+      case 'ob': case 'obs': g.museum.remote(ev); break;   // museo (museum.js)
+      case 'gm': case 'gq': case 'gr': g.games.remote(ev); break;   // minijuegos (minigames.js)
+      case 'zq': case 'zs': g.zips.remote(ev); break;   // tirolinas (airways.js)
+      case 'hq': case 'ha': g.horses.remote(ev); break;   // caballos (horses.js)
       case 'sts': case 'mq': g.places.remote(ev); break;   // los sitios por descubrir (places.js)
       case 'fd': g.herd.remote(ev); break;   // dar de comer a un animal (farm.js)
       case 'tq': case 'tr': g.trade.remote(ev); break;   // comercio y encargos (trade.js)

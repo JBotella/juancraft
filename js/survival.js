@@ -70,7 +70,7 @@ class Survival {
   start(on, s) {
     if (on) this.g.player.flying = false;
     this.on = !!on; this.bed = null; this.hostDif = null; this.fill();
-    Guide.start(this.on && s ? s.guide : null);
+    Guide.start(this.on && s ? s.guide : null); this.g.prog.load(this.on && s ? s.prog : null);
     this.g.monsters.clear();
     this.g.bag.coins = this.on && s && Number.isInteger(s.coins) && s.coins > 0 ? s.coins : 0;
     this.g.bag.armor = this.on && s ? Bag.clean([s.armor], 1)[0] : null;
@@ -84,7 +84,7 @@ class Survival {
     }
     this.draw();
   }
-  save() { return { guide: [...Guide.done], bag: this.g.bag.save(), armor: Bag.pack([this.g.bag.armor])[0], coins: this.g.bag.coins || 0, hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
+  save() { return { prog: this.g.prog.save(), guide: [...Guide.done], bag: this.g.bag.save(), armor: Bag.pack([this.g.bag.armor])[0], coins: this.g.bag.coins || 0, hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
 
   dif() { const k = this.hostDif || CONFIG.survival.difficulty; return k in DIFFICULTIES ? k : 'normal'; }
   get rules() { return DIFFICULTIES[this.dif()]; }
@@ -92,7 +92,7 @@ class Survival {
   // ---------- Daño ----------
   // n: puntos (medios corazones) en dificultad normal. every: segundos en los que esa misma causa no vuelve a hacer daño.
   hurt(n, cause, every = 0, exact = false) {
-    if (!this.on || this.dead || n <= 0) return false;
+    if (!this.on || this.dead || n <= 0 || this.g.museum.tour) return false;
     if (this.cool[cause] > 0) return false;
     if (every) this.cool[cause] = every;
     // La armadura quita parte de los golpes: monstruos y explosiones (no de las caídas, el fuego o el hambre).
@@ -111,7 +111,7 @@ class Survival {
   struck(n, cause, dir) {
     if (!this.hurt(n, cause, 0.4)) return;
     const v = this.g.player.vel;
-    if (!this.g.seat && !this.g.carts.riding) { v.x += dir.x * 6; v.z += dir.z * 6; if (this.g.player.onGround) v.y = 3.5; }
+    if (!this.g.seat && !this.g.carts.riding && !this.g.mounted) { v.x += dir.x * 6; v.z += dir.z * 6; if (this.g.player.onGround) v.y = 3.5; }
   }
 
   // Daño por una caída de d bloques.
@@ -151,7 +151,7 @@ class Survival {
     const g = this.g, p = g.player, w = g.world, D = this.rules, S = SURVIVAL;
     for (const k in this.cool) if (this.cool[k] > 0) this.cool[k] -= dt;
     if (p.pos.y < -20) { this.hurt(1000, 8, 0, true); return; }
-    const riding = !!(g.seat || g.carts.riding || g.boats.busy || g.sleigh.on);
+    const riding = !!(g.mounted || g.seat || g.carts.riding || g.boats.busy || g.sleigh.on);
     // La caída: desde lo más alto desde que dejó el suelo.
     const y = p.pos.y;
     if (riding || p.flying || p.inWater || p.inLava || p.onLadder) { this.top = y; if (riding || p.inWater) this.safe = false; }
@@ -178,7 +178,7 @@ class Survival {
       else this.hurt(1, 2, 1);
     }
     // El aire.
-    if (!riding && this.underwater(w, p)) {
+    if (!riding && !(g.prog.fx.aire > 0) && this.underwater(w, p)) {
       this.air = Math.max(0, this.air - dt);
       if (this.air <= 0) { this.drownT += dt; if (this.drownT >= 1) { this.drownT = 0; this.hurt(2, 1); } }
     } else { this.air = Math.min(S.air, this.air + dt * 5); this.drownT = 0; }
@@ -222,7 +222,7 @@ class Survival {
   }
 
   // Lo que no se puede: correr con mucha hambre.
-  limit(ctl) { if (this.on && this.food <= SURVIVAL.runFood) { ctl.sprint = false; this.g.player.sprinting = false; this.g.sprintTap = false; } return ctl; }
+  limit(ctl) { if (this.on && !this.g.mounted && this.food <= SURVIVAL.runFood) { ctl.sprint = false; this.g.player.sprinting = false; this.g.sprintTap = false; } return ctl; }
 
   // ---------- Comer ----------
   // Clic derecho: con comida en la mano, o apuntando a una ya puesta. Agachado, la comida se coloca como siempre.
@@ -275,6 +275,7 @@ class Survival {
     if (g.bag.open) { g.bag.hide(); g.inventoryOpen = false; }
     this.dead = true; this.cause = cause; this.eating = null; this.burn = 0;
     if (g.carts.riding) g.carts.dismount();
+    if (g.mounted) g.mounted.leave();
     if (g.boats.busy) g.boats.dismount();
     if (g.sleigh.on) g.sleigh.leave();
     if (g.siege.on) g.siege.leave();

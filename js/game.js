@@ -377,6 +377,9 @@ class Game {
     this.ambient = new Ambient(this);
     this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
     this.boats = new Boats(this);     // barcas (boats.js)
+    this.horses = new Horses(this);   // caballos (horses.js)
+    this.prog = new Progress(this); this.works = new Works(this); this.museum = new Museum(this); this.games = new Minigames(this);   // progreso, retos, museo y minijuegos
+    this.zips = new Zips(this); this.glider = new Glider(this); this.balloons = new Balloons(this);   // tirolinas, ala delta y globos (airways.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
     this.catenary = new Catenary(this);   // cable de los tranvías (catenary.js)
     MobModels.hit = (m) => Jobs.strike(this, m);
@@ -387,7 +390,7 @@ class Game {
     this.monsters = this.mobs.foes = new Monsters(this);   // monstruos del survival (monsters.js)
     this.trade = new Trade(this);   // comerciar y encargos (trade.js)
     this.villagers = this.mobs.minds = new Villagers(this);   // vida de los pueblos (villagers.js)
-    this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Del Revés (decor.js)
+    this.decor = new Decor(this);         // modos de decoración: Navidad, Halloween, Cyberpunk... (decor.js)
     this.weather.decor = this.decor;      // (para sus rayos)
     this.shooting = new ShootingStars(this);   // estrellas fugaces (firmament.js)
     this.aurora = new Aurora(this);       // auroras boreales de las noches de invierno (aurora.js)
@@ -806,6 +809,8 @@ class Game {
     $('btnWeather').addEventListener('click', () => this.cycleWeather());
     $('btnOptions').addEventListener('click', () => this.openOptions());
     $('btnMap').addEventListener('click', () => this.openMap());
+    $('btnProgress').addEventListener('click', () => this.prog.open());
+    $('btnMuseum').addEventListener('click', () => this.museum.open());
     $('btnNet').addEventListener('click', () => this.openMultiplayer());
     $('btnElements').addEventListener('click', () => { this.hideMenu(); new ElementEditor(this); });
     $('btnBlocks').addEventListener('click', () => { this.hideMenu(); new BlockEditor(this); });
@@ -962,7 +967,10 @@ class Game {
           this.toast('Punto de aparición fijado');
           break;
         }
-        case 'KeyV': this.toggleFly(); break;
+        case 'KeyH': this.horses.whistle(); break;
+        case 'KeyP': this.prog.open(); break;
+        case 'KeyO': this.museum.open(); break;
+        case 'KeyV': if (!this.mounted) this.toggleFly(); break;
         case 'KeyX': this.sleigh.toggle(); break;   // (en el modo construcción, una esquina)
         case 'KeyN': this.cycleTimeMode(); break;
         case 'KeyJ': this.cycleLiquidMode(); break;
@@ -1048,7 +1056,7 @@ class Game {
     this.siege.reset();
     this.ambient.reset();
     this.movers.reset();
-    this.boats.reset();
+    this.boats.reset(); this.horses.reset(); this.zips.reset(); this.glider.reset(); this.balloons.reset(); if (this.museum.tour) this.museum.leave(); this.games.reset();
     this.carts.reset();
     this.catenary.reset();
     this.sleigh.reset(); this.decor.reset(); this.updateDecorButton();
@@ -1113,7 +1121,7 @@ class Game {
     this.survival.start(opts.mode === 'survival');
     await this.startWorld(w, null);
     this.mobs.spawnInitial(w, seed);
-    this.mobs.spawnExtras(w, seed);
+    this.mobs.spawnExtras(w, seed); this.horses.spawn(w, seed);
     this.autosaveTimer = 0;
     try {
       await this.saveAs(id, name, true);
@@ -1127,12 +1135,13 @@ class Game {
 
   // ---------- Partidas guardadas ----------
   worldMeta(name) {
-    const w = this.world, p = this.player;
+    const w = this.world, p = this.player, away = this.museum.tour && this.museum.tour.home;
     return {
+      prog: this.survival.on ? undefined : this.prog.save(), race: w.race && w.race.length ? w.race : undefined, records: w.records && w.records.length ? w.records : undefined, museum: w.museum && w.museum.length ? w.museum : undefined,
       mode: this.survival.on ? 'survival' : 'creativo', survival: this.survival.on ? this.survival.save() : undefined,
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
-      player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
-      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, market: w.market || undefined, sites: w.sites && w.sites.length ? w.sites : undefined, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
+      player: away ? { x: away.x, y: away.y, z: away.z, yaw: away.yaw, pitch: away.pitch, flying: away.fly } : { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
+      hotbar: this.hotbar.slice(), savedAt: Date.now(), time: { mode: this.time.mode, t: this.time.t, day: this.time.day || 0, season: this.time.season || 'auto', decor: this.time.decor || 'ninguna' }, liquids: this.liquidMode, signs: Array.from(w.signs), wet: Array.from(w.wet).flat(), paint: Array.from(w.paint).flat(), shape: Array.from(w.shape).flat(), villages: w.villages || [], jobs: w.jobs || [], chests: Bag.packChests(w.chests), guests: w.guests, market: w.market || undefined, sites: w.sites && w.sites.length ? w.sites : undefined, markers: w.markers || [], boat: this.boats && this.boats.busy ? this.boats.cell() : null, balloon: this.balloons && this.balloons.on ? this.balloons.cell() : undefined, zips: w.zips && w.zips.length ? w.zips : undefined, carts: this.carts.serialize(), lifts: this.lifts.serialize(), mobs: this.mobs.serialize(), mobsV8: true, horses: 1, stable: w.stable && w.stable.length ? w.stable : undefined, genVersion: w.genVersion || 1, ores: w.ores || 0, forcedBiome: w.forcedBiome >= 0 ? w.forcedBiome : -1, weather: this.weather.mode,
     };
   }
 
@@ -1195,6 +1204,8 @@ class Game {
       if (canPaint(w.data[Math.floor(k / 6)]) && PV.ok(p)) w.paint.set(k, p);
     }
     // Barca en la que se iba navegando al guardar (versión 12): vuelve a ser un bloque donde estaba.
+    w.zips = Zips.clean(meta.zips); w.race = Minigames.cleanRace(meta.race); w.records = Minigames.cleanRecords(meta.records); w.museum = Museum.clean(meta.museum);
+    if (Array.isArray(meta.balloon) && meta.balloon.length === 4 && w.inBounds(...meta.balloon.slice(0, 3)) && SURV12.balloons.includes(meta.balloon[3])) w.data[(meta.balloon[1] * w.sz + meta.balloon[2]) * w.sx + meta.balloon[0]] = meta.balloon[3];   // (se guardó volando)
     if (Array.isArray(meta.boat) && meta.boat.length === 4) {
       const [bx, by, bz, bid] = meta.boat;
       if (w.inBounds(bx, by, bz) && BLOCKS[bid] && BLOCKS[bid].boat) w.data[(by * w.sz + bz) * w.sx + bx] = bid;
@@ -1230,11 +1241,12 @@ class Game {
     this.resetBuildTools();
     this.hotbar = (meta.hotbar || DEFAULT_HOTBAR).slice();
     this.updateHotbar();
-    this.survival.start(meta.mode === 'survival', this.net.isClient ? null : meta.survival);   // (de invitado, la vida es la tuya)
+    this.survival.start(meta.mode === 'survival', this.net.isClient ? null : meta.survival); if (!this.survival.on && !this.net.isClient) this.prog.load(meta.prog);   // (de invitado, la vida es la tuya)
     await this.startWorld(w, meta.player);
     if (fixedTorches) this.toast(`${fixedTorches} antorchas de poste pegadas a su pared`);
     // Animales guardados; las partidas de antes de que existieran reciben los suyos al cargarse.
     if (meta.mobs) this.mobs.load(meta.mobs); else this.mobs.spawnInitial(w, w.seed);
+    w.stable = Horses.cleanStable(meta.stable); if (!meta.horses && !this.net.isClient) this.horses.spawn(w, w.seed);   // (los mundos de antes no tenían caballos)
     this.carts.load(meta.carts);   // vagonetas (versión 12)
     this.lifts.load(meta.lifts);   // ascensores (versión 12)
     // Partidas de antes de los peces y aldeanos: se añaden una vez.
@@ -1743,7 +1755,7 @@ class Game {
     const col = z * w.sx + x;
     const oldH = w.heightMap[col];
     const old = w.get(x, y, z);
-    if (this.handOp) { const i = this.cellKey(x, y, z); if (!this.handOp.has(i)) { this.handOp.set(i, old); if (this.handExtras) this.noteExtras(i, this.handExtras); } }
+    if (this.handOp) { const i = this.cellKey(x, y, z); this.works.touch(i, id); if (TOOLS.ores.has(id)) this.prog.ores.add(i); if (!this.handOp.has(i)) { this.handOp.set(i, old); if (this.handExtras) this.noteExtras(i, this.handExtras); } }
     const oldWet = w.wetAt(x, y, z);
     if (id === B.AIR && oldWet) id = oldWet; // al quitar una losa mojada se queda su agua
     if (!w.set(x, y, z, id)) return false;
@@ -1758,7 +1770,7 @@ class Game {
     // Vías (blocks-v12.js): las de alrededor cambian de forma (también las de un bloque más arriba o más abajo: las cuestas);
     // y las vagonetas vuelven a mirar por dónde van.
     if (TRACK12.isTrack(old) || TRACK12.isTrack(id)) { this.chunks.markRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1); this.carts.trackChanged(); }
-    this.catenary.touch(this.cellKey(x, y, z), old, id); this.decor.touch(this.cellKey(x, y, z), old, id); this.farm.touch(this.cellKey(x, y, z), old, id);
+    this.catenary.touch(this.cellKey(x, y, z), old, id); this.balloons.touch(this.cellKey(x, y, z), old, id); this.games.touch(this.cellKey(x, y, z), old, id); this.decor.touch(this.cellKey(x, y, z), old, id); this.farm.touch(this.cellKey(x, y, z), old, id);
     // El agua moja las losas y escaleras vecinas, y estas cambian cómo se dibuja el agua de al lado.
     if (BLOCKS[old].liquid || BLOCKS[id].liquid) this.chunks.markRange(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
     // Puertas apiladas: el aspecto de un tramo depende de las puertas de dos bloques más arriba y más abajo.
@@ -2051,6 +2063,7 @@ class Game {
       g.font = 'bold 15px "VT323", monospace'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000';
       text.forEach((t, i) => { g.strokeText(t, x, y + 18 + i * 14); g.fillStyle = i || !vil.name ? '#fff' : '#ffe6a8'; g.fillText(t, x, y + 18 + i * 14); });
     }
+    this.horses.draw(g, toScreen);
     Places.draw(g, w, toScreen);   // los sitios descubiertos o marcados (places.js)
     // Marcadores: chincheta azul con su nombre; el elegido, en amarillo.
     for (const mk of w.markers || []) {
@@ -2144,7 +2157,8 @@ class Game {
     const w = this.world;
     return [...(w.markers || []).map((m) => ({ x: m.x + 0.5, z: m.z + 0.5, name: '📍 ' + m.name, ref: m })),
       ...(w.villages || []).map((v, i) => ({ x: v.x, z: v.z, name: '🏠 ' + (v.name || 'Pueblo ' + (i + 1)), ref: v })),
-      ...Places.real(w).filter((s) => s.seen || s.mapped).map((s) => ({ x: s.x + 0.5, z: s.z + 0.5, name: s.seen ? '⚑ ' + SITES[s.kind].name + (s.clean ? ' (limpio)' : '') : '✕ ¿Tesoro?', ref: s }))];
+      ...Places.real(w).filter((s) => s.seen || s.mapped).map((s) => ({ x: s.x + 0.5, z: s.z + 0.5, name: s.seen ? '⚑ ' + SITES[s.kind].name + (s.clean ? ' (limpio)' : '') : '✕ ¿Tesoro?', ref: s })),
+      ...this.horses.mine().map((m) => ({ x: m.pos.x, z: m.pos.z, name: '🐴 ' + this.horses.label(m), ref: m }))];
   }
 
   fillMapList() {
@@ -3462,6 +3476,7 @@ class Game {
   doMouseAction(button) {
     // Ctrl + clic: como agachado (pintar toda la superficie, copiar el bloque y no su pintura...), también volando, que
     // ahí Mayús es bajar y no cuenta como agacharse.
+    if (this.museum.tour) return;
     const ctrl = !!(this.keys.ControlLeft || this.keys.ControlRight), prev = this.player.sneaking;
     if (ctrl) this.player.sneaking = true;
     try {
@@ -3469,6 +3484,9 @@ class Game {
       if (button === 1 && this.tools.guidePick()) return;
       if (button === 0) this.bag.break(() => this.handAction(() => this.breakBlock()));
       else if (button === 2 && this.stamp && this.clipboard) { if (!this.guestBlocked('tools')) { this.pasteAll(this.stamp.name); } }
+      else if (button === 2 && (this.games.click() || this.prog.click())) { /* carreras y equipos, o beber una poción */ }
+      else if (button === 2 && (this.glider.click() || this.balloons.click() || this.zips.click())) { /* ala delta, globo o tirolina (airways.js) */ }
+      else if (button === 2 && this.horses.click()) { /* montar, domar, atar... (horses.js) */ }
       else if (button === 2 && (this.fishing.click() || this.places.click())) { /* pescar, o usar un mapa o una bolsa de monedas */ }
       else if (button === 2 && this.farm.rightClick()) { /* labrar, sembrar, dar de comer... (farm.js) */ }
       else if (button === 2 && this.survival.rightClick()) { /* comiendo (survival.js) */ }
@@ -3516,7 +3534,7 @@ class Game {
     if (!b || b.x !== h.x || b.y !== h.y || b.z !== h.z || b.id !== h.id || b.hand !== this.hotbar[this.slot]) {
       if (this.guestBlocked('build')) { this.mouse[0] = false; return; }
       if (this.bag.hard(h.id)) { this.breaking = null; this.showCrack(null); return; }
-      b = this.breaking = { x: h.x, y: h.y, z: h.z, id: h.id, t: 0, total: this.breakTime(h), tap: 0, hand: this.hotbar[this.slot] };
+      b = this.breaking = { x: h.x, y: h.y, z: h.z, id: h.id, t: 0, total: this.breakTime(h) * this.prog.quick, tap: 0, hand: this.hotbar[this.slot] };
     }
     b.t += dt;
     if (b.t >= b.total) {
@@ -3565,6 +3583,7 @@ class Game {
     }
     if (this.targetMob) {
       // Agachado (Mayús) + clic: quita el animal.
+      if (this.player.sneaking && !this.net.isClient && this.targetMob.h && this.targetMob.h.tame) { this.toast('Es un caballo con dueño: déjalo libre antes (agachado, clic derecho)'); return; }
       if (this.player.sneaking && !this.net.isClient) { this.mobs.remove(this.targetMob); this.targetMob = null; Sound.pop(); this.swingT = 1; return; }
       this.mobs.hit(this.targetMob, this.lastDir);
       if (this.net.isClient) this.net.queue({ t: 'hit', i: this.targetMob.rid, dx: this.lastDir.x, dz: this.lastDir.z });
@@ -5277,6 +5296,9 @@ class Game {
     requestAnimationFrame(loop);
   }
 
+  // ¿Va montado en algo que lo lleva? (Lo de antes —vagonetas, barcas, trineo— va aparte.)
+  get mounted() { return this.museum.tour ? this.museum : this.horses.on ? this.horses : this.zips.on ? this.zips : this.glider.on ? this.glider : this.balloons.busy ? this.balloons : null; }
+
   frame(now) {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
@@ -5296,7 +5318,7 @@ class Game {
         jump: k.Space, sneak: k.ShiftLeft || k.ShiftRight, sprint: k.KeyQ || this.sprintTap,
       };
       this.survival.limit(ctl);
-      if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.sleigh.on) this.sleigh.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
+      if (this.mounted) this.mounted.drive(dt, ctl); else if (this.boats.busy) this.boats.drive(dt, ctl); else if (this.sleigh.on) this.sleigh.drive(dt, ctl); else if (this.carts.riding) this.carts.drive(dt, ctl); else if (this.seat) this.updateSeat(dt, ctl); else { p.update(dt, ctl, this.world); this.carts.collidePlayer(); this.lifts.collidePlayer(); }
       if (!p.sprinting) this.sprintTap = false;
       // Al correr la vista se abre un poco, como en Minecraft.
       this.zooming = !!k.KeyZ;   // (en el modo construcción, Z no llega aquí: marca una esquina)
@@ -5440,6 +5462,8 @@ class Game {
     if (this.net.isClient) this.mobs.updateRemote(dt, this.player, (x, y, z) => this.brightnessAt(x, y, z));
     else if (this.playing || this.net.isHost) { this.mobs.eyes = this.net.active ? this.net.bodies() : null; if (this.mobs.enabled && Mobs.allows('villager') && CONFIG.mobs.villageLife !== false) this.villagers.update(dt); this.mobs.update(dt, this.world, this.player, (x, y, z) => this.brightnessAt(x, y, z)); }
     if (this.playing) this.fishing.update(dt);
+    if (this.playing || this.net.active) { this.horses.update(dt); this.zips.update(dt); this.glider.update(dt); this.balloons.update(dt); this.games.update(dt); }
+    if (this.playing) this.prog.update(dt);
     if (this.playing || this.net.active) this.herd.update(dt);
     if (this.net.isClient) this.monsters.updateRemote(dt); else if (this.playing || this.net.isHost) this.monsters.update(dt);
     if (this.playing) { this.carts.update(dt); this.lifts.update(dt); }
@@ -5623,7 +5647,7 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.seat || this.carts.riding || this.sleigh.on ? 1 : 0, tr: this.sleigh.on ? this.sleigh.on.yaw : undefined, h: itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.horses.on ? 2 : this.zips.on || this.glider.on ? 3 : this.seat || this.carts.riding || this.sleigh.on ? 1 : 0, ho: this.horses.on ? 0 : undefined, hy: this.horses.on ? this.horses.on.yaw : undefined, tr: this.sleigh.on ? this.sleigh.on.yaw : undefined, h: this.glider.on ? 0 : itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
@@ -5639,6 +5663,7 @@ class Game {
     const held = BLOCKS[this.hotbar[this.slot]], U = this.lightUniforms;
     const lit = CONFIG.graphics.dynamicLights && held.light >= 8;
     U.uDynLight.value = lit ? held.light * 0.6 : 0;
+    this.prog.light(U, eye);
     const lamp = this.sleigh.on && this.sleigh.craft && this.sleigh.craft.lamp;   // (los faros del submarino, por delante)
     if (lamp) { const a = this.sleigh.on; U.uDynLight.value = lamp; U.uDynPos.value.set(a.x - Math.sin(a.yaw) * 5, a.y + 0.8, a.z - Math.cos(a.yaw) * 5); U.uDynTint.value.setRGB(1, 0.95, 0.75); }
     else if (lit) { U.uDynPos.value.copy(eye); const c = LIGHT_TINTS[held.lightColor || 0]; U.uDynTint.value.setRGB(c[0], c[1], c[2]); }
@@ -5769,7 +5794,7 @@ class Game {
     const sw = Seasons.update(this.time); this.weather.winter = sw[3] > 0.5;
     this.winter.update(dt);
     if (sw[3] > 0) Seasons.updateRain(this.world);   // (dónde hay techo, también de cristal: ahí no hay nieve)
-    const M = Decor.mode(this.time) || {}; this.weather.boltColor = M.bolt; this.weather.dry = !!M.dry;
+    const M = Decor.mode(this.time) || {}; this.weather.boltColor = M.bolt; this.weather.dry = !!M.dry; this.weather.wet = M.wet || 0;
     this.weather.update(dt, this.world, eye, st.daylight);
     this.aurora.update(tdt, st, eye, sw[3]); this.shooting.update(tdt, st, eye);
     this.updateMirrors(dt, eye);
@@ -6050,7 +6075,7 @@ class Game {
     if (this.tools && this.tools.guide) this.tools.guide.dirty = true;
     this.horizonDirty = true;
     if (this.carts) this.carts.trackChanged();   // (por si han cambiado vías)
-    for (let k = 0; k < idx.length; k++) { this.catenary.touch(idx[k], old[k], w.data[idx[k]]); this.decor.touch(idx[k], old[k], w.data[idx[k]]); this.farm.touch(idx[k], old[k], w.data[idx[k]]); }
+    for (let k = 0; k < idx.length; k++) { this.catenary.touch(idx[k], old[k], w.data[idx[k]]); this.balloons.touch(idx[k], old[k], w.data[idx[k]]); this.games.touch(idx[k], old[k], w.data[idx[k]]); if (!this.net.applying) this.works.touch(idx[k], w.data[idx[k]]); this.decor.touch(idx[k], old[k], w.data[idx[k]]); this.farm.touch(idx[k], old[k], w.data[idx[k]]); }
     if (this.env && this.env.markHorizonAt) for (let hz = z0; hz <= z1 + 31; hz += 32) for (let hx = x0; hx <= x1 + 31; hx += 32) this.env.markHorizonAt(Math.min(x1, hx), Math.min(z1, hz));
     if (this.net.active && !this.net.applying) {
       for (let k = 0; k < idx.length; k += 20000) {
@@ -6768,6 +6793,7 @@ class Game {
     button(h ? 'Asignarle otra casa' : 'Asignarle casa', () => { this.housing = { m, until: performance.now() + 120000 }; this.toast('Ve a su nueva casa y haz clic derecho en la puerta (en otra cosa, se cancela)'); });
     if (h) button('Ver dónde está', () => Towns.beam(this, h.door));
     if (m.fija) button('Que elija', () => { V.free(m); this.toast('Volverá a elegir casa por su cuenta'); });
+    button('Pedirle un reto', () => this.works.open());
     button('Cerrar', () => {});
   }
   // Eligiendo casa para un aldeano: clic derecho en h.
@@ -6814,6 +6840,7 @@ class Game {
     if (!MOB_TYPES[type].aquatic && BLOCKS[w.get(x, y, z)].solid) return;
     const m = this.mobs.add(type, x + 0.5, y + (MOB_TYPES[type].aquatic ? 0.3 : 0), z + 0.5, this.player.yaw + Math.PI);
     m.tame = true;   // (criado por el jugador: farm.js)
+    if (type === 'horse') Horses.load(m, null);
     if (type === 'villager') m.home = { x: x + 0.5, z: z + 0.5 };
     Sound.pop();
   }
@@ -7100,7 +7127,7 @@ class Game {
     // Para F3: lo que ha costado dibujar el mundo (la mano, que se dibuja después, no cuenta).
     const ri = this.renderer.info.render;
     this.drawInfo = { calls: ri.calls, tris: ri.triangles };
-    if (this.world && !this.photoMode && !this.viewMode && !(this.zooming && this.siege.on)) {
+    if (this.world && !this.photoMode && !this.museum.tour && !this.viewMode && !(this.zooming && this.siege.on)) {
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
     }

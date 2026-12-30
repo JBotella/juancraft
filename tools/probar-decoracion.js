@@ -1,6 +1,6 @@
 'use strict';
-// Prueba de los modos de decoración (js/decor.js): Navidad, Halloween, Del Revés y Bajo el mar en el juego de verdad: adornos, que no toca el mundo, guardar y red.
-// Uso: node tools/probar-decoracion.js [adornos|mods|modos|nochevieja|carnaval|cielo|astros|trineo|submarino|red|redSubmarino|fotos|fotosTrineo|fotosNavidad|fotosHalloween|fotosEnves|fotosTormenta|fotosNochevieja|fotosAurora|fotosCarnaval|fotosAstros|fotosMar|fotosSubmarino] [--fotos=carpeta]   (sin nada: todas menos las fotos, a la vez)
+// Prueba de los modos de decoración (js/decor.js): Navidad, Halloween, Del Revés, Bajo el mar y Cyberpunk en el juego de verdad: adornos, que no toca el mundo, guardar y red.
+// Uso: node tools/probar-decoracion.js [adornos|mods|modos|nochevieja|carnaval|cielo|astros|trineo|submarino|coche|red|redSubmarino|redCoche|fotos|fotosTrineo|fotosNavidad|fotosHalloween|fotosEnves|fotosTormenta|fotosNochevieja|fotosAurora|fotosCarnaval|fotosAstros|fotosMar|fotosCyber|fotosCiudad|fotosSubmarino] [--fotos=carpeta]   (sin nada: todas menos las fotos, a la vez)
 const path = require('path'), fs = require('fs');
 const { abrirJuego, esperar } = require('./navegador.js');
 let fallos = 0;
@@ -11,7 +11,7 @@ const fotos = (process.argv.find((a) => a.startsWith('--fotos=')) || '').slice(8
 const AYUDA = `window.g = __mcrf; window.K = g.decor; window.by = (n) => BLOCKS.findIndex((d) => d && d.name === n);
   window.llena = () => { K.scanT = 0; for (let i = 0; i < 3000; i++) { K.update(0.02); if (i > 30 && !K.busy) break; } };
   window.cuadro = (x, z) => K.tiles.get(Math.floor((o.ox + x) / 16) + ',' + Math.floor((o.oz + z) / 16));
-  window.dentro = () => { let q = 0; for (const t of K.tiles.values()) if (t.mesh) { const p = t.mesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - o.ox - 0.5) < 3.4 && Math.abs(p.getZ(i) - o.oz - 0.5) < 3.4 && p.getY(i) > o.oy + 1 && p.getY(i) < o.oy + 5) q++; } return q; };
+  window.dentro = (R = 3.4) => { let q = 0; for (const t of K.tiles.values()) if (t.mesh) { const p = t.mesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - o.ox - 0.5) < R && Math.abs(p.getZ(i) - o.oz - 0.5) < R && p.getY(i) > o.oy + 1 && p.getY(i) < o.oy + 5) q++; } return q; };
   window.bombillas = () => [...K.tiles.values()].reduce((n, t) => n + t.bulbs, 0);
   window.escena = async (hora = 'dia') => { const c = {}; for (let x = -31; x < 32; x++) for (let z = -31; z < 32; z++) c[x + ',0,' + z] = B.GRASS;
     for (let y = 1; y <= 4; y++) for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (Math.abs(x) === 4 || Math.abs(z) === 4) c[x + ',' + y + ',' + z] = y === 2 && Math.abs(x) === 2 && Math.abs(z) === 4 ? B.GLASS : B.BRICK;
@@ -32,7 +32,7 @@ async function fotosModo(J, k) {
     await J.ev(`(async () => { await escena('${h}'); g.time.decor = '${k}'; g.playing = true; g.mobs.add('villager', o.ox + 3.5, o.oy + 1, o.oz + 9, Math.PI); g.carts.placeOn({ x: o.ox - 4, y: o.oy + 1, z: o.oz + 14 }, 'tranvia', { x: 1, z: 0 }); g.carts.placeOn({ x: o.ox + 14, y: o.oy + 1, z: o.oz + 14 }, 'vapor', { x: 1, z: 0 }); llena(); return 0; })()`);
     const foto = async (n, p, m) => { await J.ev(`(g.captureView([o.ox + ${p[0]}, o.oy + ${p[1]}, o.oz + ${p[2]}], [o.ox + ${m[0]}, o.oy + ${m[1]}, o.oz + ${m[2]}]), 0)`); await J.fotogramas(40); await J.captura(path.join(fotos, k + '-' + n + '-' + h + '.png')); };
     await foto('casa', [9, 7, 22], [0, 4, 2]); await foto('puerta', [2, 3, 10], [0.5, 2, 4]); await foto('tren', [22, 4, 21], [12, 2, 13]); await foto('roble', [-15, 4, 17], [-10, 4, 8]); await foto('dentro', [3.4, 2.7, 3.4], [-2, 2.4, -3]); await foto('dentro2', [-2.4, 2.7, -2.4], [4, 2.6, 4]); await foto('jardin', [-3, 7, 26], [-14, 0, 10]); await foto('jardin2', [22, 6, -4], [8, 1, -16]);
-    if (h === 'dia' && k !== 'enves' && k !== 'mar') continue;   // (la bruja, solo de noche)
+    if (h === 'dia' && k !== 'enves' && k !== 'mar' && k !== 'cyber') continue;   // (la bruja, solo de noche)
     if (k === 'enves') { await J.ev('(g.captureView([o.ox + 9, o.oy + 3, o.oz + 24], [o.ox, o.oy + 12, o.oz]), 0)'); await J.ev('(() => { ENVES.stop(K); const r = Math.random; let n = 0; Math.random = () => (n++ ? r() : 0.72); ENVES.wait = 0; ENVES.storm(K, 0.001); Math.random = r; ENVES.bolt.grow(1, 1); ENVES.guarda = ENVES.storm; ENVES.storm = () => { ENVES.flash = ENVES.open = 0.8; }; return 0; })()'); await J.ev('(() => { const s = ENVES.bolt.mesh.position; g.captureView([o.ox + 9, o.oy + 3, o.oz + 24], [s.x, s.y + 50, s.z]); return 0; })()'); await J.fotogramas(40); await J.captura(path.join(fotos, k + '-rayo-' + h + '.png')); await J.ev('(g.captureView([o.ox + 9, o.oy + 14, o.oz + 30], [o.ox, o.oy + 6, o.oz - 20]), 0)'); await J.fotogramas(20); await J.captura(path.join(fotos, k + '-fogonazo-' + h + '.png')); await J.ev('(ENVES.storm = () => { ENVES.flash = ENVES.open = 0; }, 0)'); await J.fotogramas(5); await J.captura(path.join(fotos, k + '-sinrayo-' + h + '.png')); await J.ev('(ENVES.storm = ENVES.guarda, ENVES.stop(K), 0)'); }
     if (k === 'enves' || k === 'nochevieja') continue;   // (sin nada que cruce el cielo)
     await J.ev('(CONFIG.graphics.clouds = "ninguna", K.dropSky(), K.skyT = 0.01, K.update(0.02), K.sleigh.t = K.on.sky.time * 0.45, 0)'); await J.fotogramas(3); await J.ev('(() => { const s = K.sleigh.mesh.position; g.captureView([o.ox + 7, o.oy + 5, o.oz + 24], [s.x, s.y, s.z]); return 0; })()'); await J.fotogramas(3); await J.captura(path.join(fotos, k + '-cielo-' + h + '.png'));
@@ -65,12 +65,12 @@ const partes = {
     const r = await J.ev(`(async () => { await escena(); const out = {}, q = () => document.querySelector('#dlgBody [data-mod=navidad]'), hoja = () => { Seasons.update(g.time); return Seasons.uniforms.uSeaLeaf.value; };
       document.getElementById('btnMods').click(); out.abre = document.getElementById('dlgTitle').textContent; out.tarjetas = document.querySelectorAll('.modCard').length; out.boton = q().textContent; g.time.season = 'invierno'; out.hoja0 = hoja(); q().click(); out.modo = g.time.decor; out.luego = q().textContent; out.marcada = !!document.querySelector('.modCard.on'); out.hoja = hoja();
       q().click(); out.quitado = g.time.decor; out.menu = document.getElementById('btnMods').textContent; out.hoja2 = hoja(); return out; })()`);
-    comp('ventana Mods: una tarjeta por modo, que lo activa y lo quita; con Navidad los árboles conservan las hojas, en invierno normal no', r.abre === 'Mods' && r.tarjetas === 6 && r.boton === 'Activar' && r.hoja0 === 0 && r.modo === 'navidad' && r.luego === 'Quitar' && r.marcada && r.hoja === 1 && r.quitado === 'ninguna' && r.menu === 'Mods...' && r.hoja2 === 0, r);
+    comp('ventana Mods: una tarjeta por modo, que lo activa y lo quita; con Navidad los árboles conservan las hojas, en invierno normal no', r.abre === 'Mods' && r.tarjetas === 7 && r.boton === 'Activar' && r.hoja0 === 0 && r.modo === 'navidad' && r.luego === 'Quitar' && r.marcada && r.hoja === 1 && r.quitado === 'ninguna' && r.menu === 'Mods...' && r.hoja2 === 0, r);
   },
 
   // Halloween y Del Revés: lo mismo que Navidad, y el aire (cielo y niebla), que tiene que volver a ser el de antes.
   async modos(J) {
-    for (const [k, nombre] of [['halloween', 'Halloween'], ['enves', 'Del Revés'], ['mar', 'Bajo el mar']]) {
+    for (const [k, nombre] of [['halloween', 'Halloween'], ['enves', 'Del Revés'], ['mar', 'Bajo el mar'], ['cyber', 'Cyberpunk']]) {
       const r = await J.ev(`(async () => { await escena('noche'); g.setDecor('ninguna'); K.update(0.02); const w = g.world, suma = () => { let h = 0; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }, aire = () => { g.updateEnvironment(0.016, g.camera.position); return [g.scene.background.getHex(), g.lightUniforms.uSkyLight.value.getHex(), Math.round(g.scene.fog.far)].join(); }, out = {}, antes = suma(), a0 = aire();
         g.mobs.add('villager', o.ox + 3, o.oy + 1, o.oz + 9); g.carts.placeOn({ x: o.ox - 2, y: o.oy + 1, z: o.oz + 14 }, 'tranvia', { x: 1, z: 0 }); g.carts.update(0.02);
         const n = () => [...K.tiles.values()].reduce((q, t) => q + (t.mesh ? t.mesh.geometry.attributes.position.count : 0), 0), puerta = () => { const m = cuadro(0, 4).mesh, p = m.geometry.attributes.position; let q = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - o.ox - 0.5) < 0.5 && Math.abs(p.getY(i) - o.oy - 2.4) < 0.5 && p.getZ(i) > o.oz + 4.9 && p.getZ(i) < o.oz + 5.3) q++; return q; };
@@ -80,25 +80,48 @@ const partes = {
         if ('${k}' === 'halloween') { g.playing = true; for (let i = 0; i < 20; i++) K.update(0.05); g.playing = false; out.bichos = !!HALLOWEEN.bats && HALLOWEEN.bats.some((b) => b.o.visible); out.luces = HALLOWEEN.colors.length; }
         if ('${k}' === 'enves') { g.playing = true; ENVES.stop(K); K.update(0.02); const h = g.scene.children.length; ENVES.wait = 0; for (let i = 0; i < 5; i++) K.update(0.02); const con = !!ENVES.bolt && ENVES.flash > 0.4, caja = new THREE.Box3().setFromBufferAttribute(ENVES.bolt.mesh.geometry.attributes.position); out.alto = [Math.round(caja.min.y), Math.round(caja.max.y)]; g.updateEnvironment(0.001, g.camera.position); const lejos = g.scene.fog.far, luz = g.lightUniforms.uSkyLight.value.r; const n0 = g.particles.n; const abre = []; for (let i = 0; i < 125; i++) { K.update(0.02); abre.push(ENVES.open); } out.apaga = { salto: +Math.max(...abre.slice(30).map((v, i, l) => (i ? l[i - 1] - v : 0))).toFixed(3), al1s: +abre[45].toFixed(2), al2s: +abre[120].toFixed(3), niebla: Math.round(lejos) }; g.updateEnvironment(0.001, g.camera.position); out.rayo = [lejos > g.scene.fog.far * 1.5, luz > g.lightUniforms.uSkyLight.value.r * 1.8, con, !ENVES.bolt, g.scene.children.length === h, g.particles.n > n0]; ENVES.wait = 0; K.update(0.02); g.playing = false; }
         if ('${k}' === 'mar') { g.playing = true; for (let i = 0; i < 20; i++) K.update(0.05); g.weather.mode = 'tormenta'; for (let i = 0; i < 100; i++) g.updateEnvironment(0.05, g.camera.position); g.playing = false; out.mar = [MAR.life.filter((b) => b.o.visible).length > 10, !!MAR.rays, !g.weather.raining && g.weather.stormLevel === 0, [...K.tiles.values()].some((t) => t.mesh && t.mesh.geometry.attributes.decSway)]; g.weather.mode = 'despejado'; }
-        out.dentro = dentro();
+        if ('${k}' === 'cyber') { g.playing = true; g.weather.mode = 'despejado'; for (let i = 0; i < 100; i++) { g.updateEnvironment(0.05, g.camera.position); K.update(0.05); } g.playing = false; const m = g.mobs.list.find((q) => q.type === 'villager'); out.cyber = [CYBER.traffic.filter((c) => c.o.visible).length > 8, CYBER.traffic.every((c) => c.o.position.y > o.oy + 4), CYBER.brolly.some((b) => b.visible && Math.hypot(b.position.x - m.pos.x, b.position.z - m.pos.z) < 0.1), g.weather.intensity === 0.5 && !g.weather.raining, g.weather.rainMesh.geometry.drawRange.count > 100, CYBER.fish.length === 2]; }
+        out.dentro = dentro('${k}' === 'cyber' ? 3.49 : 3.4);   // (los neones van pegados a la pared)
         out.finito = [...K.tiles.values()].every((t) => !t.mesh || t.mesh.geometry.attributes.position.array.every(Number.isFinite)); out.igual = suma() === antes;
-        g.setDecor('ninguna'); K.update(0.02); out.vuelve = aire() === a0; out.quita = !K.tiles.size && !K.extra.size && !K.sleigh && !ENVES.bolt && !ENVES.flash && !HALLOWEEN.bats && !MAR.life && !MAR.rays; return out; })()`);
-      comp(nombre + ': adorna, cambia el aire, lo del cielo, no toca ni un bloque, se guarda y se quita del todo', r.aire && r.piezas > 1500 && r.puerta > 60 && r.gorro && r.tren && r.guarda === k && r.estacion === (k === 'mar' ? 'verano' : 'otono') && r.dentro > 500 && r.pasa === (k !== 'enves') && r.seVa && (k === 'enves' ? r.apaga.salto < 0.05 && r.apaga.al1s > r.apaga.al2s && r.apaga.al2s < 0.1 && r.apaga.niebla <= 490 && Math.abs(r.alto[0]) < 5 && r.alto[1] > 140 && r.rayo.every(Boolean) : k === 'mar' ? r.mar.every(Boolean) : r.bichos && r.luces === 2) && r.finito && r.igual && r.vuelve && r.quita, r);
+        g.setDecor('ninguna'); K.update(0.02); out.vuelve = aire() === a0; out.quita = !K.tiles.size && !K.extra.size && !K.sleigh && !ENVES.bolt && !ENVES.flash && !HALLOWEEN.bats && !MAR.life && !MAR.rays && !CYBER.traffic && !CYBER.fish && !g.weather.wet && (g.weather.raining || g.weather.intensity === 0); return out; })()`);
+      comp(nombre + ': adorna, cambia el aire, lo del cielo, no toca ni un bloque, se guarda y se quita del todo', r.aire && r.piezas > 1500 && r.puerta > 60 && r.gorro && r.tren && r.guarda === k && r.estacion === (k === 'mar' || k === 'cyber' ? 'verano' : 'otono') && r.dentro > 500 && r.pasa === (k !== 'enves') && r.seVa && (k === 'enves' ? r.apaga.salto < 0.05 && r.apaga.al1s > r.apaga.al2s && r.apaga.al2s < 0.1 && r.apaga.niebla <= 490 && Math.abs(r.alto[0]) < 5 && r.alto[1] > 140 && r.rayo.every(Boolean) : k === 'mar' ? r.mar.every(Boolean) : k === 'cyber' ? r.cyber.every(Boolean) : r.bichos && r.luces === 2) && r.finito && r.igual && r.vuelve && r.quita, r);
     }
-    const r = await J.ev(`(() => { g.time.decor = 'ninguna'; const l = []; for (let i = 0; i < 7; i++) { g.cycleDecor(); l.push(g.time.decor); } return l; })()`);
+    const r = await J.ev(`(() => { g.time.decor = 'ninguna'; const l = []; for (let i = 0; i < 8; i++) { g.cycleDecor(); l.push(g.time.decor); } return l; })()`);
     const e = await J.ev(`(async () => { await escena(); g.time.decor = 'enves'; const w = g.world; for (let x = -31; x < 32; x++) for (let z = -31; z < -8; z++) for (let y = 1; y <= (z < -20 ? 3 : 1); y++) w.set(o.ox + x, o.oy + y, o.oz + z, x < 0 ? B.STONE : B.GRASS); K.update(0.02);
       const hay = new Set(), cortes = []; for (let x = -30; x < 31; x++) for (let z = -30; z < 31; z++) for (const [n, l] of [[26, true], [34, false]]) { const P = new DecorPad(); ENVES.vine(K, P, o.ox + x, o.oz + z, n, l, (a, c) => ENVES.street(K, a, c)); if (P.idx.length) hay.add([n, x, z].join()); }
       for (const k of hay) { const [n, x, z] = k.split(',').map(Number); if (Math.abs(x) < 30 && Math.abs(z) < 30 && DIR_XZ.filter(([a, b]) => hay.has([n, x + a, z + b].join())).length < 2) cortes.push(k); }
       g.weather.stormLevel = 1; g.weather.boltTimer = 0; g.updateEnvironment(0.01, g.camera.position); const W = g.weather, mira = () => { const q = W.bolt.mesh.geometry.attributes, c = q.color.array; let a = 0, r = 9, v = 9; for (let i = 0; i < c.length; i += 3) { r = Math.min(r, c[i]); v = Math.min(v, c[i + 1]); a = Math.max(a, q.position.array[i + 1]); } return [+r.toFixed(2), +v.toFixed(2), Math.round(a)]; };
       const rojo = mira(); g.time.decor = 'ninguna'; W.boltTimer = 0; g.updateEnvironment(0.01, g.camera.position); const azul = mira(), n = g.scene.children.length; W.stormLevel = 0; for (let i = 0; i < 70; i++) g.updateEnvironment(0.01, g.camera.position); return { celdas: hay.size, cortes, rojo, azul, quita: !W.bolt && g.scene.children.length === n - 1 }; })()`);
     comp('Del Revés: las enredaderas del suelo no se cortan (desniveles, piedra, árboles y aleros) y los rayos de la lluvia son rojos (sin él, azulados), altos y se quitan', e.celdas > 200 && !e.cortes.length && e.rojo[0] > 0.9 && e.rojo[1] < 0.3 && e.rojo[2] > 80 && e.azul[0] < 0.6 && e.azul[1] > 0.5 && e.azul[2] > 80 && e.quita, e);
-    comp('F10 pasa por todos', r.join() === 'navidad,nochevieja,carnaval,halloween,enves,mar,ninguna', r);
+    comp('F10 pasa por todos', r.join() === 'navidad,nochevieja,carnaval,halloween,enves,mar,cyber,ninguna', r);
   },
 
   fotosNavidad: (J) => fotosModo(J, 'navidad'),
   fotosHalloween: (J) => fotosModo(J, 'halloween'),
   fotosEnves: (J) => fotosModo(J, 'enves'),
   fotosMar: (J) => fotosModo(J, 'mar'),
+  fotosCyber: (J) => fotosModo(J, 'cyber'),
+  // Una calle con edificios altos, y el coche volador.
+  async fotosCiudad(J) {
+    if (!fotos) return;
+    fs.mkdirSync(fotos, { recursive: true }); await J.ev('(document.body.classList.remove("photo"), 0)');
+    for (const h of ['noche', 'dia']) {
+      await J.ev(`(async () => { await escena('${h}'); CONFIG.graphics.clouds = 'ninguna'; const c = {}, w = { set: (x, y, z, id) => { c[(x - o.ox) + ',' + (y - o.oy) + ',' + (z - o.oz)] = id; } }, torre = (x0, z0, a, b, alto, id) => { for (let y = 1; y <= alto; y++) for (let x = x0; x < x0 + a; x++) for (let z = z0; z < z0 + b; z++) { const borde = x === x0 || x === x0 + a - 1 || z === z0 || z === z0 + b - 1; w.set(o.ox + x, o.oy + y, o.oz + z, y === alto || y % 5 === 0 ? id : !borde ? 0 : y % 5 > 1 && y % 5 < 4 && (x + z) % 3 !== 0 ? B.GLASS : id); } };
+        for (let x = -31; x < 32; x++) for (let z = -31; z < 32; z++) { w.set(o.ox + x, o.oy, o.oz + z, B.STONE); } torre(-14, -28, 9, 12, 26, B.STONE_BRICK); torre(-14, -12, 9, 10, 14, B.BRICK); torre(-14, 2, 9, 12, 20, B.STONE_BRICK); torre(5, -28, 10, 9, 18, B.BRICK); torre(5, -15, 10, 12, 32, B.STONE_BRICK); torre(5, 1, 10, 14, 12, B.BRICK); K.reset(); window.o = await g.captureScene({ cells: c, time: '${h}' }); g.player.flying = true;
+        g.setDecor('cyber'); g.weather.intensity = 0.5; g.weather.wetness = 1; g.playing = true; for (let i = 0; i < 6; i++) g.mobs.add('villager', o.ox - 2 + i % 3 * 2, o.oy + 1, o.oz + 6 - i * 4, Math.PI * (i % 2)); g.player.pos.set(o.ox, o.oy + 2, o.oz + 24); K.near.clear(); llena(); K.skyT = 1e9; return 0; })()`); await esperar(2500);
+      const foto = async (n, p, m) => { await J.ev(`(g.captureView([o.ox + ${p[0]}, o.oy + ${p[1]}, o.oz + ${p[2]}], [o.ox + ${m[0]}, o.oy + ${m[1]}, o.oz + ${m[2]}]), 0)`); await J.fotogramas(40); await J.captura(path.join(fotos, 'ciudad-' + n + '-' + h + '.png')); };
+      await foto('calle', [0, 2.7, 24], [0, 6, -10]); await foto('acera', [3, 2.4, 12], [-6, 5, -4]); await foto('altura', [-1, 22, 29], [1, 10, -16]);
+      await J.ev('(K.dropSky(), K.skyT = 0.01, K.update(0.02), K.sleigh.t = K.on.sky.time * 0.45, 0)'); await J.fotogramas(3); await J.ev('(() => { const s = K.sleigh.mesh.position; g.captureView([o.ox, o.oy + 5, o.oz + 24], [s.x, s.y, s.z]); return 0; })()'); await J.fotogramas(4); await J.captura(path.join(fotos, 'ciudad-dirigible-' + h + '.png'));
+      await J.ev('(K.dropSky(), g.viewMode = 0, g.player.pos.set(o.ox + 0.5, o.oy + 9, o.oz + 26), g.player.yaw = 0, g.player.pitch = -0.1, g.sleigh.mount(), 0)'); await J.fotogramas(12); await J.captura(path.join(fotos, 'ciudad-coche-' + h + '.png')); await J.ev('(g.viewMode = 2, g.player.yaw += 0.7, 0)'); await J.fotogramas(6); await J.captura(path.join(fotos, 'ciudad-coche2-' + h + '.png')); await J.ev('(g.sleigh.leave(), g.viewMode = 0, 0)');
+    }
+  },
+  // El coche volador: vuela, no atraviesa paredes, lanza bengalas que no rompen nada y se va con el modo.
+  async coche(J) {
+    const r = await J.ev(`(async () => { await escena(); g.setDecor('cyber'); const T = g.sleigh, out = {}, w = g.world, suma = () => { let h = 0; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }, antes = suma(), pon = (x, y, z, yaw = 0) => { T.on && T.leave(); g.player.pos.set(o.ox + x, o.oy + y, o.oz + z); g.player.yaw = yaw; const ok = T.mount(); g.player.vel.set(0, 0, 0); return ok; }, va = (s, c = {}) => { for (let i = 0; i < s * 50 && T.on; i++) { T.drive(0.02, c); T.update(0.02); } };
+      T.update(0.02); g.playing = true; llena(); K.update(0.02); out.sube = pon(20.5, 3, 25.5) && T.craft === SPINNER; const a = T.on, z0 = a.z, y0 = a.y; va(1, { jump: true }); out.alto = +(a.y - y0).toFixed(1); va(1.5, { forward: true }); out.avanza = +(z0 - a.z).toFixed(1);
+      pon(0.5, 1.2, 14); let dentro = 0; for (let i = 0; i < 150; i++) { va(0.02, { forward: true, sprint: true }); if (T.on && T.hits(T.on.x, T.on.y, T.on.z)) dentro++; } out.pared = dentro; pon(0.5, 1.2, 14); g.lastDir = { x: 0, y: 0, z: -1 }; T.throwGift(); out.uno = T.gifts.length; const n0 = g.particles.n; for (let i = 0; i < 120; i++) { T.update(0.02); K.update(0.02); } out.estalla = [T.gifts.length, g.particles.n > n0]; out.igual = suma() === antes; g.setDecor('ninguna'); T.update(0.02); K.update(0.02); out.quita = !T.on && !T.shared && !CYBER.traffic; g.playing = false; return out; })()`);
+    comp('coche volador: sube, avanza, no atraviesa paredes, sus bengalas estallan sin romper nada y se va con el modo', r.sube && r.alto > 4 && r.avanza > 6 && !r.pared && r.uno === 1 && !r.estalla[0] && r.estalla[1] && r.igual && r.quita, r);
+  },
 
   async submarino(J) {
     const r = await J.ev(`(async () => { await escena(); g.time.decor = 'navidad'; const T = g.sleigh, out = {}, suma = () => { let h = 0; const w = g.world; for (let i = 0; i < w.data.length; i++) h = (Math.imul(h, 31) + w.data[i]) | 0; return h; }, antes = suma();
@@ -170,16 +193,17 @@ const partes = {
     if (I.errores.length) comp('sin errores en el invitado', false, I.errores.slice(0, 3));
   },
 
-  async redSubmarino(J) {
-    await J.ev(`(async () => { await escena(); await g.net.host('Ana', { build: true }); g.playing = true; g.setDecor('mar'); return 0; })()`);
+  async redSubmarino(J, modo = 'mar', C = 'SUBMARINE') {
+    await J.ev(`(async () => { await escena(); await g.net.host('Ana', { build: true }); g.playing = true; g.setDecor('${modo}'); return 0; })()`);
     const I = await J.otraPestana();
     await I.ev(`(async () => { localStorage.setItem('mcrf.playerName', 'Beto'); await __mcrf.joinMultiplayer(); const g = __mcrf; g.captureMode = true; g.playing = true; g.player.pos.set(${await J.ev('o.ox + 5')}, ${await J.ev('o.oy + 9')}, ${await J.ev('o.oz + 20')}); g.player.flying = true; })()`); await I.ev(AYUDA);
     const hasta = async (P, q) => { for (let i = 0; i < 40; i++) { if (await P.ev(q)) return true; await esperar(250); } return false; };
-    const r = { modo: await hasta(I, "g.time.decor === 'mar'") }; await I.ev('(g.playing = true, g.sleigh.mount(), 0)'); r.sube = await I.ev('!!g.sleigh.on'); r.ve = await hasta(J, 'g.sleigh.others.size === 1');
-    await J.ev('(window.torp = 0, window.add0 = SUBMARINE.add, SUBMARINE.add = (...a) => { torp++; return add0(...a); }, 0)'); await I.ev('(g.lastDir = { x: 0, y: 0, z: 1 }, g.sleigh.cool = 0, g.sleigh.throwGift(), 0)'); r.torpedo = await hasta(J, 'torp === 1'); await I.ev('(g.sleigh.leave(), 0)'); r.baja = await hasta(J, 'g.sleigh.others.size === 0');
-    comp('red: el anfitrión ve el submarino del invitado y sus torpedos', r.modo && r.sube && r.ve && r.torpedo && r.baja, r);
+    const r = { modo: await hasta(I, `g.time.decor === '${modo}'`) }; await I.ev('(g.playing = true, g.sleigh.mount(), 0)'); r.sube = await I.ev('!!g.sleigh.on'); r.ve = await hasta(J, 'g.sleigh.others.size === 1');
+    await J.ev(`(window.torp = 0, window.add0 = ${C}.add, ${C}.add = (...a) => { torp++; return add0(...a); }, 0)`); await I.ev('(g.lastDir = { x: 0, y: 0, z: 1 }, g.sleigh.cool = 0, g.sleigh.throwGift(), 0)'); r.torpedo = await hasta(J, 'torp === 1'); await I.ev('(g.sleigh.leave(), 0)'); r.baja = await hasta(J, 'g.sleigh.others.size === 0');
+    comp('red: el anfitrión ve el ' + (modo === 'mar' ? 'submarino' : 'coche volador') + ' del invitado y lo que lanza', r.modo && r.sube && r.ve && r.torpedo && r.baja, r);
     if (I.errores.length) comp('sin errores en el invitado', false, I.errores.slice(0, 3));
   },
+  redCoche: (J) => partes.redSubmarino(J, 'cyber', 'SPINNER'),
 
   async fotosTrineo(J) {
     if (!fotos) return;
@@ -296,7 +320,7 @@ const partes = {
 };
 
 (async () => {
-  await Promise.all((parte ? [parte] : ['adornos', 'mods', 'modos', 'nochevieja', 'carnaval', 'cielo', 'astros', 'trineo', 'submarino', 'red', 'redSubmarino']).map(async (p) => {
+  await Promise.all((parte ? [parte] : ['adornos', 'mods', 'modos', 'nochevieja', 'carnaval', 'cielo', 'astros', 'trineo', 'submarino', 'coche', 'red', 'redSubmarino', 'redCoche']).map(async (p) => {
     let J;
     try { J = await abrirJuego({ ancho: /^fotos/.test(p) ? 1000 : 480, alto: /^fotos/.test(p) ? 640 : 300 }); await J.ev(AYUDA); await partes[p](J); if (J.errores.length) comp('sin errores en el juego (' + p + ')', false, J.errores.slice(0, 3)); }
     catch (e) { comp(p, false, String(e && e.message || e).slice(0, 900)); } finally { if (J) await J.cerrar(); }

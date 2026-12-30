@@ -461,6 +461,7 @@ const Sound = (() => {
   const SCALE = [0, 2, 4, 7, 9];
   function updateMusic() {
     if (!ctx || mode !== 'todo' || ctx.currentTime < nextPhrase) return;
+    if (styleNow) { synth(); return; }
     const root = [48, 50, 53, 55][(Math.random() * 4) | 0];
     const notes = 4 + ((Math.random() * 6) | 0);
     let t = 0;
@@ -505,6 +506,7 @@ const Sound = (() => {
       case 'pig': sweep(420 * r, 260 * r, 0.18, 0.25 * vol, 'square'); sweep(380 * r, 240 * r, 0.16, 0.2 * vol, 'square', 0.2); break;
       case 'sheep': for (let i = 0; i < 4; i++) sweep(340 * r, 300 * r, 0.12, 0.18 * vol, 'sawtooth', i * 0.1); break;
       case 'villager': sweep(230 * r, 170 * r, 0.22, 0.25 * vol, 'sawtooth'); sweep(200 * r, 250 * r, 0.2, 0.2 * vol, 'sawtooth', 0.22); break;
+      case 'horse': for (let i = 0; i < 7; i++) sweep((900 - i * 70) * r, (720 - i * 60) * r, 0.09, 0.14 * vol, 'sawtooth', i * 0.08); break;
       case 'zombi': sweep(120 * r, 78 * r, 0.9, 0.32 * vol, 'sawtooth'); sweep(90 * r, 70 * r, 0.7, 0.2 * vol, 'square', 0.15); break;
       case 'esqueleto': for (let i = 0; i < 5; i++) burst({ type: 'bandpass', f: 1500 + Math.random() * 900, q: 6 }, 0.35 * vol, 0.04, 1, sfx, i * 0.07); break;
       case 'arana': burst({ type: 'highpass', f: 3200, q: 0.8 }, 0.2 * vol, 0.35); sweep(700 * r, 420 * r, 0.25, 0.1 * vol, 'square'); break;
@@ -566,6 +568,28 @@ const Sound = (() => {
   function propeller(v) { burst({ type: 'lowpass', f: 220, q: 1 }, 0.3 * v, 0.14); }
   function torpedo(v) { if (v > 0) { burst({ type: 'bandpass', f: 900, q: 0.8 }, 0.3 * v, 0.35, 0.8); sweep(320, 140, 0.3, 0.12 * v, 'sine'); } }
   function bubbleBurst(v) { if (v <= 0) return; burst({ type: 'lowpass', f: 400, q: 0.7 }, 0.5 * v, 0.4); for (let i = 0; i < 9; i++) { const f = 350 + Math.random() * 700; sweep(f, f * 1.8, 0.07, 0.08 * v, 'sine', 0.05 + i * 0.05 + Math.random() * 0.04); } }
+  // Cyberpunk (decor-cyber.js): el dirigible, un coche que pasa, las toberas, una bengala y su estallido.
+  function blimp(v) { sweep(58, 52, 4, 0.16 * v, 'sawtooth'); sweep(87, 78, 4, 0.08 * v, 'triangle'); }
+  function flyby(v) { sweep(210, 95, 1.6, 0.1 * v, 'sawtooth'); burst({ type: 'bandpass', f: 700, q: 0.7 }, 0.1 * v, 1.2); }
+  function thruster(v, k) { burst({ type: 'lowpass', f: 260 + 500 * k, q: 0.8 }, (0.1 + 0.16 * k) * v, 0.24); }
+  function zap(v) { sweep(1500, 380, 0.22, 0.14 * v, 'sawtooth'); }
+  function firefly(v) { if (v <= 0) return; burst({ type: 'highpass', f: 1800, q: 0.5 }, 0.22 * v, 0.5); for (let i = 0; i < 5; i++) sweep(900 + i * 260, 500 + i * 120, 0.4, 0.05 * v, 'triangle', i * 0.05); }
+  // La música, con otro aire mientras dure un modo ('sintetizador'; null, la de siempre): acordes largos y graves, y alguna nota alta.
+  let styleNow = null, chordN = 0;
+  function style(s) { if (s !== styleNow) { styleNow = s; nextPhrase = 0; } }
+  function synth() {
+    const [root, minor] = [[38, 1], [34, 0], [41, 0], [36, 0], [38, 1], [43, 1], [34, 0], [33, 0]][chordN++ % 8], hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+    for (const n of [0, 7, 12, minor ? 15 : 16, 19]) for (const d of [0.997, 1.003]) pad(hz(root + n) * d, 9, 0.022);
+    pad(hz(root - 12), 9, 0.07, 'sine');
+    if (Math.random() < 0.6) { let t = 2; for (let i = 0; i < 2 + Math.random() * 3; i++) { tone(hz(root + 24 + [0, 3, 7, 10, 12][Math.random() * 5 | 0] + (minor ? 0 : [0, 1, 0, 1, 0][i % 5])), 2.6, 0.05, 'triangle', reverb, t, 0.25); t += 0.7 + Math.random(); } }
+    nextPhrase = ctx.currentTime + 7.5;
+  }
+  function pad(f, dur, gain, type = 'sawtooth') {
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), q = ctx.createBiquadFilter();
+    o.type = type; o.frequency.value = f; q.type = 'lowpass'; q.frequency.setValueAtTime(220, t); q.frequency.linearRampToValueAtTime(1100, t + dur * 0.45); q.frequency.linearRampToValueAtTime(260, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.3); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(q); q.connect(g); g.connect(reverb); o.start(t); o.stop(t + dur + 0.05);
+  }
   function elevator() { sweep(1320, 1310, 0.35, 0.18, 'sine'); sweep(1046, 1040, 0.5, 0.16, 'sine', 0.18); }
 
   // ---- Sonidos de la naturaleza (los decide nature.js) ----
@@ -638,7 +662,7 @@ const Sound = (() => {
   }
 
   return {
-    elevator, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, clang, hurt, eat, nature,
+    elevator, blimp, flyby, thruster, zap, firefly, style, whale, propeller, torpedo, bubbleBurst, samba, sleighBells, bats, chuff, trainHorn, bell, init, cycleMode, block, splash, whistle, thunder, door, click, fizz, pop, explosion, explosionShape, hit, hitShape, flushHits, giveWay, rumble, swish, echo, ambient, updateMusic, applyVolumes, animal, clang, hurt, eat, nature,
     get mode() { return mode; },
   };
 })();

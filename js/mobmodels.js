@@ -313,7 +313,7 @@ const MobModels = {
     const far = dist > (m.parts.visible ? 46 : 43) && !((m.stance | 0) & 3);
     this.far(m, far);
     if (far) { m.mesh.rotation.x = 0; return; }
-    m.legPhase += speed * dt * 6; m.animT = (m.animT === undefined ? Math.random() * 20 : m.animT) + dt;
+    m.legPhase += speed * dt * 6 * (M.pace || 1); m.animT = (m.animT === undefined ? Math.random() * 20 : m.animT) + dt;
     const t = m.animT, w = Math.sin(m.legPhase) * Math.min(0.7, speed * 0.5), swing = w * (M.swing || 1);
     m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
     m.arms.forEach((a, i) => { a.rotation.x = (i ? w : -w) * 0.9 + Math.sin(t * 1.3 + i) * 0.03; a.rotation.z = (i ? 1 : -1) * (0.06 + 0.02 * Math.sin(t * 1.7)); });

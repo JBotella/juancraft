@@ -10,19 +10,7 @@ let fallos = 0;
 const comp = (t, ok, v) => { if (!ok) fallos++; console.log((ok ? 'OK  ' : 'MAL ') + t + (v !== undefined ? ': ' + JSON.stringify(v) : '')); };
 
 // Una explanada de piedra en alto. paso(seg, teclas): el jugador y su vida, sin el resto del juego.
-const AYUDA = `(async () => {
-  window.g = __mcrf; await g.newWorld(5, 'prueba', 'Prueba', { biome: 0, size: { width: 64, depth: 64, height: 128, waterLevel: 40 } }); g.captureMode = true; g.playing = false; window.S = g.survival; window.P = g.player; window.W = g.world;
-  window.by = (n) => { const i = BLOCKS.findIndex((d) => d && d.name === n); if (i < 0) throw new Error('No hay ' + n); return i; };
-  window.o = { x: (W.sx >> 1), y: Math.min(W.sy - 40, 80), z: (W.sz >> 1) };
-  for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) for (let y = 0; y < 34; y++) W.set(o.x + x, o.y + y, o.z + z, y === 0 ? B.STONE : B.AIR);
-  W.computeHeightMap(); g.weather.mode = 'despejado'; g.weather.raining = false; g.time.mode = 'dia';
-  window.pon = (x, y, z, id) => g.setBlock(o.x + x, o.y + y, o.z + z, id);
-  window.en = (x, y, z) => { P.pos.set(o.x + x + 0.5, o.y + y, o.z + z + 0.5); P.vel.set(0, 0, 0); P.flying = false; };
-  window.paso = (seg, k = {}, cada) => { for (let t = 0; t < seg; t += 0.02) { const c = S.limit(Object.assign({}, k)); P.update(0.02, c, W); S.update(0.02); if (cada) cada(); if (S.dead) break; } };
-  window.nuevo = (dif = 'normal') => { CONFIG.survival.difficulty = dif; S.start(true); $('dialog').classList.add('hidden'); en(0, 1, 0); paso(0.2); };
-  // Monstruos: solo los que ponga cada prueba. ms(seg, cada): el tiempo pasa para ellos, los vecinos y las flechas.
-  g.monsters.auto = false; window.M = g.monsters; window.ms = (seg, cada) => { for (let t = 0; t < seg; t += 0.05) { g.villagers.update(0.05); g.mobs.update(0.05, W, P, () => 1); M.update(0.05); g.siege.update(0.05); for (const k in S.cool) S.cool[k] -= 0.05; if (cada && cada() === false) break; } };
-  return 0; })()`;
+const { AYUDA } = require('./ayuda-survival.js');
 
 const PARTES = {
   async vida(J) {
@@ -94,9 +82,9 @@ const PARTES = {
       for (const st in CRAFT_STATIONS) if (CRAFT_STATIONS[st].test && !ids.some((id) => CRAFT_STATIONS[st].test.test(BLOCKS[id].name))) mal.push('taller ' + st); const vistos = new Set(Object.keys(CRAFT_STATIONS).flatMap((st) => Craft.tabs(st).flatMap(([, l]) => l))); return { ms: Math.round(ms), n: ids.length, none, gana, mal, difer, kits, vistos: vistos.size, sinMat: Object.entries(Craft.sets).filter(([, q]) => !q.size).map(([k]) => k) }; })()`);
     // Desde cero: con lo que se recoge en el campo, ¿se llega a todos los talleres y a todos los bloques?
     const c = await J.ev(`(() => { const mats = new Set(['tronco', 'piedra', 'tierra', 'arena', 'planta', 'carne', 'cuero', 'manzana', 'trigo', 'zanahoria', 'patata', 'calabaza', 'sandia', 'leche', 'huevo', 'pescado']), PICO = [['Pico de madera', ['carbon']], ['Pico de piedra', ['mineralCobre', 'mineralHierro']], ['Pico de hierro', ['mineralOro', 'diamante']]], st = new Set(['mano']), hechos = new Set(), ids = [...new Set(INVENTORY_TABS.flatMap((t) => t.items))]; for (let k = 0; k < 14; k++) for (const id of ids) { for (const [p, l] of PICO) if (hechos.has(Bag.named(p))) for (const m of l) mats.add(m); const P = Craft.price(id); if (hechos.has(id) || !P || !st.has(P.st) || !Object.keys(P.cost).every((m) => mats.has(m))) continue; hechos.add(id); if (Craft.matOf.get(id)) mats.add(Craft.matOf.get(id)); if (Craft.stationOf(id)) st.add(Craft.stationOf(id)); } return { talleres: [...st].join(), faltan: ids.filter((id) => Craft.price(id) && !hechos.has(id)).map((id) => BLOCKS[id].name) }; })()`);
-    comp('empezando sin nada se llega a los seis talleres y a todos los bloques', c.talleres.split(',').length === 6 && !c.faltan.length, [c.talleres, c.faltan.slice(0, 5)]);
+    comp('empezando sin nada se llega a los siete talleres y a todos los bloques', c.talleres.split(',').length === 7 && !c.faltan.length, [c.talleres, c.faltan.slice(0, 5)]);
     if (process.argv.includes('--tabla')) { fs.writeFileSync(path.join(__dirname, '..', 'js', 'craft-kits.js'), "'use strict';\n\n// Lo que cuestan las piezas de muchas (cúpulas, bóvedas, curvas de vía): taller y materiales. Lo escribe\n// tools/probar-survival.js precios --tabla: no se toca a mano.\nconst CRAFT_KITS = {\n" + Object.entries(r.kits).map(([n, v]) => '  ' + JSON.stringify(n) + ': ' + JSON.stringify(v) + ',').join('\n') + '\n};\n'); console.log('     tabla escrita: ' + Object.keys(r.kits).length + ' piezas'); return; }
-    comp('todos los bloques del menú tienen taller y precio, menos lo que se recoge (' + r.n + ')', r.none.length === 48 && !r.mal.length && !r.sinMat.length && r.vistos === r.n - 48, [r.none.length, r.mal.slice(0, 5), r.sinMat, r.vistos, r.ms + ' ms']);
+    comp('todos los bloques del menú tienen taller y precio, menos lo que se recoge (' + r.n + ')', r.none.length === 49 && !r.mal.length && !r.sinMat.length && r.vistos === r.n - 49, [r.none.length, r.mal.slice(0, 5), r.sinMat, r.vistos, r.ms + ' ms']);
     comp('nadie gana material fabricando', !r.gana.length, r.gana.slice(0, 5));
     comp('la tabla de las piezas grandes está al día (si no: precios --tabla)', !r.difer.length, r.difer.slice(0, 5));
   },
@@ -143,7 +131,7 @@ const PARTES = {
     comp('la ayuda dice si se come, para qué sirve y de dónde sale', /cruda.*horno/.test(r.carne) && /Golpeando/.test(r.carne) && /llena 5 muslos/.test(r.filete) && /2 × carne cruda/.test(r.filete) && /4 × tablones/.test(r.mesa) && /2 lingotes/.test(r.mena) && !r.usos.length && !r.creativo, r);
     comp('la carne cruda avisa y no se coloca; con ella en la mano, el horno se abre en Comida', r.cruda[0] && r.cruda[1] && /cruda/.test(r.cruda[2]) && r.cruda[3] === 2 && r.pestana === 'Comida' && /llena 5 muslos/.test(r.precio) && /^show near.*Se come/.test(r.tarjeta) && r.hecho.join() === '1,0' && r.cerrada === '', r);
     comp('avisa del hambre una vez por escalón, con lo que llevas', r.hambre.length === 2 && /ya no te curas.*filete/.test(r.hambre[0]) && /no puedes correr/.test(r.hambre[1]), r.hambre);
-    comp('la guía da el siguiente paso, avanza sola, se guarda y se puede quitar', r.p1 === 'tronco' && r.usado && r.comer && /Tala un árbol/.test(r.caja) && r.p2[0] === 'tablones' && r.p2[1] && /haz tablones/.test(r.p2[2]) && r.bien && r.fin && r.guarda.join() === 'yunque,25,0' && r.quita, r);
+    comp('la guía da el siguiente paso, avanza sola, se guarda y se puede quitar', r.p1 === 'tronco' && r.usado && r.comer && /Tala un árbol/.test(r.caja) && r.p2[0] === 'tablones' && r.p2[1] && /haz tablones/.test(r.p2[2]) && r.bien && r.fin && r.guarda.join() === 'yunque,27,0' && r.quita, r);
   },
 
   // Picos, hachas y palas: rapidez, desgaste, menas que piden pico, reparar y guardarlas gastadas; el cobre y el diamante del mundo.

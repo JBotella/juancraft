@@ -124,6 +124,9 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | M | Sonido: efectos y música / solo efectos / silencio |
 | G | Activar o desactivar las herramientas de construcción |
 | T | Mapa del mundo |
+| P | **Progreso, mejoras y logros** (en modo construcción, P sigue pegando) |
+| O | **Museo de tus obras** |
+| H | **Silbar:** viene tu caballo |
 | Clic izquierdo en un animal | Darle un golpe (se pone rojo y huye) |
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
 | F4 | Muestra u oculta el minimapa |
@@ -131,8 +134,8 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | F7 | **Calidad de gráficos:** Baja → Media → Alta → Ultra → Automática. Si tenías una mezcla propia (*Personalizada*), se recuerda y vuelve a salir después de Automática |
 | F9 | Muestra u oculta la **mini brújula** de la esquina (ver *Mini brújula*) |
 | F8 | **Estación del año:** automática → primavera → verano → otoño → invierno |
-| F10 | **Modo de decoración:** ninguna → Navidad → Año Nuevo → Carnaval → Halloween → Del Revés → Bajo el mar |
-| X | **Trineo de Papá Noel** (con el modo Navidad) o **submarino** (con Bajo el mar): subir o bajar (en modo construcción, X sigue marcando la esquina 2) |
+| F10 | **Modo de decoración:** ninguna → Navidad → Año Nuevo → Carnaval → Halloween → Del Revés → Bajo el mar → Cyberpunk |
+| X | **Trineo de Papá Noel** (con el modo Navidad) o **submarino** (con Bajo el mar) o **coche volador** (con Cyberpunk): subir o bajar (en modo construcción, X sigue marcando la esquina 2) |
 | F2 | **Captura de pantalla:** se guarda en `savescapturas` (sin servidor, se descarga) |
 | F3 | Datos técnicos (posición, FPS, distancia y nombre de lo apuntado, velocidad, rumbo, hora, luz, bioma, semilla…) |
 | Esc | Pausa: guardar, cargar, mundo nuevo, opciones, mapa, hora, líquidos, sonido, clima y derrumbes |
@@ -1414,6 +1417,7 @@ En survival **empiezas con las manos vacías**. En la copia de un mundo tuyo, co
 | **Horno de leña** (o una fragua) | Cristal, ladrillos, lingotes y comida | 8 piedras |
 | **Yunque** | Hierro, cobre y oro: faroles, rejas, armas, vías, máquinas y herramientas de hierro y diamante. También las repara | 8 lingotes de hierro y 2 piedras |
 | **Telar** | Lana, telas, banderas y pinturas | 6 tablones y 4 palos |
+| **Caldero** | Pociones | 4 lingotes de hierro, en el yunque |
 
 - **Herramientas:** el **pico** rompe antes la piedra y el metal; el **hacha**, la madera; la **pala**, la tierra, la arena y la nieve. Llévala en la mano. Sin
   la suya, las cosas cuestan más (la piedra, unas dos veces y media), pero salen igual. Las menas no: piden su pico. La opción *Rotura instantánea* solo cuenta en creativo.
@@ -1531,6 +1535,30 @@ al tabernero. A veces salen trastos, y a veces un tesoro: monedas, lingotes o un
 - **Encargos:** algunos días el tablón pide limpiar un sitio, y lo marca en el mapa.
 - En **creativo** están los edificios, pero sin guardianes ni botín.
 
+### Experiencia y mejoras (tecla P)
+
+Dan experiencia las menas (las que pones tú, no), los monstruos, la pesca, las cosechas, las crías, los encargos, los sitios, los retos y los logros. La barra verde de encima de los
+bloques dice cuánto falta. Cada nivel da **un punto** para una de estas tres mejoras, de cinco pasos cada una:
+
+| Mejora | Cada paso |
+|---|---|
+| **Manos rápidas** | Rompes los bloques un 10 % antes |
+| **Buen cuidado** | Tus herramientas se gastan un 10 % menos |
+| **Golpe fuerte** | Pegas un 12 % más fuerte a los monstruos |
+
+Son **tuyas**, no de una herramienta: sirven con todas y no se pierden al morir.
+
+### Pociones
+
+Se hacen en un **caldero**, con 4 plantas, 1 de cristal y algo más. Clic derecho: beberla.
+
+| Poción | Lleva además | Hace |
+|---|---|---|
+| **De curación** | 1 montón de manzanas | Cura 5 corazones |
+| **De rapidez** | 3 de trigo | Corres un 35 % más, 2 minutos |
+| **De visión nocturna** | 3 zanahorias | Ves en la oscuridad, 3 minutos |
+| **De agua** | 1 pescado | Respiras bajo el agua, 3 minutos |
+
 ### Comerciar y encargos
 
 - **Monedas:** se ven en el inventario y no ocupan hueco. Al morir en *Difícil* pierdes la mitad.
@@ -1547,6 +1575,56 @@ al tabernero. A veces salen trastos, y a veces un tesoro: monedas, lingotes o un
 - Venden al doble de lo que compran. Cada puesto tiene sus monedas y tres tandas de cada cosa; **cada mañana** se repone y cambia el género.
 - **Encargos:** haz un *Tablón de encargos* (6 tablones, en la mesa de trabajo), ponlo en el pueblo y haz clic derecho en él. Cada día pide una cosa, o acabar
   con unos monstruos, y paga mejor que vender. Uno por pueblo y día para cada jugador.
+
+## Caballos, tirolinas y globos
+
+Sirven en creativo y en survival, también con varios jugadores. Los bloques están en la pestaña *Vida*, grupo *Moverse*.
+
+### Caballos
+
+Viven en llanuras y sabanas, en manadas de varios colores. Los mundos de antes reciben los suyos la primera vez que los abres.
+
+- **Domar:** en survival, dale manzanas o zanahorias hasta que confíe en ti (como mucho, 4 veces). En creativo, basta con montar.
+- **Montar:** clic derecho. **W** avanza hacia donde miras, **Q** o dos toques de W galopa, **Espacio** salta dos bloques y **Mayús** te baja. Los escalones de un bloque los sube solo. Montado no
+  gastas más hambre.
+- **Silla** (4 de cuero y 1 de hierro, en el telar): sin ella, en survival, no galopa. **Alforjas** (4 de cuero y 2 de lana): 27 montones que van contigo. Se ponen con clic derecho en el caballo.
+- **Sus cosas:** agachado y clic derecho: cambiarle el nombre, abrir las alforjas, quitarle la silla, atarlo o dejarlo libre.
+- **Silbar** (tecla H): viene el último que montaste. Si está lejos, aparece cerca.
+- **Atarlo:** montado, clic derecho en una valla o un poste. Suelto, se queda por donde lo dejaste.
+- **No mueren:** si hieren mucho al tuyo, se va y vuelve a los 10 minutos.
+- **Potros:** dos caballos domados y con comida tienen un potro, ya domado. En el mapa salen los tuyos.
+
+### Tirolinas
+
+Pon dos **postes de tirolina** a distinta altura y haz clic derecho en uno y luego en el otro: se unen con un cable (hasta 80 bloques). Después, clic derecho en el más alto y te deslizas.
+Mayús o Espacio te sueltan. Agachado, un poste se une con más. Al quitar un poste se va su cable.
+
+### Ala delta
+
+Con ella en la mano, salta desde un sitio alto y haz clic derecho en el aire. Mirando abajo coge velocidad; mirando arriba, la gasta para subir un poco. Aterrizas sin daño. Mayús la pliega.
+
+### Globo aerostático
+
+Colócalo a cielo abierto, con unos 3 bloques libres alrededor, y haz clic derecho en la cesta. **Espacio**, el quemador: subir. **Mayús**, bajar; ya en el suelo, mantenla para salir. El viento te lleva
+y **cambia de dirección con la altura**; W, A, S y D empujan un poco. Otro jugador puede subirse contigo con clic derecho a su lado. Donde aterrices, queda puesto.
+
+## Retos, logros y museo
+
+- **Logros** (tecla P): 23 medallas, como *Buen jinete* o *Explorador*. En creativo también cuentan los que se pueden.
+- **Retos de construcción:** en un *Tablón de encargos*, hablando con un aldeano sin oficio o en la ventana de la tecla P. Cada día hay tres: un puente, una casa con chimenea, una torre, un jardín, una
+  muralla, un establo, un muelle o una plaza. Construye donde quieras y a tu gusto: el juego mira que cumpla lo que pide, y **solo cuentan los bloques que pongas desde que aceptas**. En survival pagan de 70
+  a 130 monedas y 40 de experiencia.
+- **Museo de tus obras** (tecla O): mira hacia una construcción, abre la ventana, ponle nombre y elige lo grande que es. *Ver* o *Recorrerlas todas* te lleva con una cámara que da la vuelta a cada una.
+  Espacio, la siguiente; Mayús, salir. Vuelves a donde estabas.
+
+## Carreras y juegos de equipos
+
+Los bloques están en la pestaña *Vida*, grupo *Pociones y juegos*.
+
+- **Carreras:** pon varias **balizas** por donde quieras que pase, en orden. Clic derecho en una: vueltas y *Empezar*. Corren todos los que estén a menos de 40 bloques de la primera; una columna de luz
+  marca la siguiente. A pie, a caballo, en globo... Se guardan las mejores marcas, hasta que cambies el recorrido.
+- **Captura la bandera** (2 jugadores o más): pon el **estandarte rojo** y el **azul**, cada uno en su base. Toca el del rival y vuelve al tuyo; si un rival te toca, lo pierdes. Gana quien llegue a 3.
+- **Batalla de castillos** (2 o más): con los mismos estandartes, gana quien derribe el del otro, con catapultas, cañones o como sea. Al acabar vuelven a su sitio.
 
 ## Multijugador en casa
 
@@ -2773,6 +2851,24 @@ Se conduce como el trineo (W, S, A, D, Espacio, Mayús y Q para ir más deprisa)
 - Los **faros** alumbran lo que tienes delante.
 - **Clic izquierdo:** un torpedo de burbujas hacia donde miras. Estalla al chocar, espanta a los peces y no rompe nada.
 - **En red**, todos ven los submarinos y los torpedos de los demás.
+
+**Cyberpunk**
+
+Tu mundo, convertido en una ciudad del futuro donde nunca deja de llover:
+
+- **Aire:** humo anaranjado de día y casi negro de noche, sin sol ni estrellas. Se ve hasta unos 105 bloques de noche y 140 de día.
+- **Lluvia** siempre, también en el desierto. Es solo el dibujo: no apaga fuegos ni hace que los aldeanos se metan en casa. Si además llueve de verdad, los rayos son de color rosa.
+- **Neones** en los bordes de los tejados y **letreros** que salen de las fachadas, en español y japonés, más grandes cuanto más alto es el edificio. Necesitan una pared de cuatro bloques o más.
+- **Calles:** charcos que reflejan las luces, rejillas con vapor, farolas de aro y máquinas expendedoras. **Azoteas:** antenas y aparatos de aire.
+- **Dentro de los edificios:** tiras de luz, pantallas, cables y lámparas de papel. **Puertas** de la calle: marco de neón.
+- **Cielo:** tráfico de coches voladores, dos peces holograma y, cada minuto, un dirigible con anuncios.
+- **Aldeanos y jugadores:** visor encendido y, a cielo abierto, paraguas con el mango de luz.
+- **Música** de sintetizador, si tienes la música puesta.
+
+**El coche volador** (tecla X, o el botón *Coche volador* de la ventana *Mods*)
+
+Se conduce como el trineo (W, S, A, D, Espacio, Mayús y Q para el turbo), pero corre más y tiene faros. **Clic izquierdo:** una bengala de neón hacia donde miras; estalla en chispas y no rompe nada.
+En red, todos ven los coches y las bengalas de los demás.
 
 Si construyes o derribas algo, los adornos cambian con ello. Se adorna hasta 96 bloques alrededor (o hasta donde se vea). Las
 bombillas brillan, pero no alumbran lo de alrededor. Para añadir otro modo: `DECOR_MODES`, en `js/decor.js`.

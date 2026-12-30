@@ -104,7 +104,7 @@ const SETTINGS_DEF = [
   { key: 'mobs', path: ['mobs', 'enabled'], label: 'Que haya vida (animales y aldeanos)', type: 'check', redraw: true },
   { key: 'life', path: ['mobs', 'life'], label: 'Qué vida quieres', type: 'select', redraw: true, when: () => CONFIG.mobs.enabled,
     options: [['todo', 'Toda'], ['aldeanos', 'Solo aldeanos'], ['animales', 'Solo animales'], ['elegir', 'Elegir uno a uno']] },
-  ...[['villager', 'Aldeanos'], ['cow', 'Vacas'], ['pig', 'Cerdos'], ['sheep', 'Ovejas'], ['chicken', 'Gallinas'], ['fish', 'Peces'], ['tropicalFish', 'Peces tropicales']]
+  ...[['villager', 'Aldeanos'], ['cow', 'Vacas'], ['pig', 'Cerdos'], ['sheep', 'Ovejas'], ['chicken', 'Gallinas'], ['horse', 'Caballos'], ['fish', 'Peces'], ['tropicalFish', 'Peces tropicales']]
     .map(([k, label]) => ({ key: 'life_' + k, path: ['life', k], label: '· ' + label, type: 'check', redraw: true, when: () => CONFIG.mobs.enabled && CONFIG.mobs.life === 'elegir' })),
   { key: 'villageLife', path: ['mobs', 'villageLife'], label: 'Los aldeanos hacen vida de pueblo', type: 'check', when: () => CONFIG.mobs.enabled && Mobs.allows('villager') },
   { key: 'era', path: ['mobs', 'era'], label: 'Cómo visten (si su pueblo no dice otra cosa)', type: 'select', when: () => CONFIG.mobs.enabled && Mobs.allows('villager'), options: TOWN_ERAS },

@@ -277,6 +277,7 @@ class Monsters {
   // n: medios corazones. who: quién (0, el de aquí; el número de un invitado; null, un soldado).
   hurt(m, n, dir, who = 0) {
     const g = this.g;
+    if (who === 0 && g.survival.on) n *= g.prog.force;   // (la mejora de quien pega: progress.js)
     Sound.block('break', 'cloth');
     if (g.net.isClient) { m.hurt = 0.3; g.net.queue({ t: 'mg', i: m.rid, d: +n.toFixed(1), dx: +dir.x.toFixed(2), dz: +dir.z.toFixed(2) }); return; }
     if (!this.list.includes(m)) return;
@@ -297,6 +298,7 @@ class Monsters {
     if (d.coins) { const k = R(...d.coins); if (who) g.net.queue({ t: 'mn', to: who, n: k }); else { g.bag.earn(k); got.push('+' + k + ' monedas'); } }
     if (!who && got.length) g.toast(got.join('  ·  '));
     if (g.trade) g.trade.killed(m.type, who);
+    if (who) g.net.queue({ t: 'xp', to: who, k: 'monstruos' }); else g.prog.count('monstruos');
   }
   // Una explosión de radio r.
   blast(x, y, z, r) { for (const m of this.list.slice()) { const dx = m.pos.x - x, dz = m.pos.z - z, d = Math.hypot(dx, m.pos.y + 0.8 - y, dz), f = 1 - d / (r * 2 + 1); if (f > 0) { const l = Math.hypot(dx, dz) || 1; this.hurt(m, Math.ceil(f * f * 40), { x: dx / l, z: dz / l }, m.by === undefined ? null : m.by); } } }

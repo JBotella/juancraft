@@ -14,10 +14,10 @@
 //    hat(P) (gorro de aldeanos y jugadores: origen, lo alto de la cabeza; -z, la cara), train(P, S, front) (los de un
 //    vehículo de trains.js), sky (algo que cruza el cielo: { build(P), every, first, time, sound, beat (cada cuánto suena), day
 //    (también de día), spin (gira sobre sí), scale (tamaño) }), ride (el nombre de lo que se conduce: el trineo de sleigh.js o,
-//    con craft, otra cosa: SUBMARINE, en decor-mar.js), dry (true: ni lluvia ni nieve ni pájaros),
+//    con craft, otra cosa: SUBMARINE, en decor-mar.js), dry (true: ni lluvia ni nieve ni pájaros), wet (de 0 a 0.5: lluvia solo de adorno, llueva o no),
 //    air(st) (retoca el estado del cielo, Game.skyState; st.fogFar: hasta dónde se ve) drift(D, dt) (partículas), tick(D, dt) (lo que
 //    haga falta en cada fotograma), ground (true: sus adornos siguen el suelo, también la piedra), bolt (color de los rayos de la lluvia) y stop(D) (recogerlo al quitar el modo).
-//  Año Nuevo, Carnaval, Halloween, Del Revés y Bajo el mar van en su archivo: decor-nochevieja.js, decor-carnaval.js, decor-halloween.js, decor-enves.js y decor-mar.js (tras sleigh.js).
+//  Año Nuevo, Carnaval, Halloween, Del Revés, Bajo el mar y Cyberpunk van en su archivo: decor-nochevieja.js, decor-carnaval.js, decor-halloween.js, decor-enves.js, decor-mar.js y decor-cyber.js (tras sleigh.js).
 // =====================================================================
 
 const DECOR_CFG = {

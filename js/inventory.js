@@ -99,7 +99,7 @@ class Bag {
   wear(id) { const s = this.hand(); if (s && BLOCKS[s.id].tool.kind === TOOLS.kindFor(id)) this.used(); }
   used() {
     const s = this.on && this.hand();
-    if (!s) return;
+    if (!s || Math.random() < this.g.prog.spare) return;
     s.w = (s.w || 0) + 1;
     const left = TOOLS.left(s), name = BLOCKS[s.id].name;
     if (left <= 0) { this.slots[this.g.slot] = null; Sound.block('break', 'wood'); this.say('Se te ha roto: ' + name); }
@@ -227,7 +227,7 @@ class Bag {
     if (TOOLS.ores.has(old) && this.hand() && BLOCKS[this.hand().id].tool.double) for (const q of give) q[1] *= 2;   // (el pico del minero)
     if (!this.fits(give)) return this.full();
     fn();
-    if (w.get(h.x, h.y, h.z) !== old) { this.wear(old); for (const [id, n] of give) this.add(id, n); this.popAt = { id: itemOf(old), x: h.x, y: h.y, z: h.z, t: performance.now() }; }
+    if (w.get(h.x, h.y, h.z) !== old) { this.wear(old); if (TOOLS.ores.has(old)) g.prog.ore(key, old); for (const [id, n] of give) this.add(id, n); this.popAt = { id: itemOf(old), x: h.x, y: h.y, z: h.z, t: performance.now() }; }
     return undefined;
   }
   full() { this.g.toast('No te cabe: haz sitio en el inventario'); this.g.mouse[0] = false; }
@@ -354,7 +354,7 @@ class Bag {
   // w: lo gastada que está la herramienta que se mete; la que se saca lo deja en this.outW.
   chestDo(op, key, id, n, at, wear = 0) {
     const g = this.g, w = g.world;
-    if (!w.data[key] || !isChest(w.data[key])) return op === 'put' ? n : 0;
+    if (key >= 0 && (!w.data[key] || !isChest(w.data[key]))) return op === 'put' ? n : 0;
     const l = this.chestAt(key);
     let r = 0;
     this.outW = 0;
@@ -590,7 +590,7 @@ class Bag {
       }
     }
     if (this.chest !== null) {
-      if (!isChest(this.g.world.data[this.chest])) { this.g.closeInventory(); return; }
+      if (this.chest >= 0 && !isChest(this.g.world.data[this.chest])) { this.g.closeInventory(); return; }
       draw(this.cells.chest, this.chestAt(this.chest), 'chest');
     } else if (this.crafts) { const have = {}; for (const [id, c] of this.crafts) c.classList.toggle('no', !Craft.can(this, Craft.price(id), have)); }
   }

@@ -455,6 +455,7 @@ class Siege {
   hurtMob(m, dmg, dir) {
     const g = this.g;
     if (m.monster) { g.monsters.hurt(m, dmg * 2, dir, 0); return; }
+    if (m.type === 'horse') { if (g.net.isClient) g.net.queue({ t: 'hit', i: m.rid, dx: dir.x, dz: dir.z }); else g.mobs.hit(m, dir); return; }   // (no mueren: horses.js)
     if (g.survival.on && (m.type === 'villager' || BAG.blows[m.type])) {
       if (g.net.isClient) g.net.queue({ t: 'hit', i: m.rid, dx: dir.x, dz: dir.z }); else g.mobs.hit(m, dir);
       g.bag.strike(m); return;

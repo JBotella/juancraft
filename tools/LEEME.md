@@ -10,8 +10,8 @@ El juego no carga nada de esta carpeta. Hace falta **Node.js 20 o más nuevo**, 
 ## `node tools\probar-decoracion.js`
 
 Los modos de decoración (`js\decor.js`): que adornan, que no cambian ni un bloque, que se quitan del todo, y en red; y el
-trineo (`js\sleigh.js`): vuelo, choques, regalos, teclas y lo que ven los demás; y el submarino (`submarino` y `redSubmarino`). Con
-`fotos --fotos=carpeta`, saca además capturas de día y de noche (`fotosTrineo`, las del trineo; `fotosSubmarino`, las del submarino; `fotosHalloween`, `fotosEnves` y `fotosMar`, las de esos modos).
+trineo (`js\sleigh.js`): vuelo, choques, regalos, teclas y lo que ven los demás; y el submarino (`submarino` y `redSubmarino`) y el coche volador (`coche` y `redCoche`). Con
+`fotos --fotos=carpeta`, saca además capturas de día y de noche (`fotosTrineo`, las del trineo; `fotosSubmarino`, las del submarino; `fotosHalloween`, `fotosEnves`, `fotosMar` y `fotosCyber`, las de esos modos; `fotosCiudad`, una calle Cyberpunk con edificios altos).
 
 ## `node tools\probar-trenes.js`
 
@@ -369,6 +369,11 @@ y que el portón blanco se pone, se abre y se cierra.
 `tools\navegador.js` también abre una **partida guardada** (una copia, en la carpeta temporal: la tuya no se toca), con
 `abrirJuego({ partida: 'saves/mundotest.mcrf' })` y `juego.abrirPartida()`, para fotografiar construcciones de verdad
 con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.
+
+## probar-expansion.js
+
+Caballos, tirolinas, ala delta, globo, progreso, retos, museo y minijuegos, en un navegador de verdad. Partes: `caballos`, `caballosred`, `aire`, `airered`, `progreso`, `retos`, `museo`, `juegos` (con
+dos jugadores) y `fotos` (`--fotos=carpeta`, `--solo=caballos|aire|progreso`). Sin parte, todas menos las fotos. El suelo y los atajos que comparte con probar-survival.js: ayuda-survival.js.
 
 ## probar-survival.js
 

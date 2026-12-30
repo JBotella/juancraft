@@ -157,7 +157,7 @@ const CONFIG = {
   },
 
   // ---- Vida: qué seres se ven (mobs.life: 'elegir') ----
-  life: { villager: true, cow: true, pig: true, sheep: true, chicken: true, fish: true, tropicalFish: true },
+  life: { villager: true, cow: true, pig: true, sheep: true, chicken: true, fish: true, tropicalFish: true, horse: true },
 
   // ---- Modo survival ----
   survival: {

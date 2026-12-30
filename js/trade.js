@@ -13,7 +13,7 @@
 // buys: lo que te compran, [material de CRAFT_MATS o nombre, cuántos de una vez]. sells: [nombre, cuántos]. pick: cuántas de sells cada día.
 const SHOPS = {
   granjero: { purse: 50, pick: 9, buys: [['trigo', 10], ['zanahoria', 10], ['patata', 10], ['calabaza', 4], ['planta', 20], ['Montón de manzanas', 3]],
-    sells: [['Semillas de trigo', 8], ['Semillas de calabaza', 3], ['Semillas de sandía', 3], ['Zanahoria', 4], ['Patata', 4], ['Azada de piedra', 1], ['Hogaza de pan', 2], ['Rueda de queso', 1], ['Huevo', 4], ['Trigo', 8], ['Brote', 2], ['Brote de abedul', 2], ['Huevo de vaca', 1], ['Huevo de oveja', 1], ['Huevo de gallina', 1], ['Huevo de cerdo', 1], ['Calabaza', 2], ['Sandía', 2], ['Girasol', 3]] },
+    sells: [['Semillas de trigo', 8], ['Semillas de calabaza', 3], ['Semillas de sandía', 3], ['Zanahoria', 4], ['Patata', 4], ['Azada de piedra', 1], ['Hogaza de pan', 2], ['Rueda de queso', 1], ['Huevo', 4], ['Trigo', 8], ['Brote', 2], ['Brote de abedul', 2], ['Silla de montar', 1], ['Huevo de vaca', 1], ['Huevo de oveja', 1], ['Huevo de gallina', 1], ['Huevo de cerdo', 1], ['Calabaza', 2], ['Sandía', 2], ['Girasol', 3]] },
   tendero: { purse: 60, pick: 10, buys: [['tronco', 5], ['madera', 20], ['piedra', 20], ['lana', 4], ['cuero', 4], ['arcilla', 10], ['cristal', 10]],
     sells: [['Caña de pescar', 1], ['Tablones de madera', 16], ['Ladrillos', 8], ['Cristal', 8], ['Lana blanca', 4], ['Lana roja', 4], ['Antorcha', 8], ['Carbón', 4], ['Cuero', 3], ['Hilo', 3], ['Tela', 3], ['Cofre', 1], ['Palo', 16], ['Arcilla', 8], ['Farol', 1], ['Maceta', 2], ['Telar', 1]] },
   herrero: { purse: 80, pick: 9, fixes: true, buys: [['carbon', 10], ['mineralHierro', 4], ['hierro', 5], ['cobre', 5], ['oro', 3], ['diamante', 1]],
@@ -207,7 +207,7 @@ class Trade {
   // ---------- El tablón de encargos ----------
   board(x, y, z) {
     const g = this.g;
-    if (!g.survival.on) { g.toast('Los encargos son para los mundos en survival'); return; }
+    if (!g.survival.on) { g.works.open(); return; }   // (en creativo no hay encargos, pero sí retos de construcción)
     g.mouse[2] = false;
     this.ask({ op: 'board', x, y, z }, (r) => {
       if (!r.ok) { g.toast(r.why); return; }
@@ -227,8 +227,9 @@ class Trade {
           ok.disabled = true;
           const l = kill ? [] : this.hand(Q.what, Q.n);
           if (!l) { draw(Q); return; }
-          this.ask({ op: 'claim', x, y, z, what: Q.what }, (q) => { if (q.ok) { g.bag.earn(q.coins); Sound.pop(); } else this.refund(l); if (this.shown(body)) draw(q.quest || Q, q.ok ? '¡Gracias! +' + q.coins + ' monedas' : q.why); });
+          this.ask({ op: 'claim', x, y, z, what: Q.what }, (q) => { if (q.ok) { g.bag.earn(q.coins); g.prog.count('encargos'); Sound.pop(); } else this.refund(l); if (this.shown(body)) draw(q.quest || Q, q.ok ? '¡Gracias! +' + q.coins + ' monedas' : q.why); });
         };
+        row.appendChild(el('button', 'mc-btn', 'Retos de construcción')).onclick = () => g.works.open();
         row.appendChild(el('button', 'mc-btn', 'Cerrar')).onclick = () => { g.closeDialog(); g.lock(); };
       };
       draw(r.quest);

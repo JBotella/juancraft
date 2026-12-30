@@ -85,6 +85,7 @@ class Weather {
   // ¿Llueve, nieva o nada en esta columna? (desierto: nada; frío o cumbres: nieve)
   precipitationAt(world, x, z, y) {
     const b = world.biomeAt(x, z);
+    if (this.wet && !this.raining) return 0;
     if (b === BIOME.DESERT || b === BIOME.SAVANNA && Math.random() < 0.5) return 2;
     const peak = world.waterLevel + Math.max(30, (world.sy - world.waterLevel) * 0.45);
     return COLD_BIOMES.has(b) || y > peak || this.winter ? 1 : 0;   // (winter: el invierno de las estaciones, game.js)
@@ -104,7 +105,7 @@ class Weather {
     this.stormLevel += Math.sign(st - this.stormLevel) * Math.min(Math.abs(st - this.stormLevel), dt / 8);
     this.updateLightning(dt, cam);
     this.updatePuddles(dt, world, cam, daylight);
-    const target = this.raining ? 1 : 0;
+    const target = this.raining ? 1 : this.wet || 0;   // (wet: un modo de decoración con lluvia solo de adorno: game.js)
     this.intensity += Math.sign(target - this.intensity) * Math.min(Math.abs(target - this.intensity), dt / 6);
 
     const active = Math.floor(this.N * this.intensity);
@@ -187,7 +188,7 @@ class Weather {
 
   // Charcos en el suelo al aire libre (no en desiertos ni donde nieva); se secan poco a poco.
   updatePuddles(dt, world, cam, daylight) {
-    const wetting = this.raining && this.intensity > 0.5 && !this.winter;   // (en invierno nieva: no hay charcos nuevos)
+    const wetting = (this.raining && this.intensity > 0.5 || this.wet && this.intensity > 0.3) && !this.winter;   // (en invierno nieva: no hay charcos nuevos)
     this.wetness = Math.min(1, Math.max(0, this.wetness + (wetting ? dt / 40 : -dt / 150)));
     this.puddleMat.opacity = 0.45 * Math.min(1, this.wetness * 2);
     this.puddleMat.color.setHex(0x35507e).multiplyScalar(0.25 + 0.75 * daylight);

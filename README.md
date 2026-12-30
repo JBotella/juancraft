@@ -149,6 +149,12 @@ js/survival.js    modo survival: vida, hambre, aire, daños, comer, morir y reap
 js/inventory.js   survival: inventario, lo que suelta cada bloque, lo que gasta colocar y los cofres
 js/farm.js        huertos (labrar, sembrar, crecer, cosechar) y cría de animales
 js/fishing.js     pesca
+js/horses.js      caballos
+js/airways.js     tirolinas, ala delta y globos
+js/progress.js    experiencia, mejoras, pociones y logros
+js/works.js       retos de construcción
+js/museum.js      museo de tus obras
+js/minigames.js   carreras, captura la bandera y batalla de castillos
 js/places.js      sitios por descubrir en los mundos nuevos: ruinas, campamentos, criptas y templos
 js/monsters.js    survival: monstruos (dónde salen, cómo atacan, su figura) y la defensa de los pueblos
 js/trade.js       survival: comprar y vender a los aldeanos, y los encargos del tablón
@@ -163,6 +169,7 @@ js/decor-carnaval.js   modo Carnaval: máscaras, cabezudos y la sardina
 js/decor-halloween.js  modo Halloween
 js/decor-enves.js      modo Del Revés: el mundo visto por detrás
 js/sleigh.js      trineo de Papá Noel: volar y lanzar regalos (y la base del submarino)
+js/decor-cyber.js  modo Cyberpunk, con su coche volador
 js/decor-mar.js   modo Bajo el mar y su submarino
 js/catenary.js    postes y cable de los tranvías
 js/net.js         multijugador: conexión, muñecos de los jugadores y sincronización

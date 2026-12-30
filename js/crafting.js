@@ -12,6 +12,7 @@ const CRAFT_STATIONS = {
   cantero: { name: 'Banco de cantero', about: 'Piedra, ladrillo, tierra y arena.', test: /^Banco de cantero$/ },
   horno: { name: 'Horno', about: 'Cristal, ladrillo, metales y comida.', test: /^(Horno de leña|Fragua)$/ },
   yunque: { name: 'Yunque', about: 'Metal: faroles, rejas, armas, vías, máquinas y las mejores herramientas, que aquí también se reparan.', test: /^Yunque$/ },
+  caldero: { name: 'Caldero', about: 'Pociones, con flores, cristal y algo más.', test: /^Caldero$/ },
   telar: { name: 'Telar', about: 'Lana, telas, alfombras, banderas, pinturas y la armadura de cuero.', test: /^Telar$/ },
 };
 
@@ -50,12 +51,16 @@ const CRAFT_MATS = {
 };
 
 // Lo que no se fabrica: se recoge.
-const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Trigo|Zanahoria|Patata|Calabaza|Sandía|Huevo|Huevo de (vaca|cerdo|oveja|gallina)|Cubo de leche|Semillas de trigo|Pescado|Pescado tropical|Mapa del tesoro|Bolsa de monedas|Espada del alba|Pico del minero|Cota ligera|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
+const CRAFT_NEVER = /^(Lecho de roca|Mena de (carbón|cobre|hierro|oro|diamante)|Diamante|Cuero|Hueso|Brote|Brote de .*|Montón de manzanas|Trigo|Zanahoria|Patata|Calabaza|Sandía|Huevo|Huevo de (caballo|vaca|cerdo|oveja|gallina)|Cubo de leche|Semillas de trigo|Pescado|Pescado tropical|Mapa del tesoro|Bolsa de monedas|Espada del alba|Pico del minero|Cota ligera|Tronco( de (abedul|abeto|roble oscuro|jungla|acacia|cerezo|mangle))?|Tierra|Piedra|Carne cruda)$/;
 
 // [nombre, taller, cuántos salen, precio].
 const CRAFT_SPECIAL = [
   [/^Tablones /, 'mano', 4, { tronco: 1 }], [/^Palo$/, 'mano', 4, { madera: 2 }], [/^Mesa de trabajo$/, 'mano', 1, { madera: 4 }], [/^Antorcha$/, 'mano', 4, { palo: 4, carbon: 1 }],
   [/^Banco de cantero$/, 'mesa', 1, { madera: 4, piedra: 4 }], [/^Horno de leña$/, 'mesa', 1, { piedra: 8 }], [/^Telar$/, 'mesa', 1, { madera: 6, palo: 4 }], [/^Yunque$/, 'mesa', 1, { hierro: 8, piedra: 2 }], [/^Cofre$/, 'mesa', 1, { madera: 8 }], [/^Tablón de encargos$/, 'mesa', 1, { madera: 6 }],
+  [/^Poste de tirolina$/, 'yunque', 2, { madera: 4, hierro: 2 }], [/^Ala delta$/, 'telar', 1, { lana: 8, palo: 6, cuero: 2 }], [/^Globo aerostático /, 'telar', 1, { lana: 24, cuero: 4, madera: 12, hierro: 2 }],
+  [/^Poción de curación$/, 'caldero', 1, { planta: 4, manzana: 1, cristal: 1 }], [/^Poción de rapidez$/, 'caldero', 1, { planta: 4, trigo: 3, cristal: 1 }], [/^Poción de visión nocturna$/, 'caldero', 1, { planta: 4, zanahoria: 3, cristal: 1 }], [/^Poción de agua$/, 'caldero', 1, { planta: 4, pescado: 1, cristal: 1 }],
+  [/^Baliza de carrera$/, 'mesa', 1, { madera: 2, lana: 1 }], [/^Estandarte del equipo /, 'telar', 1, { madera: 2, lana: 2 }], [/^Caldero$/, 'yunque', 1, { hierro: 4 }],
+  [/^Silla de montar$/, 'telar', 1, { cuero: 4, hierro: 1 }], [/^Alforjas$/, 'telar', 1, { cuero: 4, lana: 2 }],
   [/^Pescado asado$/, 'horno', 1, { pescado: 1 }], [/^Plato con pescado$/, 'horno', 1, { pescado: 2 }], [/^Pescado seco colgado$/, 'mesa', 1, { pescado: 1, palo: 1 }], [/^Cest[ao] de pescado$/, 'mesa', 1, { pescado: 3 }],
   [/^Semillas de calabaza$/, 'mesa', 4, { calabaza: 1 }], [/^Semillas de sandía$/, 'mesa', 4, { sandia: 1 }], [/^Linterna de calabaza$/, 'mesa', 1, { calabaza: 1, carbon: 1 }], [/^Calabaza pequeña$/, 'mesa', 1, { calabaza: 1 }],
   [/^Montón de zanahorias$/, 'mesa', 1, { zanahoria: 3 }], [/^Saco de patatas$/, 'mesa', 1, { patata: 4 }], [/^Caja de verduras$/, 'mesa', 1, { zanahoria: 2, patata: 2 }], [/^Patata asada$/, 'horno', 1, { patata: 1 }],

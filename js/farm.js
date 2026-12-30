@@ -92,7 +92,7 @@ class Farm {
     if (g.bag.on && !g.bag.fits(give)) { g.bag.full(); return; }
     this.put(() => g.setBlock(x, y, z, SURV12.crops[kind][0]));
     if (g.bag.on) { for (const [i, n] of give) g.bag.add(i, n); g.toast(give.map(([i, n]) => '+' + n + ' ' + BLOCKS[i].name).join('  ·  ')); }
-    Sound.block('break', 'grass'); g.breakParticles(x, y, z, id); g.swingT = 1;
+    Sound.block('break', 'grass'); g.breakParticles(x, y, z, id); g.swingT = 1; g.prog.count('cosechas');
   }
   // Lo que da, menos la semilla que se vuelve a sembrar.
   static replanted(id) { const s = Bag.named(CROPS[BLOCKS[id].farm.kind].seed); return Farm.drops(id).map(([i, n]) => [i, i === s ? n - 1 : n]).filter(([, n]) => n > 0); }
@@ -191,8 +191,8 @@ class Farm {
 
 // ---------- Cría ----------
 const HERD = {
-  feed: { cow: ['Trigo'], sheep: ['Trigo'], pig: ['Zanahoria', 'Patata', 'Montón de zanahorias'], chicken: ['Semillas de trigo', 'Semillas de calabaza', 'Semillas de sandía'] },
-  young: { cow: 'un ternero', sheep: 'un cordero', pig: 'un cochinillo', chicken: 'un pollito' },
+  feed: { cow: ['Trigo'], sheep: ['Trigo'], pig: ['Zanahoria', 'Patata', 'Montón de zanahorias'], chicken: ['Semillas de trigo', 'Semillas de calabaza', 'Semillas de sandía'], horse: ['Montón de manzanas', 'Zanahoria', 'Montón de zanahorias', 'Cesto de manzanas'] },
+  young: { cow: 'un ternero', sheep: 'un cordero', pig: 'un cochinillo', chicken: 'un pollito', horse: 'un potro' },
   grow: 600, snack: 60,   // segundos que tarda una cría en crecer, y lo que le adelanta cada comida
   love: 40, rest: 300,    // segundos buscando pareja, y hasta poder repetir
   max: 12, zone: 24,      // de cada especie, como mucho, a esa distancia
@@ -291,6 +291,7 @@ class Herd {
     for (const m of g.mobs.list.slice()) {
       if (!HERD.feed[m.type]) continue;
       m.lure = null;
+      if (m.type === 'horse') { const q = g.horses.pull(m); if (q) { m.lure = q; continue; } }   // (te sigue, o vuelve a su poste: horses.js)
       const near = (l, r) => { let best = null; for (const q of l) { const d = Math.hypot(q.pos.x - m.pos.x, q.pos.z - m.pos.z); if (d < r && Math.abs(q.pos.y - m.pos.y) < 4) { r = d; best = q; } } return best && { q: best, d: r }; };
       if (m.love > 0) {
         const o = near(g.mobs.list.filter((q) => q !== m && q.type === m.type && q.love > 0), 12);
@@ -303,11 +304,12 @@ class Herd {
   birth(a, b) {
     const g = this.g, m = g.mobs.add(a.type, (a.pos.x + b.pos.x) / 2, Math.max(a.pos.y, b.pos.y) + 0.05, (a.pos.z + b.pos.z) / 2, undefined, Math.random() < 0.5 ? a.variant : b.variant);
     this.baby(m, HERD.grow); m.tame = true;
+    if (m.type === 'horse') { Horses.load(m, null); g.horses.tame(m, a.h.own); }
     if (g.mobs.collides(g.world, m, m.pos.x, m.pos.y, m.pos.z)) m.pos.copy(a.pos);
     for (const q of [a, b]) { q.love = 0; q.rest = HERD.rest; q.lure = null; }
     this.hearts(m, 6);
     const P = g.player.pos;
-    if (Math.hypot(P.x - m.pos.x, P.z - m.pos.z) < 24) { Sound.animal(m.def.sound, 0.7); g.toast('Ha nacido ' + HERD.young[m.type]); if (g.survival.on) Guide.mark('criar', g.bag); }
+    if (Math.hypot(P.x - m.pos.x, P.z - m.pos.z) < 24) { Sound.animal(m.def.sound, 0.7); g.prog.count('crias'); g.toast('Ha nacido ' + HERD.young[m.type]); if (g.survival.on) Guide.mark('criar', g.bag); }
     return m;
   }
   // Un huevo en el suelo (si no hay ya unos cuantos).
