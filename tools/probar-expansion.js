@@ -1,6 +1,6 @@
 // Prueba en el juego de verdad lo de moverse y progresar: caballos, tirolinas, globo...
 //
-//   node tools/probar-expansion.js [caballos|caballosred|aire|airered|progreso|retos|museo|juegos|fotos] [--fotos=carpeta]
+//   node tools/probar-expansion.js [caballos|caballosred|aire|airered|progreso|retos|museo|luz|luzred|juegos|fotos] [--fotos=carpeta]
 // Sin parte, todas menos las fotos, de dos en dos.
 const fs = require('fs'), path = require('path');
 const { abrirJuego } = require('./navegador.js'), { AYUDA } = require('./ayuda-survival.js');
@@ -146,6 +146,30 @@ const PARTES = {
     comp('museo: se añade lo que miras, la cámara da la vuelta mirándolo, y vuelves a tu sitio', r.anade.join() === '1,Mi muro,true,true,true' && r.lista === 1 && r.va.every(Boolean) && r.gira[0] && !r.gira[1] && !r.gira[2] && r.gira[3] === 11 && r.guardaEnMedio && r.vuelve.join() === 'true,true,0.2,20,false' && r.vida === 20 && r.sale && r.guarda === 2 && r.quita === 1, r);
   },
 
+  // La antorcha de la mano izquierda y el casco de minero (js/lights.js).
+  async luz(J) {
+    const r = await J.ev(`(async () => { const out = {}, L = g.lights, A = g.bag, N = Bag.named, U = g.lightUniforms, H = SURV12.helmet, dir = new THREE.Vector3(0, 0, -1), mira = () => L.update(U, P.eye, dir), hora = (h) => { g.time.mode = h; g.updateEnvironment(0.01, P.eye); mira(); }; nuevo(); g.mobs.clear(); M.clear(); en(0, 1, 0); g.targetMob = g.targetCart = g.targetLift = null;
+      A.load(null); A.slots[0] = { id: N('Pico de piedra'), n: 1 }; A.slots[3] = { id: B.TORCH, n: 5 }; A.changed(); g.slot = 0; hora('dia'); out.dia = [L.off, U.uDynLight.value]; hora('noche'); out.noche = [L.off === B.TORCH, +U.uDynLight.value.toFixed(1)]; out.ve = [+g.brightnessAt(o.x + 2, o.y + 1, o.z).toFixed(2), +g.brightnessAt(o.x + 30, o.y + 1, o.z).toFixed(2)];
+      const clic = (x, y, z) => { g.target = { x: o.x + x, y: o.y + y, z: o.z + z, id: W.get(o.x + x, o.y + y, o.z + z), n: [0, 1, 0], t: 2 }; g.targetMob = null; g.mouseTimer = 0; g.doMouseAction(2); }; L.held = false; clic(3, 0, 0); clic(4, 0, 0); out.pone = [W.get(o.x + 3, o.y + 1, o.z) === B.TORCH, W.get(o.x + 4, o.y + 1, o.z), A.count(B.TORCH), g.slot, g.hotbar[0] === N('Pico de piedra')];
+      const esp = N('Espada corta') > 0 ? N('Espada corta') : BLOCKS.findIndex((d) => d && d.weapon); A.slots[0] = { id: esp, n: 1 }; A.changed(); mira(); out.arma = L.off === B.TORCH; L.held = false; clic(5, 0, 0); out.armaNo = [W.get(o.x + 5, o.y + 1, o.z), A.count(B.TORCH)];
+      pon(6, 1, 0, N('Cofre')); A.slots[0] = { id: N('Pico de piedra'), n: 1 }; A.changed(); mira(); L.held = false; clic(6, 1, 0); out.cofre = [A.open === true || A.chest !== null, A.count(B.TORCH)]; g.closeInventory();
+      CONFIG.graphics.offhandTorch = false; mira(); out.opcion = L.off; CONFIG.graphics.offhandTorch = true; A.slots[3] = null; A.changed(); mira(); out.sin = [L.off, U.uDynLight.value];
+      // El casco.
+      out.precio = JSON.stringify(Craft.price(H)); L.toggle(); out.nada = L.has; A.slots[0] = { id: H, n: 1 }; A.changed(); g.target = null; L.held = false; g.doMouseAction(2); mira(); out.puesto = [L.has, L.lit, A.count(H), U.uBeam.value]; out.delante = [+g.brightnessAt(o.x, o.y + 1, o.z - 10).toFixed(2), +g.brightnessAt(o.x, o.y + 1, o.z + 10).toFixed(2)]; L.toggle(); mira(); out.apaga = [L.lit, U.uBeam.value]; L.toggle();
+      A.show('mano', null); out.hueco = [A.cells.helmet.length, A.helmetNote.textContent]; A.click('helmet', 0); out.quita = [L.has, A.count(H)]; A.click('bag', A.slots.findIndex((q) => q && q.id === H), true); out.mayus = [L.has, A.count(H)]; g.closeInventory(); S.hurt(100, 0); out.muere = [S.dead, L.has]; S.fill(); await g.saveAs('lu', 'Lu', true); L.load(0); await g.loadSave('lu'); out.guarda = [g.lights.has, g.lights.lit];
+      S.start(false); out.creativo0 = L.has; g.hotbar[0] = H; g.slot = 0; g.target = null; L.held = false; g.doMouseAction(2); out.creativo = L.has; await g.saveAs('lu2', 'Lu2', true); L.load(0); await g.loadSave('lu2'); out.creativoGuarda = g.lights.has; g.hotbar[0] = H; g.slot = 0; g.target = null; L.held = false; g.doMouseAction(2); out.creativoQuita = L.has; return out; })()`);
+    comp('antorcha en la izquierda: a oscuras alumbra (también a los monstruos); con el pico, clic derecho pone una; con un arma, no; los cofres se abren', r.dia.join() === '0,0' && r.noche.join() === 'true,8.4' && r.ve[0] > 0.8 && r.ve[1] < 0.3 && r.pone.join() === 'true,0,4,0,true' && r.arma && r.armaNo.join() === '0,4' && r.cofre.join() === 'true,4' && r.opcion === 0 && r.sin.join() === '0,0', r);
+    comp('casco: se pone, alumbra hacia delante, se apaga, tiene su hueco y se guarda; no se pierde al morir', /yunque/.test(r.precio) && !r.nada && r.puesto.join() === 'true,true,0,20' && r.delante[0] > 0.6 && r.delante[1] < 0.3 && r.apaga.join() === 'false,0' && r.hueco[0] === 1 && /encendida/.test(r.hueco[1]) && r.quita.join() === 'false,1' && r.mayus.join() === 'true,0' && r.muere.join() === 'true,true' && r.guarda.join() === 'true,true', r);
+    comp('casco en creativo: se pone, se guarda con el mundo y se quita', !r.creativo0 && r.creativo && r.creativoGuarda && !r.creativoQuita, [r.creativo0, r.creativo, r.creativoGuarda, r.creativoQuita]);
+  },
+  async luzred(J) {
+    const { I, hasta } = await pareja(J), t = {};
+    await J.ev('(g.time.mode = "noche", 0)'); await hasta(I, 'g.time.mode === "noche"');
+    await I.ev('(g.lights.load(2), g.bag.load(null), g.bag.slots[0] = { id: Bag.named("Pico de piedra"), n: 1 }, g.bag.slots[1] = { id: B.TORCH, n: 3 }, g.bag.changed(), g.slot = 0, P.pos.set(o.x + 3.5, o.y + 1, o.z + 0.5), 0)');
+    const a = '[...g.net.avatars.values()][0]'; t.ve = await hasta(J, '!!' + a + ' && ' + a + '.ofId === B.TORCH && ' + a + '.heId === 2 && !!' + a + '.helm && !!' + a + '.ofMesh'); await I.ev('(g.lights.toggle(), g.bag.slots[1] = null, g.bag.changed(), 0)'); t.apaga = await hasta(J, a + '.heId === 1 && !' + a + '.ofMesh');
+    comp('red: se ven la antorcha y el casco de los demás, y si está encendido', t.ve && t.apaga, t);
+  },
+
   async juegos(J) {
     const { I, hasta } = await pareja(J), t = {}, reloj = process.argv.includes('--pasos') ? setInterval(() => console.log(JSON.stringify(t)), 5000) : 0;
     // Carrera: las balizas, por orden; los dos corren y quedan sus marcas.
@@ -169,6 +193,12 @@ const PARTES = {
     fs.mkdirSync(fotos, { recursive: true });
     const cap = async (n) => { await J.fotogramas(8); await J.captura(path.join(fotos, n + '.png')); }, solo = process.argv.find((a) => a.startsWith('--solo=')), quiere = (n) => !solo || solo.slice(7) === n;
     await J.ev(`(async () => { g.mobs.clear(); M.clear(); for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) W.set(o.x + x, o.y, o.z + z, B.GRASS); g.setBlock(o.x, o.y, o.z, B.STONE); g.setBlock(o.x, o.y, o.z, B.GRASS); for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) g.setBlock(o.x + x, o.y, o.z + z, x % 5 === 0 && z % 5 === 0 ? B.DIRT : B.GRASS); document.body.classList.add('photo'); g.hotbar[g.slot] = 0; window.mira = async (e, c) => { const E = [o.x + e[0], o.y + e[1], o.z + e[2]], C = [o.x + c[0], o.y + c[1], o.z + c[2]]; P.pos.set(E[0], E[1], E[2]); g.captureView(E, C); await new Promise((q) => setTimeout(q, 900)); g.captureView(E, C); }; return 0; })()`);
+    if (quiere('luz')) {
+      const mira = (x, y, z, yaw, pitch) => J.ev(`(en(${x}, ${y}, ${z}), P.yaw = ${yaw}, P.pitch = ${pitch}, P.vel.set(0, 0, 0), 0)`);
+      await J.ev(`(async () => { nuevo(); document.body.classList.remove('photo'); g.captureMode = false; g.playing = true; g.time.mode = 'noche'; CONFIG.survival.difficulty = 'pacifico'; for (let x = -12; x <= 12; x++) for (let y = 1; y < 6; y++) pon(x, y, -12, B.STONE); g.bag.slots[0] = { id: Bag.named('Pico de hierro'), n: 1 }; const b = BLOCKS.findIndex((d) => d && d.weapon && /Ballesta/.test(d.weapon.name)); g.bag.slots[1] = { id: b, n: 1 }; g.bag.changed(); g.slot = 0; for (const [x, z] of [[-2, 0], [2, -3]]) g.mobs.add('cow', o.x + x, o.y + 1, o.z + z); return 0; })()`);
+      await mira(0, 1, 5, 0, -0.1); await esperar(600); await cap('luz-nada'); await J.ev('(g.bag.slots[4] = { id: B.TORCH, n: 9 }, g.bag.changed(), 0)'); await mira(0, 1, 5, 0, -0.1); await esperar(600); await cap('luz-antorcha'); await J.ev('(g.slot = 1, 0)'); await esperar(300); await cap('luz-ballesta');
+      await J.ev('(g.slot = 0, g.bag.slots[4] = null, g.bag.changed(), g.lights.load(2), 0)'); await mira(0, 1, 5, 0, -0.1); await esperar(600); await cap('luz-casco'); await J.ev('(g.bag.slots[4] = { id: B.TORCH, n: 9 }, g.bag.changed(), g.viewMode = 2, 0)'); await esperar(500); await cap('luz-muneco'); await J.ev('(g.viewMode = 0, g.bag.show("mano", null), 0)'); await esperar(400); await cap('luz-bolsa'); await J.ev('(g.closeInventory(), g.playing = false, g.time.mode = "dia", g.lights.load(0), g.captureMode = true, 0)');
+    }
     if (quiere('progreso')) {
       await J.ev(`(async () => { nuevo(); document.body.classList.remove('photo'); g.captureMode = false; g.playing = true; g.prog.gain(300); g.prog.fx.prisa = 80; g.prog.count('menas', 60); g.prog.count('domados'); en(0, 1, 5); P.yaw = 0; P.pitch = -0.3; Object.values(SURV12.potions).forEach((id, i) => pon(i - 1, 1, 2, id)); pon(-4, 1, -2, SURV12.gate); pon(4, 1, -2, SURV12.teams[0]); pon(6, 1, -2, SURV12.teams[1]); return 0; })()`); await esperar(700); await cap('barra'); await J.ev('(g.playing = false, g.prog.open(), 0)'); await cap('progreso'); await J.ev('(g.works.take("casa"), g.works.open(), 0)'); await cap('reto'); await J.ev('(g.prog.work = null, g.works.open(), 0)'); await cap('retos'); await J.ev(`(g.closeDialog(), W.museum = [{ n: 'Las banderas', d: '30/12/2026', by: 'Ana', x: o.x + 2, y: o.y + 1, z: o.z - 2, r: 6, a: 1.4 }], g.playing = true, g.museum.start(W.museum), 0)`); await esperar(1800); await cap('museo'); await J.ev('(g.museum.leave(), S.start(false), g.playing = false, g.captureMode = true, 0)');
     }

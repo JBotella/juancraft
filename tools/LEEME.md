@@ -372,8 +372,8 @@ con `juego.ev('__mcrf.captureView([x, y, z], [x, y, z])')`.
 
 ## probar-expansion.js
 
-Caballos, tirolinas, ala delta, globo, progreso, retos, museo y minijuegos, en un navegador de verdad. Partes: `caballos`, `caballosred`, `aire`, `airered`, `progreso`, `retos`, `museo`, `juegos` (con
-dos jugadores) y `fotos` (`--fotos=carpeta`, `--solo=caballos|aire|progreso`). Sin parte, todas menos las fotos. El suelo y los atajos que comparte con probar-survival.js: ayuda-survival.js.
+Caballos, tirolinas, ala delta, globo, progreso, retos, museo y minijuegos, en un navegador de verdad. Partes: `caballos`, `caballosred`, `aire`, `airered`, `progreso`, `retos`, `museo`, `luz` y `luzred` (antorcha y casco), `juegos` (con
+dos jugadores) y `fotos` (`--fotos=carpeta`, `--solo=caballos|aire|progreso|luz`). Sin parte, todas menos las fotos. El suelo y los atajos que comparte con probar-survival.js: ayuda-survival.js.
 
 ## probar-survival.js
 

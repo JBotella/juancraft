@@ -240,7 +240,7 @@ class Avatar {
     this.armR = limb(S2.armR, arm, ax, 12, upper);
     // Lo que lleva en la mano (setHeld): cuelga de la mano derecha.
     this.heldGrip = new THREE.Group(); this.heldGrip.position.set(0, -10 * U, -1 * U); this.armR.add(this.heldGrip);
-    this.heldId = -1; this.heldMesh = null;
+    this.heldId = -1; this.heldMesh = null; this.ofId = this.heId = 0; this.ofMesh = this.helm = null;   // (setLights: lights.js)
     if (c.body === 'vestido') part(0.5, 0.46, 0.29, c.shirt, 0, 0.48, 0);
     if (c.body === 'vestido') part(0.58, 0.28, 0.35, dark(c.shirt, 0.88), 0, 0.15, 0);
     if (c.cape === 'si') { this.cape = part(0.42, 0.95, 0.04, c.capeColor, 0, 12 * U, 0.145, true); body.remove(this.cape); upper.add(this.cape); } else this.cape = null;
@@ -264,6 +264,7 @@ class Avatar {
     this.flying = !!ev.fl;
     this.sled = Number.isFinite(ev.tr) ? ev.tr : undefined;   // (va en el trineo: sleigh.js)
     if (Number.isFinite(ev.h)) this.setHeld(ev.h);
+    this.setLights(ev.of, ev.he);
     // Golpe con el brazo (romper, poner, atacar): llega un contador que sube con cada golpe.
     if (Number.isFinite(ev.sw)) { if (this.swingN !== undefined && ev.sw !== this.swingN) this.swingP = 0; this.swingN = ev.sw; }
     if (!this.seen) { this.pos.copy(this.target); this.yaw = this.targetYaw; this.seen = true; this.group.visible = true; }
@@ -365,6 +366,7 @@ class Avatar {
     if (this.sitting) { this.legL.rotation.x = this.legR.rotation.x = Math.PI / 2; this.armL.rotation.x = 0.45; this.armR.rotation.x = holding ? 0.75 : 0.45; this.legL.position.z = this.legR.position.z = 0; }
     if (this.hang) { this.armL.rotation.set(2.9, 0, -0.12); this.armR.rotation.set(2.9, 0, 0.12); this.legL.rotation.x = -0.3; this.legR.rotation.x = -0.15; }   // (colgado: airways.js)
     this.legL.rotation.z = this.astride && this.sitting ? -0.45 : 0; this.legR.rotation.z = this.astride && this.sitting ? 0.45 : 0; if (this.astride && this.sitting) this.legL.rotation.x = this.legR.rotation.x = 0.55;
+    if (this.ofId && !this.hang && !(this.aim === 2 && !this.sitting)) this.armL.rotation.set(1.15 + this.armL.rotation.x * 0.15, 0, -0.1);   // (la antorcha, en alto)
     // El golpe: el brazo sube por delante y baja cruzando, y el cuerpo acompaña un poco el giro.
     let twist = 0;
     if (this.swingP !== undefined && this.swingP < 1) {
@@ -537,6 +539,8 @@ class Net {
     if (this.sendTimer <= 0) {
       this.sendTimer = 0.1;
       const pos = { t: 'p', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2), sn: p.sneaking ? 1 : 0, si: g.seat || g.carts.riding || g.sleigh.on ? 1 : 0, h: itemOf(g.hotbar[g.slot] || 0), sw: g.swingN || 0, fl: p.flying ? 1 : 0 };
+      if (g.lights.off) pos.of = g.lights.off;
+      if (g.lights.has) pos.he = g.lights.save();
       if (g.sleigh.on) pos.tr = +g.sleigh.on.yaw.toFixed(2);
       if (g.horses.on) { const q = g.horses.on; pos.ho = q.m.rid === undefined ? q.m.uid : q.m.rid; pos.hy = +q.yaw.toFixed(2); pos.si = 2; }
       if (g.zips.on) pos.si = 3;

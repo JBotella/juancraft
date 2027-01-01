@@ -232,6 +232,7 @@ function patchLighting(mat, uniforms, seasonal) {
     sh.uniforms.uSkyLight = uniforms.uSkyLight;
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uDynPos = uniforms.uDynPos; sh.uniforms.uDynLight = uniforms.uDynLight; sh.uniforms.uDynTint = uniforms.uDynTint;
+    sh.uniforms.uBeam = uniforms.uBeam; sh.uniforms.uBeamPos = uniforms.uBeamPos; sh.uniforms.uBeamDir = uniforms.uBeamDir;   // (el casco de minero: lights.js)
     // Texturas animadas: las caras marcadas (canal azul = 2) avanzan de casilla en el atlas: 4 fotogramas, 5 por segundo;
     // con 2,25 (el chorro de las fuentes), 8 a 12 por segundo.
     // Banderas que ondean: canal azul 3-4 = se mueve en z, 5-6 = en x; la parte decimal es cuánto.
@@ -244,16 +245,16 @@ function patchLighting(mat, uniforms, seasonal) {
     }
     // Color de la luz de bloques (antorchas cálidas, letreros rojos, lava naranja...): atributo lightTint.
     // Luz dinámica: lo que lleva el jugador en la mano ilumina según la distancia (uDynLight = radio; 0 = apagada).
-    sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\nvarying float vDyn;\nuniform vec3 uDynPos;\nuniform float uDynLight;\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;');
+    sh.vertexShader = 'attribute vec3 lightTint;\nvarying vec3 vTint;\nvarying float vDyn;\nuniform vec3 uDynPos;\nuniform float uDynLight;\nvarying float vBeam;\nuniform float uBeam;\nuniform vec3 uBeamPos;\nuniform vec3 uBeamDir;\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n  vTint = lightTint;\n  vDyn = uDynLight > 0.0 ? max(0.0, 1.0 - distance(position, uDynPos) / uDynLight) : 0.0;\n  vBeam = 0.0;\n  if (uBeam > 0.0) { vec3 bd = position - uBeamPos; float bl = max(length(bd), 0.01); vBeam = max(max(0.0, 1.0 - bl / uBeam) * smoothstep(0.78, 0.96, dot(bd, uBeamDir) / bl), max(0.0, 1.0 - bl / ' + LIGHTS.near.toFixed(1) + ') * 0.5); }');
     if (seasonal) {
       sh.uniforms.uSeason = Seasons.uniforms.uSeason; sh.uniforms.uSeaLeaf = Seasons.uniforms.uSeaLeaf; sh.uniforms.uSeasonCls = { value: Seasons.classTexture() };
       sh.uniforms.uSeaRain = Seasons.uniforms.uSeaRain; sh.uniforms.uSeaRainSize = Seasons.uniforms.uSeaRainSize;
       sh.vertexShader = Seasons.vertex + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + Seasons.vertexMain);
       sh.fragmentShader = Seasons.fragmentHead + sh.fragmentShader.replace('#include <color_fragment>', (seasonal === 'agua' ? Seasons.ice() : Seasons.fragment()) + '#include <color_fragment>');
     }
-    sh.fragmentShader = 'uniform vec3 uSkyLight;\nuniform vec3 uDynTint;\nvarying vec3 vTint;\nvarying float vDyn;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
+    sh.fragmentShader = 'uniform vec3 uSkyLight;\nuniform vec3 uDynTint;\nvarying vec3 vTint;\nvarying float vDyn;\nvarying float vBeam;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      'vec3 lightC = max(uSkyLight * vColor.r, vTint * vColor.g);\n  lightC = max(lightC, uDynTint * vDyn * (2.0 - vDyn) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  lightC = max(lightC, vec3(' + LIGHTS.tint.map((v) => v.toFixed(2)).join(', ') + ') * vBeam * (2.0 - vBeam) * clamp(vColor.r * 1.4, 0.35, 1.0));\n  diffuseColor.rgb *= max(lightC, vec3(0.03));');
   };
 }
 
@@ -309,7 +310,7 @@ class Game {
       }),
       glassDepth: new THREE.MeshBasicMaterial({ map: Textures.texture, alphaTest: 0.99, colorWrite: false }),
     };
-    this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uDynPos: { value: new THREE.Vector3() }, uDynLight: { value: 0 }, uDynTint: { value: new THREE.Color(1, 1, 1) } };
+    this.lightUniforms = { uSkyLight: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uDynPos: { value: new THREE.Vector3() }, uDynLight: { value: 0 }, uDynTint: { value: new THREE.Color(1, 1, 1) }, uBeam: { value: 0 }, uBeamPos: { value: new THREE.Vector3() }, uBeamDir: { value: new THREE.Vector3(0, 0, -1) } };
     this.viewMode = 0; // 0 = primera persona, 1 = tercera por detrás, 2 = tercera de frente
     patchLighting(this.materials.solid, this.lightUniforms, true);
     patchLighting(this.materials.water, this.lightUniforms, 'agua');
@@ -378,6 +379,7 @@ class Game {
     this.movers = new Movers(this);   // relojes, campanas, molinos y norias (movers.js)
     this.boats = new Boats(this);     // barcas (boats.js)
     this.horses = new Horses(this);   // caballos (horses.js)
+    this.lights = new Lights(this);   // antorcha en la izquierda y casco de minero (lights.js)
     this.prog = new Progress(this); this.works = new Works(this); this.museum = new Museum(this); this.games = new Minigames(this);   // progreso, retos, museo y minijuegos
     this.zips = new Zips(this); this.glider = new Glider(this); this.balloons = new Balloons(this);   // tirolinas, ala delta y globos (airways.js)
     this.carts = new Carts(this);     // vagonetas (carts.js)
@@ -969,6 +971,7 @@ class Game {
         }
         case 'KeyH': this.horses.whistle(); break;
         case 'KeyP': this.prog.open(); break;
+        case 'KeyL': this.lights.toggle(); break;
         case 'KeyO': this.museum.open(); break;
         case 'KeyV': if (!this.mounted) this.toggleFly(); break;
         case 'KeyX': this.sleigh.toggle(); break;   // (en el modo construcción, una esquina)
@@ -1137,7 +1140,7 @@ class Game {
   worldMeta(name) {
     const w = this.world, p = this.player, away = this.museum.tour && this.museum.tour.home;
     return {
-      prog: this.survival.on ? undefined : this.prog.save(), race: w.race && w.race.length ? w.race : undefined, records: w.records && w.records.length ? w.records : undefined, museum: w.museum && w.museum.length ? w.museum : undefined,
+      prog: this.survival.on ? undefined : this.prog.save(), helmet: this.survival.on ? undefined : this.lights.save(), race: w.race && w.race.length ? w.race : undefined, records: w.records && w.records.length ? w.records : undefined, museum: w.museum && w.museum.length ? w.museum : undefined,
       mode: this.survival.on ? 'survival' : 'creativo', survival: this.survival.on ? this.survival.save() : undefined,
       version: 2, name, seed: w.seed, sx: w.sx, sy: w.sy, sz: w.sz, waterLevel: w.waterLevel, spawn: w.spawn,
       player: away ? { x: away.x, y: away.y, z: away.z, yaw: away.yaw, pitch: away.pitch, flying: away.fly } : { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying || !!this.sleigh.on },
@@ -1241,7 +1244,7 @@ class Game {
     this.resetBuildTools();
     this.hotbar = (meta.hotbar || DEFAULT_HOTBAR).slice();
     this.updateHotbar();
-    this.survival.start(meta.mode === 'survival', this.net.isClient ? null : meta.survival); if (!this.survival.on && !this.net.isClient) this.prog.load(meta.prog);   // (de invitado, la vida es la tuya)
+    this.survival.start(meta.mode === 'survival', this.net.isClient ? null : meta.survival); if (!this.survival.on && !this.net.isClient) { this.prog.load(meta.prog); this.lights.load(meta.helmet); }   // (de invitado, la vida es la tuya)
     await this.startWorld(w, meta.player);
     if (fixedTorches) this.toast(`${fixedTorches} antorchas de poste pegadas a su pared`);
     // Animales guardados; las partidas de antes de que existieran reciben los suyos al cargarse.
@@ -2379,7 +2382,7 @@ class Game {
   brightnessAt(x, y, z) {
     const w = this.world, sky = this.lightUniforms.uSkyLight.value.r;
     const s = (w.isLit(x, y, z) ? 1 : SHADOW) * sky;
-    return Math.max(0.08, s, BLOCK_BRIGHT[w.lightAt(x, y, z)]);
+    return Math.max(0.08, s, BLOCK_BRIGHT[w.lightAt(x, y, z)], this.lights.at(x + 0.5, y + 0.5, z + 0.5));
   }
 
   // n burbujas alrededor del punto (x, y, z), con un radio r.
@@ -3490,6 +3493,7 @@ class Game {
       else if (button === 2 && (this.fishing.click() || this.places.click())) { /* pescar, o usar un mapa o una bolsa de monedas */ }
       else if (button === 2 && this.farm.rightClick()) { /* labrar, sembrar, dar de comer... (farm.js) */ }
       else if (button === 2 && this.survival.rightClick()) { /* comiendo (survival.js) */ }
+      else if (button === 2 && this.lights.click()) { /* ponerse el casco, o la antorcha de la izquierda (lights.js) */ }
       else if (button === 2) this.bag.place(() => this.handAction(() => this.placeBlock()));
       else if (button === 1) this.pickBlock();
     } finally { if (ctrl) this.player.sneaking = prev; }
@@ -5647,7 +5651,7 @@ class Game {
     const a = this.selfAvatar;
     if (a) {
       a.group.visible = !!mode;
-      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.horses.on ? 2 : this.zips.on || this.glider.on ? 3 : this.seat || this.carts.riding || this.sleigh.on ? 1 : 0, ho: this.horses.on ? 0 : undefined, hy: this.horses.on ? this.horses.on.yaw : undefined, tr: this.sleigh.on ? this.sleigh.on.yaw : undefined, h: this.glider.on ? 0 : itemOf(this.hotbar[this.slot] || 0), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
+      if (mode) { a.set({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, sn: p.sneaking, si: this.horses.on ? 2 : this.zips.on || this.glider.on ? 3 : this.seat || this.carts.riding || this.sleigh.on ? 1 : 0, ho: this.horses.on ? 0 : undefined, hy: this.horses.on ? this.horses.on.yaw : undefined, tr: this.sleigh.on ? this.sleigh.on.yaw : undefined, h: this.glider.on ? 0 : itemOf(this.hotbar[this.slot] || 0), of: this.lights.off, he: this.lights.save(), sw: this.swingN || 0, fl: p.flying ? 1 : 0 }); a.update(dt, this.brightnessAt(Math.floor(p.pos.x), Math.floor(p.pos.y + 1), Math.floor(p.pos.z)), true); }
     }
     if (mode) {
       const back = dir.clone().multiplyScalar(mode === 1 ? -1 : 1);
@@ -5660,13 +5664,11 @@ class Game {
       this.camera.updateMatrixWorld();
     }
     // Luz dinámica: lo que se lleva en la mano.
-    const held = BLOCKS[this.hotbar[this.slot]], U = this.lightUniforms;
-    const lit = CONFIG.graphics.dynamicLights && held.light >= 8;
-    U.uDynLight.value = lit ? held.light * 0.6 : 0;
-    this.prog.light(U, eye);
+    const U = this.lightUniforms;
+    this.lights.update(U, p.eye, dir);
+    this.prog.light(U, p.eye);
     const lamp = this.sleigh.on && this.sleigh.craft && this.sleigh.craft.lamp;   // (los faros del submarino, por delante)
     if (lamp) { const a = this.sleigh.on; U.uDynLight.value = lamp; U.uDynPos.value.set(a.x - Math.sin(a.yaw) * 5, a.y + 0.8, a.z - Math.cos(a.yaw) * 5); U.uDynTint.value.setRGB(1, 0.95, 0.75); }
-    else if (lit) { U.uDynPos.value.copy(eye); const c = LIGHT_TINTS[held.lightColor || 0]; U.uDynTint.value.setRGB(c[0], c[1], c[2]); }
   }
 
   updateHand(dt) {
@@ -5685,13 +5687,14 @@ class Game {
     const bob = p.walkDist * 2.2;
     const ex = Math.floor(p.pos.x), ey = Math.floor(p.pos.y + PLAYER_EYE), ez = Math.floor(p.pos.z);
     const sky = this.lightUniforms.uSkyLight.value, sunF = this.world.isLit(ex, ey, ez) ? 1 : SHADOW;
-    const blk = BLOCK_BRIGHT[this.world.lightAt(ex, ey, ez)];
+    const U = this.lightUniforms, blk = Math.max(BLOCK_BRIGHT[this.world.lightAt(ex, ey, ez)], U.uDynLight.value > 0 ? 0.9 : U.uBeam.value > 0 ? 0.55 : 0);   // (también la alumbra lo que se lleva)
     this.handMat.color.setRGB(Math.max(sky.r * sunF, blk), Math.max(sky.g * sunF, blk * 0.86), Math.max(sky.b * sunF, blk * 0.66));
     // Bajo el agua la mano se ve azulada y se mece despacio.
     const under = this.eyeLiquid === 'water';
     if (under) this.handMat.color.multiply(UNDERWATER_TINT);
     this.handSway = (this.handSway || 0) + dt;
     const sw = under ? Math.sin(this.handSway * 1.6) * 0.03 : 0, sw2 = under ? Math.cos(this.handSway * 1.1) * 0.02 : 0;
+    this.lights.draw(bob, sw, sw2);
     const cross = BLOCKS[id].shape === 'cross';
     const weapon = BLOCKS[id].weapon || BLOCKS[id].tool, ranged = weapon && weapon.ammo && !weapon.throwIt;
     const isBow = weapon && /^Arco/.test(weapon.name), low = weapon && !(ranged && !isBow) ? 0.3 : 0;

@@ -4728,3 +4728,12 @@ const SURV12 = {};
   V.groups.push({ name: 'Pociones y juegos', items: [...Object.values(SURV12.potions), SURV12.gate, ...SURV12.teams] });
   V.items = [...new Set(V.groups.flatMap((q) => q.items))];
 }
+
+// ---------- El casco de minero (lights.js) ----------
+{
+  const Y = [224, 165, 44], L = [239, 190, 72], D = [176, 126, 30];
+  SURV12.helmet = defineModel('Casco de minero', [[2.5, 1, 2.5, 13.5, 7, 13.5, Y], [3.5, 7, 3.5, 12.5, 9.5, 12.5, Y], [5, 9.5, 5, 11, 11, 11, L], [7.2, 7, 3.2, 8.8, 11.6, 12.8, D], [1.5, 0, 1.5, 14.5, 1.3, 15.5, D], [5, 2.6, 13.5, 11, 8.2, 14.6, [70, 73, 82]], [5.9, 3.5, 14.6, 10.1, 7.3, 15.4, [255, 248, 205]]], { round: true, solid: false, noWet: true, place: () => null, sound: 'metal' });
+  const V = INVENTORY_TABS.find((q) => q.name === 'Vida');
+  V.groups.find((q) => q.name === 'Survival').items.push(SURV12.helmet);
+  V.items = [...new Set(V.groups.flatMap((q) => q.items))];
+}

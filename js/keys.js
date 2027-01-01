@@ -28,6 +28,7 @@ const KEY_ACTIONS = [
   { id: 'map', label: 'Mapa', code: 'KeyT' },
   { id: 'progress', label: 'Progreso, mejoras y logros', code: 'KeyP' },
   { id: 'museum', label: 'Museo de tus obras', code: 'KeyO' },
+  { id: 'lamp', label: 'Luz del casco de minero', code: 'KeyL' },
   { id: 'whistle', label: 'Silbar: viene tu caballo', code: 'KeyH' },
   { id: 'chat', label: 'Chat (multijugador)', code: 'Backquote' },
   { group: 'Ver' },

@@ -127,6 +127,7 @@ Las teclas de esta tabla son las de siempre. Casi todas se pueden **cambiar** en
 | P | **Progreso, mejoras y logros** (en modo construcción, P sigue pegando) |
 | O | **Museo de tus obras** |
 | H | **Silbar:** viene tu caballo |
+| L | **Luz del casco de minero:** encender o apagar (en modo construcción, L sigue rellenando) |
 | Clic izquierdo en un animal | Darle un golpe (se pone rojo y huye) |
 | F1 | **Modo foto:** oculta la barra, la cruz, la mano y el minimapa (otra vez F1 para volver) |
 | F4 | Muestra u oculta el minimapa |
@@ -1462,6 +1463,12 @@ lo tuyo y no saldrán ahí, aunque pueden venir andando. Al amanecer, los de fue
 - **Defenderte:** clic izquierdo. Con una espada, un arco o un mosquete caen antes; un hacha también ayuda; a puñetazos cuestan 10 golpes. En survival las armas
   tardan siempre lo suyo entre golpe y golpe, aunque en Opciones estén sin recarga.
 - **Agachado** te ven desde la mitad de lejos.
+- **Ver de noche con las manos ocupadas:**
+  - **Antorcha en la mano izquierda.** Deja antorchas (o un farol) en la barra: a oscuras, una sale sola en la izquierda y alumbra mientras picas, peleas o disparas. No se gasta. Con un **pico, un hacha o una
+    pala**, clic derecho coloca una; esa sí se gasta. Se quita en *Opciones → A oscuras, antorcha de la barra en la mano izquierda*.
+  - **Casco de minero** (yunque: 3 de hierro, 1 de cuero y 1 de cristal). Clic derecho para ponértelo; tiene su hueco en el inventario, junto al de la armadura. Alumbra hacia donde miras, el doble de lejos que
+    la antorcha. **L** lo enciende y lo apaga. No se gasta ni se pierde al morir. En creativo está en la pestaña *Vida*, y otro clic derecho te lo quita.
+  - Estas luces no evitan que salgan monstruos: para eso hay que dejar antorchas **puestas**. Los demás jugadores ven tu antorcha y tu casco, pero no el suelo que alumbran.
 - **Armaduras:** de cuero (25 % menos de daño), de hierro (45 %) y de diamante (60 %). Póntela con clic derecho, o con Mayús + clic en el inventario. No sirve contra
   las caídas, el fuego ni el hambre. Se gasta, y se repara en un yunque.
 - **Los pueblos:** los **soldados** luchan; los demás corren a casa. Si tocas la **campana** con monstruos cerca, se refugian todos. Nadie muere: al malherido lo

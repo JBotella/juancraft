@@ -110,6 +110,7 @@ class Bag {
   // Se pone la del hueco i; la que llevaba, a ese hueco.
   wearArmor(i) {
     const s = this.slots[i];
+    if (s && s.id === SURV12.helmet) return this.g.lights.wear(i);
     if (!s || !BLOCKS[s.id].tool || BLOCKS[s.id].tool.kind !== 'armadura') return false;
     this.slots[i] = this.armor || null; this.armor = s; Sound.block('place', BLOCKS[s.id].tool.tier ? 'metal' : 'cloth');
     this.g.toast(BLOCKS[s.id].name + ' puesta: quita el ' + Math.round(BLOCKS[s.id].tool.cut * 100) + ' % del daño de los golpes'); Guide.mark('armadura', this); this.changed(); this.g.survival.key = null; this.g.survival.draw();
@@ -471,11 +472,11 @@ class Bag {
         this.cells[kind][i] = c;
       }
     };
-    this.cells = { bag: [], chest: [], armor: [] };
+    this.cells = { bag: [], chest: [], armor: [], helmet: [] };
     if (this.chest !== null) grid('Dentro del cofre', BAG.chest, 'chest');
     grid('Lo que llevas', BAG.size - BAG.bar, 'bag', BAG.bar);
     grid('La barra', BAG.bar, 'bag');
-    if (this.chest === null) { grid('Armadura puesta', 1, 'armor'); const q = left.lastChild; this.armorNote = q.appendChild(el('span', 'armorNote')); }
+    if (this.chest === null) { grid('Armadura puesta', 1, 'armor'); const q = left.lastChild; this.armorNote = q.appendChild(el('span', 'armorNote')); grid('Casco', 1, 'helmet'); this.helmetNote = left.lastChild.appendChild(el('span', 'armorNote')); }
     const row = left.appendChild(el('div', 'row')), drop = row.appendChild(el('button', 'mc-btn small', 'Tirar lo elegido'));
     drop.id = 'bagDrop';
     drop.onclick = () => { if (!this.sel || this.sel[0] !== 'bag') { this.g.toast('Elige antes un montón de los que llevas'); return; } this.slots[this.sel[1]] = null; this.sel = null; this.changed(); };
@@ -547,6 +548,7 @@ class Bag {
   }
 
   click(kind, i, shift, half) {
+    if (kind === 'helmet') { const j = this.sel ? this.sel[1] : -1, L = this.g.lights; this.sel = null; if (j >= 0 && this.slots[j] && this.slots[j].id === SURV12.helmet) L.wear(j); else if (L.has) L.strip(); else this.g.toast('Elige un casco de minero de los que llevas y haz clic aquí'); this.refresh(); return; }
     if (kind === 'armor') { const j = this.sel ? this.sel[1] : -1; this.sel = null; if (j >= 0 && this.wearArmor(j)) return; if (this.armor) this.strip(); else this.g.toast('Elige una armadura de las que llevas y haz clic aquí'); this.refresh(); return; }
     if (shift && kind === 'bag' && this.chest === null && this.wearArmor(i)) return;
     const l = kind === 'bag' ? this.slots : this.chestAt(this.chest), s = l[i], take = (q) => (half ? Math.ceil(q.n / 2) : q.n);
@@ -577,6 +579,7 @@ class Bag {
     });
     draw(this.cells.bag, this.slots, 'bag');
     if (this.cells.armor.length) { draw(this.cells.armor, [this.armor], 'armor'); this.armorNote.textContent = (this.armor ? 'Quita el ' + Math.round(this.cut * 100) + ' % de los golpes' : 'Ninguna') + '  ·  Monedas: ' + (this.coins || 0); }
+    if (this.cells.helmet.length) { const L = this.g.lights; draw(this.cells.helmet, [L.has ? { id: SURV12.helmet, n: 1 } : null], 'helmet'); this.helmetNote.textContent = L.has ? 'Luz ' + (L.lit ? 'encendida' : 'apagada') + ' (' + Keys.name('lamp') + ')' : 'Ninguno'; }
     // En el yunque: las herramientas gastadas que llevas, para repararlas.
     if (this.fixBox) {
       const list = [...this.slots.map((s, i) => [s, i]), [this.armor, -1]].filter(([s]) => s && s.w), key = JSON.stringify(list.map(([s, i]) => [i, s.id, s.w, Craft.have(this, this.repairCost(s)[0])]));

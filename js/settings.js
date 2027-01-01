@@ -82,6 +82,7 @@ const SETTINGS_DEF = [
   { key: 'smooth', path: ['graphics', 'smoothLighting'], label: 'Iluminación suave', type: 'check' },
   { key: 'connected', path: ['graphics', 'connectedTextures'], label: 'Cristal unido (sin líneas entre bloques)', type: 'check' },
   { key: 'dynamic', path: ['graphics', 'dynamicLights'], label: 'Luz dinámica (antorcha en la mano)', type: 'check' },
+  { key: 'offhand', path: ['graphics', 'offhandTorch'], label: 'A oscuras, antorcha de la barra en la mano izquierda', type: 'check' },
   { key: 'anim', path: ['graphics', 'animatedTextures'], label: 'Texturas animadas', type: 'check' },
   { key: 'particles', path: ['graphics', 'particles'], label: 'Partículas', type: 'check' },
   { key: 'lightLevel', path: ['graphics', 'lightLevel'], label: 'Brillo de las luces', type: 'select', options: [['normal', 'Normal'], ['intensa', 'Intensa'], ['muy intensa', 'Muy intensa']] },

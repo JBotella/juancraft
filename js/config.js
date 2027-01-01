@@ -137,6 +137,7 @@ const CONFIG = {
     autoResolution: 'no', // Si la tarjeta gráfica no llega, bajar la resolución sola: 'no', 'nitida' (hasta el 75 %) o 'fluida' (hasta el 45 %).
     smoothLighting: true,  // Iluminación suave: esquinas sombreadas y transiciones de luz (false = estilo clásico).
     dynamicLights: true,   // Llevar una antorcha en la mano ilumina alrededor.
+    offhandTorch: true,    // A oscuras, la antorcha (o el farol) de la barra, en la mano izquierda.
     winterDetails: true,   // Huellas en la nieve y vaho al respirar con frío (winter.js).
     connectedTextures: true, // El cristal se une sin líneas entre bloques iguales.
     animatedTextures: true, // Agua, lava y fuego animados.

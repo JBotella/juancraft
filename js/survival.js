@@ -70,7 +70,7 @@ class Survival {
   start(on, s) {
     if (on) this.g.player.flying = false;
     this.on = !!on; this.bed = null; this.hostDif = null; this.fill();
-    Guide.start(this.on && s ? s.guide : null); this.g.prog.load(this.on && s ? s.prog : null);
+    Guide.start(this.on && s ? s.guide : null); this.g.prog.load(this.on && s ? s.prog : null); this.g.lights.load(this.on && s ? s.helmet : 0);
     this.g.monsters.clear();
     this.g.bag.coins = this.on && s && Number.isInteger(s.coins) && s.coins > 0 ? s.coins : 0;
     this.g.bag.armor = this.on && s ? Bag.clean([s.armor], 1)[0] : null;
@@ -84,7 +84,7 @@ class Survival {
     }
     this.draw();
   }
-  save() { return { prog: this.g.prog.save(), guide: [...Guide.done], bag: this.g.bag.save(), armor: Bag.pack([this.g.bag.armor])[0], coins: this.g.bag.coins || 0, hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
+  save() { return { helmet: this.g.lights.save(), prog: this.g.prog.save(), guide: [...Guide.done], bag: this.g.bag.save(), armor: Bag.pack([this.g.bag.armor])[0], coins: this.g.bag.coins || 0, hp: this.hp, food: +this.food.toFixed(2), air: +this.air.toFixed(1), bed: this.bed }; }
 
   dif() { const k = this.hostDif || CONFIG.survival.difficulty; return k in DIFFICULTIES ? k : 'normal'; }
   get rules() { return DIFFICULTIES[this.dif()]; }

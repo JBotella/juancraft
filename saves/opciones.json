@@ -8,9 +8,11 @@
   "collapse": "asedio",
   "treeInstant": true,
   "sound": 0.35,
-  "resolution": 1.25,
-  "autoRes": "nitida",
+  "resolution": 0.85,
   "lightLevel": "normal",
+  "glowLevel": 0.15,
+  "clouds": "planas",
+  "morningFog": false,
   "mirror": false,
   "era": "medieval"
 }

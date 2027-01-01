@@ -151,6 +151,7 @@ js/farm.js        huertos (labrar, sembrar, crecer, cosechar) y cría de animale
 js/fishing.js     pesca
 js/horses.js      caballos
 js/airways.js     tirolinas, ala delta y globos
+js/lights.js      antorcha en la mano izquierda y casco de minero
 js/progress.js    experiencia, mejoras, pociones y logros
 js/works.js       retos de construcción
 js/museum.js      museo de tus obras
